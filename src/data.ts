@@ -1,0 +1,132 @@
+// 공개 가능한 샘플만 둔다. 개인 메모는 사용자가 브라우저에서 직접 추가한다.
+
+export const STATUSES = ['active', 'review', 'done'] as const
+export type Status = (typeof STATUSES)[number]
+export const STATUS_LABEL: Record<Status, string> = {
+  active: '가동 중',
+  review: '검수·승인 대기',
+  done: '완료',
+}
+
+export const TAGS = ['게임', '웹앱', '공모전', '영상', '학습'] as const
+export type Tag = (typeof TAGS)[number]
+
+export const CONTEST_TAGS = ['0원', '승인 필요', '재제출 가능'] as const
+export type ContestTag = (typeof CONTEST_TAGS)[number]
+
+export const DIVISIONS = [
+  { id: 'dev', icon: '💻', name: '개발본부', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'] },
+  { id: 'contest', icon: '🏆', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'] },
+  { id: 'media', icon: '🎬', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'] },
+  { id: 'career', icon: '📚', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'] },
+] as const satisfies readonly { id: string; icon: string; name: string; lead?: string; role: string; areas: readonly string[] }[]
+export type DivisionId = (typeof DIVISIONS)[number]['id']
+
+export interface Project {
+  id: string
+  name: string
+  version?: string
+  desc: string
+  tags: Tag[]
+  division: DivisionId
+  status: Status
+  progress: number
+  url?: string
+}
+
+export const PROJECTS: Project[] = [
+  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.3.0', desc: '브라우저에서 바로 즐기는 FPS 게임', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
+  { id: 'speakflow', name: 'SpeakFlow', version: 'v10.0', desc: '영어 말하기 연습 웹앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
+  { id: 'today-space', name: '오늘우주', desc: '오늘의 우주 소식을 모아 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
+  { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '찻잎 언덕을 가꾸는 힐링 게임', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
+  { id: 'orbit', name: 'Orbit Academy', desc: '궤도 원리를 배우는 학습 앱', tags: ['학습'], division: 'career', status: 'done', progress: 100, url: 'https://satellite-attitude-classroom.vercel.app' },
+  { id: 'cell-scientist', name: 'Cell-Scientist', version: 'v2', desc: '모의심사 84.5점 · pytest 35/35 통과', tags: ['공모전'], division: 'contest', status: 'review', progress: 90 },
+  { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
+  { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
+  { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v1.0', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+]
+
+export interface Contest {
+  id: string
+  name: string
+  /** KST 기준 `YYYY-MM-DDTHH:mm` */
+  deadline: string
+  tags: ContestTag[]
+  memo: string
+}
+
+export const CONTESTS: Contest[] = [
+  { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서', deadline: '2027-01-07T18:00', tags: ['0원', '승인 필요'], memo: '' },
+  { id: 'genrank', name: 'GenRank 동네 호명부', deadline: '2027-01-11T23:59', tags: ['0원', '재제출 가능'], memo: '' },
+  { id: 'sangju', name: '상주시 대표축제', deadline: '2027-01-15T18:00', tags: ['0원', '승인 필요'], memo: '' },
+  { id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59', tags: ['0원', '승인 필요'], memo: '' },
+]
+
+export const STAGES = ['기획', '콘티', '키프레임', '클립 생성', '믹싱/렌더링', '검수', '완료'] as const
+
+export const VIDEOS = [
+  { id: 'daesung-a', name: '대성 AI 광고 A', stage: 5 },
+  { id: 'daesung-b', name: '대성 AI 광고 B', stage: 5 },
+  { id: 'genrank-demo', name: 'GenRank 시연 영상', stage: 3 },
+  { id: 'sangju-promo', name: '상주시 홍보 영상', stage: 1 },
+]
+
+export const TOOL_GROUPS = [
+  {
+    id: 'builtin', title: '내장 0원', badge: '사용 가능', note: '추가 비용 없이 바로 씁니다',
+    tools: [
+      ['이미지 생성', '키프레임과 콘티 이미지를 만듭니다'],
+      ['영상 생성', '키프레임을 짧은 클립으로 바꿉니다'],
+      ['TTS/보이스', '내레이션과 대사 음성을 만듭니다'],
+      ['BGM/사운드', '배경음악과 효과음을 만듭니다'],
+      ['ffmpeg 렌더링', '클립·음성·자막을 합쳐 최종 파일로 냅니다'],
+    ],
+  },
+  {
+    id: 'pending', title: '연동 승인 대기', badge: '승인 대기', note: '대표가 승인한 뒤에 연결합니다',
+    tools: [
+      ['무료 영상 편집기', '컷 편집과 자막을 손으로 다듬을 때 씁니다'],
+      ['오픈소스 이미지 워크플로', '내 컴퓨터에서 이미지 생성 과정을 세밀하게 조절합니다'],
+      ['오픈소스 음성 인식', '음성에서 자막 초안을 뽑습니다'],
+      ['무료 음원 라이브러리', '사용 조건을 확인한 배경음악을 가져옵니다'],
+    ],
+  },
+  {
+    id: 'avoid', title: '비추천', badge: '사용 안 함', note: '0원 모드나 약관에 어긋날 수 있습니다',
+    tools: [
+      ['크레딧 결제형 영상 생성', '만들 때마다 유료 크레딧이 듭니다'],
+      ['월 구독형 음성 복제', '구독료가 들고 목소리 권리 문제가 생길 수 있습니다'],
+      ['비공식 자동화·우회 도구', '서비스 약관 위반으로 계정이 막힐 수 있습니다'],
+      ['출처 불명 음원·폰트', '상업적 이용 권리를 확인할 수 없습니다'],
+    ],
+  },
+] as const
+
+export const LAWS = [
+  { icon: '🪙', title: '0원 모드', body: '유료 API·크레딧·에셋 없이 일합니다. 비용이 생길 일은 멈추고 승인부터 받습니다.' },
+  { icon: '💻', title: '클로드 코드 우선 원칙', body: '구현·테스트·디버깅은 Claude Code(Opus 5.6 엑스트라)에 맡깁니다. 비서실은 검수·머지·배포만 합니다.' },
+  { icon: '🛡️', title: '보안 & 겸직 게이트', body: '대외 산출물에 민감 분야, 소속, 개인정보를 0건으로 유지합니다. 내보내기 전에 반드시 검사합니다.' },
+  { icon: '✋', title: '승인 게이트', body: '돈, 전화, 외부 승인이 필요한 건은 먼저 승인받습니다.', exception: '무료·온라인이고 외부 승인이 필요 없는 공모전은 마감이 임박하면 알린 뒤 대리 제출합니다.' },
+  { icon: '📊', title: '냉정한 보고 원칙', body: '근거와 수치, 한계를 있는 그대로 보고합니다. 안 된 것은 안 됐다고 씁니다.' },
+]
+
+export const DAILY = [
+  { time: '00:00~04:00', title: '야간 배치', body: '테스트, 렌더링처럼 오래 걸리는 작업을 돌립니다' },
+  { time: '08:30', title: '모닝 브리핑', body: '야간 결과, 다가오는 마감, 승인 대기 건을 보고합니다' },
+  { time: '주간·수시', title: '실행', body: '대표 지시와 본부별 작업을 처리합니다' },
+]
+
+export const WEEKLY = [
+  { time: '일요일', title: '한 주 정리', body: '진행률과 완료 건을 맞추고 다음 마감을 확인합니다' },
+  { time: '월요일', title: '우선순위 확정', body: '이번 주에 끝낼 일과 본부별 담당을 정합니다' },
+]
+
+export const CHECKLIST = [
+  { id: 'night', label: '야간 배치 결과 확인' },
+  { id: 'briefing', label: '모닝 브리핑 읽기' },
+  { id: 'deadline', label: 'D-7 이내 마감 확인' },
+  { id: 'approval', label: '검수·승인 대기 건 처리' },
+  { id: 'cost', label: '지출 0원 유지 확인' },
+  { id: 'security', label: '대외 산출물 보안 점검' },
+]

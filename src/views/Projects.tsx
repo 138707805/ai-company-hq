@@ -1,0 +1,195 @@
+import { useState } from 'react'
+import type { ViewProps } from '../App'
+import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type Project, type Status, type Tag } from '../data'
+import { focusSoon } from '../focus'
+import { clampProgress, filterProjects, mergeProjects } from '../logic'
+
+const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
+
+function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: [T | null, string][]; value: T | null; onChange: (v: T | null) => void }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {options.map(([id, text]) => (
+        <button key={text} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Bar({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="bar" role="progressbar" aria-label={`${label} 진행률`} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${value}%` }} />
+    </div>
+  )
+}
+
+export default function Projects({ state, update, announce }: ViewProps) {
+  const [status, setStatus] = useState<Status | null>(null)
+  const [tag, setTag] = useState<Tag | null>(null)
+  const { view } = state
+  const shown = filterProjects(mergeProjects(state.projects), status, tag)
+
+  const edit = (p: Project, change: { status?: Status; progress?: number }) =>
+    update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], ...change } })
+
+  const editors = (p: Project) => (
+    <div className="editors">
+      <div className="stepper-row">
+        <button type="button" aria-label={`${p.name} 진행률 5% 내리기`} disabled={p.progress === 0} onClick={() => edit(p, { progress: clampProgress(p.progress - 5) })}>
+          −
+        </button>
+        <input type="range" min="0" max="100" value={p.progress} aria-label={`${p.name} 진행률`} onChange={(e) => edit(p, { progress: clampProgress(e.target.valueAsNumber) })} />
+        <button type="button" aria-label={`${p.name} 진행률 5% 올리기`} disabled={p.progress === 100} onClick={() => edit(p, { progress: clampProgress(p.progress + 5) })}>
+          +
+        </button>
+      </div>
+      <select
+        aria-label={`${p.name} 상태`}
+        value={p.status}
+        onChange={(e) => {
+          const next = e.target.value as Status
+          edit(p, { status: next })
+          // 칸반에서는 카드가 다른 열로 옮겨 가므로 초점도 따라간다.
+          if (view === 'kanban') focusSoon(`project-${p.id}`)
+          announce(`${p.name} 상태를 ‘${STATUS_LABEL[next]}’로 바꿨습니다.`)
+        }}
+      >
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+
+  const actions = (p: Project) => (
+    <div className="card-actions">
+      <details>
+        <summary>진행률·상태 수정</summary>
+        {editors(p)}
+      </details>
+      {p.url && (
+        <a className="live" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} 라이브 열기(새 탭)`}>
+          라이브 열기 ↗
+        </a>
+      )}
+    </div>
+  )
+
+  const tags = (p: Project) => (
+    <ul className="tags" aria-label="태그">
+      {p.tags.map((t) => (
+        <li key={t}>{t}</li>
+      ))}
+    </ul>
+  )
+
+  return (
+    <>
+      <div className="head">
+        <h2>실시간 프로젝트 보드</h2>
+        <p>기본 진행률과 상태는 예시 값입니다. 바꾸면 이 브라우저에 바로 저장됩니다.</p>
+      </div>
+      <div className="toolbar">
+        <Chips label="상태 필터" value={status} onChange={setStatus} options={[[null, '전체'], ...STATUSES.map((s): [Status, string] => [s, STATUS_LABEL[s]])]} />
+        <Chips label="태그 필터" value={tag} onChange={setTag} options={[[null, '모든 태그'], ...TAGS.map((t): [Tag, string] => [t, t])]} />
+        <div className="toolbar-end">
+          <div className="chips" role="group" aria-label="보기 방식">
+            <button type="button" aria-pressed={view === 'kanban'} onClick={() => update('view', 'kanban')}>칸반</button>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => update('view', 'list')}>리스트</button>
+          </div>
+          <button
+            type="button"
+            disabled={!Object.keys(state.projects).length}
+            onClick={() => {
+              if (!confirm('프로젝트 진행률과 상태를 예시 값으로 되돌릴까요?')) return
+              update('projects', {})
+              announce('프로젝트 변경 내용을 초기화했습니다.')
+            }}
+          >
+            초기화
+          </button>
+        </div>
+      </div>
+
+      {view === 'kanban' ? (
+        <div className="kanban">
+          {STATUSES.filter((s) => !status || s === status).map((s) => {
+            const column = shown.filter((p) => p.status === s)
+            return (
+              <section key={s} className={`column ${s}`} aria-label={STATUS_LABEL[s]}>
+                <h3>
+                  {STATUS_LABEL[s]} <span>{column.length}</span>
+                </h3>
+                {column.map((p) => (
+                  <article key={p.id} id={`project-${p.id}`} tabIndex={-1} className="card" aria-label={p.name}>
+                    <h4>
+                      {p.name} {p.version && <small>{p.version}</small>}
+                    </h4>
+                    <p>{p.desc}</p>
+                    <div className="progress">
+                      <Bar label={p.name} value={p.progress} />
+                      <b>{p.progress}%</b>
+                    </div>
+                    <div className="meta">
+                      {tags(p)}
+                      <span>
+                        <span aria-hidden="true">{divisionOf(p).icon}</span> {divisionOf(p).name}
+                      </span>
+                    </div>
+                    {actions(p)}
+                  </article>
+                ))}
+                {!column.length && <p className="empty">조건에 맞는 프로젝트가 없습니다.</p>}
+              </section>
+            )
+          })}
+        </div>
+      ) : shown.length ? (
+        <table className="list">
+          <thead>
+            <tr>
+              <th scope="col">프로젝트</th>
+              <th scope="col">상태</th>
+              <th scope="col">담당·태그</th>
+              <th scope="col">진행률</th>
+              <th scope="col">작업</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">
+                  {p.name} {p.version && <small>{p.version}</small>}
+                  <p>{p.desc}</p>
+                </th>
+                <td>
+                  <span className={`badge ${p.status}`}>{STATUS_LABEL[p.status]}</span>
+                </td>
+                <td>
+                  <div className="meta">
+                    {divisionOf(p).name}
+                    {tags(p)}
+                  </div>
+                </td>
+                <td>
+                  <div className="progress">
+                    <Bar label={p.name} value={p.progress} />
+                    <b>{p.progress}%</b>
+                  </div>
+                </td>
+                <td>{actions(p)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="empty">조건에 맞는 프로젝트가 없습니다.</p>
+      )}
+    </>
+  )
+}

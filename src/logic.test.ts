@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { CONTESTS, PROJECTS, type Contest } from './data'
+import {
+  checkedToday, clampProgress, countDueSoon, dday, filterProjects, formatDeadline, isDeadline, kstDate,
+  mergeContests, mergeProjects, sortContests, stageProgress, toggle,
+} from './logic'
+
+const kst = (text: string) => Date.parse(`${text}+09:00`)
+const contest = (id: string, deadline: string): Contest => ({ id, name: id, deadline, tags: [], memo: '' })
+
+describe('D-day 계산', () => {
+  const now = kst('2027-01-01T12:00:00')
+
+  it.each([
+    ['2027-01-02T00:00', 'D-1', 'red'],
+    ['2027-01-08T23:59', 'D-7', 'red'],
+    ['2027-01-09T00:00', 'D-8', 'yellow'],
+    ['2027-01-15T18:00', 'D-14', 'yellow'],
+    ['2027-01-16T00:00', 'D-15', 'green'],
+  ])('%s 마감은 %s, %s', (deadline, label, tone) => {
+    expect(dday(deadline, now)).toMatchObject({ label, tone })
+  })
+
+  it('오늘 마감은 시각 전까지 D-DAY, 시각이 지나면 마감 지남이다', () => {
+    expect(dday('2027-01-01T18:00', now)).toMatchObject({ label: 'D-DAY', tone: 'today' })
+    expect(dday('2027-01-01T11:59', now)).toMatchObject({ label: '오늘 마감됨', tone: 'past' })
+    expect(dday('2026-12-30T18:00', now)).toMatchObject({ label: '마감 지남 D+2', tone: 'past' })
+  })
+
+  it('KST 자정에 날짜가 바뀐다', () => {
+    expect(kstDate(kst('2027-01-06T23:59:59'))).toBe('2027-01-06')
+    expect(kstDate(kst('2027-01-07T00:00:00'))).toBe('2027-01-07')
+    expect(dday('2027-01-07T18:00', kst('2027-01-06T23:59:59')).label).toBe('D-1')
+    expect(dday('2027-01-07T18:00', kst('2027-01-07T00:00:00')).label).toBe('D-DAY')
+  })
+
+  it('임박순으로 정렬하고 지난 마감은 뒤로 보낸다', () => {
+    const items = [contest('past-old', '2026-12-01T09:00'), contest('far', '2027-02-01T09:00'), contest('past-new', '2026-12-31T09:00'), contest('near', '2027-01-02T09:00')]
+    expect(sortContests(items, now).map((c) => c.id)).toEqual(['near', 'far', 'past-new', 'past-old'])
+  })
+
+  it('없는 날짜와 잘못된 형식은 마감일로 받지 않는다', () => {
+    expect(isDeadline('2028-02-29T10:00')).toBe(true)
+    for (const bad of ['2027-02-29T10:00', '2027-02-31T10:00', '2027-01-07', '2027-01-07T25:00', '', null, 5]) expect(isDeadline(bad)).toBe(false)
+  })
+
+  it('마감일에 한국 요일을 붙인다', () => {
+    expect(formatDeadline('2027-01-07T18:00')).toBe('2027.01.07 (목) 18:00')
+  })
+})
+
+describe('공모전 상태', () => {
+  const now = kst('2027-01-04T09:00:00')
+  const empty = { items: [], done: [], removed: [] }
+
+  it('사용자 항목은 샘플에 더해지고, 같은 id면 샘플을 덮으며, 삭제한 샘플은 숨긴다', () => {
+    const merged = mergeContests({ items: [contest('mine', '2027-01-05T09:00'), contest('genrank', '2027-01-06T09:00')], done: [], removed: ['sangju'] })
+    expect(merged).toHaveLength(CONTESTS.length)
+    expect(merged.find((c) => c.id === 'genrank')?.deadline).toBe('2027-01-06T09:00')
+    expect(merged.some((c) => c.id === 'sangju')).toBe(false)
+  })
+
+  it('D-7 이내 집계에서 완료와 지난 마감을 뺀다', () => {
+    expect(countDueSoon(empty, now)).toBe(2) // D-3, D-7
+    expect(countDueSoon({ ...empty, done: ['cell-scientist'] }, now)).toBe(1)
+    expect(countDueSoon({ ...empty, items: [contest('old', '2027-01-01T09:00')] }, now)).toBe(2)
+  })
+})
+
+describe('프로젝트', () => {
+  it('상태와 태그로 함께 거른다', () => {
+    expect(filterProjects(PROJECTS, null, null)).toHaveLength(PROJECTS.length)
+    expect(filterProjects(PROJECTS, 'review', null).map((p) => p.id)).toEqual(['cell-scientist', 'daesung-ad', 'sangju'])
+    expect(filterProjects(PROJECTS, 'active', '학습').map((p) => p.id)).toEqual(['speakflow'])
+    expect(filterProjects(PROJECTS, 'done', '영상')).toEqual([])
+  })
+
+  it('오버레이는 상태와 진행률만 바꾸고 원본과 링크는 건드리지 않는다', () => {
+    const overlay = { ironfront: { progress: 0, status: 'done', url: 'javascript:alert(1)' } } as Parameters<typeof mergeProjects>[0]
+    const merged = mergeProjects(overlay)[0]
+    expect(merged).toMatchObject({ progress: 0, status: 'done', url: 'https://ironfront-fps.pages.dev' })
+    expect(PROJECTS[0]).toMatchObject({ progress: 45, status: 'active' })
+  })
+})
+
+describe('진행률과 체크리스트', () => {
+  it('진행률을 0~100 정수로 맞춘다', () => {
+    expect([-5, 33.4, 104].map(clampProgress)).toEqual([0, 33, 100])
+  })
+
+  it('7단계를 0%에서 100%로 바꾼다', () => {
+    expect([0, 3, 5, 6].map(stageProgress)).toEqual([0, 50, 83, 100])
+  })
+
+  it('날짜가 바뀌면 체크가 비워진다', () => {
+    const saved = { date: '2027-01-01', done: ['night'] }
+    expect(checkedToday(saved, '2027-01-01')).toEqual(['night'])
+    expect(checkedToday(saved, '2027-01-02')).toEqual([])
+  })
+
+  it('토글은 넣고 빼기를 반복한다', () => {
+    expect(toggle(toggle(['a'], 'b'), 'a')).toEqual(['b'])
+  })
+})
