@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TITLES, expectLayer, expectTab, go, test, type Tab } from './fixtures'
+import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, test, type Tab } from './fixtures'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const kpi = (page: Page) => page.getByRole('link', { name: /^D-7 이내 마감/ })
@@ -23,24 +23,23 @@ for (const [tab, facts] of SCREENS)
     await expectTab(page, 'overview')
   })
 
-test('어느 화면에서든 일곱 본부와 보안센터로 바로 갈 수 있다', async ({ page }, info) => {
+test('어느 화면에서든 열두 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
+  const wide = info.project.name === 'desktop'
   await page.goto('/')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
-    if (tab === 'overview') continue
-    const wide = info.project.name === 'desktop'
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 10 : 6)
-    const units = page.getByRole('list', { name: '본부 이동' })
-    if (wide) await expect(units).toBeHidden()
-    else await expect(units.getByRole('link')).toHaveCount(8)
+    await expectTab(page, tab)
+    await expect(page.getByRole('navigation')).toHaveCount(1)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 12 : 4)
+    await expect(moreButton(page)).toBeVisible({ visible: !wide })
+    await expect(chips(page)).toBeVisible({ visible: !wide && tab in CHIPS })
+    await expect(page.locator('.units')).toBeHidden()
   }
 })
 
-test('개요의 여덟 카드에는 0이 아닌 지표가 있고, D-7 이내 마감은 두 건이다', async ({ page }) => {
+test('개요의 D-7 이내 마감은 두 건이다', async ({ page }) => {
   await page.goto('/')
   await expect(kpi(page)).toHaveAccessibleName(/^D-7 이내 마감 2건/)
-  const counts = page.getByRole('region', { name: '조직도' }).locator('.counts')
-  await expect(counts).toHaveText([/조치 완료 4남은 조치 2/, /활성 프로젝트 2IRONFRONT·CEO HQ/, /공모전 마감 4건승인 대기 2/, /완료 자산 2편승인 대기 2/, /학습 앱 2시험 1공고 5/, /OSINT 4묶음/, /다음 일정 D-1팀 모임야간근무 겹침 5건/, /\$171\.78\/\$180.*월 −725분/])
 })
 
 test('일정 지시는 날짜와 이름을 채운 명령창을 열고, 닫으면 버튼으로 돌아온다', async ({ page }) => {

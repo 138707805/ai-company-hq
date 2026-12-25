@@ -16,24 +16,35 @@ export type ContestTag = (typeof CONTEST_TAGS)[number]
 
 /** 실무 본부 7개. work와 tool은 총괄 비서실의 배정표다. */
 export const DIVISIONS = [
-  { id: 'dev', name: '개발본부', short: '개발', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'], work: '개발·웹앱·게임·PR·리팩터링', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'contest', name: '공모전·전략본부', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'media', name: '영상·미디어제작본부', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
-  { id: 'career', name: '커리어·학습본부', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'intel', name: '정보센터', short: '정보', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', areas: ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE'], work: '공개 OSINT·국제안보·CVE·우주', tool: 'RSS + Cloudflare Workers AI·Gemini' },
-  { id: 'schedule', name: '일정관리본부', short: '일정', role: '일정과 교대근무 충돌을 살피고 마감을 알립니다', areas: ['일정', '교대근무 충돌', '마감 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER 캘린더 + 스케줄 자동화' },
-  { id: 'cost', name: '토큰·API 비용관리본부', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', areas: ['0원 사수', '토큰·API 한도', '비용 추적'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
+  { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현하고 테스트합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포'], work: '개발·웹앱·게임·PR·리팩터링', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'contest', name: '공모전·전략본부', leader: '공모전·전략본부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'media', name: '영상·미디어제작본부', leader: '영상·미디어제작본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
+  { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'intel', name: '정보센터', leader: '정보센터장', short: '정보', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', parts: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'], work: '공개 OSINT·국제안보·CVE·우주', tool: 'RSS + Cloudflare Workers AI·Gemini' },
+  { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: '일정과 교대근무 충돌을 살피고 마감을 알립니다', parts: ['캘린더·교대', '마감 D-Day', '자동 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER 캘린더 + 스케줄 자동화' },
+  { id: 'cost', name: '토큰·API 비용관리본부', leader: '토큰·API 비용관리본부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
 ] as const satisfies readonly Unit[]
 /** 본부가 아니라 총괄 비서실 직속이다. */
 export const SECURITY_DIRECT = {
-  id: 'security', name: '보안센터', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', areas: ['방어 보안', '로컬 포렌식·암호학', 'KV 명령 큐 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
+  id: 'security', name: '보안센터', leader: '보안센터장 (직속)', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', parts: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
 } as const satisfies Unit
-/** short는 좁은 화면의 ‘본부 이동’에서 쓰는 이름이다. */
-interface Unit { id: string; name: string; short: string; lead?: string; role: string; areas: readonly string[]; work: string; tool: string }
+/** 보안센터와 같은 총괄 비서실 직속. parts는 검수 게이트 네 개이고 순서가 qa.ts의 QA_GATES와 같다. */
+export const QA_DIRECT = {
+  id: 'qa', name: '검수팀', leader: '검수팀장 (직속)', short: '검수', role: '본부의 결과물을 따로 검수해, 네 게이트를 모두 통과한 것만 CEO 결재로 올립니다', parts: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인'], work: '독립 검수·4대 게이트·반려', tool: '브라우저 로컬 검수 + KV',
+} as const satisfies Unit
+export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT] as const
+/** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
+interface Unit { id: string; name: string; leader: string; short: string; role: string; parts: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
-/** 일을 맡는 곳: 본부 7개와 직속 보안센터 */
-export const UNITS = [...DIVISIONS, SECURITY_DIRECT]
+/** 일을 맡는 곳: 본부 7개와 직속 보안센터·검수팀 */
+export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
+/** 그 본부나 센터의 실무 파트 이름 */
+export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
+export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
+/** 요약 보고를 올리는 열 자리 */
+export const LEADERS = [SECRETARIAT, ...UNITS]
+export type LeaderId = (typeof LEADERS)[number]['id']
 
 /** 권한대행 모드의 안전 경계. 안내일 뿐이고 이 앱이 실제로 실행하는 일은 없다. */
 export const ACTING = [
@@ -64,7 +75,7 @@ export interface Project {
 }
 
 export const PROJECTS: Project[] = [
-  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.3.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
+  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.4.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
   { id: 'speakflow', name: 'SpeakFlow', version: 'v11.0', desc: '듣고 따라 말하고 AI와 대화하는 영어 학습 앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
   { id: 'today-space', name: '오늘우주', desc: '우주정거장 관측과 로켓 발사 일정을 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
   { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '여덟 스테이지를 달리는 2D 액션 플랫포머', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
@@ -73,7 +84,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.1', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.4', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

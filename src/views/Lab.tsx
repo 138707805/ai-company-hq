@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, hash, readMetadata, type Hashes, type Row } from '../lib/forensics'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, findSecrets, hash, readMetadata, type Hashes, type Row } from '../lib/forensics'
 import { Chips } from './Projects'
 
 // shortcut: Web Crypto는 나눠서 해시할 수 없어 파일을 통째로 메모리에 올린다. 더 큰 파일이 필요하면 조각 해시를 직접 구현한다.
@@ -89,7 +89,7 @@ function HashTool() {
         비교할 해시값
         <input className="code" value={pasted} onChange={(e) => setPasted(e.target.value)} autoComplete="off" spellCheck={false} />
       </label>
-      <p role="status">{verdict && <span className={verdict === 'match' ? 'badge on' : 'badge wait'}>{COMPARE[verdict]}</span>}</p>
+      <p role="status">{verdict && <span className={verdict === 'match' ? 'badge on' : 'badge warn'}>{COMPARE[verdict]}</span>}</p>
     </Tool>
   )
 }
@@ -122,7 +122,7 @@ function FileTool() {
     <Tool title="파일 시그니처·메타데이터" note="확장자가 아니라 파일 앞부분의 바이트로 형식을 가리고, JPEG·PNG의 촬영 정보를 읽습니다.">
       <FilePick label="파일(끌어다 놓아도 됩니다)" onRead={inspect} />
       <p role="status">
-        {file && <span className={file.disguised ? 'badge wait' : 'badge on'}>{file.verdict}</span>}
+        {file && <span className={file.disguised ? 'badge warn' : 'badge on'}>{file.verdict}</span>}
         {file?.disguised && ' 확장자와 실제 내용이 다릅니다. 출처를 확인하기 전에는 열지 마세요.'}
       </p>
       {file && <Rows rows={file.rows} />}
@@ -141,7 +141,7 @@ function attempt<T>(input: string, read: () => T): { value?: T; error?: string }
   }
 }
 
-const LEVEL = { pass: ['on', '통과'], warn: ['wait', '주의'], info: ['', '정보'] } as const
+const LEVEL = { pass: ['on', '통과'], warn: ['warn', '주의'], info: ['', '정보'] } as const
 
 function MailTool() {
   const [raw, setRaw] = useState('')
@@ -194,7 +194,7 @@ function DecodeTool({ now }: { now: number }) {
       {jwt?.value && (
         <>
           <p>
-            <span className={jwt.value.state === '만료됨' ? 'badge wait' : 'badge'}>{jwt.value.state}</span> 서명은 검증하지 않았습니다
+            <span className={jwt.value.state === '만료됨' ? 'badge warn' : 'badge'}>{jwt.value.state}</span> 서명은 검증하지 않았습니다
           </p>
           <Rows rows={jwt.value.times} />
           <h4>header</h4>
@@ -207,15 +207,31 @@ function DecodeTool({ now }: { now: number }) {
   )
 }
 
-export default function Lab({ now }: { now: number }) {
+function SecretTool() {
+  const [text, setText] = useState('')
+  const found = findSecrets(text)
   return (
-    <section aria-labelledby="lab-title">
+    <Tool title="텍스트 시크릿 탐지" note="올리거나 보내기 전에 글이나 코드에 키·토큰이 섞였는지 봅니다. 알려진 꼴만 찾으므로 0건이 안전을 보증하지는 않습니다.">
+      <label>
+        검사할 텍스트
+        <textarea className="code" rows={5} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
+      </label>
+      <p role="status">{text.trim() && <span className={found.length ? 'badge warn' : 'badge on'}>시크릿 의심 {found.length}건</span>}</p>
+      {found.length > 0 && <Rows rows={found} />}
+    </Tool>
+  )
+}
+
+export default function Lab({ now, panel }: { now: number; panel: ComponentProps<'section'> }) {
+  return (
+    <section {...panel} aria-labelledby="lab-title">
       <div className="head">
         <h2 id="lab-title">로컬 포렌식·암호학 분석실</h2>
         <p>이 브라우저 밖으로 아무것도 보내지 않습니다. 넣은 값은 저장하지 않고 화면을 떠나면 사라집니다.</p>
       </div>
       <div className="lab">
         <HashTool />
+        <SecretTool />
         <FileTool />
         <MailTool />
         <DecodeTool now={now} />

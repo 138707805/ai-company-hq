@@ -42,10 +42,11 @@ const DIVISIONS: [string, Tab, string][] = [
   ['일정관리본부', 'schedule', ''],
   ['토큰·API 비용관리본부', 'costs', ''],
   ['보안센터', 'security', ''],
+  ['검수팀', 'qa', ''],
 ]
-test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
+test('본부 카드 일곱 개와 직속 보안센터·검수팀은 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
   await page.goto('/')
-  const cards = page.getByRole('region', { name: '조직도' }).getByRole('link')
+  const cards = page.getByRole('region', { name: '조직도' }).locator('a.cover')
   await expect(cards).toHaveCount(DIVISIONS.length)
   for (const [name, tab, query] of DIVISIONS) {
     await cards.filter({ has: page.locator(`xpath=self::*[starts-with(@aria-label, "${name}")]`) }).click()
@@ -59,16 +60,16 @@ test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으�
   }
 })
 
-test('KPI와 본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열린다', async ({ page }) => {
+test('KPI와 비용·본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열린다', async ({ page }) => {
   await page.goto('/')
   const links = page.locator('main a.cover')
-  await expect(links).toHaveCount(12)
+  await expect(links).toHaveCount(14)
   for (const box of await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON()))) {
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(box.width).toBeGreaterThanOrEqual(44)
   }
   await page.locator('main').focus()
-  for (const link of await links.all()) {
+  for (const link of await page.locator('main a:is(.cover, .org-open)').all()) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
@@ -103,7 +104,7 @@ test('필터 주소로 바로 열고 새로고침해도 유지하며, 잘못된 
   }
 })
 
-test('필터를 바꿔도 히스토리가 쌓이지 않고, 다른 탭에 다녀와도 남는다', async ({ page }) => {
+test('필터를 바꿔도 히스토리가 쌓이지 않고, 뒤로 갔다가 앞으로 와도 남는다', async ({ page }) => {
   await page.goto('/')
   await go(page, 'projects')
   const before = await length(page)
@@ -114,8 +115,9 @@ test('필터를 바꿔도 히스토리가 쌓이지 않고, 다른 탭에 다녀
   await chip(page, '태그 필터', '모든 태그').click()
   await expectTab(page, 'projects', '?status=active&division=dev')
   expect(await length(page)).toBe(before)
-  await go(page, 'media')
   await page.goBack()
+  await expectTab(page, 'overview')
+  await page.goForward()
   await expectTab(page, 'projects', '?status=active&division=dev')
   await go(page, 'projects') // 필터 없는 주소로 가는 같은 탭 링크
   await expectTab(page, 'projects')

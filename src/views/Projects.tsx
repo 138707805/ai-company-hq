@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
+import { APPS, DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
-import type { Filter } from '../history'
+import { divisionRoute, type Filter } from '../history'
 import Icon from '../Icon'
 import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
-import { UnitHead } from './Unit'
+import { RELEASES } from '../parts'
+import { Facts, QaRequest, UnitHead, carryPart } from './Unit'
 
 /** 프로젝트를 맡은 본부. 나머지 본부는 자기 화면에서 일한다. */
 const OWNERS = DIVISIONS.filter((d) => PROJECTS.some((p) => p.division === d.id))
@@ -32,11 +33,43 @@ export function Bar({ label, value }: { label: string; value: number }) {
   )
 }
 
+/** 한도 게이지. 95%부터 주홍이다. */
+export const Meter = ({ of = '', label, value, text }: { /** 막대의 접근성 이름에만 붙는 앞말 */ of?: string; label: string; value: number; text: string }) => (
+  <div className={value >= 95 ? 'meter hot' : 'meter'}>
+    <p>
+      {label} <b>{text}</b>
+    </p>
+    <Bar label={`${of} ${label}`.trim()} value={value} />
+  </div>
+)
+
+/** 프로젝트 상태의 구성비. 막대는 한 그림으로 읽히고, 아래 범례가 같은 값을 글로 적는다. */
+export function Mix({ projects }: { projects: Project[] }) {
+  const parts = STATUSES.map((id) => {
+    const count = projects.filter((p) => p.status === id).length
+    return { id, count, text: `${STATUS_LABEL[id]} ${count}개 ${Math.round((count / projects.length) * 100)}%` }
+  })
+  return (
+    <>
+      <div className="segments" role="img" aria-label={`프로젝트 ${projects.length}개: ${parts.map((p) => p.text).join(', ')}`}>
+        {parts.map((p) => p.count > 0 && <i key={p.id} className={p.id} style={{ flexGrow: p.count }} title={p.text} />)}
+      </div>
+      <ul className="key">
+        {parts.map(({ id, count }) => (
+          <li key={id} className={id}>
+            {STATUS_LABEL[id]} <b>{Math.round((count / projects.length) * 100)}%</b>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 /** 새 탭으로 여는 바깥 링크 */
 export const External = ({ href, label, children }: { href: string; label?: string; children: ReactNode }) => (
   <a className="live" href={href} target="_blank" rel="noopener noreferrer" aria-label={label && `${label}(새 탭)`}>
     {children}
-    <Icon d="M7 17L17 7M9 7h8v8" />
+    <Icon name="external" />
   </a>
 )
 
@@ -54,11 +87,55 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export default function Projects({ state, update, announce, ask, route, navigate, decide, instruct }: ViewProps) {
+/** 개발본부의 파트가 보는 태그. 나머지 한 파트는 전체의 배포 현황을 본다. */
+const TAG_OF: Partial<Record<string, Tag>> = { '앱/웹': '웹앱', '게임/3D': '게임' }
+const RELEASE = '테스트/PR/배포'
+
+export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
   const shown = filterProjects(mergeProjects(state.projects), status, tag, division)
+  const [release, setRelease] = useState(false)
+  const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (release && !tag ? RELEASE : null)) : null
+  function openPart(next: string | null) {
+    // 개발본부가 아니면 실무 패널은 그 본부의 화면에 있다.
+    if (division && division !== 'dev') {
+      carryPart(next)
+      return navigate(divisionRoute(division))
+    }
+    const opened = next === part ? null : next
+    setRelease(opened === RELEASE)
+    setFilter({ tag: opened ? TAG_OF[opened] : null })
+  }
+  const releases = (
+    <ul className="tools" aria-label="테스트·PR·배포 현황">
+      {RELEASES.map(({ projectId, tests, deploy }) => {
+        const p = shown.find((x) => x.id === projectId) // 보드의 필터를 함께 따른다.
+        const app = APPS.find((a) => a.projectId === projectId)!
+        return (
+          p && (
+            <li key={projectId} className="card stack">
+              <h3>
+                {p.name} {p.version && <small>{p.version}</small>}
+              </h3>
+              <Facts
+                rows={[
+                  ['상태', <span className={`badge ${p.status}`}>{STATUS_LABEL[p.status]}</span>],
+                  ['테스트', tests],
+                  ['배포', `${app.host} · ${deploy}`],
+                ]}
+              />
+              <div className="app-links">
+                <External href={`${app.repo}/pulls`} label={`${p.name} PR 목록`}>PR 목록</External>
+                <External href={app.live} label={`${p.name} 배포본`}>배포본</External>
+              </div>
+            </li>
+          )
+        )
+      })}
+    </ul>
+  )
 
   const edit = (p: Project, change: { status?: Status; progress?: number }) =>
     update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], ...change } })
@@ -113,6 +190,7 @@ export default function Projects({ state, update, announce, ask, route, navigate
           라이브 열기
         </External>
       )}
+      <QaRequest item={{ id: p.id, name: p.name, division: p.division, note: p.desc, linkedProject: p.id }} state={state} link={link} requestQa={requestQa} />
     </div>
   )
 
@@ -127,7 +205,7 @@ export default function Projects({ state, update, announce, ask, route, navigate
   return (
     <>
       {division ? (
-        <UnitHead id={division} />
+        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={releases} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>

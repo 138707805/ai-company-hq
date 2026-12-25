@@ -8,10 +8,12 @@ import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
 import { api, OFFLINE, type Kv, type Reply } from './kv'
-import { decided, kstDate, toggle, type Decision } from './logic'
-import Icon from './Icon'
+import { decided, kstDate, mergeProjects, toggle, type Decision } from './logic'
+import Icon, { Logo } from './Icon'
+import MoreSheet from './MoreSheet'
 import { useRoute } from './navigation'
 import type { AgendaItem } from './ops'
+import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import Career from './views/Career'
 import Charter from './views/Charter'
@@ -19,25 +21,32 @@ import Contests from './views/Contests'
 import Costs from './views/Costs'
 import Intel from './views/Intel'
 import Media from './views/Media'
+import Org from './views/Org'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
+import Qa from './views/Qa'
 import Schedule from './views/Schedule'
 import Security from './views/Security'
 import { UnitNav } from './views/Unit'
 
-/** 아이콘이 있는 여섯 개만 좁은 화면의 탭바에 나오고, 나머지는 ‘본부 이동’으로 간다. short는 탭바에서 쓰는 이름이다. */
-const TABS: { id: TabId; icon?: string; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
-  { id: 'overview', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', label: '개요', View: Overview },
-  { id: 'projects', icon: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', label: '프로젝트', View: Projects },
-  { id: 'contests', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', label: '공모전', View: Contests },
-  { id: 'schedule', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', label: '일정', View: Schedule },
+/** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
+const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
+  { id: 'overview', bar: '홈', label: '개요', View: Overview },
+  { id: 'org', label: '조직도', View: Org },
+  { id: 'projects', bar: '업무', label: '프로젝트', View: Projects },
+  { id: 'contests', label: '공모전', View: Contests },
+  { id: 'schedule', bar: '일정', label: '일정', View: Schedule },
   { id: 'costs', label: '비용', View: Costs },
   { id: 'intel', label: '정보센터', View: Intel },
   { id: 'media', label: '영상·미디어', View: Media },
   { id: 'career', label: '커리어', View: Career },
-  { id: 'security', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4', label: '보안센터', short: '보안', View: Security },
-  { id: 'charter', icon: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', label: '헌법·SOP', View: Charter },
+  { id: 'security', label: '보안센터', View: Security },
+  { id: 'qa', bar: '검수', label: '검수팀', View: Qa },
+  { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
+const labelOf = (id: TabId) => TABS.find((t) => t.id === id)!.label
+const WORK: TabId[] = ['projects', 'contests', 'media', 'career']
+const MORE: TabId[] = ['org', 'security', 'intel', 'costs', 'charter']
 
 export interface ViewProps {
   state: State
@@ -55,6 +64,10 @@ export interface ViewProps {
   decide: (project: Project, action: Decision) => void
   /** 일정의 완료 표시를 뒤집고, 완료했고 KV에 연결돼 있으면 거기에도 남긴다. */
   check: (item: AgendaItem) => void
+  /** 검수팀 큐에 넣는다. 이미 있으면 판정을 지우고 처음부터 다시 검수한다. */
+  requestQa: (item: QaItem) => void
+  /** 검수를 통과시키거나 반려하고, 연결된 프로젝트의 상태를 맞춘다. */
+  judgeQa: (item: QaEntry, verdict: Verdict, reason?: string) => void
   /** 대상이 정해진 명령창을 연다. */
   instruct: (target: Target) => void
   /** 운영 모드를 바꾸고, KV에 연결돼 있으면 거기에도 남긴다. */
@@ -64,14 +77,6 @@ export interface ViewProps {
 }
 
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-
-const ICONS = {
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
-  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
-  download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
-  upload: 'M12 15V3M7 8l5-5 5 5M4 20h16',
-  command: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3',
-}
 
 export default function App() {
   const [initial] = useState(loadState)
@@ -85,10 +90,13 @@ export default function App() {
   )
   const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
   const [commanding, setCommanding] = useState<{ target?: Target } | null>(null)
+  const [more, setMore] = useState(false)
   const [kv, setKvState] = useState<Kv>({ connected: false, token: '' })
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
+  const settings = useRef<HTMLDetailsElement>(null)
   const theme = state.theme ?? systemTheme()
+  const waiting = qaItems(state.qa).filter(isOpen).length
 
   useEffect(() => {
     // 다른 탭에서 바꾼 내용을 이 탭의 오래된 상태로 덮어쓰지 않게 한다.
@@ -173,6 +181,28 @@ export default function App() {
     if (contestId ? update('contests', { ...contests, done: toggle(contests.done, contestId) }) : update('schedule', toggle(schedule, id))) setNotice(notice)
     if (!done) report({ action: 'check', itemId: id, name }, notice)
   }
+  /** 검수 판정이나 재검수에 맞춰 연결된 프로젝트의 상태를 바꾼다. */
+  const moveProject = (id: string, status: Status) => update('projects', { ...state.projects, [id]: { ...state.projects[id], status } })
+  const requestQa: ViewProps['requestQa'] = (item) => {
+    const { id: itemId, name, division } = item
+    const last = qaItems(state.qa).find((i) => i.id === itemId)
+    const project = last?.from && mergeProjects(state.projects).find((p) => p.id === last.linkedProject)
+    const notice = { text: last ? `‘${name}’ 항목을 처음부터 다시 검수합니다.` : `‘${name}’ 검수를 요청했습니다. 검수팀 큐에 더했습니다.` }
+    if (update('qa', requested(state.qa, item))) setNotice(notice)
+    // 판정한 뒤에 대표가 따로 바꾼 상태는 건드리지 않는다.
+    if (project && project.status === statusAfter(last.verdict!, last.from!)) moveProject(project.id, last.from!)
+    report({ action: 'qa_request', itemId, name, division }, notice)
+  }
+  const judgeQa: ViewProps['judgeQa'] = (item, verdict, reason = '') => {
+    const { id: itemId, name, division, linkedProject } = item
+    const project = mergeProjects(state.projects).find((p) => p.id === linkedProject)
+    const to = project && statusAfter(verdict, project.status)
+    const moved = project && to !== project.status
+    const notice = { text: verdict === 'pass' ? `‘${name}’ 검수 통과 → CEO 결재(승인 대기)` : `‘${name}’ 반려: ${reason}` }
+    if (update('qa', judged(state.qa, item, verdict, Date.now(), reason, moved ? project.status : undefined))) setNotice(notice)
+    if (moved) moveProject(project.id, to!)
+    report({ action: 'qa', itemId, name, division, verdict, reason }, notice)
+  }
   /** 보류 전 상태로 되돌린다. KV에는 검수·승인 대기에서 나온 것이므로 승인으로 남긴다. */
   function undoHold(held: Project) {
     setStatus({ ...held, status: 'review' }, held.status, 'approve', { text: `‘${held.name}’ 보류를 되돌렸습니다 → ${STATUS_LABEL[held.status]}` })
@@ -202,8 +232,15 @@ export default function App() {
     }
     const { go } = command
     navigate(go)
-    const names = [TABS.find((t) => t.id === go.tab)!.label, go.status && STATUS_LABEL[go.status], go.division && divisionName(go.division)]
+    const names = [labelOf(go.tab), go.status && STATUS_LABEL[go.status], go.division && divisionName(go.division)]
     setNotice({ text: `‘${names.filter(Boolean).join(' · ')}’ 화면을 열었습니다.` })
+  }
+
+  function openSettings() {
+    setMore(false)
+    settings.current!.open = true
+    settings.current!.scrollIntoView?.({ block: 'nearest' }) // 이미 펴져 있으면 toggle이 일어나지 않는다.
+    focusSoon('settings')
   }
 
   const ask: ViewProps['ask'] = (text, action) => setQuestion({ text, action })
@@ -258,58 +295,67 @@ export default function App() {
       </a>
       <header className="top">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width="36" height="36" />
+          <Logo />
           <h1>
             <span>범용 AI 컴퍼니</span> <span className="sr">—</span> <strong>CEO HQ</strong>
           </h1>
-          <p className={`badge mode-now ${state.mode === 'duet' ? 'wait' : ''}`}>
+          <p className={`badge mode-now ${state.mode === 'duet' ? 'warn' : ''}`}>
             <span className="sr">운영 모드</span> {modeOf(state.mode).short}
           </p>
         </div>
+        <button type="button" className="theme" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        </button>
+        <button type="button" className="command-open" aria-label="명령창 열기" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding({})}>
+          <Icon name="command" />
+          <span>명령창 열기</span>
+          <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
+        </button>
+        {/* 좁은 화면에만 나오는 것은 hidden으로 두고, 그 너비의 CSS가 보이게 한다. */}
         <nav aria-label="주요 화면">
           {TABS.map((t) => (
             <a
               key={t.id}
               {...link({ tab: t.id })}
-              className={t.icon ? undefined : 'more'}
+              className={t.bar ? (t.id === 'projects' && WORK.includes(tab) ? 'here' : undefined) : 'more'}
               aria-current={t.id === tab ? 'page' : undefined}
-              aria-label={t.short && t.label}
             >
-              {t.icon && <Icon d={t.icon} />}
-              {t.short ? (
-                <span>
-                  {t.short}
-                  <span className="wide">{t.label.slice(t.short.length)}</span>
-                </span>
+              <Icon name={t.id} />
+              {t.bar && t.bar !== t.label ? (
+                <>
+                  <span className="narrow" hidden>{t.bar}</span>
+                  <span className="wide">{t.label}</span>
+                </>
               ) : (
                 t.label
               )}
+              {t.id === 'qa' && waiting > 0 && (
+                <span className="count" hidden>
+                  <span aria-hidden="true">{waiting}</span> <span className="sr">대기 {waiting}건</span>
+                </span>
+              )}
             </a>
           ))}
+          <button type="button" hidden aria-label="더보기" aria-haspopup="dialog" aria-expanded={more} aria-current={MORE.includes(tab) || undefined} onClick={() => setMore(true)}>
+            <Icon name="more" />
+            더보기
+          </button>
         </nav>
-        <button type="button" className="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding({})}>
-          <Icon d={ICONS.command} />
-          명령창 열기
-          <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
-        </button>
-        <div className="actions">
-          <button type="button" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
-            <Icon d={theme === 'dark' ? ICONS.sun : ICONS.moon} />
-          </button>
-          <button type="button" onClick={exportFile} aria-label="JSON 내보내기">
-            <Icon d={ICONS.download} />
-            <span className="wide">내보내기</span>
-          </button>
-          <button type="button" onClick={() => fileInput.current?.click()} aria-label="JSON 가져오기">
-            <Icon d={ICONS.upload} />
-            <span className="wide">가져오기</span>
-          </button>
-          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} data-testid="import" />
-        </div>
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
-        {tab !== 'overview' && <UnitNav route={route} link={link} />}
+        {WORK.includes(tab) && (
+          <ul className="work" aria-label="업무 화면 전환" hidden>
+            {WORK.map((id) => (
+              <li key={id}>
+                <a {...link({ tab: id })} aria-current={id === tab ? 'page' : undefined}>
+                  {id === 'media' ? '미디어' : labelOf(id)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
         <View
           state={state}
           update={update}
@@ -321,6 +367,8 @@ export default function App() {
           link={link}
           decide={decide}
           check={check}
+          requestQa={requestQa}
+          judgeQa={judgeQa}
           instruct={(target) => setCommanding({ target })}
           setMode={setMode}
           kv={kv}
@@ -329,11 +377,19 @@ export default function App() {
       </main>
 
       <footer>
-        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
-        <button type="button" className="danger" onClick={resetAll}>
-          전체 데이터 초기화
-        </button>
-        <span>v{version}</span>
+        {/* 화면을 옮기면 다시 접고, 펴면 탭바에 가리지 않게 끌어올린다. */}
+        <details key={tab} ref={settings} onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView?.({ block: 'nearest' })}>
+          <summary id="settings">
+            저장 안내·설정 <span>v{version}</span>
+          </summary>
+          <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <div className="form-actions">
+            <button type="button" onClick={exportFile}>JSON 내보내기</button>
+            <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>
+            <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} data-testid="import" />
+            <button type="button" onClick={resetAll}>전체 데이터 초기화</button>
+          </div>
+        </details>
       </footer>
 
       <div className="notice" role={notice?.error ? 'alert' : 'status'}>
@@ -346,12 +402,13 @@ export default function App() {
               </button>
             )}
             <button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기">
-              ✕
+              <Icon name="close" />
             </button>
           </p>
         )}
       </div>
 
+      {more && <MoreSheet items={MORE.map((id) => ({ id, label: labelOf(id) }))} tab={tab} link={link} onSettings={openSettings} onClose={() => setMore(false)} />}
       {commanding && (
         <RunContext value={kv.connected && modeOf(state.mode).id !== 'lead' ? start : null}>
           <CommandPanel

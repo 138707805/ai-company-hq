@@ -30,9 +30,6 @@ const SPEECH_ERRORS: Record<string, string> = {
   'audio-capture': '마이크를 찾지 못했어요. 연결을 확인하거나 아래에 입력해 주세요.',
   network: '브라우저의 음성인식에 연결하지 못했어요. 아래에 입력해 주세요.',
 }
-const MIC = 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6'
-const STOP = 'M7 7h10v10H7z'
-const CLOSE = 'M6 6l12 12M18 6L6 18'
 
 interface Props {
   log: Command[]
@@ -144,7 +141,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
       <div className="command-head">
         <h2 id="command-title">CEO 명령창</h2>
         <button type="button" onClick={onClose} aria-label="명령창 닫기">
-          <Icon d={CLOSE} />
+          <Icon name="close" />
         </button>
       </div>
 
@@ -158,7 +155,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
               setListening(!listening)
             }}
           >
-            <Icon d={listening ? STOP : MIC} />
+            <Icon name={listening ? 'stop' : 'mic'} />
             {listening ? '중지' : '말하기'}
           </button>
           <small>음성은 브라우저 제조사의 서버에서 글자로 바뀔 수 있어요.</small>
