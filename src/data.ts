@@ -35,10 +35,10 @@ export interface Project {
 }
 
 export const PROJECTS: Project[] = [
-  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.3.0', desc: '브라우저에서 바로 즐기는 FPS 게임', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
-  { id: 'speakflow', name: 'SpeakFlow', version: 'v10.0', desc: '영어 말하기 연습 웹앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
-  { id: 'today-space', name: '오늘우주', desc: '오늘의 우주 소식을 모아 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
-  { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '찻잎 언덕을 가꾸는 힐링 게임', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
+  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.3.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
+  { id: 'speakflow', name: 'SpeakFlow', version: 'v10.0', desc: '듣고 따라 말하고 AI와 대화하는 영어 학습 앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
+  { id: 'today-space', name: '오늘우주', desc: '우주정거장 관측과 로켓 발사 일정을 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
+  { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '여덟 스테이지를 달리는 2D 액션 플랫포머', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
   { id: 'orbit', name: 'Orbit Academy', desc: '궤도 원리를 배우는 학습 앱', tags: ['학습'], division: 'career', status: 'done', progress: 100, url: 'https://satellite-attitude-classroom.vercel.app' },
   { id: 'cell-scientist', name: 'Cell-Scientist', version: 'v2', desc: '모의심사 84.5점 · pytest 35/35 통과', tags: ['공모전'], division: 'contest', status: 'review', progress: 90 },
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
