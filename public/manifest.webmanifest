@@ -1,0 +1,14 @@
+{
+  "name": "범용 HQ",
+  "short_name": "범용 HQ",
+  "description": "직원은 AI, 결재는 대표. 범용 AI 컴퍼니 경영 대시보드",
+  "lang": "ko",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f8f6",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
