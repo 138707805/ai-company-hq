@@ -1,7 +1,7 @@
 {
-  "name": "범용 HQ",
-  "short_name": "범용 HQ",
-  "description": "직원은 AI, 결재는 대표. 범용 AI 컴퍼니 경영 대시보드",
+  "name": "AXIOM HQ",
+  "short_name": "AXIOM HQ",
+  "description": "직원은 AI, 결재는 대표. AI 컴퍼니 경영 대시보드",
   "lang": "ko",
   "start_url": "/",
   "display": "standalone",

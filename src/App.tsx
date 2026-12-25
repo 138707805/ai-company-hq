@@ -181,7 +181,7 @@ export default function App() {
         <div className="brand">
           <img src="/favicon.svg" alt="" width="36" height="36" />
           <h1>
-            <strong>범용 HQ</strong> <span className="sr">—</span> <span>직원은 AI, 결재는 대표</span>
+            <strong>AXIOM HQ</strong> <span className="sr">—</span> <span>직원은 AI, 결재는 대표</span>
           </h1>
         </div>
         <nav aria-label="주요 화면">
