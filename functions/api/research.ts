@@ -69,7 +69,7 @@ async function start(db: DB, key: string, sent: Pick<Run, 'id' | 'at'>, text: st
     if (!isRecord(made) || typeof made.id !== 'string') throw new Error('invalid')
     await run(db, ['UPDATE runs SET run = ?3 WHERE id = ?1 AND at = ?2', sent.id, sent.at, made.id])
   } catch {
-    await finish(db, sent, 'failed', '구글에 연결하지 못했습니다. 나중에 다시 보내 주세요.').catch(() => {}) // DB까지 막혔으면 collect가 1분 뒤에 정리한다.
+    await finish(db, sent, 'failed', '구글의 답을 받지 못했습니다. 나중에 다시 보내 주세요.').catch(() => {}) // DB까지 막혔으면 collect가 1분 뒤에 정리한다.
   }
 }
 

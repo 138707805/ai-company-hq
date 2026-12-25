@@ -127,6 +127,20 @@ describe('Gemini 조사', () => {
     expect(pending()).toEqual([])
   })
 
+  it.each([['빈 답', ''], ['JSON이 아닌 답', '<html>'], ['모양이 다른 답', 'null']])('구글이 %s을 주면, 보낼 때는 실패로 적고 기다릴 때는 계속 기다린다', async (_, body) => {
+    await sync([order('a')])
+    google = () => new Response(body)
+    expect((await send()).status).toBe(200)
+    expect((await reports())['a/gemini']).toMatchObject({ state: 'failed', text: expect.stringContaining('답을 받지 못했습니다') })
+    expect(pending()).toEqual([])
+    google = () => Response.json({ id: 'run-2' })
+    await send()
+    google = () => new Response(body)
+    await sync()
+    expect((await reports())['a/gemini'].state).toBe('doing')
+    expect(pending()).toEqual([{ id: 'a', run: 'run-2' }])
+  })
+
   it('기다리는 동안 지운 지시의 결과는 되살리지 않고, 긴 결과는 잘랐다고 적는다', async () => {
     await sync([order('a'), order('b')])
     await send()

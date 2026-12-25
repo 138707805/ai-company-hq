@@ -100,6 +100,7 @@ describe('실시간 연결', () => {
     requests = []
     ip++
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) return Response.json(init?.method === 'POST' ? { id: 'run-1' } : { status: 'in_progress' })
       if (!String(url).startsWith('/api/')) return new Response() // 앱 접속 확인
       if (url === '/api/live') requests.push(JSON.parse(String(init!.body)))
       return ({ '/api/live': onRequest, '/api/research': research, '/api/review': review }[String(url)] ?? agent)({ waitUntil: () => {}, request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
