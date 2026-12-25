@@ -13,6 +13,7 @@ import MoreSheet from './MoreSheet'
 import { useRoute } from './navigation'
 import type { AgendaItem } from './ops'
 import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
+import { autoAdvanced } from './relay'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import { useLive, type LiveControl } from './useLive'
 import Career from './views/Career'
@@ -121,6 +122,12 @@ export default function App() {
     const timer = setTimeout(() => setNotice(null), notice.held ? 10_000 : 5000) // 되돌릴 시간을 더 준다.
     return () => clearTimeout(timer)
   }, [notice])
+
+  const autoRelay = useEffectEvent(() => {
+    const relay = autoAdvanced(state)
+    if (relay && update('relay', relay)) announce('조건을 모두 채운 지시를 CEO 결재로 자동으로 넘겼습니다.')
+  })
+  useEffect(() => autoRelay(), [state])
 
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     // 한글 입력 상태에서는 key가 ‘ㅏ’일 수 있어 자판 위치도 본다.

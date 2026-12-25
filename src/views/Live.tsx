@@ -5,7 +5,9 @@ import { WATCHED, type LiveCheck, type LiveEvent } from '../live'
 import { kstMinute } from '../logic'
 import ActingPanel from './Acting'
 import Agents from './Agents'
+import Diagnosis from './Diagnosis'
 import { External } from './Projects'
+import { Realtime } from './Unit'
 
 const KIND: Record<LiveEvent['kind'], string> = { pr: 'PR', merge: '머지', test: '테스트', deploy: '배포' }
 const RESULT: Record<string, string> = { open: '열림', closed: '닫힘', merged: '완료', success: '성공', failure: '실패', error: '실패', cancelled: '취소', timed_out: '시간 초과', action_required: '확인 필요' }
@@ -39,6 +41,7 @@ export default function LiveBoard(props: ViewProps) {
     <section className="live-board" aria-labelledby="live-title">
       <div className="head">
         <h2 id="live-title" tabIndex={-1}>실시간 현황</h2>
+        <Realtime live={live} />
         <span className={on && at && !error ? 'badge on' : clash || error ? 'badge warn' : 'badge'}>{on ? (error ? '다시 연결하는 중' : at ? '연결됨' : '연결하는 중') : clash ? '멈춤' : '연결 전'}</span>
         <p>{at ? <><At iso={at} label="마지막으로 받은 시각" />. 이 구역은 서버에서 실제로 받은 값이고, 날짜가 적힌 다른 현황은 손으로 적은 스냅샷입니다.</> : '연결하면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버에 저장해 폰과 PC가 같은 상태를 봅니다.'}</p>
       </div>
@@ -52,19 +55,23 @@ export default function LiveBoard(props: ViewProps) {
           </div>
         </div>
       ) : !on ? (
-        <form className="card" aria-label="실시간 연결" onSubmit={connect}>
-          <label>
-            CEO 토큰
-            <input type="password" name="token" required autoComplete="current-password" defaultValue={kv.token} />
-          </label>
-          <button type="submit" className="primary">연결</button>
-          <p className="note">토큰은 이 탭의 메모리에만 두고, 새로고침하면 다시 넣어야 합니다. 공모전 메모와 출전 전략은 서버로 보내지 않습니다.</p>
-        </form>
+        <>
+          <form className="card" aria-label="실시간 연결" onSubmit={connect}>
+            <label>
+              CEO 토큰
+              <input type="password" name="token" required autoComplete="current-password" defaultValue={kv.token} />
+            </label>
+            <button type="submit" className="primary">연결</button>
+            <p className="note">토큰은 이 탭의 메모리에만 두고, 새로고침하면 다시 넣어야 합니다. 공모전 메모와 출전 전략은 서버로 보내지 않습니다.</p>
+          </form>
+          <Diagnosis {...props} />
+        </>
       ) : (
         at && (
           <>
             <ActingPanel {...props} />
             <Agents {...props} />
+            <Diagnosis {...props} />
             <div className="tools">
               <article className="card stack" aria-label="GitHub 소식">
                 <h3>GitHub 소식</h3>

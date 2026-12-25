@@ -34,6 +34,10 @@ export interface State {
   legal?: string[]
   /** 지시마다 지금 단계(relay.ts). 없는 지시는 첫 단계다. 2.6에서 내보낸 파일에는 없다. */
   relay?: Relay
+  /** 릴레이 자동 전이. 기기마다 따로 켜고, 없으면 꺼진 것이다. */
+  autoRelay?: boolean
+  /** 닫은 긴급 결재 배너의 수치 서명(urgent.ts). 수치가 바뀌면 다시 보인다. */
+  urgentDismissed?: string
   /** AI가 남긴 인수인계 메모(실시간 연결). 여기서는 고치지 않는다. */
   handoff?: Handoff
   /** 보안센터의 계정 점검표. LOCAL_ONLY */
@@ -61,13 +65,16 @@ export const DEFAULTS: State = {
   blind: undefined,
   legal: undefined,
   relay: undefined,
+  autoRelay: undefined,
+  urgentDismissed: undefined,
   handoff: undefined,
   accounts: undefined,
   ownApps: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
 const FILE_KEYS = KEYS.filter((key) => !LOCAL_ONLY.includes(key))
-const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
+const NAMED: Partial<Record<Key, string>> = { commands: 'ceo-hq.commands.v1', urgentDismissed: 'ceo-hq.urgent.dismissed' }
+const storageKey = (key: Key) => NAMED[key] ?? PREFIX + key
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 const isText = (v: unknown) => v === undefined || typeof v === 'string'
@@ -118,6 +125,8 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   blind: (v) => v === undefined || isStrings(v),
   legal: (v) => v === undefined || isStrings(v),
   relay: (v) => v === undefined || isRelay(v),
+  autoRelay: (v) => v === undefined || typeof v === 'boolean',
+  urgentDismissed: isText,
   handoff: (v) => v === undefined || isHandoff(v),
   accounts: (v) => v === undefined || isAccounts(v),
   ownApps: (v) => v === undefined || isOwnApps(v),

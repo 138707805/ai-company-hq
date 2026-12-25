@@ -89,6 +89,17 @@ describe('POST /api/live', () => {
     expect((await sync(late.rev, [['project:p', '{"progress":9}']])).items).toEqual([['project:p', '{"progress":9}']])
   })
 
+  it('마지막 동기화 시각과 본부별 신선도를 함께 주고, KV를 읽지 못해도 나머지는 그대로 준다', async () => {
+    expect(await sync(0)).toMatchObject({ rev: 0, updatedAt: null, freshness: { cost: { measured: '2026-12-25', updatedAt: null } } })
+    const updatedAt = '2026-12-25T10:00:00.000Z'
+    env.HQ_KV = { get: async () => JSON.stringify({ updatedAt }), put: async () => {} }
+    const reply = await sync(0)
+    expect([reply.updatedAt, reply.freshness.legal.updatedAt]).toEqual([updatedAt, updatedAt])
+    expect(Object.keys(reply)).toEqual(expect.arrayContaining(['rev', 'at', 'items', 'events', 'agents', 'checks', 'acting', 'auto', 'transitions']))
+    env.HQ_KV = { get: () => Promise.reject(new Error('KV down')), put: async () => {} }
+    expect(await sync(0)).toMatchObject({ rev: 0, updatedAt: null, acting: 'pickle' })
+  })
+
   it('앱 접속은 10분에 한 번만 확인하고, 응답이 없으면 0으로 적는다', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-25T12:00:00Z'), toFake: ['Date'] })
     const { checks } = await sync(0)

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { onRequest as route } from './[[route]]'
 import { onRequest, type Env } from './hq'
+import { unitFreshness } from '../../src/freshness'
 
 const ORIGIN = 'https://hq.example'
 const SECRET = 'test-only-value'
@@ -159,7 +160,7 @@ describe('POST /api/command', () => {
 describe('GET /api/state', () => {
   it('KV가 없으면 configured: false, 동기화 전이면 null이다', async () => {
     expect(await (await call('state', {}, {})).json()).toEqual({ configured: false })
-    expect(await (await call('state')).json()).toEqual({ configured: true, state: null })
+    expect(await (await call('state')).json()).toEqual({ configured: true, state: null, updatedAt: null, freshness: unitFreshness(Date.now()) })
   })
 
   it('동기화한 현황을 허용한 항목만 돌려준다', async () => {
@@ -170,7 +171,23 @@ describe('GET /api/state', () => {
     expect(await (await call('state')).json()).toEqual({
       configured: true,
       state: { updatedAt, active: [project], done: [], deadlines: [{ id: 'c', name: '공모전', deadline: '2027-01-07T18:00' }], tokens: 'Claude 62%', mode: 'lead' },
+      updatedAt,
+      freshness: unitFreshness(Date.now(), updatedAt),
     })
+  })
+
+  it('본부마다 확인한 날과 마지막 동기화 시각, 하루가 지났는지를 준다', async () => {
+    store.set('hq:state', JSON.stringify({ updatedAt: '2026-12-25T10:00:00.000Z', active: [] }))
+    const at = async (now: string) => {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now))
+      return (await (await call('state')).json()) as { updatedAt: string; freshness: Record<string, object> }
+    }
+    const fresh = await at('2026-12-25T23:59:59+09:00')
+    expect(Object.keys(fresh.freshness)).toEqual(['overview', 'schedule', 'cost', 'contest', 'security', 'intel', 'legal'])
+    expect(fresh.freshness.cost).toEqual({ measured: '2026-12-25', updatedAt: '2026-12-25T10:00:00.000Z', stale: false })
+    const stale = await at('2026-12-26T00:00:00+09:00')
+    expect(stale.updatedAt).toBe('2026-12-25T10:00:00.000Z')
+    for (const unit of Object.values(stale.freshness)) expect(unit).toMatchObject({ stale: true, updatedAt: stale.updatedAt }) // 동기화해도 손으로 적은 값은 새로워지지 않는다.
   })
 })
 
@@ -188,7 +205,7 @@ describe('운영 모드', () => {
 
   it('동기화 전에도 모드를 남기고, 모드를 고른 적 없는 기기의 동기화가 지우지 않는다', async () => {
     await post({ action: 'mode', mode: 'claude' })
-    expect(await (await call('state')).json()).toEqual({ configured: true, state: { mode: 'claude' } })
+    expect(await (await call('state')).json()).toMatchObject({ configured: true, state: { mode: 'claude' }, updatedAt: null })
     await post({ action: 'sync', state: {} })
     expect(await mode()).toBe('claude')
     await post({ action: 'sync', state: { mode: 'duet' } })

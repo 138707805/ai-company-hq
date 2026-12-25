@@ -1,5 +1,5 @@
 /* 테두리 대신 서피스의 밝기로 층을 나눈다: 바탕(bg) → 구역(surface) → 누르는 카드(card). 헤어라인은 줄을 나눌 때만 쓴다.
-   주홍은 대표의 결재 요청, 승인 대기, 95% 이상 찬 한도, 가장 승산 있는 Tier 1에만 쓴다. 오류 문구와 음성을 듣는 표시만 예외다. 정상 상태는 무채색과 옅은 녹회색이다. */
+   주홍은 대표의 결재 요청, 승인 대기(긴급 결재 배너 포함), 갱신이 필요한 현황, 95% 이상 찬 한도, 가장 승산 있는 Tier 1에만 쓴다. 오류 문구와 음성을 듣는 표시만 예외다. 정상 상태는 무채색과 옅은 녹회색이다. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f6f6f8, #0c0c0e);
@@ -254,7 +254,7 @@ dialog > .form-actions button { flex: 1; }
 /* 카드 묶음과 카드 */
 .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes, .glance { display: grid; gap: 12px; }
 :is(.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes, .glance) > *,
-.report, .orders, .list, .sheet-table, .kv, .plans, .own-app, .acting-board, .acting-panel, .relays, main > .contest-form {
+.report, .diagnosis, .orders, .list, .sheet-table, .kv, .plans, .own-app, .acting-board, .acting-panel, .relays, main > .contest-form {
   min-width: 0;
   padding: 18px;
   border-radius: var(--r);
@@ -295,6 +295,8 @@ dialog > .form-actions button { flex: 1; }
 .badge.warn::before { background: currentColor; }
 .badge:is(.review, .wait) { background: var(--accent-soft); color: var(--accent); }
 .badge:is(.review, .wait)::before { background: var(--hot); }
+/* 서버에서 받은 값. 손으로 적은 값의 회색 배지와 헷갈리지 않게 테두리만 녹회색으로 두른다 */
+.badge.live-now { background: none; box-shadow: inset 0 0 0 1.5px var(--ok); color: var(--ink); }
 /* D-day 등급 이름은 logic.ts를 따르고, 급할수록 짙어진다: green < yellow < red < today */
 .dday { min-width: 3.75rem; text-align: center; }
 .badge.green { background: none; box-shadow: inset 0 0 0 1px var(--line); }
@@ -558,6 +560,19 @@ legend { padding: 0; font-weight: 600; }
 .live-board form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .live-board form label { flex: 1 1 14em; display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
 
+/* 연결 진단 */
+.live-board > :is(.diagnosis, .diagnosis + .tools) { margin-top: 12px; }
+.diagnosis .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 24px; }
+.diagnosis .facts small { display: block; }
+.diagnosis h4 { margin-bottom: 4px; }
+.setup { padding: 14px 16px; border-radius: 12px; background: var(--well); }
+.setup ol { display: grid; gap: 12px; }
+.setup small { display: block; }
+.setup b { color: var(--ink); }
+.setup-url { display: flex; align-items: center; gap: 8px; margin-block: 4px; }
+.setup-url code { flex: 1; min-width: 0; font: 0.8125rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.setup-url button { flex: none; }
+
 /* 본부 화면이 함께 쓰는 카드와 목록 */
 .stack { display: grid; gap: 8px; align-content: start; }
 .stack > .app-links { margin-block: -4px; }
@@ -583,6 +598,8 @@ legend { padding: 0; font-weight: 600; }
 
 /* 본부장·센터장 요약 보고. 대표의 결재가 필요할 때만 마지막 줄이 주홍이다 */
 .report { margin-bottom: 12px; padding: 16px 18px; }
+.snapshot { white-space: nowrap; }
+.snapshot .badge { padding-inline: 8px; font-size: 0.6875rem; line-height: 18px; }
 .report h3 { font-size: 0.875rem; }
 .report dl { display: grid; gap: 12px; margin-block: 12px; }
 .report dl > div { display: grid; gap: 1px 16px; }
@@ -594,6 +611,16 @@ legend { padding: 0; font-weight: 600; }
 .asking dl > :last-child { margin-inline: -8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
 .asking dl > :last-child > * { color: var(--accent); }
 .report + .tree { margin-top: 16px; }
+
+/* 긴급 결재. 제목 줄 아래 한 줄로만 놓아 좁은 폰의 첫 화면을 밀지 않는다 */
+.urgent { order: 2; display: flex; align-items: center; gap: 0 14px; width: 100%; padding-left: 14px; border-radius: 12px; background: var(--accent-soft); font-size: 0.8125rem; }
+.urgent h3 { flex: none; font-size: 0.8125rem; color: var(--accent); }
+.urgent ul { display: flex; flex: 1; flex-wrap: wrap; min-width: 0; gap: 0 14px; }
+.urgent a { display: block; line-height: 44px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.urgent a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.urgent b { color: var(--accent); }
+.urgent button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--label); }
+.urgent button svg { width: 16px; height: 16px; }
 
 /* 검수팀 */
 .queue { display: grid; gap: 12px; }
@@ -708,6 +735,10 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .relay-why { font-size: 0.8125rem; color: var(--accent); }
 .relay-why li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 .relay-why .live { text-decoration: underline 1px; text-underline-offset: 4px; }
+.relay ol .ready { box-shadow: inset 0 0 0 2px var(--ok); }
+.relay .override { padding-block: 4px; border-radius: 12px; line-height: 1.5; white-space: normal; }
+.relay-force { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.relay-force label { display: grid; gap: 6px; width: 100%; font-size: 0.8125rem; font-weight: 600; }
 .relays { padding-block: 4px; }
 .relays > li { padding-block: 16px; overflow-wrap: anywhere; }
 .relays > li + li { border-top: 1px solid var(--line); }
@@ -772,8 +803,8 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .count { position: absolute; top: 6px; left: calc(50% + 5px); min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); color: var(--bg); font-size: 0.6875rem; font-weight: 700; line-height: 17px; text-align: center; }
   .work { display: grid; }
 
-  /* 첫 화면: 헤더와 탭바 사이에 요약 보고 세 줄과 KPI 네 칸이 다 들어온다 */
-  main { padding-top: 12px; }
+  /* 첫 화면: 헤더와 탭바 사이에 긴급 결재 배너, 요약 보고 세 줄, KPI 네 칸이 다 들어온다 */
+  main { padding-top: 8px; }
   main > .head:first-child { margin-bottom: 8px; }
   .report { margin-bottom: 8px; padding: 12px 14px; }
   .report dl { gap: 7px; margin-block: 8px; }
@@ -784,6 +815,8 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .kpis { gap: 8px; }
   .kpis > .kpi { padding: 10px 14px; }
   .kpi strong { font-size: 1.875rem; }
+  .urgent, .urgent ul { column-gap: 8px; }
+  .urgent h3 { width: min-content; line-height: 1.25; overflow-wrap: normal; } /* 두 줄로 세워 세 수가 한 줄에 들어가게 한다 */
 }
 
 /* 넓지 않으면 두 줄로 놓고 가운데 줄기에서 좌우로 뻗는다(├┤). 홀수로 끝나는 마지막 칸은 둥글게 꺾는다. */

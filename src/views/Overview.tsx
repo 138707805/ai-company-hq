@@ -10,6 +10,7 @@ import LiveBoard from './Live'
 import { OrgTree } from './Org'
 import { Bar, External, Meter, Mix } from './Projects'
 import { ActingSwitch, Report } from './Unit'
+import Urgent from './Urgent'
 
 const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', schedule: '일정 화면', costs: '비용 화면' }
 const [CONSOLE, ...OTHERS] = LIMITS
@@ -44,6 +45,7 @@ export default function Overview(props: ViewProps) {
         <h2>개요</h2>
         <p className={`badge mode-on ${urgent ? 'warn' : ''}`}>{mode.name}</p>
         {acting && <p className="badge warn acting-on">권한대행 모드 ON</p>}
+        <Urgent {...props} />
       </div>
       <Report id="secretary" state={state} now={now} />
       <dl className="kpis" aria-label="핵심 지표">

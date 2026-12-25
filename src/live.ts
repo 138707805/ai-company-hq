@@ -2,6 +2,7 @@
 import { isTransition, type Heartbeat, type Transition } from './acting'
 import { isAi, reportId, type AiId } from './agents'
 import { APPS } from './data'
+import type { UnitFreshness } from './freshness'
 import { isRecord } from './logic'
 import { SYNC, isValid, type SYNCED, type State } from './storage'
 
@@ -159,6 +160,9 @@ export interface LiveReply extends LiveActing {
   events: LiveEvent[]
   agents: LiveAgent[]
   checks: LiveCheck[]
+  /** 브라우저가 마지막으로 KV에 동기화한 시각. 없으면 null */
+  updatedAt: string | null
+  freshness: UnitFreshness
 }
 /** 총괄을 읽지 못하면 duty가 null이고, 화면이 운영 모드를 따른다. */
 type Received = Omit<LiveReply, keyof LiveActing> & { duty: LiveActing | null }

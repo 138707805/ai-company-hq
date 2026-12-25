@@ -12,7 +12,7 @@ import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, g
 import { RELAY, linkedQa, qaItemOf, relayOf } from '../relay'
 import { RangeBar, Tier } from './Award'
 import { Bar, Chips } from './Projects'
-import RelayBar from './Relay'
+import RelayBar, { AutoRelaySwitch } from './Relay'
 import { Facts, Left, QaRequest, UnitHead, When, usePart } from './Unit'
 
 /** 검수 큐의 필터. null은 전체다. */
@@ -304,7 +304,8 @@ export default function Qa(props: ViewProps) {
           <section aria-labelledby="relay-title">
             <div className="head">
               <h2 id="relay-title">자동 릴레이</h2>
-              <p>지시마다 다섯 단계를 한 번에 하나씩 넘깁니다. 검수 게이트 넷과 관련 법무 체크를 모두 확인하고 반려가 없어야 CEO 결재로 넘어갑니다.</p>
+              <p>지시마다 다섯 단계를 한 번에 하나씩 넘깁니다. 검수 게이트 넷과 관련 법무 체크를 모두 확인하고, 반려와 GPT의 보완·확인 필요가 없어야 CEO 결재로 넘어갑니다. 급하면 사유를 적고 예외로 넘길 수 있습니다.</p>
+              <AutoRelaySwitch {...props} />
             </div>
             {commands.length ? (
               <ul className="relays" aria-label="지시 릴레이">

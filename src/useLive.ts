@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { aiName, type AiId } from './agents'
 import type { ViewProps } from './App'
+import type { Probe, Probes } from './diagnose'
+import { api } from './kv'
 import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
 import { SYNC, loadState, type Key, type State } from './storage'
 
@@ -20,6 +22,7 @@ interface Live {
   duty: LiveActing | null
 }
 export interface LiveControl extends Live {
+  probes: Probes
   start: (token: string) => void
   stop: () => void
   /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
@@ -30,8 +33,17 @@ export interface LiveControl extends Live {
   pin: (ai: AiId | null) => Promise<void>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
   call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
+  /** 서버를 한 번 더 읽고 KV를 확인한다. 아무것도 쓰지 않고, 받은 항목도 넣지 않는다. */
+  diagnose: () => Promise<Probes>
 }
 const OFF: Live = { on: false, events: [], agents: [], checks: [], duty: null }
+
+/** 걸린 시간을 함께 잰다. */
+async function timed<T extends { error?: string }>(ask: Promise<T>): Promise<[T, Probe]> {
+  const started = performance.now()
+  const reply = await ask
+  return [reply, { ok: !reply.error, ms: Math.round(performance.now() - started), error: reply.error }]
+}
 
 interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
   token: string
@@ -44,6 +56,7 @@ interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
 export function useLive({ state, token, setToken, update, announce, backup }: Props): LiveControl {
   const [live, setLive] = useState(OFF)
   const [called, setCalled] = useState(0)
+  const [probes, setProbes] = useState<Probes>({})
   const busy = useRef(false)
   const choice = useRef<'server' | 'mine' | null>(null)
   const halt = (error: string) => {
@@ -94,8 +107,9 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
     if (corrupted.length) last = loadSync() // 맞추는 키가 손상됐으면 loadState가 비웠다. 읽지 못한 항목을 지운 것으로 보내지 않고 서버에서 다시 받는다.
     busy.current = true
     const sent = portion(pending(last.base, flatten(now)))
-    const reply = await exchange(token, last.rev, sent)
+    const [reply, probe] = await timed(exchange(token, last.rev, sent))
     busy.current = false
+    setProbes((p) => ({ ...p, live: probe }))
     receive(last, sent, reply)
   })
 
@@ -120,8 +134,10 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
 
   return {
     ...live,
+    probes,
     start: (next) => {
       choice.current = null
+      setProbes({})
       setToken(next)
       setLive({ ...OFF, on: true })
     },
@@ -148,6 +164,15 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       const { error } = await helper(token, path, body)
       if (error) announce(error, true)
       setCalled((n) => n + 1)
+    },
+    diagnose: async () => {
+      const [[{ data }, liveProbe], [state, kvProbe]] = await Promise.all([timed(exchange(token, loadSync().rev, [])), timed(api('state'))])
+      const updatedAt = state.data?.updatedAt
+      const result: Probes = { live: liveProbe, kv: { ...kvProbe, ...(typeof updatedAt === 'string' && { updatedAt }) } }
+      setProbes(result)
+      // 항목(items)은 다음 차례의 폴링이 받는다. 여기서는 읽기만 하는 값만 새로 고친다.
+      if (data) setLive((l) => (l.on && l.at ? { ...l, at: data.at, error: undefined, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty } : l))
+      return result
     },
   }
 }
