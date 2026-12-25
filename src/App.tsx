@@ -9,9 +9,10 @@ import { hashOf, type Route, type TabId } from './history'
 import { api, OFFLINE, type Kv, type Reply } from './kv'
 import { decided, kstDate, mergeProjects, toggle, type Decision } from './logic'
 import Icon, { Logo } from './Icon'
+import MoreSheet from './MoreSheet'
 import { useRoute } from './navigation'
 import type { AgendaItem } from './ops'
-import { judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
+import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import Career from './views/Career'
 import Charter from './views/Charter'
@@ -27,21 +28,24 @@ import Schedule from './views/Schedule'
 import Security from './views/Security'
 import { UnitNav } from './views/Unit'
 
-/** bar가 있는 일곱 개만 좁은 화면의 탭바에 나오고, 나머지는 ‘본부 이동’이나 개요의 조직도로 간다. short는 탭바에서 쓰는 이름이고, 아이콘은 id와 이름이 같다. */
-const TABS: { id: TabId; bar?: boolean; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
-  { id: 'overview', bar: true, label: '개요', View: Overview },
+/** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
+const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
+  { id: 'overview', bar: '홈', label: '개요', View: Overview },
   { id: 'org', label: '조직도', View: Org },
-  { id: 'projects', bar: true, label: '프로젝트', View: Projects },
-  { id: 'contests', bar: true, label: '공모전', View: Contests },
-  { id: 'schedule', bar: true, label: '일정', View: Schedule },
+  { id: 'projects', bar: '업무', label: '프로젝트', View: Projects },
+  { id: 'contests', label: '공모전', View: Contests },
+  { id: 'schedule', bar: '일정', label: '일정', View: Schedule },
   { id: 'costs', label: '비용', View: Costs },
   { id: 'intel', label: '정보센터', View: Intel },
   { id: 'media', label: '영상·미디어', View: Media },
   { id: 'career', label: '커리어', View: Career },
-  { id: 'security', bar: true, label: '보안센터', short: '보안', View: Security },
-  { id: 'qa', bar: true, label: '검수팀', short: '검수', View: Qa },
-  { id: 'charter', bar: true, label: '헌법·SOP', View: Charter },
+  { id: 'security', label: '보안센터', View: Security },
+  { id: 'qa', bar: '검수', label: '검수팀', View: Qa },
+  { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
+const labelOf = (id: TabId) => TABS.find((t) => t.id === id)!.label
+const WORK: TabId[] = ['projects', 'contests', 'media', 'career']
+const MORE: TabId[] = ['org', 'security', 'intel', 'costs', 'charter']
 
 export interface ViewProps {
   state: State
@@ -85,10 +89,13 @@ export default function App() {
   )
   const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
   const [commanding, setCommanding] = useState<{ target?: Target } | null>(null)
+  const [more, setMore] = useState(false)
   const [kv, setKvState] = useState<Kv>({ connected: false, token: '' })
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
+  const settings = useRef<HTMLDetailsElement>(null)
   const theme = state.theme ?? systemTheme()
+  const waiting = qaItems(state.qa).filter(isOpen).length
 
   useEffect(() => {
     // 다른 탭에서 바꾼 내용을 이 탭의 오래된 상태로 덮어쓰지 않게 한다.
@@ -209,8 +216,15 @@ export default function App() {
     }
     const { go } = command
     navigate(go)
-    const names = [TABS.find((t) => t.id === go.tab)!.label, go.status && STATUS_LABEL[go.status], go.division && divisionName(go.division)]
+    const names = [labelOf(go.tab), go.status && STATUS_LABEL[go.status], go.division && divisionName(go.division)]
     setNotice({ text: `‘${names.filter(Boolean).join(' · ')}’ 화면을 열었습니다.` })
+  }
+
+  function openSettings() {
+    setMore(false)
+    settings.current!.open = true
+    settings.current!.scrollIntoView?.({ block: 'nearest' }) // 이미 펴져 있으면 toggle이 일어나지 않는다.
+    focusSoon('settings')
   }
 
   const ask: ViewProps['ask'] = (text, action) => setQuestion({ text, action })
@@ -276,35 +290,55 @@ export default function App() {
         <button type="button" className="theme" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
-        <button type="button" className="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding({})}>
+        <button type="button" className="command-open" aria-label="명령창 열기" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding({})}>
           <Icon name="command" />
-          명령창 열기
+          <span>명령창 열기</span>
           <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
         </button>
+        {/* 좁은 화면에만 나오는 것은 hidden으로 두고, 그 너비의 CSS가 보이게 한다. */}
         <nav aria-label="주요 화면">
           {TABS.map((t) => (
             <a
               key={t.id}
               {...link({ tab: t.id })}
-              className={t.bar ? undefined : 'more'}
+              className={t.bar ? (t.id === 'projects' && WORK.includes(tab) ? 'here' : undefined) : 'more'}
               aria-current={t.id === tab ? 'page' : undefined}
-              aria-label={t.short && t.label}
             >
               <Icon name={t.id} />
-              {t.short ? (
-                <span>
-                  {t.short}
-                  <span className="wide">{t.label.slice(t.short.length)}</span>
-                </span>
+              {t.bar && t.bar !== t.label ? (
+                <>
+                  <span className="narrow" hidden>{t.bar}</span>
+                  <span className="wide">{t.label}</span>
+                </>
               ) : (
                 t.label
               )}
+              {t.id === 'qa' && waiting > 0 && (
+                <span className="count" hidden>
+                  <span aria-hidden="true">{waiting}</span> <span className="sr">대기 {waiting}건</span>
+                </span>
+              )}
             </a>
           ))}
+          <button type="button" hidden aria-label="더보기" aria-haspopup="dialog" aria-expanded={more} aria-current={MORE.includes(tab) || undefined} onClick={() => setMore(true)}>
+            <Icon name="more" />
+            더보기
+          </button>
         </nav>
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
+        {WORK.includes(tab) && (
+          <ul className="work" aria-label="업무 화면 전환" hidden>
+            {WORK.map((id) => (
+              <li key={id}>
+                <a {...link({ tab: id })} aria-current={id === tab ? 'page' : undefined}>
+                  {id === 'media' ? '미디어' : labelOf(id)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         {tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
         <View
           state={state}
@@ -328,8 +362,8 @@ export default function App() {
 
       <footer>
         {/* 화면을 옮기면 다시 접고, 펴면 탭바에 가리지 않게 끌어올린다. */}
-        <details key={tab} onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView?.({ block: 'nearest' })}>
-          <summary>
+        <details key={tab} ref={settings} onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView?.({ block: 'nearest' })}>
+          <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
           <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
@@ -358,6 +392,7 @@ export default function App() {
         )}
       </div>
 
+      {more && <MoreSheet items={MORE.map((id) => ({ id, label: labelOf(id) }))} tab={tab} link={link} onSettings={openSettings} onClose={() => setMore(false)} />}
       {commanding && (
         <CommandPanel
           log={state.commands ?? []}

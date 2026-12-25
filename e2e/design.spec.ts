@@ -103,16 +103,37 @@ test('첫 화면에서 겹치거나 잘리는 글이 없다', async ({ page }, i
   }
 })
 
-test('넓은 화면은 왼쪽 사이드바에 12개 화면이 다 보이고, 모바일은 탭바에 일곱 개만 둔다', async ({ page }, info) => {
+test('넓은 화면은 왼쪽 사이드바에 12개 화면이 다 보이고, 모바일은 탭바에 링크 넷과 더보기만 둔다', async ({ page }, info) => {
   await page.goto('/')
   const links = page.getByRole('navigation').getByRole('link')
   const [nav, main] = [(await page.getByRole('navigation').boundingBox())!, (await page.getByRole('main').boundingBox())!]
   if (info.project.name === 'desktop') {
     await expect(links).toHaveCount(12)
+    for (const [i, [name]] of Object.values(TITLES).entries()) await expect(links.nth(i)).toHaveAccessibleName(name)
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
     expect(nav.x + nav.width).toBeLessThanOrEqual(main.x)
   } else {
-    await expect(links).toHaveCount(7)
+    await expect(links).toHaveCount(4)
+    await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(1)
     expect(nav.y + nav.height).toBe(844)
+  }
+})
+
+test('768px부터는 12개 탭과 글자가 있는 명령 버튼을 두고, 하단 탭바의 것은 하나도 나오지 않는다', async ({ page }) => {
+  await page.goto('/#/contests')
+  for (const width of [768, 1199, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const nav = page.getByRole('navigation')
+    const links = nav.getByRole('link')
+    await expect(links).toHaveText(Object.values(TITLES).map(([name]) => name), { useInnerText: true })
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
+    const tops = await links.evaluateAll((all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size)
+    expect(tops, String(width)).toBe(width < 1200 ? 1 : 12)
+    await expect(nav.getByRole('button')).toHaveCount(0)
+    for (const mobile of ['.narrow', '.count', '.work']) for (const el of await page.locator(mobile).all()) await expect(el).toBeHidden()
+    const command = page.getByRole('button', { name: '명령창 열기', exact: true })
+    await expect(command).toHaveText(/명령창 열기\s*Ctrl\/⌘ K/, { useInnerText: true })
+    expect((await command.boundingBox())!.width).toBeGreaterThan(120)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBe(0)
   }
 })

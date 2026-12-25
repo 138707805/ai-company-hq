@@ -34,11 +34,27 @@ export const TITLES = {
 } as const
 export type Tab = keyof typeof TITLES
 
-/** 탭으로 간다. 좁은 화면의 탭바에 없는 본부는 사용자처럼 ‘본부 이동’이나 개요의 조직도로 간다. */
+/** 좁은 화면의 하단 탭과 업무 칩의 이름. 여기에 없는 화면은 더보기 시트에 있다. */
+const BAR: Partial<Record<Tab, RegExp>> = { overview: /^홈$/, projects: /^업무$/, schedule: /^일정$/, qa: /^검수( 대기 \d+건)?$/ }
+export const CHIPS = { projects: '프로젝트', contests: '공모전', media: '미디어', career: '커리어' } as const
+
+export const chips = (page: Page) => page.getByRole('main').getByRole('list', { name: '업무 화면 전환' })
+export const sheet = (page: Page) => page.getByRole('dialog', { name: '더보기' })
+export const moreButton = (page: Page) => page.getByRole('navigation').getByRole('button', { name: '더보기', exact: true })
+
+/** 탭으로 간다. 좁은 화면에서는 사용자처럼 하단 탭, 업무 칩, 더보기 시트의 순서로 찾는다. */
 export async function go(page: Page, tab: Tab) {
-  await page.getByRole('navigation').getByRole('link').first().waitFor()
-  const inNav = page.getByRole('navigation').getByRole('link', { name: TITLES[tab][0], exact: true })
-  await ((await inNav.isVisible()) ? inNav : page.getByRole('main').getByRole('link', { name: new RegExp(`^${TITLES[tab][1]}(,|$| 크게 보기$)`) })).click()
+  const nav = page.getByRole('navigation')
+  await nav.getByRole('link').first().waitFor()
+  if (!(await moreButton(page).isVisible())) return nav.getByRole('link', { name: TITLES[tab][0], exact: true }).click()
+  if (BAR[tab]) return nav.getByRole('link', { name: BAR[tab] }).click()
+  if (tab in CHIPS) {
+    if (!(await chips(page).isVisible())) await go(page, 'projects')
+    return chips(page).getByRole('link', { name: CHIPS[tab as keyof typeof CHIPS], exact: true }).click()
+  }
+  await moreButton(page).click()
+  await sheet(page).getByRole('link', { name: TITLES[tab][0], exact: true }).click()
+  await expect(sheet(page)).toBeHidden()
 }
 
 /** 화면 맨 아래의 저장 안내·설정을 편다. 화면을 옮기거나 새로고침하면 다시 접힌다. */

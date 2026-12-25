@@ -67,7 +67,7 @@ test('어느 화면도 가로로 넘치지 않고, 버튼과 입력은 44px 이�
       if (view) await page.getByRole('button', { name: view }).click()
       const found = await page.evaluate(() => ({
         over: document.documentElement.scrollWidth - innerWidth,
-        small: [...document.querySelectorAll<HTMLElement>('header button, nav a, footer summary, main :is(button, input, textarea, select, summary, a.live, .units a, .app-links a, .links a)')]
+        small: [...document.querySelectorAll<HTMLElement>('header button, nav a, footer summary, main :is(button, input, textarea, select, summary, a.live, .work a, .app-links a, .links a)')]
           .filter((el) => el.checkVisibility() && !el.closest('label.check') && el.getBoundingClientRect().height < 44)
           .map((el) => el.outerHTML.slice(0, 100)),
       }))

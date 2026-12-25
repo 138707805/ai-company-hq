@@ -5,7 +5,7 @@
   --bg: light-dark(#f6f6f8, #0c0c0e);
   --surface: light-dark(#ffffff, #141417);
   --card: light-dark(#ffffff, #1b1b1f);
-  --well: light-dark(#efeff2, #141417); /* 카드를 담는 우물(칸반의 열, 본부 이동) */
+  --well: light-dark(#efeff2, #141417); /* 카드를 담는 우물(칸반의 열, 업무 칩) */
   --fill: light-dark(rgb(24 24 48 / 0.055), rgb(255 255 255 / 0.07)); /* 어느 서피스 위에서나 한 단계 */
   --fill-2: light-dark(rgb(24 24 48 / 0.1), rgb(255 255 255 / 0.12));
   --line: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06)); /* 헤어라인 */
@@ -117,17 +117,19 @@ nav {
   z-index: 10;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 0 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
-nav a {
+nav :is(a, button) {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
   gap: 3px;
   min-height: 56px;
+  padding: 0;
   border-radius: var(--r-s);
   color: var(--label);
   font-size: 0.6875rem;
@@ -139,16 +141,18 @@ nav svg { width: 22px; height: 22px; }
 nav a:hover, nav a[aria-current] { color: var(--ink); }
 nav a[aria-current] { font-weight: 700; }
 nav a[aria-current] svg { stroke-width: 1.9; }
-nav a:focus-visible { outline-offset: -3px; }
+nav :is(a, button):focus-visible { outline-offset: -3px; }
 nav .more { display: none; }
 
-/* 본부 이동: 탭바에 없는 본부까지 가는 한 줄 세그먼트. 넓은 화면은 헤더의 탭이 대신한다 */
-.units { display: grid; grid-template-columns: repeat(9, 1fr); margin-bottom: 20px; border-radius: 12px; background: var(--well); }
-.units a { position: relative; z-index: 0; display: grid; place-items: center; min-height: 44px; color: var(--muted); font-size: 0.75rem; font-weight: 500; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
-.units a:hover, .units a[aria-current] { color: var(--ink); }
-.units a[aria-current] { font-weight: 700; }
-.units a[aria-current]::before { content: ''; position: absolute; z-index: -1; inset: 4px 2px; border-radius: 9px; background: light-dark(#ffffff, #2b2b31); box-shadow: var(--lift); }
-.units a:focus-visible { border-radius: 12px; outline-offset: -2px; }
+/* 본부 이동: 좁은 화면은 탭바·업무 칩·더보기 시트가, 넓은 화면은 헤더의 탭이 대신한다 */
+.units { display: none; }
+/* 업무 칩: 좁은 화면에서 업무 네 화면을 오가는 한 줄 세그먼트 */
+.work { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; border-radius: 12px; background: var(--well); }
+.work a { position: relative; z-index: 0; display: grid; place-items: center; min-height: 44px; color: var(--muted); font-size: 0.8125rem; font-weight: 500; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
+.work a:hover, .work a[aria-current] { color: var(--ink); }
+.work a[aria-current] { font-weight: 700; }
+.work a[aria-current]::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: 9px; background: light-dark(#ffffff, #2b2b31); box-shadow: var(--lift); }
+.work a:focus-visible { border-radius: 12px; outline-offset: -2px; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 16px 16px 24px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 12px; }
@@ -204,6 +208,20 @@ dialog {
 dialog::backdrop { background: light-dark(rgb(20 20 40 / 0.4), rgb(0 0 0 / 0.65)); }
 dialog > .form-actions { margin-top: 24px; }
 dialog > .form-actions button { flex: 1; }
+
+/* 더보기 시트: 화면 아래에서 올라온다. 안쪽 여백은 자식이 가져서, dialog 자신을 누르면 곧 배경이다 */
+.sheet { width: min(560px, 100%); max-width: none; max-height: calc(100dvh - 64px); margin-bottom: 0; padding: 0; border-radius: 20px 20px 0 0; animation: rise 0.22s ease-out; }
+@keyframes rise { from { transform: translateY(100%); } }
+.sheet::before { content: ''; display: block; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--idle); }
+.sheet .command-head { margin: 0; padding: 0 8px 4px 20px; }
+.sheet ul { padding: 0 8px calc(12px + env(safe-area-inset-bottom)); }
+.sheet li > * { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px; border-radius: var(--r-s); background: none; color: inherit; font-size: 0.9375rem; font-weight: 500; text-align: left; text-decoration: none; }
+.sheet li > :is(:hover, [aria-current]) { background: var(--fill); }
+.sheet li > [aria-current] { font-weight: 700; }
+.sheet li > :focus-visible { outline-offset: -2px; }
+.sheet li span { margin-right: auto; }
+.sheet li svg { flex: none; color: var(--label); }
+.sheet li svg:first-child { width: 22px; height: 22px; color: var(--ink); }
 
 /* 명령창: 화면 키보드에 입력칸이 가리지 않게 위쪽에 두고, 모바일 탭바까지 내려오지 않는다 */
 .command { width: min(600px, 100% - 32px); max-height: calc(100dvh - 100px - env(safe-area-inset-bottom)); margin-top: 16px; padding-top: 20px; }
@@ -643,9 +661,31 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .brand h1 { grid-area: 1 / 2; }
   .brand h1 span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   .mode-now { justify-self: start; padding: 0; background: none; font-size: 0.6875rem; line-height: 15px; font-weight: 500; }
-}
-@media (max-width: 339px) {
-  .command-open { width: 44px; padding: 0 13px; overflow: hidden; }
+  .top { padding-block: 5px; }
+  .command-open { justify-content: center; width: 44px; padding: 0; }
+  .command-open span { display: none; }
+  .command-open svg { width: 20px; height: 20px; }
+
+  /* 하단 탭바와 업무 칩. 여기서 펴는 세 가지는 마크업에서 hidden이라 넓은 화면에는 나오지 않는다 */
+  .narrow, .count { display: block; }
+  nav button, nav button:hover:not(:disabled) { background: none; }
+  nav :is(.here, button[aria-current], button[aria-expanded='true']) { color: var(--ink); font-weight: 700; }
+  nav :is(.here, button[aria-current], button[aria-expanded='true']) svg { stroke-width: 1.9; }
+  .count { position: absolute; top: 6px; left: calc(50% + 5px); min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); color: var(--bg); font-size: 0.6875rem; font-weight: 700; line-height: 17px; text-align: center; }
+  .work { display: grid; }
+
+  /* 첫 화면: 헤더와 탭바 사이에 요약 보고 세 줄과 KPI 네 칸이 다 들어온다 */
+  main { padding-top: 12px; }
+  main > .head:first-child { margin-bottom: 8px; }
+  .report { margin-bottom: 8px; padding: 12px 14px; }
+  .report dl { gap: 7px; margin-block: 8px; }
+  .report dt { font-size: 0.6875rem; line-height: 1.45; }
+  .report dd { font-size: 0.875rem; line-height: 1.42; }
+  .report small { font-size: 0.6875rem; }
+  .asking dl > :last-child { margin-inline: -6px; padding: 7px 10px; }
+  .kpis { gap: 8px; }
+  .kpis > .kpi { padding: 10px 14px; }
+  .kpi strong { font-size: 1.875rem; }
 }
 
 /* 넓지 않으면 두 줄로 놓고 가운데 줄기에서 좌우로 뻗는다(├┤). 홀수로 끝나는 마지막 칸은 둥글게 꺾는다. */
@@ -712,7 +752,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   nav { position: static; display: flex; flex-basis: 100%; margin-inline: -12px; padding: 0; border: 0; background: none; }
   nav a { min-height: 44px; padding: 0 min(12px, 1vw); border-radius: 0; font-size: 0.875rem; } /* 768px에서도 12개가 한 줄에 들어간다 */
   nav a[aria-current] { box-shadow: inset 0 -2px var(--ink); font-weight: 600; }
-  nav a svg, .units { display: none; }
+  nav a svg, nav button { display: none; }
   nav .more { display: grid; }
   main { padding: 28px 24px 32px; }
   footer { padding: 0 24px 24px; }

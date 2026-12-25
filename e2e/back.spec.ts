@@ -3,11 +3,11 @@ import { TITLES, expectLayer, expectTab, go, openSettings, test, type Tab } from
 
 const length = 'history.length'
 
-/** 본부 카드나 본부 이동 링크로 개발본부를 연다. */
+/** 조직도의 칸으로 개발본부를 연다. */
 const openDev = (page: Page) => page.getByRole('main').getByRole('link', { name: /^개발본부(,|$)/ }).click()
 const historyLength = (page: Page) => page.evaluate<number>(length)
 
-test('개요 → 개발본부 → 공모전 → 보안센터 → 비용본부에서 뒤로가기 한 번이면 개요, 한 번 더면 사이트를 벗어난다', async ({ page }) => {
+test('개요 → 개발본부 → 공모전 → 보안센터 → 비용본부에서 뒤로가기 한 번이면 개요, 한 번 더면 사이트를 벗어난다', async ({ page }, info) => {
   await page.goto('about:blank')
   await page.goto('/')
   await expectTab(page, 'overview')
@@ -18,7 +18,9 @@ test('개요 → 개발본부 → 공모전 → 보안센터 → 비용본부에
     await go(page, tab)
     await expectTab(page, tab)
   }
-  expect(await historyLength(page)).toBe(before + 1)
+  await expectLayer(page, 0)
+  // 모바일은 더보기 시트로 두 번 옮긴다. 닫힌 모달의 엔트리는 몇 번을 옮겨도 앞쪽에 하나만 남고, 뒤로가는 길에는 없다.
+  expect(await historyLength(page)).toBe(before + (info.project.name === 'desktop' ? 1 : 2))
   await page.evaluate(() => scrollTo(0, 300))
   await page.goBack()
   await expectTab(page, 'overview')
