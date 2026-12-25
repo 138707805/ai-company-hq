@@ -1,0 +1,255 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { onRequest } from '../functions/api/live'
+import type { LiveEnv } from '../functions/api/live'
+import App from './App'
+import type { Contest } from './data'
+import { flatten, merge, pending, portion } from './live'
+import { DEFAULTS, PREFIX, SYNC, exportJson, loadState, saveKey, type State } from './storage'
+import { fakeD1 } from './test-d1'
+
+const TOKEN = 'test-only-value'
+const order = (id: string, text = id) => ({ id, at: `2026-12-25T00:00:0${id.length}.000Z`, text, division: null, done: false })
+const contest: Contest = { id: 'mine', name: '내 공모전', deadline: '2027-02-01T18:00', tags: [], memo: '비밀 메모', idea: '비밀 전략', host: '주최' }
+const full: State = {
+  ...DEFAULTS,
+  commands: [order('a'), order('bb')],
+  projects: { ironfront: { status: 'review', progress: 80 } },
+  schedule: ['plan-1'],
+  qa: { requests: [{ id: 'q', name: '큐', division: 'dev', note: '3D' }], marks: { q: { gates: ['rule'] } } },
+  contests: { items: [contest], done: ['mine'], removed: ['old'] },
+}
+
+describe('항목 단위로 맞추기', () => {
+  it('펼쳤다가 다시 넣어도 안쪽 칸까지 그대로다', () => {
+    const { commands, projects, schedule, qa, contests } = full
+    const all = Object.entries(flatten(full))
+    expect(merge(full, all)).toEqual({ commands, projects, schedule, qa, contests })
+    expect(merge(DEFAULTS, all)).toEqual({ commands, projects, schedule, qa, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
+  })
+
+  it('메모와 전략, 계정 점검표, 직접 추가한 앱, 화면 설정은 서버로 가지 않는다', () => {
+    const state = { ...full, theme: 'dark', accounts: { google: '비밀 계정' }, ownApps: [{ name: '비밀 앱' }] } as unknown as State
+    const text = JSON.stringify(flatten(state))
+    expect(text).toContain('내 공모전')
+    expect(text).not.toMatch(/비밀|dark/)
+  })
+
+  it('안쪽에 묶음이 있는 칸도 빠뜨리지 않는다', () => {
+    const nested = { ...DEFAULTS, commands: [{ ...order('a'), more: { deep: { x: 1 } } }] } as unknown as State
+    expect(merge(DEFAULTS, Object.entries(flatten(nested))).commands).toEqual(nested.commands)
+  })
+
+  it('칸의 순서만 다르면 바뀐 것으로 보지 않고, 없어진 항목은 지운 것으로 보낸다', () => {
+    const swapped = { ...full, projects: { ironfront: { progress: 80, status: 'review' as const } } }
+    expect(pending(flatten(full), flatten(swapped))).toEqual([])
+    expect(pending(flatten(full), flatten({ ...full, schedule: [] }))).toEqual([['plan:plan-1', null]])
+  })
+
+  it('형식이 틀린 항목은 넣지 않고, 한 번에 보내는 양은 서버 한도를 넘지 않는다', () => {
+    expect(() => merge(DEFAULTS, [['project:x', '{"status":"nope"}']])).toThrow()
+    const many = Object.entries(flatten({ ...DEFAULTS, commands: Array.from({ length: 200 }, (_, i) => order(`c${i}`, '가'.repeat(500))) }))
+    const part = portion(many)
+    expect(part.length).toBeGreaterThan(5)
+    expect(part).toEqual(many.slice(0, part.length))
+    expect(new TextEncoder().encode(JSON.stringify({ since: 1e9, changes: part })).length).toBeLessThan(32 * 1024)
+  })
+})
+
+describe('실시간 연결', () => {
+  let env: LiveEnv
+  let requests: { since: number; changes: unknown[] }[]
+  let ip = 0
+  const save = (state: Partial<State>) => Object.entries(state).forEach(([key, value]) => value !== undefined && saveKey(key as keyof State, value as never))
+  const panel = () => within(screen.getByRole('region', { name: '실시간 현황' }))
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const connected = () => waitFor(() => expect(panel().getByText('연결됨')).toBeVisible())
+  async function connect(token = TOKEN) {
+    render(<App />)
+    fireEvent.change(panel().getByLabelText('CEO 토큰'), { target: { value: token } })
+    fireEvent.click(panel().getByRole('button', { name: '연결' }))
+    if (token === TOKEN) await connected()
+  }
+  /** 저장소를 비우고 다른 기기에서 여는 것처럼 바꾼다. 앞 기기의 저장 내용을 돌려준다. */
+  function leave(next: Record<string, string> = {}) {
+    cleanup()
+    const saved = { ...localStorage }
+    localStorage.clear()
+    Object.entries(next).forEach(([key, value]) => localStorage.setItem(key, value))
+    return saved
+  }
+  const synced = () => {
+    const { commands, projects, schedule, qa, contests } = loadState().state
+    return { commands, projects, schedule, qa, contests }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.parse('2026-12-25T06:00:00Z') })
+    env = { CEO_TOKEN: TOKEN, HQ_DB: fakeD1().db, HQ_KV: { get: async () => null, put: async () => {} } }
+    requests = []
+    ip++
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url !== '/api/live') return new Response() // 앱 접속 확인
+      requests.push(JSON.parse(String(init!.body)))
+      return onRequest({ request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
+    })
+  })
+
+  it('연결하기 전에는 시간이 지나도 서버를 부르지 않는다', async () => {
+    render(<App />)
+    await wait(95_000)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('처음 연결하면 이 브라우저의 것을 모두 올리고, 다른 기기는 그대로 받는다', async () => {
+    save(full)
+    await connect()
+    expect(synced()).toEqual({ commands: full.commands, projects: full.projects, schedule: full.schedule, qa: full.qa, contests: full.contests })
+    leave()
+    save({ commands: [order('ccc')] })
+    await connect()
+    expect(loadState().state.commands!.map((c) => c.id)).toEqual(['a', 'bb', 'ccc'])
+    expect(synced()).toMatchObject({ projects: full.projects, schedule: full.schedule, qa: full.qa, contests: { done: ['mine'], removed: ['old'], items: [{ id: 'mine', memo: '' }] } })
+  })
+
+  it('고친 것은 1초 뒤에 올리고, 다른 기기의 변경은 30초 안에 받으며, 화면을 가리면 멈춘다', async () => {
+    save(full)
+    await connect()
+    const first = leave()
+    await connect()
+    act(() => save({ schedule: ['plan-1', 'plan-2'] }))
+    act(() => void dispatchEvent(new StorageEvent('storage')))
+    await wait(1100)
+    await waitFor(() => expect(requests.at(-1)!.changes).toEqual([['plan:plan-2', 'true']]))
+    leave(first)
+    await connect()
+    expect(loadState().state.schedule).toEqual(['plan-1', 'plan-2'])
+
+    const sent = requests.length
+    await wait(30_000)
+    expect(requests.slice(sent)).toEqual([{ since: 2, changes: [] }])
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await wait(120_000)
+    expect(requests).toHaveLength(sent + 1)
+    hidden.mockReturnValue(false)
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(requests).toHaveLength(sent + 2))
+  })
+
+  it.each([
+    ['서버에 맞추기', 50],
+    ['이 브라우저에 맞추기', 10],
+  ])('두 기기에서 다르게 고치면 멈추고 묻는다: %s', async (name, progress) => {
+    save({ projects: { ironfront: { progress: 50 } } })
+    await connect()
+    leave()
+    save({ projects: { ironfront: { progress: 10 } }, schedule: ['only-here'] })
+    const backup = (URL.createObjectURL = vi.fn(() => 'blob:x'))
+    render(<App />)
+    fireEvent.change(panel().getByLabelText('CEO 토큰'), { target: { value: TOKEN } })
+    fireEvent.click(panel().getByRole('button', { name: '연결' }))
+    const button = await panel().findByRole('button', { name })
+    expect(loadState().state.projects).toEqual({ ironfront: { progress: 10 } })
+    fireEvent.click(button)
+    await connected()
+    expect(backup).toHaveBeenCalledTimes(name === '서버에 맞추기' ? 1 : 0)
+    await wait(2000)
+    leave()
+    await connect()
+    expect(loadState().state).toMatchObject({ projects: { ironfront: { progress } }, schedule: ['only-here'] })
+  })
+
+  it.each([
+    ['초기화', () => {
+      fireEvent.click(screen.getByText('저장 안내·설정'))
+      fireEvent.click(screen.getByRole('button', { name: /초기화/ }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
+    }],
+    ['손상', () => {
+      localStorage.setItem(`${PREFIX}schedule`, '{')
+      act(() => void dispatchEvent(new StorageEvent('storage')))
+    }],
+  ])('이 브라우저의 %s 때문에 서버의 자료를 지우지는 않는다', async (_, damage) => {
+    save(full)
+    await connect()
+    damage()
+    await wait(31_000)
+    cleanup()
+    await connect() // 같은 브라우저에서 다시 연결해도 서버의 것을 돌려받는다.
+    await wait(2000)
+    expect(loadState().state).toMatchObject({ schedule: full.schedule, projects: full.projects })
+  })
+
+  it('다른 탭이 먼저 저장한 것을 이 탭의 늦은 상태로 되돌리지 않는다', async () => {
+    save(full)
+    await connect()
+    const [{ since }] = requests.slice(-1)
+    const { base } = JSON.parse(localStorage.getItem(SYNC)!)
+    // 다른 탭이 서버에서 새 일정을 받아 저장했지만 이 탭은 storage 이벤트를 아직 받지 못했다.
+    save({ schedule: ['plan-1', 'from-other'] })
+    localStorage.setItem(SYNC, JSON.stringify({ rev: since + 1, base: { ...base, 'plan:from-other': 'true' } }))
+    await wait(30_000)
+    expect(requests.at(-1)!.changes).toEqual([])
+    expect(loadState().state.schedule).toEqual(['plan-1', 'from-other'])
+  })
+
+  it('토큰이 틀리면 알리고 멈추며, 연결을 끊으면 더 부르지 않는다', async () => {
+    await connect('wrong')
+    expect(await panel().findByRole('alert')).toHaveTextContent('CEO 토큰이 맞지 않습니다')
+    expect(panel().getByText('연결 전')).toBeVisible()
+    await wait(60_000)
+    expect(requests).toHaveLength(1)
+    cleanup()
+    await connect()
+    fireEvent.click(panel().getByRole('button', { name: '연결 끊기' }))
+    const sent = requests.length
+    await wait(60_000)
+    expect(requests).toHaveLength(sent)
+  })
+
+  it('서버가 잠시 끊기면 저장한 것은 두고 다음 차례에 다시 올린다', async () => {
+    save(full)
+    await connect()
+    const db = env.HQ_DB
+    env.HQ_DB = { prepare: db!.prepare, batch: async () => Promise.reject(new Error('limit')) }
+    save({ schedule: [] })
+    await wait(30_000)
+    expect(await panel().findByText('다시 연결하는 중')).toBeVisible()
+    env.HQ_DB = db
+    await wait(30_000)
+    await connected()
+    leave()
+    await connect()
+    expect(loadState().state.schedule ?? []).toEqual([])
+  })
+
+  it('서버 DB를 새로 만들어도 이 브라우저의 것을 지우지 않고 다시 올린다', async () => {
+    save(full)
+    await connect()
+    env.HQ_DB = fakeD1().db
+    await wait(30_000)
+    await waitFor(() => expect(requests.at(-1)!.changes.length).toBeGreaterThan(5), { timeout: 3000 })
+    expect(synced().commands).toEqual(full.commands)
+    leave()
+    await connect()
+    expect(loadState().state.commands).toEqual(full.commands)
+  })
+
+  it('맞춘 내용은 내보낸 파일에 들어가지 않는다', async () => {
+    save(full)
+    await connect()
+    expect(localStorage.getItem(SYNC)).toContain('plan:plan-1')
+    expect(exportJson(loadState().state, Date.now())).not.toContain('plan:plan-1')
+  })
+
+  it('받은 소식과 앱 접속을 받은 시각과 함께 보여 준다', async () => {
+    const at = '2026-12-25T05:58:00.000Z'
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ rev: 1, at, items: [], events: [{ id: '1', at, repo: 'demo', kind: 'test', title: 'unit', state: 'failure', url: 'https://github.com/o/demo/runs/1' }], checks: [{ id: 'vivi', status: 200, at }, { id: 'judo-pulse', status: 0, at }, { id: 'gone', status: 200, at }] }),
+    )
+    await connect()
+    expect(panel().getByRole('list', { name: '받은 소식' })).toHaveTextContent(/unit 테스트 실패demo · 받은 시각 2026-12-25 14:58 KST/)
+    const apps = within(panel().getByRole('list', { name: '앱 접속' })).getAllByRole('listitem')
+    expect(apps.map((li) => li.textContent)).toEqual([expect.stringMatching(/비비의 찻잎 언덕 접속됨확인한 시각/), expect.stringMatching(/judo-pulse 응답 없음/)])
+  })
+})

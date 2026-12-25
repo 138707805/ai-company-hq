@@ -104,6 +104,13 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   ownApps: (v) => v === undefined || isOwnApps(v),
 }
 
+export const isValid = (key: Key, value: unknown) => VALID[key](value)
+
+/** 서버와 마지막으로 맞춘 내용(live.ts). 화면의 상태가 아니라서 내보내거나 가져오지 않는다. */
+export const SYNC = `${PREFIX}sync`
+/** 서버 DB와 맞추는 키 */
+export const SYNCED = ['commands', 'projects', 'contests', 'schedule', 'qa'] as const satisfies Key[]
+
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
 export function loadState(): { state: State; corrupted: Key[] } {
   const state: Record<string, unknown> = { ...DEFAULTS }
@@ -118,6 +125,11 @@ export function loadState(): { state: State; corrupted: Key[] } {
     } catch {
       corrupted.push(key)
     }
+  }
+  try {
+    if (SYNCED.some((key) => corrupted.includes(key))) localStorage.removeItem(SYNC) // 읽지 못한 항목을 ‘지운 것’으로 보고 서버에서도 지우지 않게 한다.
+  } catch {
+    // 저장소가 막혀 있으면 맞춘 내용도 없다.
   }
   return { state: state as unknown as State, corrupted }
 }
@@ -134,6 +146,7 @@ export function saveKey<K extends Key>(key: K, value: State[K]): boolean {
 
 export function clearState(): boolean {
   try {
+    localStorage.removeItem(SYNC) // 먼저 지워야 비운 상태가 서버로 번지지 않는다.
     for (const key of KEYS) localStorage.removeItem(storageKey(key))
     return true
   } catch {

@@ -4,6 +4,7 @@ import { DUET, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
 import { mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
+import LiveBoard from './Live'
 import { OrgTree } from './Org'
 import { Bar, External, Meter, Mix } from './Projects'
 import { ActingSwitch, Report } from './Unit'
@@ -11,7 +12,7 @@ import { ActingSwitch, Report } from './Unit'
 const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', schedule: '일정 화면', costs: '비용 화면' }
 const [CONSOLE, ...OTHERS] = LIMITS
 
-export default function Overview({ state, update, announce, now, link, setMode }: ViewProps) {
+export default function Overview({ state, update, announce, now, link, setMode, kv, live }: ViewProps) {
   const acting = state.acting ?? false
   const mode = modeOf(state.mode)
   const urgent = mode.id === 'duet'
@@ -53,6 +54,7 @@ export default function Overview({ state, update, announce, now, link, setMode }
           </div>
         ))}
       </dl>
+      <LiveBoard kv={kv} live={live} />
       <div className="glance">
         <section className="card" aria-labelledby="mix-title">
           <h3 id="mix-title">

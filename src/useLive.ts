@@ -1,0 +1,124 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { ViewProps } from './App'
+import { compare, exchange, flatten, loadSync, merge, pending, portion, type Change, type Items, type LiveCheck, type LiveEvent } from './live'
+import { SYNC, loadState, type Key, type State } from './storage'
+
+const EVERY = 30_000
+
+interface Live {
+  on: boolean
+  /** 서버에서 마지막으로 받은 시각(ISO). 받은 적이 없으면 없다. */
+  at?: string
+  error?: string
+  /** 서버와 이 브라우저에서 서로 다르게 고친 항목 수. 대표가 고를 때까지 연결을 멈춘다. */
+  clash?: number
+  events: LiveEvent[]
+  checks: LiveCheck[]
+}
+export interface LiveControl extends Live {
+  start: (token: string) => void
+  stop: () => void
+  /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
+  settle: (side: 'server' | 'mine') => void
+}
+const OFF: Live = { on: false, events: [], checks: [] }
+
+interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
+  token: string
+  setToken: (token: string) => void
+  /** 지금 내용을 JSON 파일로 내려받는다. */
+  backup: () => void
+}
+
+/** 연결한 동안 화면이 보일 때만 30초마다, 그리고 항목을 고칠 때마다 서버와 맞춘다. */
+export function useLive({ state, token, setToken, update, announce, backup }: Props): LiveControl {
+  const [live, setLive] = useState(OFF)
+  const busy = useRef(false)
+  const choice = useRef<'server' | 'mine' | null>(null)
+  const halt = (error: string) => {
+    setLive((l) => ({ ...l, on: false, error }))
+    announce(error, true) // 다른 화면에 있어도 알린다.
+  }
+
+  const receive = useEffectEvent(({ rev, base }: { rev: number; base: Items }, sent: Change[], { data, error, denied }: Awaited<ReturnType<typeof exchange>>) => {
+    if (!live.on) return // 기다리는 동안 끊었다.
+    if (error && denied && live.at) return halt(error)
+    if (!data) return setLive((l) => ({ ...l, error, on: Boolean(l.at) })) // 한 번이라도 연결됐으면 다음 차례에 다시 받는다.
+    if (data.rev < rev) {
+      localStorage.removeItem(SYNC) // 서버 DB를 새로 만들었다. 다음 차례에 이 브라우저의 것을 모두 다시 올린다.
+      return setLive((l) => ({ ...l, at: data.at, error: undefined }))
+    }
+    const { state: now } = loadState()
+    const { apply, clash } = compare(base, sent, flatten(now), data.items)
+    const side = choice.current
+    choice.current = null
+    if (clash.length && !side) {
+      setLive((l) => ({ ...l, on: false, error: undefined, clash: clash.length }))
+      return announce(`서버와 다르게 고친 항목이 ${clash.length}건 있어 실시간 연결을 멈췄습니다. 개요에서 어느 쪽에 맞출지 골라 주세요.`, true)
+    }
+    let next: Partial<State>
+    try {
+      next = merge(now, side === 'server' ? [...apply, ...clash] : apply)
+    } catch {
+      return halt('서버 자료의 형식이 이 화면과 맞지 않습니다. 새로고침한 뒤 다시 연결해 주세요')
+    }
+    for (const [key, value] of data.items) value === null ? delete base[key] : (base[key] = value)
+    // 상태를 먼저 저장한다. 맞춘 내용만 저장되면 없는 항목을 지운 것으로 보고 서버에서도 지운다.
+    const saved = (Object.keys(next) as Key[]).every((key) => update(key, next[key]))
+    try {
+      if (!saved) throw new Error('full')
+      localStorage.setItem(SYNC, JSON.stringify({ rev: data.rev, base }))
+    } catch {
+      return halt('브라우저에 저장하지 못해 실시간 연결을 멈췄습니다. 저장 공간이나 비공개 모드를 확인해 주세요')
+    }
+    if (!live.at) announce('실시간 연결을 켰습니다.')
+    setLive({ on: true, at: data.at, events: data.events, checks: data.checks })
+  })
+
+  const sync = useEffectEvent(async () => {
+    if (busy.current || document.hidden) return
+    // 다른 탭이 방금 저장한 것을 이 탭의 늦은 상태로 되돌리지 않게, 맞춘 내용 다음에 저장된 상태를 읽는다.
+    let last = loadSync()
+    const { state: now, corrupted } = loadState()
+    if (corrupted.length) last = loadSync() // 맞추는 키가 손상됐으면 loadState가 비웠다. 읽지 못한 항목을 지운 것으로 보내지 않고 서버에서 다시 받는다.
+    busy.current = true
+    const sent = portion(pending(last.base, flatten(now)))
+    const reply = await exchange(token, last.rev, sent)
+    busy.current = false
+    receive(last, sent, reply)
+  })
+
+  useEffect(() => {
+    if (!live.on) return
+    const run = () => void sync()
+    run()
+    const timer = setInterval(run, EVERY)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', run)
+    }
+  }, [live.on])
+
+  // 고친 것은 1초 뒤에 올린다. 한 번에 다 못 올렸거나 올리는 동안 또 고쳤으면 이어서 올린다.
+  useEffect(() => {
+    if (!live.on || !live.at || !pending(loadSync().base, flatten(state)).length) return
+    const timer = setTimeout(() => void sync(), 1000)
+    return () => clearTimeout(timer)
+  }, [live.on, live.at, state])
+
+  return {
+    ...live,
+    start: (next) => {
+      choice.current = null
+      setToken(next)
+      setLive({ ...OFF, on: true })
+    },
+    stop: () => setLive(OFF),
+    settle: (side) => {
+      if (side === 'server') backup()
+      choice.current = side
+      setLive((l) => ({ ...l, on: true, clash: undefined }))
+    },
+  }
+}
