@@ -8,7 +8,7 @@ import { Facts, Left, UnitHead } from './Unit'
 export default function Media({ state, update, now }: ViewProps) {
   return (
     <>
-      <UnitHead id="media" />
+      <UnitHead id="media" state={state} now={now} />
       <div className="apps">
         {ASSETS.map((a) => {
           const { text, waiting } = assetState(a, state.projects)

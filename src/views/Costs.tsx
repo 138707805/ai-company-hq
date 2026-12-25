@@ -3,10 +3,10 @@ import { COST, COST_CARDS, COST_CHECKS, MEASURED } from '../ops'
 import { Bar } from './Projects'
 import { Facts, Left, Orders, UnitHead } from './Unit'
 
-export default function Costs({ now, instruct }: ViewProps) {
+export default function Costs({ state, now, instruct }: ViewProps) {
   return (
     <>
-      <UnitHead id="cost">
+      <UnitHead id="cost" state={state} now={now}>
         <span className="badge">{MEASURED} 실측</span>
       </UnitHead>
 

@@ -3,7 +3,7 @@ import { CAREER_APPS, EXAMS, JOBS, PORTFOLIO, type Order } from '../ops'
 import { External } from './Projects'
 import { Facts, Orders, UnitHead } from './Unit'
 
-export default function Career({ now, instruct }: ViewProps) {
+export default function Career({ state, now, instruct }: ViewProps) {
   const order = ({ name }: Order) => instruct({ name, division: 'career' })
   const button = (name: string) => (
     <button type="button" aria-label={`${name} 지시`} aria-haspopup="dialog" onClick={() => order({ name })}>
@@ -12,14 +12,14 @@ export default function Career({ now, instruct }: ViewProps) {
   )
   return (
     <>
-      <UnitHead id="career" />
+      <UnitHead id="career" state={state} now={now} />
       <div className="tools">
         {CAREER_APPS.map((a) => (
           <article key={a.name} className="card stack" aria-label={a.name}>
             <h3>
               {a.name} {a.version}
             </h3>
-            <Facts rows={a.facts} />
+            <Facts rows={[...a.facts, ['테스트', a.tests]]} />
             <div className="app-links">
               <External href={a.live} label={`${a.name} 라이브`}>라이브</External>
               {a.repo && <External href={a.repo} label={`${a.name} GitHub`}>GitHub</External>}

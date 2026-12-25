@@ -1,0 +1,181 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { CONTESTS, DIVISIONS, LEADERS, SECURITY_DIRECT, UNITS, type LeaderId, type UnitId } from './data'
+import { reportOf, unitMetrics } from './ops'
+import { DEFAULTS, loadState, type State } from './storage'
+
+const kst = (text: string) => Date.parse(`${text}+09:00`)
+const now = kst('2026-12-25T17:10:00')
+const texts = (id: LeaderId, change: Partial<State> = {}, at = now) => reportOf(id, { ...DEFAULTS, ...change }, at).map((l) => l.text)
+
+const TITLES: Record<LeaderId, string> = {
+  secretary: '총괄 비서실장',
+  dev: '개발본부장 (Claude Code)',
+  contest: '공모전·전략본부장',
+  media: '영상·미디어제작본부장',
+  career: '커리어·학습본부장',
+  intel: '정보센터장',
+  schedule: '일정관리본부장',
+  cost: '토큰·API 비용관리본부장',
+  security: '보안센터장 (직속)',
+}
+
+const PARTS: Record<UnitId, string[]> = {
+  dev: ['앱/웹', '게임/3D', '테스트/PR/배포'],
+  contest: ['리서치·스캔', '제안서·HWPX', '모의심사'],
+  media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
+  career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],
+  intel: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'],
+  schedule: ['캘린더·교대', '마감 D-Day', '자동 알림'],
+  cost: ['Claude/API', 'GH Actions', 'CF/Flow'],
+  security: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'],
+}
+
+describe('조직과 책임자', () => {
+  it('비서실, 일곱 본부, 직속 보안센터의 순서와 책임자 이름을 한 곳에서 정한다', () => {
+    expect(LEADERS.map((l) => [l.id, l.leader])).toEqual(Object.entries(TITLES))
+    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부'])
+    expect(SECURITY_DIRECT.leader).toBe('보안센터장 (직속)')
+  })
+
+  it('여덟 본부·센터의 실무 파트를 정한다', () => {
+    expect(Object.fromEntries(UNITS.map((u) => [u.id, u.parts]))).toEqual(PARTS)
+  })
+})
+
+describe('요약 보고', () => {
+  it.each<[LeaderId, string, string, string]>([
+    ['secretary', '가동 중 4 · 검수·승인 대기 3 · 완료 3 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 팀 모임 · 야간근무 겹침 5건 · firelee-interview 키 D-5', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 A·B·상주시 대표축제 HWPX'],
+    ['dev', '활성 프로젝트 2개: IRONFRONT(45%)·CEO HQ(75%)', '검수·승인 대기 0건', '없음'],
+    ['contest', '진행 공모전 4건, 가장 가까운 마감 Cell-Scientist D-13(2027.01.07 18:00)', '승인 대기 2건(Cell-Scientist·상주시 대표축제 HWPX) · 승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 대기 2건 승인·제출 결재, 승인 필요 3건은 기관·대표 승인 후 제출'],
+    ['media', '완료 자산 2편(대성 컨셉 A·B v2, B-09 실영상 교체 완료)', '검수·제출 승인 대기 2편 · KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '대성 컨셉 A·B 검수·제출 승인'],
+    ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '정보처리기사 필기 접수 D-24 · 이직 공고 5곳(한화시스템/ICT AI 인재Pool ~12/31) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 출신대학·메일 처리 결정'],
+    ['intel', '공개 OSINT 4묶음 · 공개 피드 21개', 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', '없음'],
+    ['schedule', '남은 일정 10건 · 다음 D-1 팀 모임(2026.12.26 18:00)', '야간근무 겹침 5건: 대학원 원본서류 마감·대학원 등록 기간·Cell-Scientist·안양역 입주·KRISS', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
+    ['cost', 'Claude 5h 32%·주간 14% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
+    ['security', '조치 완료 4건 · 감사 높음 0건(보통 4·낮음 5)', '남은 조치 2건: 31개 저장소 Dependabot 알림 꺼짐 · GET /api/state 무인증', 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업)'],
+  ])('기준일의 %s 보고 세 줄을 자료에서 계산한다', (id, ...expected) => {
+    expect(reportOf(id, DEFAULTS, now).map((l) => l.label)).toEqual(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
+    expect(texts(id)).toEqual(expected)
+  })
+
+  it('프로젝트를 승인하거나 보류하면 비서실과 그 본부의 보고가 바뀐다', () => {
+    const projects: State['projects'] = { 'daesung-ad': { status: 'done' }, ironfront: { status: 'review', progress: 50 }, speakflow: { status: 'review' } }
+    expect(texts('secretary', { projects })[0]).toContain('가동 중 2 · 검수·승인 대기 4 · 완료 4 프로젝트')
+    expect(texts('secretary', { projects })[2]).toBe('검수·승인 대기 4건: IRONFRONT·SpeakFlow·Cell-Scientist·상주시 대표축제 HWPX')
+    expect(texts('dev', { projects })).toEqual(['활성 프로젝트 2개: IRONFRONT(50%)·CEO HQ(75%)', '검수·승인 대기 1건(IRONFRONT)', 'IRONFRONT 승인·보류 결재'])
+    expect(texts('media', { projects }).slice(1)).toEqual(['KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '없음'])
+    expect(texts('career', { projects })[1]).toMatch(/^검수·승인 대기 1건\(SpeakFlow\) · /)
+    expect(texts('career', { projects })[2]).toMatch(/^SpeakFlow 승인·보류 결재 · /)
+    expect(texts('contest', { projects: { 'cell-scientist': { status: 'active' }, sangju: { status: 'active' } } }).slice(1)).toEqual(['승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 필요 3건은 기관·대표 승인 후 제출'])
+  })
+
+  it('일정과 공모전의 완료, 운영 모드를 따른다', () => {
+    const schedule = ['team-meeting', 'grad-documents', 'kriss-short', 'exam-apply']
+    expect(texts('schedule', { schedule }).slice(0, 2)).toEqual(['남은 일정 6건 · 다음 D-10 대학원 등록 기간(2027.01.04)', '야간근무 겹침 3건: 대학원 등록 기간·Cell-Scientist·안양역 입주'])
+    expect(texts('secretary', { schedule })[1]).toMatch(/^다음 일정 D-10 대학원 등록 기간 · 야간근무 겹침 3건/)
+    expect(texts('media', { schedule })[1]).not.toContain('KRISS')
+    expect(texts('career', { schedule })[1]).toMatch(/^이직 공고 5곳/)
+
+    const contests = { ...DEFAULTS.contests, done: ['cell-scientist'] }
+    expect(texts('contest', { contests })[0]).toBe('진행 공모전 3건, 가장 가까운 마감 GenRank D-17(2027.01.11 23:59)')
+    expect(texts('contest', { contests })[1]).toContain('승인 필요 2건(상주시·대성)')
+    expect(texts('schedule', { contests })[2]).toBe('없음')
+
+    expect(texts('secretary', { mode: 'lead' })).toEqual(texts('secretary'))
+    expect(texts('secretary', { mode: 'duet' })[0]).toMatch(/ · 운영 모드 듀엣 비상$/)
+  })
+
+  it('기한이 지나면 지난 것을 빼고, 진행 중인 기간은 끝나는 때를 적는다', () => {
+    expect(texts('schedule', {}, kst('2027-01-05T09:00:00'))[0]).toBe('남은 일정 8건 · 다음 진행 중 D-1 대학원 등록 기간(2027.01.06)')
+    expect(texts('cost', {}, kst('2026-12-31T09:00:00')).slice(1)).toEqual(['firelee-interview 키 만료됨 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(만료됨)'])
+    const later = kst('2028-01-01T09:00:00')
+    const done = { projects: Object.fromEntries(['cell-scientist', 'sangju', 'daesung-ad'].map((id) => [id, { status: 'done' as const }])) }
+    expect(texts('contest', done, later)).toEqual(['진행 공모전 0건', '없음', '없음'])
+    expect(texts('schedule', done, later)).toEqual(['남은 일정 0건', '없음', '없음'])
+    expect(texts('secretary', done, later).slice(1)).toEqual(['firelee-interview 키 만료됨', '없음'])
+  })
+
+  it('직접 넣은 공모전도 세고, 길거나 많은 이름은 줄인다', () => {
+    const mine = (id: number, name: string) => ({ id: `user-${id}`, name, deadline: '2026-12-29T10:00', tags: ['승인 필요' as const], memo: '' })
+    const contests = { items: [mine(0, '새 공모전'), mine(1, '가'.repeat(80)), mine(2, '셋'), mine(3, '넷')], done: [], removed: [CONTESTS[0].id] }
+    const [core, risk] = texts('contest', { contests })
+    expect(core).toBe('진행 공모전 7건, 가장 가까운 마감 새 공모전 D-4(2026.12.29 10:00)')
+    expect(risk).toContain(`승인 필요 6건(새 공모전·${'가'.repeat(23)}…·셋·넷·상주시 외 1건)`)
+  })
+
+  it('어떤 상태에서도 빈 값이나 금지 문구가 없다', () => {
+    // 금지어를 그대로 적으면 privacy.test.ts에 걸리므로 유니코드 이스케이프로 쓴다.
+    const banned = /\uC704\uC131|\uAD70|\uAD6D\uBC29|\uC9C1\uC7A5|\uBD80\uB300|\uC774\uBA54\uC77C|undefined|null|NaN|\p{Emoji_Presentation}/u
+    for (const at of [now, kst('2027-01-04T09:00:00'), kst('2028-01-01T00:00:00')])
+      for (const { id, leader } of LEADERS)
+        for (const line of [leader, ...(id === 'secretary' ? [] : [...PARTS[id], unitMetrics(DEFAULTS, at)[id].text]), ...texts(id, {}, at)]) {
+          expect(line, id).not.toMatch(banned)
+          expect(line.trim(), id).not.toBe('')
+        }
+  })
+})
+
+describe('화면', () => {
+  const open = (path: string) => {
+    location.hash = `#/${path}`
+    return render(<App />)
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now })
+  })
+
+  it.each<[string, LeaderId]>([
+    ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['security', 'security'],
+  ])('#/%s의 제목 바로 아래 첫 카드는 %s의 요약 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
+    open(path)
+    const card = screen.getByRole('region', { name: `${TITLES[id]} 요약 보고` })
+    expect(card.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
+    expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, DEFAULTS, now).flatMap((l) => [l.label, l.text]))
+    expect(card).toHaveTextContent('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
+    const team = screen.queryByRole('list', { name: / 조직도$/ })
+    if (id === 'secretary') return expect(team).toHaveAccessibleName('전사 조직도')
+    expect(card.nextElementSibling).toBe(team)
+    expect([...team!.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([TITLES[id], ...PARTS[id]])
+  })
+
+  it.each(['projects', 'charter', 'org'])('본부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
+    open(path)
+    expect(screen.queryByRole('region', { name: /요약 보고$/ })).toBeNull()
+  })
+
+  it('프로젝트를 보류하면 같은 화면의 보고가 바로 바뀐다', () => {
+    open('projects?division=dev')
+    fireEvent.click(screen.getByRole('button', { name: 'IRONFRONT 보류' }))
+    expect(screen.getByRole('region', { name: `${TITLES.dev} 요약 보고` })).toHaveTextContent('CEO 결재 요청IRONFRONT 승인·보류 결재')
+  })
+
+  it('조직도는 CEO, 총괄 비서실, 직속 보안센터, 일곱 본부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
+    open('org')
+    expect(screen.queryByRole('list', { name: '본부 이동' })).toBeNull()
+    const tree = screen.getByRole('list', { name: '전사 조직도' })
+    expect([...tree.querySelectorAll('.node > b')].map((b) => b.textContent)).toEqual(['CEO (범용)', '총괄 비서실', '보안센터', ...DIVISIONS.map((d) => d.name)])
+    expect([...tree.querySelectorAll('.waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부', '영상·미디어제작본부'])
+    expect(within(tree).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs'])
+  })
+
+  it('결재가 끝나면 조직도의 승인 대기 배지와 붉은 선이 사라진다', () => {
+    localStorage.setItem('ai-company-hq:v1:projects', JSON.stringify({ 'daesung-ad': { status: 'done' } }))
+    open('org')
+    expect([...document.querySelectorAll('.tree .waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부'])
+  })
+
+  it('조직도와 개요의 권한대행 스위치는 같은 값을 바꾼다', () => {
+    open('org')
+    const toggle = () => screen.getByRole('switch', { name: /권한대행 모드/ })
+    expect(toggle()).not.toBeChecked()
+    fireEvent.click(toggle())
+    expect(toggle()).toBeChecked()
+    expect(screen.getByText('권한대행 모드를 켰습니다.')).toBeVisible()
+    expect(location.hash).toBe('#/org')
+    expect(loadState().state.acting).toBe(true)
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '개요' }))
+    expect(toggle()).toBeChecked()
+  })
+})

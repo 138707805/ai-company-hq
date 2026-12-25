@@ -30,7 +30,7 @@ h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.35; letter-spacing: -0
 h3, h4 { font-size: 0.9375rem; font-weight: 600; line-height: 1.45; }
 small { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
 b, strong { font-weight: 600; }
-h3 > span:not(.badge), h4 > small, th > small, time, dt, .progress b, .counts b, .meter b, .kpi strong, .dday, .contest dd b, .legend .badge, .stages span, footer span, kbd {
+h3 > span:not(.badge), h4 > small, th > small, time, dt, .progress b, .meter b, .kpi strong, .dday, .contest dd b, .legend .badge, .stages span, footer span, kbd {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -70,7 +70,7 @@ main:focus, .card:focus:not(:focus-visible) { outline: none; }
 
 .sr, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; z-index: 30; top: 8px; left: 8px; padding: 12px 16px; border-radius: 6px; background: var(--ink); color: var(--bg); }
-.head p, .card p, .node p, .empty, .none, footer { color: var(--muted); font-size: 0.875rem; }
+.head p, .card p, .empty, .none, footer { color: var(--muted); font-size: 0.875rem; }
 .empty { padding: 24px 0; }
 
 /* 헤더와 탭: 모바일은 하단 탭바, 넓은 화면은 헤더 안의 글자 탭 */
@@ -222,7 +222,7 @@ dialog .form-actions { justify-content: flex-end; margin-top: 20px; }
 .command-log input:checked + span { text-decoration: line-through; color: var(--muted); }
 
 /* 종이 한 장. 바탕이 구분선 색이고 칸 사이를 1px 띄워 헤어라인을 만든다. 모바일은 화면 끝까지 편다. */
-.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .org, .apps, .feeds, .lab, .modes {
+.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes {
   display: grid;
   gap: 1px;
   margin-inline: -16px;
@@ -230,7 +230,7 @@ dialog .form-actions { justify-content: flex-end; margin-top: 20px; }
   background: var(--line);
   overflow: clip;
 }
-:is(.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .org, .apps, .feeds, .lab, .modes) > * { min-width: 0; padding: 16px; background: var(--surface); }
+:is(.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes) > * { min-width: 0; padding: 16px; background: var(--surface); }
 .card { font-size: 0.9375rem; }
 
 /* 공통 표식 */
@@ -292,33 +292,50 @@ pre { max-height: 320px; margin: 0; padding: 12px; overflow: auto; border: 1px s
 .kpi strong { margin-right: 6px; font-size: 1.75rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.03em; color: var(--ink); }
 .kpi.review strong, .kpi.due strong { color: var(--accent); }
 
-.node { display: grid; gap: 2px; }
-.node.division { display: flex; flex-direction: column; gap: 6px; }
-.division .lead { color: var(--ink); font-size: 0.8125rem; }
-.counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 26px; margin-top: auto; }
-.division .counts { font-size: 0.8125rem; }
-.counts b { color: var(--ink); font-weight: 500; }
-.counts small { display: block; font-size: 0.75rem; }
-.counts .wait b { color: inherit; }
-
 /* 카드 전체를 덮는 링크. 손을 대면 1px 테두리 색만 달라진다. */
-.kpi, .division { position: relative; }
+.kpi { position: relative; }
 .cover { position: absolute; inset: 0; border: 1px solid transparent; border-radius: inherit; }
 .cover:hover { border-color: var(--control); }
 .cover:active { border-color: var(--ink); }
 .cover:focus-visible { outline-offset: -2px; }
-.division .cover { inset: -5px -8px; border-radius: 6px; }
 
-/* 결재선: ::before는 칸으로 들어가는 선, ::after는 형제를 잇는 선. 모바일은 왼쪽 세로 트리 */
-.branch { position: relative; margin-left: 8px; padding: 16px 0 0 20px; }
-.branch::before, .branch::after { content: ''; position: absolute; top: 0; left: 0; border: 0 solid var(--control); }
-.branch::before { width: 12px; height: 28px; border-width: 0 0 1px 1px; }
-.branch::after { bottom: 0; border-left-width: 1px; }
-.branch:last-child::after { display: none; }
-.direct .branch::after { display: block; } /* 아래로 이어지는 본부 줄기를 끊지 않는다 */
-.unit-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.unit-title .badge { font-size: 0.75rem; line-height: 20px; }
-.waiting::before { z-index: 1; border-color: var(--accent); border-bottom-width: 2px; border-left-width: 2px; }
+/* 조직도(전사와 본부 안). 칸의 ::after는 아래로 내려가는 선, li의 ::before는 칸으로 들어가는 선, li의 ::after는 형제를 잇는 선이다. */
+.org-open { margin-left: auto; }
+.kpis + section > .head { margin-top: 0; }
+.tree { margin-bottom: 24px; }
+.tree .node {
+  position: relative;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 2px 6px;
+  min-height: 44px;
+  padding: 7px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.tree .node > span:not(.badge) { flex-basis: 100%; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; line-height: 20px; }
+.tree .badge { padding: 0 5px; font-size: 0.75rem; line-height: 18px; }
+.tree .cover { inset: -1px; }
+.tree [role='switch'] { position: relative; z-index: 1; padding: 0 8px; font-size: 0.8125rem; } /* 칸을 덮는 링크보다 위 */
+.tree > li > .node { width: fit-content; min-width: min(42%, 200px); margin-inline: auto; padding-inline: 16px; border-color: var(--ink); }
+.tree ul { margin-top: 14px; }
+.tree .staff > li { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 200px) minmax(0, 1fr); }
+.staff > li > .node { grid-column: 2; }
+.tree .direct { display: grid; max-width: 220px; margin: 0; }
+.tree .branches { grid-column: 1 / -1; display: grid; }
+.direct > li, .branches > li { position: relative; display: grid; }
+.direct > li { padding-left: 12px; }
+.tree .node:not(:last-child)::after, :is(.direct, .branches) > li::before, .branches > li::after { content: ''; position: absolute; border: 0 solid var(--control); }
+.tree .node:not(:last-child)::after { top: 100%; left: calc(50% - 0.5px); height: 14px; border-left-width: 1px; }
+.direct > li::before { top: 50%; left: 0; width: 12px; border-top-width: 1px; }
+.tree .waiting::before { z-index: 1; border-color: var(--accent); }
 
 /* 권한대행 보드: 운영 모드와 듀엣 인수인계 */
 .mode-now { font-size: 0.75rem; line-height: 20px; }
@@ -450,6 +467,15 @@ legend { padding: 0; font-weight: 600; }
 .stack .orders { margin-inline: 0; border: 0; }
 .stack .orders li { min-height: 0; padding-inline: 0; border-top: 1px solid var(--line); }
 
+/* 본부장·센터장 요약 보고. 대표의 결재가 필요할 때만 마지막 줄이 주홍이다 */
+.report { margin: 0 -16px 24px; padding: 14px 16px; border-block: 1px solid var(--line); background: var(--surface); font-variant-numeric: tabular-nums; }
+.report dl { margin-block: 8px; }
+.report dl > div { display: grid; gap: 0 16px; padding-block: 8px; border-top: 1px solid var(--line); }
+.report dt { color: var(--muted); font-family: inherit; font-size: 0.8125rem; line-height: 1.7; }
+.report dd { font-size: 0.9375rem; }
+.report small { display: block; }
+.asking div:last-child > * { color: var(--accent); }
+
 /* 일정관리본부 */
 .plan time { font-size: 0.8125rem; }
 .plan .when { flex-basis: 100%; color: var(--muted); }
@@ -513,6 +539,17 @@ legend { padding: 0; font-weight: 600; }
   .mode-now { justify-self: start; }
 }
 
+/* 넓지 않으면 두 줄로 놓고 가운데 줄기에서 좌우로 뻗는다(├┤) */
+@media (max-width: 999px) {
+  .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+  .branches > li::before { top: 50%; width: 12px; border-top-width: 1px; }
+  .branches > .waiting::before { border-top-width: 2px; }
+  .branches > li:nth-child(odd)::before { left: 100%; }
+  .branches > li:nth-child(even)::before { right: 100%; }
+  .branches > li:nth-child(odd)::after { top: 0; bottom: -8px; left: calc(100% + 11.5px); border-left-width: 1px; }
+  .branches > li:nth-child(odd):nth-last-child(-n + 2)::after { bottom: 50%; }
+}
+
 @media (max-width: 639px) {
   .chips button { padding: 0 9px; }
   .head:has(> button) { align-items: center; }
@@ -521,8 +558,10 @@ legend { padding: 0; font-weight: 600; }
 
 @media (min-width: 640px) {
   .shifts td { height: 72px; padding: 8px 10px; }
-  .orders, .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .org, .apps, .feeds, .lab, .modes, .list, .sheet-table, .kv { margin-inline: 0; border: 1px solid var(--line); border-radius: 8px; }
+  .orders, .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes, .list, .sheet-table, .kv { margin-inline: 0; border: 1px solid var(--line); border-radius: 8px; }
   .kpi .cover { border-radius: 7px; }
+  .report { margin-inline: 0; border: 1px solid var(--line); border-radius: 8px; }
+  .report dl > div { grid-template-columns: 7em 1fr; }
   .contest { grid-template-columns: 1fr auto; align-items: center; }
   .contest-blocks, .contest > .memo { grid-column: 1 / -1; }
   .contest-actions .check { margin-right: 12px; }
@@ -545,7 +584,7 @@ legend { padding: 0; font-weight: 600; }
 @media (min-width: 768px) {
   .wide { display: inline; }
   nav { position: static; display: flex; flex-basis: 100%; align-self: stretch; order: 1; margin-inline: -12px; padding: 0; border: 0; }
-  nav a { min-height: 44px; margin-bottom: -1px; padding: 2px 12px 0; border-top: 0; border-bottom: 2px solid transparent; font-size: 0.875rem; }
+  nav a { min-height: 44px; margin-bottom: -1px; padding: 2px min(12px, 1.3vw) 0; border-top: 0; border-bottom: 2px solid transparent; font-size: 0.875rem; }
   nav a svg, .units { display: none; }
   nav .more { display: grid; }
   footer { padding-bottom: 24px; }
@@ -567,6 +606,16 @@ legend { padding: 0; font-weight: 600; }
   .apps, .feeds { grid-template-columns: repeat(4, 1fr); }
   .contest-blocks { grid-template-columns: 1fr 1fr 1.3fr; }
 
+  /* 조직도: 가로선에서 한 줄로 내려온다(┬) */
+  .branches { grid-auto-columns: minmax(0, 14rem); grid-auto-flow: column; justify-content: center; gap: 8px; padding-top: 14px; }
+  .branches > li::before { top: -14px; left: calc(50% - 0.5px); height: 14px; border-left-width: 1px; }
+  .branches > .waiting::before { border-left-width: 2px; }
+  .branches > li::after { top: -14px; right: -4px; left: -4px; border-top-width: 1px; }
+  .branches > li:first-child::after { left: 50%; }
+  .branches > li:last-child::after { right: 50%; }
+  .direct > li { padding-left: 32px; }
+  .direct > li::before { width: 32px; }
+
   .list { display: table; width: 100%; border-spacing: 0; border-collapse: separate; overflow: clip; }
   .list tbody { display: table-row-group; }
   .list thead { position: static; display: table-header-group; clip-path: none; }
@@ -577,42 +626,6 @@ legend { padding: 0; font-weight: 600; }
   .list td:nth-child(4) { width: 20%; }
   .list td:nth-child(5) { width: 25%; }
   .list .meta { display: grid; justify-items: start; }
-}
-
-@media (min-width: 1200px) {
-  /* 조직도: 가운데에서 일곱 본부로 내려가는 결재선. 직속 보안센터는 비서실 옆에 붙인다 */
-  .org { display: block; border: 0; border-radius: 0; background: none; overflow: visible; }
-  .org > li { padding: 0; background: none; }
-  .org > li, .org > li > ul > .branch { display: grid; justify-items: center; }
-  .org > li > ul { width: 100%; }
-  .org > li > .node, .org > li > ul > .branch > .node { width: 304px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); text-align: center; }
-  .org > li > .node { border-color: var(--ink); }
-  .org > li > ul > .branch { grid-template-columns: 1fr 304px 1fr; }
-  .org > li > ul > .branch > .node { grid-column: 2; align-content: center; }
-  .branch { margin-left: 0; padding: 20px 0 0; }
-  .branch::before { left: calc(50% - 0.5px); width: 0; height: 20px; border-width: 0 0 0 1px; }
-  .divisions { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); grid-column: 1 / -1; width: 100%; margin-top: 20px; }
-  .divisions::before { content: ''; position: absolute; top: -20px; left: calc(50% - 0.5px); height: 20px; border-left: 1px solid var(--control); }
-  .direct { justify-self: start; width: 100%; }
-  .direct .branch { padding: 0 0 0 32px; }
-  .direct .branch::before { top: 50%; left: 0; width: 32px; height: 0; border-width: 1px 0 0; }
-  .direct .branch::after { display: none; }
-  .direct .division { padding: 14px 16px; border: 1px solid var(--edge); border-radius: 6px; }
-  .divisions .branch { display: grid; }
-  .divisions .branch::after { right: 0; bottom: auto; display: block; border-width: 1px 0 0; }
-  .divisions .branch:first-child::after { left: 50%; }
-  .divisions .branch:last-child::after { right: 50%; }
-  .divisions .waiting::before { left: calc(50% - 1px); border-width: 0 0 0 2px; }
-  .divisions .division { padding: 14px 12px; border: 1px solid var(--line); border-left-width: 0; }
-  .division { background: var(--surface); }
-  .divisions .division h4 { min-height: 2.9em; } /* 이름이 한 줄이든 두 줄이든 설명이 같은 높이에서 시작한다 */
-  .divisions .branch:first-child > .division { border-left-width: 1px; border-radius: 8px 0 0 8px; }
-  .divisions .branch:last-child > .division { border-radius: 0 8px 8px 0; }
-  .division .cover { inset: -1px; border-radius: inherit; }
-  .waiting .cover { border-top-width: 0; } /* 주홍 윗선을 가리지 않는다 */
-  .divisions .waiting > .division { border-top: 2px solid var(--accent); padding-top: 13px; }
-  .division .counts { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .divisions .counts { min-height: 74px; } /* 지표가 한 줄이든 세 줄이든 같은 높이에서 시작한다 */
 }
 
 @media (prefers-reduced-motion: reduce) {

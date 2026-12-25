@@ -20,6 +20,7 @@ export const test = base.extend<{ clean: void }>({
 /** 탭의 이름과 화면의 첫 제목 */
 export const TITLES = {
   overview: ['개요', '개요'],
+  org: ['조직도', '조직도'],
   projects: ['프로젝트', '실시간 프로젝트 보드'],
   contests: ['공모전', '공모전·전략본부'],
   schedule: ['일정', '일정관리본부'],
@@ -36,7 +37,7 @@ export type Tab = keyof typeof TITLES
 export async function go(page: Page, tab: Tab) {
   await page.getByRole('navigation').getByRole('link').first().waitFor()
   const inNav = page.getByRole('navigation').getByRole('link', { name: TITLES[tab][0], exact: true })
-  await ((await inNav.isVisible()) ? inNav : page.getByRole('main').getByRole('link', { name: new RegExp(`^${TITLES[tab][1]}(,|$)`) })).click()
+  await ((await inNav.isVisible()) ? inNav : page.getByRole('main').getByRole('link', { name: new RegExp(`^${TITLES[tab][1]}(,|$| 크게 보기$)`) })).click()
 }
 
 export async function expectTab(page: Page, tab: Tab, query = '') {

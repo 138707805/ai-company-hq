@@ -54,7 +54,7 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export default function Projects({ state, update, announce, ask, route, navigate, decide, instruct }: ViewProps) {
+export default function Projects({ state, now, update, announce, ask, route, navigate, decide, instruct }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
@@ -127,7 +127,7 @@ export default function Projects({ state, update, announce, ask, route, navigate
   return (
     <>
       {division ? (
-        <UnitHead id={division} />
+        <UnitHead id={division} state={state} now={now} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>

@@ -7,7 +7,7 @@ import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
 import { MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
-import { Facts, Orders } from './Unit'
+import { Facts, Orders, Report } from './Unit'
 
 const CHECK = { ok: ['done', '확인'], warn: ['wait', '점검 필요'], todo: ['', '점검 필요'], unknown: ['', '확인 불가'] } as const
 
@@ -120,6 +120,7 @@ export default function Security(props: ViewProps) {
         <span className="badge">총괄 비서실 직속</span>
         <p>전 앱·저장소·계정을 방어하고, 분석은 브라우저 안에서만 합니다.</p>
       </div>
+      <Report id="security" state={state} now={now} />
 
       <section aria-labelledby="defense-title">
         <div className="head">
