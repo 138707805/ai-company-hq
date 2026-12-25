@@ -1,5 +1,5 @@
 // 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
-import { PROJECTS, STATUS_LABEL, type UnitId } from './data'
+import { MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type UnitId } from './data'
 import { dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
 import { OSINT_GROUPS } from './osint'
 import type { State } from './storage'
@@ -74,6 +74,8 @@ export function clashOf({ at, end = at }: Span): Clash | null {
 export interface Plan extends Span {
   id: string
   name: string
+  /** 요약 보고에 쓰는 짧은 이름 */
+  short?: string
   /** 손으로 붙인 주의 배지. 야간근무 배지는 clashOf가 붙인다. */
   note?: string
   /** 공모전 화면과 같은 마감이면 그 id. 마감일과 완료 표시를 공모전 쪽 값으로 맞춘다. */
@@ -84,13 +86,13 @@ export const SCHEDULE: Plan[] = [
   { id: 'team-meeting', name: '팀 모임', at: '2026-12-26T18:00', note: '강추위 주의' },
   { id: 'grad-documents', name: '대학원 원본서류 마감', at: '2026-12-30T12:00' },
   { id: 'grad-register', name: '대학원 등록 기간', at: '2027-01-04', end: '2027-01-06' },
-  { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서 마감', at: '2027-01-07T18:00', note: '승인 필요', contestId: 'cell-scientist' },
-  { id: 'genrank', name: 'GenRank 동네 호명부 마감', at: '2027-01-11T23:59', contestId: 'genrank' },
-  { id: 'sangju', name: '상주시 대표축제 HWPX 마감', at: '2027-01-15T18:00', contestId: 'sangju' },
-  { id: 'anyang-home', name: '안양역 자취 후보 입주 가능일', at: '2027-01-16' },
-  { id: 'daesung-ad', name: '대성 AI 영상 광고 마감', at: '2027-01-17T23:59', contestId: 'daesung-ad' },
-  { id: 'exam-apply', name: '정보처리기사 필기 원서접수', at: '2027-01-18T10:00', end: '2027-01-21T18:00' },
-  { id: 'kriss-short', name: 'KRISS 60초 숏폼 마감', at: '2027-01-29' },
+  { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서 마감', short: 'Cell-Scientist', at: '2027-01-07T18:00', note: '승인 필요', contestId: 'cell-scientist' },
+  { id: 'genrank', name: 'GenRank 동네 호명부 마감', short: 'GenRank', at: '2027-01-11T23:59', contestId: 'genrank' },
+  { id: 'sangju', name: '상주시 대표축제 HWPX 마감', short: '상주시', at: '2027-01-15T18:00', contestId: 'sangju' },
+  { id: 'anyang-home', name: '안양역 자취 후보 입주 가능일', short: '안양역 입주', at: '2027-01-16' },
+  { id: 'daesung-ad', name: '대성 AI 영상 광고 마감', short: '대성', at: '2027-01-17T23:59', contestId: 'daesung-ad' },
+  { id: 'exam-apply', name: '정보처리기사 필기 원서접수', short: '정보처리기사 필기 접수', at: '2027-01-18T10:00', end: '2027-01-21T18:00' },
+  { id: 'kriss-short', name: 'KRISS 60초 숏폼 마감', short: 'KRISS', at: '2027-01-29' },
 ]
 const plan = (id: string) => SCHEDULE.find((s) => s.id === id)!
 
@@ -110,7 +112,7 @@ export function agenda({ contests, schedule = [] }: Pick<State, 'contests' | 'sc
     const contest = merged.find((c) => c.id === item.contestId)
     return contest ? [{ ...item, at: contest.deadline }] : []
   })
-  const added = merged.filter((c) => !SCHEDULE.some((s) => s.contestId === c.id)).map((c): Plan => ({ id: c.id, name: `${c.name} 마감`, at: c.deadline, contestId: c.id }))
+  const added = merged.filter((c) => !SCHEDULE.some((s) => s.contestId === c.id)).map((c): Plan => ({ id: c.id, name: `${c.name} 마감`, short: c.name, at: c.deadline, contestId: c.id }))
   const items = [...own, ...added].map((item) => ({
     ...item,
     ...leftOf(item, now),
@@ -126,7 +128,11 @@ export const countDueSoon = (items: AgendaItem[]) => upcoming(items).filter((i) 
 /** [지시]가 붙는 한 줄. at이 있으면 D-day를 함께 보여 준다. */
 export interface Order extends Partial<Span> {
   name: string
+  /** 요약 보고에 쓰는 짧은 이름 */
+  short?: string
   note?: string
+  /** 대표만 할 수 있는 일이면 결재로 올릴 내용 */
+  ask?: string
 }
 const isPast = ({ at, end }: Order, now: number) => at !== undefined && leftOf({ at, end }, now).left.tone === 'past'
 
@@ -141,13 +147,15 @@ export const COST = {
     savings: [{ pr: 'earth-watch-ai #76', minutes: 402 }, { pr: 'satellite-attitude-training #3', minutes: 323 }],
   },
   kv: { reads: 6520, readLimit: 100_000, writes: 152, writeLimit: 1000 },
+  flow: { left: 0, daily: 50 },
 } as const
 export const savedMinutes = COST.actions.savings.reduce((sum, s) => sum + s.minutes, 0)
 const count = (n: number) => n.toLocaleString('en-US')
 /** 소수 첫째 자리까지의 백분율. 100%를 넘지 않는다. */
 export const percent = (used: number, limit: number) => Math.min(100, Math.round((used / limit) * 1000) / 10)
-const { claude, console: api, actions, kv } = COST
+const { claude, console: api, actions, kv, flow } = COST
 const spentPercent = Math.round(percent(api.spent, api.limit))
+const apiLeft = `$${(api.limit - api.spent).toFixed(2)}`
 
 export interface CostCard {
   title: string
@@ -174,7 +182,7 @@ export const COST_CARDS: CostCard[] = [
     title: 'Claude Console API',
     meters: [{ label: '이번 달 사용액', value: spentPercent, text: `$${api.spent} / $${api.limit} (${spentPercent}%)` }],
     rows: [
-      { term: '남은 한도', text: `$${(api.limit - api.spent).toFixed(2)}` },
+      { term: '남은 한도', text: apiLeft },
       { term: '리셋', text: '2027-01-01 09:00 KST', at: api.reset },
       { term: '결제', text: '결제 수단 없음 · 자동 충전 끔' },
       { term: '크레딧', text: `프로모션 크레딧 $${api.credit} (2027-01-04 19:36 만료)`, at: api.creditUntil },
@@ -205,7 +213,7 @@ export const COST_CARDS: CostCard[] = [
     title: 'Google Flow',
     badge: '매일 무료',
     rows: [
-      { term: '크레딧', text: '매일 무료 50크레딧, 현재 0/50' },
+      { term: '크레딧', text: `매일 무료 ${flow.daily}크레딧, 현재 ${flow.left}/${flow.daily}` },
       { term: '소모량', text: 'Veo 3.1 Lite 10크레딧/생성' },
     ],
   },
@@ -229,8 +237,8 @@ export const SECURITY_DONE: Order[] = [
   { name: 'CLOUDFLARE_WORKERS_TOKEN 볼트 격리', note: '90일, 2027-03-25 만료', at: '2027-03-25' },
 ]
 export const SECURITY_LEFT: Order[] = [
-  { name: '31개 저장소 Dependabot 알림 활성화', note: '현재 전면 꺼짐' },
-  { name: 'GET /api/state Cloudflare Access 검토', note: '무인증 읽기' },
+  { name: '31개 저장소 Dependabot 알림 활성화', short: '31개 저장소 Dependabot 알림 꺼짐', note: '현재 전면 꺼짐', ask: 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업)' },
+  { name: 'GET /api/state Cloudflare Access 검토', short: 'GET /api/state 무인증', note: '무인증 읽기' },
 ]
 export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿', '저장소·라이브 번들 0건'], ['높음', '0건'], ['보통', '4건'], ['낮음', '5건']] as const
 
@@ -248,6 +256,8 @@ export const SUMMARY_REQUEST = '오늘 공개 OSINT 4묶음 핵심을 3줄로 �
 type Facts = readonly (readonly [term: string, text: string])[]
 export interface Asset {
   name: string
+  /** 요약 보고에서 ‘·’로 이어 적는 이름 */
+  short?: string
   facts: Facts
   /** 완성본이면 결재를 받는 프로젝트의 id */
   projectId?: string
@@ -257,10 +267,10 @@ export interface Asset {
   at?: string
 }
 export const ASSETS: Asset[] = [
-  { name: '대성 컨셉 A 《둥근 집》', projectId: 'daesung-ad', facts: [['길이', '34.2초'], ['해상도', '1920×1080'], ['용량', '26.39MB'], ['음량', '−15.2 LUFS']] },
-  { name: '대성 컨셉 B v2 《불을 끄고, 공기를 켜다》', projectId: 'daesung-ad', badge: 'B-09 실영상 교체 완료', facts: [['길이', '33.8초'], ['해상도', '1920×1080'], ['용량', '48.13MB'], ['음량', '−14.4 LUFS']] },
+  { name: '대성 컨셉 A 《둥근 집》', short: '대성 컨셉 A', projectId: 'daesung-ad', facts: [['길이', '34.2초'], ['해상도', '1920×1080'], ['용량', '26.39MB'], ['음량', '−15.2 LUFS']] },
+  { name: '대성 컨셉 B v2 《불을 끄고, 공기를 켜다》', short: 'B', projectId: 'daesung-ad', badge: 'B-09 실영상 교체 완료', facts: [['길이', '33.8초'], ['해상도', '1920×1080'], ['용량', '48.13MB'], ['음량', '−14.4 LUFS']] },
   { name: 'KRISS 60초 숏폼', state: '실사 촬영 대기', at: plan('kriss-short').at, facts: [['길이', '60초'], ['마감', '~2027-01-29']] },
-  { name: 'Google Flow 스펙', state: '일일 무료 50크레딧', facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', '현재 0/50']] },
+  { name: 'Google Flow 스펙', state: `일일 무료 ${flow.daily}크레딧`, facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', `현재 ${flow.left}/${flow.daily}`]] },
 ]
 /** 완성본의 상태는 프로젝트 보드의 결재를 따른다. */
 export function assetState(asset: Asset, overlay: State['projects']) {
@@ -275,13 +285,15 @@ export function assetState(asset: Asset, overlay: State['projects']) {
 export interface CareerApp {
   name: string
   version?: string
+  projectId: string
+  tests: string
   facts: Facts
   live: string
   repo?: string
 }
 export const CAREER_APPS: CareerApp[] = [
-  { name: 'SpeakFlow', version: PROJECTS.find((p) => p.id === 'speakflow')!.version, facts: [['상태', '실시간 단어 초록 점등 배포 완료'], ['테스트', '585/585']], live: 'https://speakflow-en.pages.dev', repo: 'https://github.com/138707805/speakflow-en' },
-  { name: 'Orbit Operations Academy', facts: [['상태', '배포 완료'], ['테스트', '221/221']], live: 'https://satellite-attitude-classroom.vercel.app', repo: 'https://github.com/138707805/satellite-attitude-training' },
+  { name: 'SpeakFlow', version: PROJECTS.find((p) => p.id === 'speakflow')!.version, projectId: 'speakflow', tests: '585/585', facts: [['상태', '실시간 단어 초록 점등 배포 완료']], live: 'https://speakflow-en.pages.dev', repo: 'https://github.com/138707805/speakflow-en' },
+  { name: 'Orbit Operations Academy', projectId: 'orbit', tests: '221/221', facts: [['상태', '배포 완료']], live: 'https://satellite-attitude-classroom.vercel.app', repo: 'https://github.com/138707805/satellite-attitude-training' },
 ]
 export const PORTFOLIO = {
   name: 'beomyong-portfolio',
@@ -338,4 +350,96 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
   }
   for (const id of Object.keys(metrics) as UnitId[]) metrics[id] = metrics[id].filter((m) => m.value !== 0)
   return metrics
+}
+
+// 요약 보고
+
+export const REPORT_LABELS = ['핵심 현황', '리스크·대기', 'CEO 결재 요청'] as const
+export const NONE = '없음'
+/** 직접 적은 이름이 길거나 많아도 보고 한 줄이 세 줄을 넘지 않게 줄인다. */
+function nameOf({ short, name }: { short?: string; name: string }) {
+  const label = short ?? name
+  return label.length > 24 ? `${label.slice(0, 23)}…` : label
+}
+const list = (names: string[]) => names.slice(0, 5).join('·') + (names.length > 5 ? ` 외 ${names.length - 5}건` : '')
+const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ') || NONE
+/** 챙길 시각을 `2026.12.26 18:00`로 적는다. 시각이 없는 날짜는 날짜만 적는다. */
+const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
+
+/** 본부장·센터장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
+export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode'>, now: number) {
+  const projects = mergeProjects(state.projects)
+  const count = (status: string) => projects.filter((p) => p.status === status).length
+  const waiting = projects.filter((p) => p.status === 'review' && (id === 'secretary' || p.division === id)).map((p) => p.name)
+  const held = waiting.length > 0 && `검수·승인 대기 ${waiting.length}건(${list(waiting)})`
+  const decision = waiting.length > 0 && `${list(waiting)} 승인·보류 결재`
+
+  const items = agenda(state, now)
+  const plans = upcoming(items)
+  const next = plans.at(0)
+  const clashes = plans.filter((p) => p.clash)
+  const planned = (planId: string) => plans.find((p) => p.id === planId)
+  const signed = plans.filter((p) => p.note === '승인 필요')
+
+  const mode = modeOf(state.mode)
+  const building = projects.filter((p) => p.division === 'dev' && p.status !== 'done')
+
+  const rounds = plans.filter((p) => p.contestId)
+  const gated = rounds.filter((p) => mergeContests(state.contests).some((c) => c.id === p.contestId && c.tags.includes('승인 필요')))
+
+  const films = ASSETS.filter((a) => a.projectId)
+  const reviewing = films.filter((a) => assetState(a, state.projects).waiting)
+  const titles = (assets: Asset[]) => list(assets.map(nameOf))
+  const filmVersion = projects.find((p) => p.id === films[0].projectId)!.version
+  const shoot = ASSETS.find((a) => a.at)!
+  const shooting = planned('kriss-short')
+
+  const apply = planned('exam-apply')
+  const jobs = JOBS.filter((j) => !isPast(j, now))
+  const dated = jobs.filter((j) => j.at).sort((a, b) => a.at!.localeCompare(b.at!)).at(0)
+
+  const key = remaining(COST.key.until, now)
+  const expired = key.tone === 'past'
+  const audit: Record<string, string> = Object.fromEntries(SECURITY_AUDIT)
+
+  const lines: Record<LeaderId, [now: string, risk: string, ask: string]> = {
+    secretary: [
+      join(`가동 중 ${count('active')}`, `검수·승인 대기 ${count('review')}`, `완료 ${count('done')} 프로젝트, D-7 이내 마감 ${countDueSoon(items)}건`, mode !== MODES[0] && `운영 모드 ${mode.short}`),
+      join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, `${COST.key.name} 키 ${expired ? '만료됨' : key.label}`),
+      waiting.length ? `검수·승인 대기 ${waiting.length}건: ${list(waiting)}` : NONE,
+    ],
+    dev: [`활성 프로젝트 ${building.length}개${building.length ? `: ${list(building.map((p) => `${p.name}(${p.progress}%)`))}` : ''}`, held || '검수·승인 대기 0건', decision || NONE],
+    contest: [
+      `진행 공모전 ${rounds.length}건${rounds.length ? `, 가장 가까운 마감 ${nameOf(rounds[0])} ${rounds[0].left.label}(${stamp(rounds[0])})` : ''}`,
+      join(waiting.length > 0 && `승인 대기 ${waiting.length}건(${list(waiting)})`, gated.length > 0 && `승인 필요 ${gated.length}건(${list(gated.map(nameOf))})`),
+      [waiting.length && `승인 대기 ${waiting.length}건 승인·제출 결재`, gated.length && `승인 필요 ${gated.length}건은 기관·대표 승인 후 제출`].filter(Boolean).join(', ') || NONE,
+    ],
+    media: [
+      `완료 자산 ${films.length}편(${[`${titles(films)} ${filmVersion}`, ...films.flatMap((a) => a.badge ?? [])].join(', ')})`,
+      join(reviewing.length > 0 && `검수·제출 승인 대기 ${reviewing.length}편`, shooting && `${shoot.name} ${shoot.state}(${shooting.left.label})`, `Google Flow 크레딧 ${flow.left}/${flow.daily}`),
+      reviewing.length ? `${titles(reviewing)} 검수·제출 승인` : NONE,
+    ],
+    career: [
+      `학습 앱 ${CAREER_APPS.length}개: ${list(CAREER_APPS.map((a) => `${[projects.find((p) => p.id === a.projectId)!.name, a.version].filter(Boolean).join(' ')}(${a.tests})`))}`,
+      join(held, apply && `${nameOf(apply)} ${apply.left.label}`, jobs.length > 0 && `이직 공고 ${jobs.length}곳${dated ? `(${dated.name} ${dated.note})` : ''}`, `${PORTFOLIO.name} 블라인드 경고`),
+      join(decision, `${PORTFOLIO.name} 공개 페이지의 출신대학·메일 처리 결정`),
+    ],
+    intel: [`공개 OSINT ${OSINT_GROUPS.length}묶음 · 공개 피드 ${OSINT_GROUPS.flatMap((g) => [...g.feeds]).length}개`, 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', NONE],
+    schedule: [
+      join(`남은 일정 ${plans.length}건`, next && `다음 ${next.left.label} ${nameOf(next)}(${stamp(next)})`),
+      clashes.length ? `야간근무 겹침 ${clashes.length}건: ${list(clashes.map(nameOf))}` : NONE,
+      signed.length ? `승인 필요 ${signed.length}건: ${list(signed.map((p) => `${p.name}(${stamp(p)})`))}` : NONE,
+    ],
+    cost: [
+      `Claude 5h ${claude.session}%·주간 ${claude.week}% · Console $${api.spent}/$${api.limit}(${spentPercent}%) · Actions ${percent(actions.used, actions.limit)}% 소진`,
+      `${COST.key.name} 키 ${expired ? '만료됨' : `${key.label} 만료`} · 남은 Console 한도 ${apiLeft}`,
+      `${COST.key.name} 키 교체 승인(${expired ? '만료됨' : `${COST.key.until.slice(5).replace('-', '/')} 전`})`,
+    ],
+    security: [
+      `조치 완료 ${SECURITY_DONE.length}건 · 감사 높음 ${audit['높음']}(보통 ${parseInt(audit['보통'])}·낮음 ${parseInt(audit['낮음'])})`,
+      SECURITY_LEFT.length ? `남은 조치 ${SECURITY_LEFT.length}건: ${SECURITY_LEFT.map((o) => o.short ?? o.name).join(' · ')}` : NONE,
+      join(...SECURITY_LEFT.map((o) => o.ask)),
+    ],
+  }
+  return lines[id].map((text, i) => ({ label: REPORT_LABELS[i], text }))
 }

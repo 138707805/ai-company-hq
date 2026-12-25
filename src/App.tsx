@@ -18,15 +18,17 @@ import Contests from './views/Contests'
 import Costs from './views/Costs'
 import Intel from './views/Intel'
 import Media from './views/Media'
+import Org from './views/Org'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
 import Schedule from './views/Schedule'
 import Security from './views/Security'
 import { UnitNav } from './views/Unit'
 
-/** 아이콘이 있는 여섯 개만 좁은 화면의 탭바에 나오고, 나머지는 ‘본부 이동’으로 간다. short는 탭바에서 쓰는 이름이다. */
+/** 아이콘이 있는 여섯 개만 좁은 화면의 탭바에 나오고, 나머지는 ‘본부 이동’이나 개요의 조직도로 간다. short는 탭바에서 쓰는 이름이다. */
 const TABS: { id: TabId; icon?: string; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
   { id: 'overview', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', label: '개요', View: Overview },
+  { id: 'org', label: '조직도', View: Org },
   { id: 'projects', icon: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', label: '프로젝트', View: Projects },
   { id: 'contests', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', label: '공모전', View: Contests },
   { id: 'schedule', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', label: '일정', View: Schedule },
@@ -293,7 +295,7 @@ export default function App() {
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
-        {tab !== 'overview' && <UnitNav route={route} link={link} />}
+        {tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
         <View
           state={state}
           update={update}

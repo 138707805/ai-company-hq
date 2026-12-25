@@ -1,10 +1,11 @@
 import type { ViewProps } from '../App'
-import { ACTING, DIVISIONS, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
+import { ACTING, DIVISIONS, MODES, SECRETARIAT, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
 import { DUET, copyPlain, handover } from '../handover'
 import { divisionRoute, type Route } from '../history'
 import { mergeProjects } from '../logic'
 import { agenda, countDueSoon, unitMetrics, type Metric } from '../ops'
 import { External } from './Projects'
+import { ActingSwitch, Report } from './Unit'
 
 const PLACE: Partial<Record<Route['tab'], string>> = {
   projects: '프로젝트 보드', contests: '공모전 화면', schedule: '일정 화면', costs: '비용 화면', intel: '정보센터 화면', media: '미디어 화면', career: '커리어 화면', security: '보안센터 화면',
@@ -54,6 +55,7 @@ export default function Overview({ state, update, announce, now, link, setMode }
         <p className={`badge mode-on ${urgent ? 'wait' : ''}`}>{mode.name}</p>
         {acting && <p className="badge wait acting-on">권한대행 모드 ON</p>}
       </div>
+      <Report id="secretary" state={state} now={now} />
       <dl className="kpis" aria-label="핵심 지표">
         {kpis.map((k) => (
           <div key={k.label} className={k.value ? `kpi ${k.tone}` : 'kpi'}>
@@ -68,7 +70,10 @@ export default function Overview({ state, update, announce, now, link, setMode }
       </dl>
 
       <section aria-labelledby="org-title">
-        <h3 id="org-title" className="sr">조직도</h3>
+        <div className="head">
+          <h3 id="org-title">조직도</h3>
+          <a className="live org-open" {...link({ tab: 'org' })}>조직도 크게 보기</a>
+        </div>
         <ul className="org">
           <li>
             <div className="node">
@@ -78,8 +83,8 @@ export default function Overview({ state, update, announce, now, link, setMode }
             <ul>
               <li className="branch">
                 <div className="node">
-                  <h4>총괄 비서실</h4>
-                  <p>검수·머지·배포와 브리핑을 맡습니다</p>
+                  <h4>{SECRETARIAT.name}</h4>
+                  <p>{SECRETARIAT.role}</p>
                 </div>
                 <ul className="direct">
                   <li className="branch">
@@ -127,15 +132,7 @@ export default function Overview({ state, update, announce, now, link, setMode }
         <div className="head">
           <h2 id="acting-title">권한대행 보드</h2>
           <p>대표가 자리를 비운 동안 총괄 비서실이 지킬 경계입니다. 화면 표시와 안내만 바뀌고, 이 앱이 대신 실행하는 일은 없습니다.</p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={acting}
-            className={acting ? 'primary' : undefined}
-            onClick={() => update('acting', !acting) && announce(`권한대행 모드를 ${acting ? '껐습니다' : '켰습니다'}.`)}
-          >
-            권한대행 모드 {acting ? 'ON' : 'OFF'}
-          </button>
+          <ActingSwitch state={state} update={update} announce={announce} />
         </div>
         <div className="modes" role="radiogroup" aria-label="운영 모드">
           {MODES.map((m) => (

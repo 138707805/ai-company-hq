@@ -30,6 +30,7 @@ const clean = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s
 
 const SCREENS: [RegExp, Route][] = [
   [/개요/, { tab: 'overview' }],
+  [/조직도(크게)?/, { tab: 'org' }],
   [/프로젝트/, { tab: 'projects' }],
   [/공모전(전략본부)?/, { tab: 'contests' }],
   [/(d7이내)?마감(임박)?/, { tab: 'contests' }],

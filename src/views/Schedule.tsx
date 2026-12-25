@@ -16,7 +16,7 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
 
   return (
     <>
-      <UnitHead id="schedule" />
+      <UnitHead id="schedule" state={state} now={now} />
 
       <section aria-labelledby="plans-title">
         <div className="head">

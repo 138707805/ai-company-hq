@@ -103,7 +103,7 @@ function Feeds() {
 export default function Intel(props: ViewProps) {
   return (
     <>
-      <UnitHead id="intel" />
+      <UnitHead id="intel" state={props.state} now={props.now} />
       <Feeds />
       <Summary {...props} />
       <section aria-labelledby="notes-title">

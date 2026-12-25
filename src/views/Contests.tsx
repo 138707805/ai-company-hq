@@ -4,6 +4,7 @@ import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag } from '.
 import { focusSoon } from '../focus'
 import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
 import { useBackClose } from '../navigation'
+import { Report } from './Unit'
 
 const NEW = 'new'
 
@@ -201,6 +202,7 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
           새 항목 추가
         </button>
       </div>
+      <Report id="contest" state={state} now={now} />
       <ul className="legend" aria-label="배지 색 기준">
         <li><span className="badge red">D-7 이내</span></li>
         <li><span className="badge yellow">D-14 이내</span></li>

@@ -23,7 +23,7 @@ describe('헤더와 개요', () => {
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
     for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부', '보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
-    expect(screen.getByText('v2.1.0')).toBeVisible()
+    expect(screen.getByText('v2.1.1')).toBeVisible()
   })
 
   it('조직도는 비서실 직속 보안센터와 일곱 본부를 보여 주고, 역할과 담당 영역을 적는다', () => {
@@ -125,7 +125,7 @@ describe('프로젝트 보드', () => {
 })
 
 describe('공모전', () => {
-  const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  const names = () => screen.getAllByRole('heading', { level: 3 }).filter((h) => !h.closest('.report')).map((h) => h.textContent)
 
   it('항목을 추가하고 고치고 지운다', () => {
     open('contests')
@@ -711,6 +711,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
       ['D-7 이내 마감 3건, 일정 화면에서 보기', '#/schedule'],
       ['완료 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
+      [null, '#/org'],
       ['보안센터, 보안센터 화면에서 보기', '#/security'],
       ['개발본부, 프로젝트 보드에서 보기', '#/projects?division=dev'],
       ['공모전·전략본부, 공모전 화면에서 보기', '#/contests'],
@@ -769,7 +770,7 @@ describe('본부 화면', () => {
   it('일정 완료 체크는 저장되고 지표에서 빠지며, 공모전 마감은 공모전 화면과 함께 바뀐다', () => {
     vi.setSystemTime(Date.parse('2026-12-25T09:00:00+09:00'))
     const { unmount } = open('schedule')
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(10)
+    expect(within(screen.getByRole('region', { name: '핵심 일정' })).getAllByRole('heading', { level: 3 })).toHaveLength(10)
     fireEvent.click(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'GenRank 동네 호명부 마감 완료 체크' }))
     const { schedule, contests } = loadState().state

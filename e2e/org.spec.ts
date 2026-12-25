@@ -11,8 +11,8 @@ test('직속 보안센터 아래 일곱 본부가 넓은 화면에서는 한 줄
   expect(new Set(divisions.map((r) => `${Math.round(r.top)}~${Math.round(r.bottom)}`)).size).toBe(info.project.name === 'desktop' ? 1 : 7)
   for (const r of divisions) expect(r.top).toBeGreaterThan(direct.bottom)
   if (info.project.name === 'desktop') {
-    const rows = await page.locator('.divisions .counts > :first-child').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)))
-    expect(new Set(rows).size).toBe(1) // 승인 대기 배지가 있어도 줄이 맞는다.
+    const rows = await page.locator('.divisions .counts > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(1) // 승인 대기 배지가 있어도 줄이 맞는다.
   }
   await expect(page.locator('.divisions .waiting')).toHaveCount(2)
 })

@@ -1,6 +1,6 @@
 import { DIVISIONS, STATUSES, TAGS, type DivisionId, type Status, type Tag, type UnitId } from './data'
 
-export const TAB_IDS = ['overview', 'projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter'] as const
+export const TAB_IDS = ['overview', 'org', 'projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter'] as const
 export type TabId = (typeof TAB_IDS)[number]
 
 /** 프로젝트 화면의 필터. 해시의 쿼리(`#/projects?status=active&division=dev`)와 같은 값이다. */

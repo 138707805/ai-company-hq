@@ -45,7 +45,7 @@ const DIVISIONS: [string, Tab, string][] = [
 ]
 test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
   await page.goto('/')
-  const cards = page.getByRole('region', { name: '조직도' }).getByRole('link')
+  const cards = page.getByRole('region', { name: '조직도' }).locator('a.cover')
   await expect(cards).toHaveCount(DIVISIONS.length)
   for (const [name, tab, query] of DIVISIONS) {
     await cards.filter({ has: page.locator(`xpath=self::*[starts-with(@aria-label, "${name}")]`) }).click()
@@ -68,7 +68,7 @@ test('KPI와 본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열�
     expect(box.width).toBeGreaterThanOrEqual(44)
   }
   await page.locator('main').focus()
-  for (const link of await links.all()) {
+  for (const link of await page.locator('main a:is(.cover, .org-open)').all()) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
