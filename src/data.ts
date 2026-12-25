@@ -32,17 +32,21 @@ export const SECURITY_DIRECT = {
 export const QA_DIRECT = {
   id: 'qa', name: '검수팀', leader: '검수팀장 (직속)', short: '검수', role: '본부의 결과물을 따로 검수해, 네 게이트를 모두 통과한 것만 CEO 결재로 올립니다', parts: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인'], work: '독립 검수·4대 게이트·반려', tool: '브라우저 로컬 검수 + KV',
 } as const satisfies Unit
-export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT] as const
+/** 셋째 직속. parts는 Legal 화면의 파트 버튼이고 순서가 legal.ts의 LEGAL_PANELS와 같다. */
+export const LEGAL_DIRECT = {
+  id: 'legal', name: '법무팀', leader: '법무팀장 (직속)', short: '법무', role: '제출과 배포 전에 복무·겸직, 약관·저작권, 개인정보를 점검하고 분쟁 초안을 돕습니다', parts: ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'], work: '복무·겸직·저작권·약관·개인정보·분쟁 초안', tool: '브라우저 100% 로컬 법무 보조',
+} as const satisfies Unit
+export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT, LEGAL_DIRECT] as const
 /** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
 interface Unit { id: string; name: string; leader: string; short: string; role: string; parts: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
-/** 일을 맡는 곳: 본부 7개와 직속 보안센터·검수팀 */
+/** 일을 맡는 곳: 본부 7개와 직속 보안센터·검수팀·법무팀 */
 export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
 /** 그 본부나 센터의 실무 파트 이름 */
 export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
-/** 요약 보고를 올리는 열 자리 */
+/** 요약 보고를 올리는 열한 자리 */
 export const LEADERS = [SECRETARIAT, ...UNITS]
 export type LeaderId = (typeof LEADERS)[number]['id']
 
@@ -87,7 +91,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.6', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.7', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

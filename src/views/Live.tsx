@@ -3,6 +3,7 @@ import type { ViewProps } from '../App'
 import { focusSoon } from '../focus'
 import { WATCHED, type LiveCheck, type LiveEvent } from '../live'
 import { kstMinute } from '../logic'
+import ActingPanel from './Acting'
 import Agents from './Agents'
 import { External } from './Projects'
 
@@ -39,7 +40,7 @@ export default function LiveBoard(props: ViewProps) {
       <div className="head">
         <h2 id="live-title" tabIndex={-1}>실시간 현황</h2>
         <span className={on && at && !error ? 'badge on' : clash || error ? 'badge warn' : 'badge'}>{on ? (error ? '다시 연결하는 중' : at ? '연결됨' : '연결하는 중') : clash ? '멈춤' : '연결 전'}</span>
-        <p>{at ? <><At iso={at} label="마지막으로 받은 시각" />. 이 구역은 서버에서 실제로 받은 값이고, 날짜가 적힌 다른 현황은 손으로 적은 스냅샷입니다.</> : '연결하면 지시·승인·검수·일정을 서버에 저장해 폰과 PC가 같은 상태를 봅니다.'}</p>
+        <p>{at ? <><At iso={at} label="마지막으로 받은 시각" />. 이 구역은 서버에서 실제로 받은 값이고, 날짜가 적힌 다른 현황은 손으로 적은 스냅샷입니다.</> : '연결하면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버에 저장해 폰과 PC가 같은 상태를 봅니다.'}</p>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {clash ? (
@@ -62,6 +63,7 @@ export default function LiveBoard(props: ViewProps) {
       ) : (
         at && (
           <>
+            <ActingPanel {...props} />
             <Agents {...props} />
             <div className="tools">
               <article className="card stack" aria-label="GitHub 소식">

@@ -30,6 +30,7 @@ export const TITLES = {
   career: ['커리어', '커리어·학습본부'],
   security: ['보안센터', '보안센터'],
   qa: ['검수팀', '검수팀'],
+  legal: ['법무팀', '법무팀'],
   charter: ['헌법·SOP', '5대 절대 헌법'],
 } as const
 export type Tab = keyof typeof TITLES

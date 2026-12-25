@@ -1,67 +1,108 @@
-// AI마다 따로 받은 연결 코드로 맡은 지시와 현황을 읽고 결과만 보고하는 통로. 지우기, 설정, 모드 변경은 없다.
+// AI마다 따로 받은 연결 코드로 맡은 지시와 현황을 읽고, 결과와 인수인계 메모만 남기는 공통 통로. 지우기, 결제, 제출, 설정, 모드 변경은 없다.
+import { HEARTBEAT_TTL_MS, queueMode, type Duty } from '../../../src/acting'
 import { AIS, headOf, isAi, owners, reportId, type AiId } from '../../../src/agents'
-import { isUrgent } from '../../../src/data'
+import { LEGAL_DIRECT, isUrgent } from '../../../src/data'
 import { handover } from '../../../src/handover'
-import { merge, stable, type Change } from '../../../src/live'
+import { LEGAL_PANELS, doneIn } from '../../../src/legal'
+import { merge, stable, type Change, type LiveActing } from '../../../src/live'
+import { agenda, upcoming } from '../../../src/ops'
+import { QA_GATES, gateCount, isOpen, qaItems } from '../../../src/qa'
 import { DEFAULTS, type State } from '../../../src/storage'
 import { accept, bearer, json, limited, lines, readBody, serveLater, type Later } from '../hq'
-import { run, type DB, type LiveEnv } from '../live'
+import { run, settle, type DB, type LiveEnv } from '../live'
 import { review } from '../review'
 
 const MAX_WORK = 50
+const MAX_SHARED = 10
 
 const sha256 = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
-/** 연결 코드로 어느 AI인지 찾고 다녀간 시각을 남긴다. CEO 토큰으로는 들어올 수 없고, 이 코드로 다른 주소를 부를 수도 없다. */
-async function enter(request: Request, { HQ_DB: db }: LiveEnv): Promise<Response | { db: DB; me: AiId; code: string }> {
+/** 연결 코드로 어느 AI인지 찾고 다녀간 시각을 남긴다. 어느 주소를 불러도 하트비트로 치고, 총괄을 바로 다시 정한다. CEO 토큰으로는 들어올 수 없고, 이 코드로 다른 주소를 부를 수도 없다. */
+async function enter(request: Request, { HQ_DB: db }: LiveEnv): Promise<Response | { db: DB; me: AiId; code: string; now: Awaited<ReturnType<typeof settle>> }> {
   if (!db) return json({ error: 'db_missing' }, 501)
   const wait = limited(request, Date.now())
   if (wait) return wait
   const code = bearer(request)
   const [[agent]] = code ? await run(db, ['UPDATE agents SET seen = ?2 WHERE hash = ?1 RETURNING id', await sha256(code), new Date().toISOString()]) : [[]]
-  return code && isAi(agent?.id) ? { db, me: agent.id, code } : json({ error: 'unauthorized' }, 401)
+  return code && isAi(agent?.id) ? { db, me: agent.id, code, now: await settle(db, Date.now()) } : json({ error: 'unauthorized' }, 401)
 }
 
 /** 서버에 있는 상태와, 그중 이 AI가 맡아 아직 보고하지 않은 지시. 비공개 앱과 관리자 주소는 읽지도 않는다. */
-async function assigned(db: DB, me: AiId) {
+async function assigned(db: DB, me: AiId, duty: Duty) {
   const [rows] = await run(db, ['SELECT key, value FROM items WHERE value IS NOT NULL AND key NOT LIKE ?1', 'app:%'])
   const state: State = { ...DEFAULTS, ...merge(DEFAULTS, rows.map(({ key, value }) => [key, value] as Change)) }
-  const mine = (state.commands ?? []).filter((c) => !c.done && owners(c, state.reports, state.mode).includes(me))
-  return { state, mine, reported: (id: string, ai = me) => state.reports?.find((r) => r.command === id && r.ai === ai) }
+  const mode = queueMode(duty) // 앞의 AI가 끊겨 넘겨받았으면 비상 모드처럼 나눈다.
+  const mine = (state.commands ?? []).filter((c) => !c.done && owners(c, state.reports, mode).includes(me))
+  return { state, mode, mine, reported: (id: string, ai = me) => state.reports?.find((r) => r.command === id && r.ai === ai) }
 }
+
+/** 어느 AI나 읽는 일정·검수·법무의 요약. 저장된 항목에서 계산하고, 메모와 비공개 앱은 넣지 않는다. */
+const shared = (state: State, now: number) => ({
+  deadlines: upcoming(agenda(state, now)).slice(0, MAX_SHARED).map(({ name, at, left }) => ({ name, at, left: left.label })),
+  qa: qaItems(state.qa).map((i) => ({ name: i.name, gates: `${gateCount(i)}/${QA_GATES.length}`, state: isOpen(i) ? 'open' : i.verdict })),
+  legal: LEGAL_DIRECT.parts.map((part) => ({ part, done: doneIn(LEGAL_PANELS[part].checks, state.legal), total: LEGAL_PANELS[part].checks.length })),
+})
 
 async function work(request: Request, env: LiveEnv): Promise<Response> {
   const entered = await enter(request, env)
   if (entered instanceof Response) return entered
-  const { db, me } = entered
-  const { state, mine, reported } = await assigned(db, me)
+  const { db, me, now: head } = entered
+  const { state, mode, mine, reported } = await assigned(db, me, head.duty)
   const commands = mine.filter((c) => reported(c.id)?.state !== 'done').slice(0, MAX_WORK)
   const now = Date.now()
-  const acting = headOf(state.mode) === me
+  const acting = headOf(mode) === me // AI를 정하지 않은 지시까지 맡는가
   return json({
     ai: me,
     acting,
     at: new Date(now).toISOString(),
     brief: handover({ ...state, commands }, now, me, acting && me !== AIS[0].id),
     work: commands.map(({ id, at, text, division }) => ({ id, at, text, division, state: reported(id) ? 'doing' : 'waiting', startedAt: reported(id)?.at })),
+    head: head.acting,
+    auto: head.auto,
+    handoff: state.handoff ?? null,
+    shared: shared(state, now),
   })
 }
 
-async function report(request: Request, env: LiveEnv, later?: Later): Promise<Response> {
+/** 할 일이 없을 때 신호만 남긴다. 시각은 enter가 이미 적었다. */
+async function heartbeat(request: Request, env: LiveEnv): Promise<Response> {
+  const entered = await enter(request, env)
+  if (entered instanceof Response) return entered
+  const { me, now } = entered
+  return json({ ok: true, ai: me, head: now.acting, auto: now.auto, ttlMinutes: HEARTBEAT_TTL_MS / 60_000 })
+}
+
+/** 다음 AI와 화면이 함께 보는 인수인계 메모. 한 건만 두고 새로 쓰면 바꾼다. */
+async function note(request: Request, env: LiveEnv): Promise<Response> {
   const entered = await enter(request, env)
   if (entered instanceof Response) return entered
   const { db, me, code } = entered
   const body = await readBody(request, code)
   if (body instanceof Response) return body
+  const text = typeof body.text === 'string' ? lines(body.text) : ''
+  if (!text) return json({ error: 'invalid_note' }, 400)
+  await run(db, [
+    "INSERT INTO items (key, value, rev) SELECT 'handoff:now', ?1, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev",
+    stable({ ai: me, at: new Date().toISOString(), text }),
+  ])
+  return json({ ok: true })
+}
+
+async function report(request: Request, env: LiveEnv, later?: Later): Promise<Response> {
+  const entered = await enter(request, env)
+  if (entered instanceof Response) return entered
+  const { db, me, code, now: head } = entered
+  const body = await readBody(request, code)
+  if (body instanceof Response) return body
   const { id, state } = body
   const text = typeof body.text === 'string' ? lines(body.text) : '' // 길이는 readBody가 본다.
   if (typeof id !== 'string' || !(state === 'doing' || (state === 'done' && text))) return json({ error: 'invalid_report' }, 400)
-  const { state: now, mine, reported } = await assigned(db, me)
+  const { mode, mine, reported } = await assigned(db, me, head.duty)
   const command = mine.find((c) => c.id === id)
   if (!command) return json({ error: 'not_assigned' }, 404)
   // 정하지 않은 지시는 먼저 시작한 AI 하나만 맡는다. 비상 모드에서 앞의 AI가 끝내지 못한 것은 막지 않고, 이미 시작한 AI의 보고는 늦어도 받는다.
   // 같은 AI가 두 번 시작하는 것도 막아, 겹친 예약 작업이 같은 일을 두 번 하지 않는다.
-  const others = command.ai?.length || (state === 'done' && reported(id)) ? [] : AIS.map((a) => a.id).filter((ai) => ai !== me && !(isUrgent(now.mode) && reported(id, ai)?.state === 'doing'))
+  const others = command.ai?.length || (state === 'done' && reported(id)) ? [] : AIS.map((a) => a.id).filter((ai) => ai !== me && !(isUrgent(mode) && reported(id, ai)?.state === 'doing'))
   const taken = [...others, ...(state === 'doing' ? [me] : [])].map((ai) => `report:${reportId(id, ai)}`)
   const [saved] = await run(
     db,
@@ -77,6 +118,20 @@ async function report(request: Request, env: LiveEnv, later?: Later): Promise<Re
   if (!saved.length) return json({ error: 'already_taken' }, 409)
   if (state === 'done') later?.(review(env, db, id))
   return json({ ok: true })
+}
+
+/** 대표가 총괄을 한 AI로 고정하거나, null을 보내 자동 복귀로 되돌린다. AI의 연결 코드로는 부를 수 없다. */
+async function pin(request: Request, env: LiveEnv): Promise<Response> {
+  const now = Date.now()
+  const accepted = await accept(request, env, now)
+  if (accepted instanceof Response) return accepted
+  const { HQ_DB: db } = env
+  if (!db) return json({ error: 'db_missing' }, 501)
+  const { ai } = accepted.body
+  if (ai !== null && !isAi(ai)) return json({ error: 'invalid_agent' }, 400)
+  await run(db, ai ? ["INSERT OR REPLACE INTO acting_override (id, ai, at) VALUES ('now', ?1, ?2)", ai, new Date(now).toISOString()] : ['DELETE FROM acting_override'])
+  const { acting, auto, transitions }: LiveActing = await settle(db, now)
+  return json({ ok: true, acting, auto, transitions })
 }
 
 /** 대표가 AI의 연결 코드를 만들거나 끊는다. 코드는 이 응답에만 있고 DB에는 해시만 남는다. */
@@ -99,5 +154,8 @@ async function key(request: Request, env: LiveEnv): Promise<Response> {
 export const onRequest = serveLater([
   ['/api/agent/work', 'GET', work],
   ['/api/agent/report', 'POST', report],
+  ['/api/agent/heartbeat', 'POST', heartbeat],
+  ['/api/agent/note', 'POST', note],
+  ['/api/agent/acting', 'POST', pin],
   ['/api/agent/key', 'POST', key],
 ])

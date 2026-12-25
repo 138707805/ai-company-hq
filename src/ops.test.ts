@@ -128,7 +128,7 @@ describe('실측 데이터', () => {
 describe('조직도 지표', () => {
   const lines = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...DEFAULTS, ...change }, at)).map(([id, m]) => [id, m.waiting ? `${m.text} | 승인 ${m.waiting}` : m.text]))
 
-  it('기준일의 아홉 칸을 자료에서 한 줄로 계산한다', () => {
+  it('기준일의 열 칸을 자료에서 한 줄로 계산한다', () => {
     expect(lines(now)).toEqual({
       dev: '활성 2',
       contest: '공모전 4건 | 승인 2',
@@ -139,6 +139,7 @@ describe('조직도 지표', () => {
       cost: '$171.78·−725분',
       security: '조치 완료 4',
       qa: '검수 큐 6건',
+      legal: '점검 0/19',
     })
   })
 
@@ -146,5 +147,6 @@ describe('조직도 지표', () => {
     expect(lines(kst('2028-02-01T00:00:00'))).toMatchObject({ contest: '공모전 0건 | 승인 2', schedule: '남은 일정 없음', career: '학습 앱 2·공고 3' })
     expect(lines(now, { projects: { ironfront: { status: 'done' } } }).dev).toBe('활성 1')
     expect(lines(now, { projects: { ironfront: { status: 'review' }, 'daesung-ad': { status: 'done' } } })).toMatchObject({ dev: '활성 2 | 승인 1', media: '완료 자산 2편' })
+    expect(lines(now, { legal: ['duty-contest', 'gone'] }).legal).toBe('점검 1/19') // 없어진 항목은 세지 않는다.
   })
 })

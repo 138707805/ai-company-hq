@@ -87,7 +87,7 @@ describe('/api/agent', () => {
     sqlite.exec("INSERT INTO events VALUES ('1', '2026-12-25', 'secret-repo', 'pr', 'secret-title', 'open', 'https://github.com/o/secret-repo')")
     await sync(0, [order('a', { ai: ['muse'] }), ['contest:c', '{"id":"c","name":"내 공모전","deadline":"2027-02-01T18:00","tags":[],"host":"주최"}'], ['app:own', '{"id":"own","name":"secret-app","admin":"https://secret.example/admin"}']])
     const { data } = await work(muse)
-    expect(Object.keys(data)).toEqual(['ai', 'acting', 'at', 'brief', 'work'])
+    expect(Object.keys(data)).toEqual(['ai', 'acting', 'at', 'brief', 'work', 'head', 'auto', 'handoff', 'shared'])
     expect(JSON.stringify(data)).not.toMatch(/secret|hash/)
   })
 

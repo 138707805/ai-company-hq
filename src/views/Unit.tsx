@@ -163,7 +163,7 @@ export function ActingSwitch({ state, update, announce }: Pick<ViewProps, 'state
   )
 }
 
-/** 아홉 본부로 가는 ‘본부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
+/** 열 본부·센터·팀으로 가는 ‘본부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
 export const UnitNav = ({ route, link }: Pick<ViewProps, 'route' | 'link'>) => (
   <ul className="units" aria-label="본부 이동">
     {UNITS.map((u) => {

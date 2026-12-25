@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { AiId } from './agents'
+import { aiName, type AiId } from './agents'
 import type { ViewProps } from './App'
-import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, portion, type Change, type Items, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
+import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
 import { SYNC, loadState, type Key, type State } from './storage'
 
 const EVERY = 30_000
@@ -16,6 +16,8 @@ interface Live {
   events: LiveEvent[]
   agents: LiveAgent[]
   checks: LiveCheck[]
+  /** 서버가 신호로 정한 지금 총괄. 받은 적이 없으면 null */
+  duty: LiveActing | null
 }
 export interface LiveControl extends Live {
   start: (token: string) => void
@@ -24,10 +26,12 @@ export interface LiveControl extends Live {
   settle: (side: 'server' | 'mine') => void
   /** AI의 연결 코드를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
   setAgent: (ai: AiId, on: boolean) => Promise<string | null>
+  /** 총괄을 한 AI로 고정하거나(ai) 자동 복귀로 되돌린다(null). */
+  pin: (ai: AiId | null) => Promise<void>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
   call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
 }
-const OFF: Live = { on: false, events: [], agents: [], checks: [] }
+const OFF: Live = { on: false, events: [], agents: [], checks: [], duty: null }
 
 interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
   token: string
@@ -79,7 +83,7 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       return halt('브라우저에 저장하지 못해 실시간 연결을 멈췄습니다. 저장 공간이나 비공개 모드를 확인해 주세요')
     }
     if (!live.at) announce('실시간 연결을 켰습니다.')
-    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks })
+    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty })
   })
 
   const sync = useEffectEvent(async () => {
@@ -133,6 +137,12 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       if (!data) return null
       setLive((l) => ({ ...l, agents: [...l.agents.filter((a) => a.id !== ai), ...(on ? [{ id: ai, seen: null }] : [])] }))
       return on ? String(data.code) : ''
+    },
+    pin: async (ai) => {
+      const { data, error } = await pinActing(token, ai)
+      if (!data) return announce(error!, true)
+      setLive((l) => ({ ...l, duty: readActing(data) }))
+      announce(ai ? `총괄을 ${aiName(ai)}로 고정했습니다. 풀 때까지 신호가 끊겨도 바뀌지 않습니다.` : '고정을 풀었습니다. 신호가 있는 가장 높은 순위가 총괄을 맡습니다.')
     },
     call: async (path, body) => {
       const { error } = await helper(token, path, body)

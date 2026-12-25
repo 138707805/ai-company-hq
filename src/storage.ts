@@ -1,9 +1,10 @@
 import type { Command } from './commands'
 import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
 import { isQa, type QaState } from './qa'
-import { isAis, isReports, type Report } from './agents'
+import { isAis, isHandoff, isReports, type Handoff, type Report } from './agents'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 import { isAccounts, isOwnApps, type Accounts, type OwnApp } from './accounts'
+import { isRelay, type Relay } from './relay'
 
 export const PREFIX = 'ai-company-hq:v1:'
 
@@ -29,6 +30,12 @@ export interface State {
   qa?: QaState
   /** 포트폴리오를 블라인드 PDF로 내기 전에 확인한 항목 id. 2.2에서 내보낸 파일에는 없다. */
   blind?: string[]
+  /** 법무팀에서 확인을 마친 점검 항목 id. 2.6에서 내보낸 파일에는 없다. */
+  legal?: string[]
+  /** 지시마다 지금 단계(relay.ts). 없는 지시는 첫 단계다. 2.6에서 내보낸 파일에는 없다. */
+  relay?: Relay
+  /** AI가 남긴 인수인계 메모(실시간 연결). 여기서는 고치지 않는다. */
+  handoff?: Handoff
   /** 보안센터의 계정 점검표. LOCAL_ONLY */
   accounts?: Accounts
   /** 보안센터에 직접 추가한 앱. LOCAL_ONLY */
@@ -52,6 +59,9 @@ export const DEFAULTS: State = {
   schedule: undefined,
   qa: undefined,
   blind: undefined,
+  legal: undefined,
+  relay: undefined,
+  handoff: undefined,
   accounts: undefined,
   ownApps: undefined,
 }
@@ -106,6 +116,9 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   schedule: (v) => v === undefined || isStrings(v),
   qa: (v) => v === undefined || isQa(v),
   blind: (v) => v === undefined || isStrings(v),
+  legal: (v) => v === undefined || isStrings(v),
+  relay: (v) => v === undefined || isRelay(v),
+  handoff: (v) => v === undefined || isHandoff(v),
   accounts: (v) => v === undefined || isAccounts(v),
   ownApps: (v) => v === undefined || isOwnApps(v),
 }
@@ -115,7 +128,7 @@ export const isValid = (key: Key, value: unknown) => VALID[key](value)
 /** 서버와 마지막으로 맞춘 내용(live.ts). 화면의 상태가 아니라서 내보내거나 가져오지 않는다. */
 export const SYNC = `${PREFIX}sync`
 /** 서버 DB와 맞추는 키 */
-export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode', 'ownApps'] as const satisfies Key[]
+export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode', 'ownApps', 'legal', 'relay', 'handoff'] as const satisfies Key[]
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
 export function loadState(): { state: State; corrupted: Key[] } {
@@ -163,7 +176,7 @@ export function clearState(): boolean {
 export const exportJson = (data: State, now: number) =>
   JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data: Object.fromEntries(FILE_KEYS.map((key) => [key, data[key]])) }, null, 2)
 
-/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 선택 항목(commands부터 blind까지)은 결과에도 없다. */
+/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 선택 항목(commands부터 handoff까지)은 결과에도 없다. */
 export function parseImport(text: string): State {
   let file: unknown
   try {

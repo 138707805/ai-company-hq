@@ -1,0 +1,191 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AIS, type AiId } from '../../src/agents'
+import { LEGAL_CHECKS } from '../../src/legal'
+import type { Change, LiveReply } from '../../src/live'
+import { fakeD1 } from '../../src/test-d1'
+import { onRequest as agent } from './agent/[[route]]'
+import { onRequest as live, type LiveEnv } from './live'
+
+const TOKEN = 'test-only-value'
+const START = Date.parse('2026-12-25T07:00:00+09:00')
+let env: LiveEnv
+let sqlite: ReturnType<typeof fakeD1>['sqlite']
+let ip = 0
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: START })
+  const d1 = fakeD1()
+  sqlite = d1.sqlite
+  env = { CEO_TOKEN: TOKEN, HQ_DB: d1.db, HQ_KV: { get: async () => null, put: async () => {} } }
+  vi.stubGlobal('fetch', async () => new Response())
+  ip++
+})
+afterEach(() => vi.useRealTimers())
+
+const call = async (serve: typeof agent, path: string, token: string | undefined, body?: object, method = body ? 'POST' : 'GET') => {
+  const response = await serve({ request: new Request(`https://hq.example/api/${path}`, { method, headers: { 'CF-Connecting-IP': `203.0.113.${ip}`, ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) }), env })
+  return { status: response.status, data: await response.json() }
+}
+const sync = async (since = 0, changes: Change[] = []): Promise<LiveReply> => (await call(live, 'live', TOKEN, { since, changes })).data
+const connect = async (ai: AiId): Promise<string> => (await call(agent, 'agent/key', TOKEN, { ai, on: true })).data.code
+const beat = (code: string) => call(agent, 'agent/heartbeat', code, {})
+const pin = (ai: unknown, token = TOKEN) => call(agent, 'agent/acting', token, { ai })
+const work = async (code: string) => (await call(agent, 'agent/work', code)).data
+const order = (id: string, more: object = {}): Change => [`command:${id}`, JSON.stringify({ id, at: '2026-12-25T00:00:00.000Z', text: `${id} 해 줘`, division: 'dev', done: false, ...more })]
+/** 시작한 때부터 min분 뒤로 옮긴다. */
+const at = (min: number) => void vi.setSystemTime(START + min * 60_000)
+const moves = ({ transitions }: Pick<LiveReply, 'transitions'>) => transitions.map((t) => `${t.from}>${t.to} ${t.reason}`)
+
+describe('하트비트와 자동 복귀', () => {
+  it('하트비트는 다녀간 시각을 남기고 지금 총괄을 알려 주며, 연결 코드 없이는 부를 수 없다', async () => {
+    const claude = await connect('claude')
+    at(3)
+    expect(await beat(claude)).toEqual({ status: 200, data: { ok: true, ai: 'claude', head: 'claude', auto: true, ttlMinutes: 15 } })
+    expect((await sync()).agents).toEqual([{ id: 'claude', seen: new Date(START + 3 * 60_000).toISOString() }])
+    for (const bad of [undefined, 'wrong', TOKEN]) expect((await beat(bad as string)).status).toBe(401)
+    expect((await call(agent, 'agent/heartbeat', claude)).status).toBe(405)
+  })
+
+  it('피클이 끊기면 듀엣, 듀엣도 끊기면 뮤즈가 맡고, 돌아온 순서대로 바로 되찾는다', async () => {
+    const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
+    for (const code of [pickle, claude, muse]) await beat(code)
+    at(14)
+    await beat(claude)
+    expect(await sync()).toMatchObject({ acting: 'pickle', auto: true, transitions: [] }) // 14분은 아직 살아 있다.
+    at(16)
+    expect((await sync()).acting).toBe('claude') // 화면이 읽기만 해도 끊긴 것을 안다.
+    at(28)
+    await beat(muse)
+    at(30)
+    expect((await sync()).acting).toBe('muse')
+    at(31)
+    expect((await beat(claude)).data.head).toBe('claude')
+    at(42)
+    expect((await work(pickle)).head).toBe('pickle') // 읽기도 하트비트다.
+    const reply = await sync()
+    expect(moves(reply)).toEqual(['claude>pickle failback', 'muse>claude failback', 'claude>muse timeout', 'pickle>claude timeout'])
+    expect(reply.transitions[0].at).toBe('2026-12-24T22:42:00.000Z')
+    await Promise.all([sync(), sync(), sync()])
+    expect(moves(await sync())).toHaveLength(4) // 같은 전환은 한 번만 남는다.
+  })
+
+  it('보고도 하트비트로 치고, 전환은 화면이 받는 번호를 올리지 않는다', async () => {
+    const [claude, muse] = [await connect('claude'), await connect('muse')]
+    const { rev } = await sync(0, [order('a', { ai: ['claude'] })])
+    await beat(muse)
+    expect((await call(agent, 'agent/report', claude, { id: 'a', state: 'doing' })).status).toBe(200)
+    const reply = await sync(rev)
+    expect(reply.acting).toBe('claude')
+    expect(moves(reply)).toEqual(['muse>claude failback', 'pickle>muse timeout'])
+    expect(reply.items.map(([key]) => key)).toEqual(['report:a/claude'])
+    expect(reply.rev).toBe(rev + 1)
+  })
+
+  it('전환 기록은 최근 열 건만 남긴다', async () => {
+    const codes = [await connect('pickle'), await connect('claude')]
+    for (let i = 0; i < 12; i++) {
+      at(i * 20)
+      await beat(codes[(i + 1) % 2])
+    }
+    const { transitions } = await sync()
+    expect(transitions).toHaveLength(10)
+    expect(transitions[0].at > transitions[9].at).toBe(true)
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM acting_transitions').all()[0].n).toBe(10)
+  })
+})
+
+describe('CEO의 수동 고정', () => {
+  it('고정하면 신호가 와도 바뀌지 않고, 풀면 바로 자동 복귀로 돌아온다', async () => {
+    const pickle = await connect('pickle')
+    await beat(pickle)
+    expect((await pin('muse')).data).toMatchObject({ ok: true, acting: 'muse', auto: false, transitions: [{ from: 'pickle', to: 'muse', reason: 'manual_override' }] })
+    expect((await beat(pickle)).data).toMatchObject({ head: 'muse', auto: false })
+    at(60)
+    expect(await sync()).toMatchObject({ acting: 'muse', auto: false })
+    await beat(pickle)
+    const { data } = await pin(null)
+    expect(data).toMatchObject({ acting: 'pickle', auto: true })
+    expect(moves(data)).toEqual(['muse>pickle failback', 'pickle>muse manual_override'])
+  })
+
+  it('AI의 연결 코드나 틀린 토큰으로는 고정할 수 없고, 모르는 AI는 거절한다', async () => {
+    const muse = await connect('muse')
+    for (const bad of [muse, 'wrong']) expect((await pin('muse', bad)).status).toBe(401)
+    for (const ai of ['gpt', undefined, 1]) expect(await pin(ai)).toEqual({ status: 400, data: { error: 'invalid_agent' } })
+    expect((await sync()).auto).toBe(true)
+  })
+})
+
+describe('지시 큐를 넘겨받기', () => {
+  it('피클의 신호가 끊기면 다음 순위가 정하지 않은 지시와 끝내지 못한 지시를 받고, 피클이 돌아오면 돌려준다', async () => {
+    const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
+    await sync(0, [order('open'), order('half')])
+    await call(agent, 'agent/report', pickle, { id: 'half', state: 'doing' })
+    const ids = async (code: string) => (await work(code)).work.map((w: { id: string }) => w.id)
+    expect(await ids(claude)).toEqual([])
+    at(16)
+    expect(await work(claude)).toMatchObject({ acting: true, head: 'claude', work: [{ id: 'half' }, { id: 'open' }] })
+    expect(await ids(muse)).toEqual([])
+    expect((await call(agent, 'agent/report', claude, { id: 'half', state: 'doing' })).status).toBe(200)
+    expect(await ids(pickle)).toEqual(expect.arrayContaining(['half', 'open']))
+    expect((await work(claude)).acting).toBe(false)
+    expect(await ids(claude)).toEqual(['half']) // 이미 시작한 일은 끝까지 한다.
+  })
+
+  it('CEO가 고정한 AI가 정하지 않은 지시를 받는다', async () => {
+    const [pickle, muse] = [await connect('pickle'), await connect('muse')]
+    await sync(0, [order('open')])
+    await beat(pickle)
+    await pin('muse')
+    expect((await work(muse)).work).toMatchObject([{ id: 'open' }])
+    expect((await work(pickle)).work).toEqual([])
+  })
+})
+
+describe('공통 브릿지', () => {
+  it('인수인계 메모는 한 건만 남고, 다음 AI와 화면이 함께 본다', async () => {
+    const [claude, muse] = [await connect('claude'), await connect('muse')]
+    expect((await work(muse)).handoff).toBeNull()
+    expect(await call(agent, 'agent/note', claude, { text: '첫 메모' })).toEqual({ status: 200, data: { ok: true } })
+    at(1)
+    await call(agent, 'agent/note', claude, { text: '하던 일: 제안서\n남은 일: 표 확인' })
+    const memo = { ai: 'claude', at: new Date(START + 60_000).toISOString(), text: '하던 일: 제안서\n남은 일: 표 확인' }
+    expect((await work(muse)).handoff).toEqual(memo)
+    const { items } = await sync()
+    expect(items.map(([key, value]) => [key, JSON.parse(value!)])).toEqual([['handoff:now', memo]])
+  })
+
+  it('빈 메모, 너무 긴 메모, 연결 코드가 든 메모와 다른 AI의 이름은 받지 않는다', async () => {
+    const muse = await connect('muse')
+    for (const body of [{}, { text: ' ' }, { text: 1 }]) expect(await call(agent, 'agent/note', muse, body)).toEqual({ status: 400, data: { error: 'invalid_note' } })
+    expect((await call(agent, 'agent/note', muse, { text: '가'.repeat(2001) })).data.error).toBe('text_too_long')
+    expect((await call(agent, 'agent/note', muse, { text: `코드 ${muse}` })).data.error).toBe('secret_in_body')
+    expect((await sync()).items).toEqual([])
+    await call(agent, 'agent/note', muse, { ai: 'pickle', text: '메모' })
+    expect((await work(muse)).handoff.ai).toBe('muse')
+  })
+
+  it('일정·검수·법무의 요약을 셋 모두에게 같게 주고, 저장된 변경을 따른다', async () => {
+    const codes: string[] = []
+    for (const { id } of AIS) codes.push(await connect(id))
+    const [first] = await Promise.all(codes.slice(0, 1).map(work))
+    expect(first.shared.deadlines[0]).toEqual({ name: '팀 모임', at: '2026-12-26T18:00', left: 'D-1' })
+    expect(first.shared.qa).toHaveLength(6)
+    expect(first.shared.legal.map((l: { part: string; done: number; total: number }) => [l.part, l.done, l.total])).toEqual([['공무원 복무·겸직', 0, 4], ['AI 약관·저작권·초상권', 0, 6], ['개인정보·라이선스', 0, 4], ['분쟁·고소·고발 초안', 0, 5]])
+    await sync(0, [['plan:team-meeting', 'true'], [`legal:${LEGAL_CHECKS[0].id}`, 'true'], ['mark:cell-scientist-v3', '{"gates":["rule","facts"],"verdict":"reject","at":"2026-12-25T00:00:00.000Z","reason":"출처 누락"}']])
+    const all = await Promise.all(codes.map(work))
+    for (const { shared } of all) {
+      expect(shared).toEqual(all[0].shared)
+      expect(shared.deadlines[0].name).not.toBe('팀 모임')
+      expect(shared.legal[0].done).toBe(1)
+      expect(shared.qa).toContainEqual(expect.objectContaining({ gates: '2/4', state: 'reject' }))
+    }
+  })
+
+  it('법무 체크와 릴레이 단계를 기기 사이에 맞춘다', async () => {
+    const changes: Change[] = [order('a'), ['legal:duty-contest', 'true'], ['relay:a', '{"at":"2026-12-25T00:00:00.000Z","stage":3}']]
+    await sync(0, changes)
+    expect((await sync()).items).toEqual(expect.arrayContaining(changes))
+  })
+})

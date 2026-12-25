@@ -7,7 +7,7 @@ import { onRequest as research } from '../functions/api/research'
 import { onRequest as review } from '../functions/api/review'
 import App from './App'
 import type { Contest } from './data'
-import { flatten, merge, pending, portion } from './live'
+import { flatten, merge, pending, portion, type Change } from './live'
 import { DEFAULTS, PREFIX, SYNC, exportJson, loadState, saveKey, type State } from './storage'
 import { fakeD1 } from './test-d1'
 
@@ -29,14 +29,17 @@ const full: State = {
   acting: true,
   mode: 'duet',
   ownApps: [{ id: 'own', name: '숨긴 앱', admin: 'https://hidden.example/admin', locked: '2026-12-25' }],
+  legal: ['duty-contest'],
+  relay: { a: { stage: 3, at: '2026-12-25T01:00:00.000Z' } },
+  handoff: { ai: 'claude', at: '2026-12-25T01:00:00.000Z', text: '남은 일' },
 }
 
 describe('항목 단위로 맞추기', () => {
   it('펼쳤다가 다시 넣어도 안쪽 칸까지 그대로다', () => {
-    const { commands, reports, projects, schedule, qa, contests, acting, mode, ownApps } = full
+    const { commands, reports, projects, schedule, qa, contests, acting, mode, ownApps, legal, relay, handoff } = full
     const all = Object.entries(flatten(full))
-    expect(merge(full, all)).toEqual({ commands, reports, projects, schedule, qa, contests, acting, mode, ownApps })
-    expect(merge(DEFAULTS, all)).toEqual({ commands, reports, projects, schedule, qa, acting, mode, ownApps, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
+    expect(merge(full, all)).toEqual({ commands, reports, projects, schedule, qa, contests, acting, mode, ownApps, legal, relay, handoff })
+    expect(merge(DEFAULTS, all)).toEqual({ commands, reports, projects, schedule, qa, acting, mode, ownApps, legal, relay, handoff, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
   })
 
   it('메모와 전략, 계정 점검표, 화면 설정은 서버로 가지 않는다', () => {
@@ -58,7 +61,7 @@ describe('항목 단위로 맞추기', () => {
   })
 
   it('형식이 틀린 항목은 넣지 않고, 한 번에 보내는 양은 서버 한도를 넘지 않는다', () => {
-    expect(() => merge(DEFAULTS, [['project:x', '{"status":"nope"}']])).toThrow()
+    for (const bad of [['project:x', '{"status":"nope"}'], ['relay:a', '{"stage":9}'], ['handoff:now', '{"ai":"gpt"}']] as Change[]) expect(() => merge(DEFAULTS, [bad])).toThrow()
     const many = Object.entries(flatten({ ...DEFAULTS, commands: Array.from({ length: 200 }, (_, i) => order(`c${i}`, '가'.repeat(500))) }))
     const part = portion(many)
     expect(part.length).toBeGreaterThan(5)
@@ -292,6 +295,8 @@ describe('실시간 연결', () => {
     fireEvent.click(panel().getByRole('button', { name: '시장 조사 검수 요청' }))
     expect(loadState().state.qa!.requests).toMatchObject([{ id: 'command-job', division: 'intel', note: '뮤즈 보고' }])
 
+    const row = () => panel().getByRole('list', { name: '연결할 AI' }).lastElementChild!
+    expect(row()).toHaveTextContent(/^3순위 · 지금 총괄 뮤즈 다녀감.*신호 유효 1\d분 남음금융·결제·외부 최종 제출·소속기관 승인·삭제 권한 없음/)
     fireEvent.click(panel().getByRole('button', { name: '뮤즈 연결 끊기' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
     await waitFor(() => expect(panel().queryByRole('button', { name: '뮤즈 연결 끊기' })).toBeNull())
@@ -326,18 +331,50 @@ describe('실시간 연결', () => {
     expect(loadState().state.qa!.requests).toMatchObject([{ note: 'Gemini 보고' }])
   })
 
+  it('총괄과 전환을 보여 주고, 고정하면 신호가 와도 그대로이며, 풀면 바로 자동으로 돌아온다', async () => {
+    const key = async (ai: string) => (await (await agent({ request: new Request('https://hq.example/api/agent/key', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'CF-Connecting-IP': '192.0.2.8' }, body: JSON.stringify({ ai, on: true }) }), env })).json()).code
+    const beat = (code: string, path = 'heartbeat', body: object = {}) => agent({ request: new Request(`https://hq.example/api/agent/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${code}`, 'CF-Connecting-IP': '192.0.2.8' }, body: JSON.stringify(body) }), env })
+    const [pickle, claude] = [await key('pickle'), await key('claude')]
+    await beat(claude, 'note', { text: '표 두 개가 남음' })
+    await connect()
+    const now = () => within(panel().getByRole('article', { name: '권한대행 현황' }))
+    const log = () => now().getAllByRole('listitem').map((li) => li.textContent)
+    expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('지금 총괄: 클로드 듀엣 (2순위) · 자동 복귀 ON')
+    expect(now().getByText(/AI를 정하지 않은 지시의 담당은 피클입니다/)).toBeVisible()
+    expect(now().getByRole('group', { name: '인수인계 메모' })).toHaveTextContent(/클로드 듀엣의 인수인계 메모.*표 두 개가 남음/)
+    expect(log()).toEqual([expect.stringMatching(/^피클 → 듀엣 · 신호 끊김 · 15:0\d KST$/)])
+
+    await beat(pickle)
+    await wait(30_000)
+    await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('피클 (1순위) · 자동 복귀 ON'))
+    expect(log()[0]).toMatch(/^듀엣 → 피클 · 자동 복귀 · 15:0\d KST$/)
+
+    fireEvent.click(now().getByRole('button', { name: '뮤즈 수동 고정' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
+    await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('뮤즈 (3순위) · 자동 복귀 OFF'))
+    expect(now().getByRole('button', { name: '뮤즈 수동 고정' })).toHaveAttribute('aria-pressed', 'true')
+    expect(log()[0]).toMatch(/^피클 → 뮤즈 · 수동 고정/)
+    expect(screen.getByText(/지금 총괄 비서실은 뮤즈입니다/)).toBeVisible()
+    await beat(pickle)
+    await wait(30_000)
+    expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('뮤즈 (3순위)')
+    fireEvent.click(now().getByRole('button', { name: '고정 해제' }))
+    await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('피클 (1순위) · 자동 복귀 ON'))
+    expect(now().getByRole('button', { name: '고정 해제' })).toBeDisabled()
+  })
+
   it('운영 모드를 다른 기기와 맞추고, 지시를 지우면 그 보고도 서버에서 지운다', async () => {
     save(full)
     await connect()
     const first = leave()
     await connect()
     expect(document.querySelector('.mode-now')).toHaveTextContent('듀엣 비상')
-    expect(loadState().state).toMatchObject({ acting: true, reports: full.reports, ownApps: full.ownApps })
+    expect(loadState().state).toMatchObject({ acting: true, reports: full.reports, ownApps: full.ownApps, legal: full.legal, relay: full.relay, handoff: full.handoff })
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
     act(() => save({ commands: [order('bb')] }))
     act(() => void dispatchEvent(new StorageEvent('storage')))
     await wait(1100)
-    await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['report:a/muse', null], ['report:a/gpt', null], ['mode:now', '{"id":"muse"}']])))
+    await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['relay:a', null], ['report:a/muse', null], ['report:a/gpt', null], ['mode:now', '{"id":"muse"}']])))
     leave(first)
     await connect()
     expect(document.querySelector('.mode-now')).toHaveTextContent('뮤즈 비상')

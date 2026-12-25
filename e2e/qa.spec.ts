@@ -42,7 +42,7 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
     const nav = document.querySelector('nav')!.getBoundingClientRect()
     return { over: document.documentElement.scrollWidth - innerWidth, cells: nodes.length, last: Math.max(...nodes.map((r) => r.bottom)), right: Math.max(...nodes.map((r) => r.right)), floor: nav.top > innerHeight / 2 ? nav.top : innerHeight, width: innerWidth }
   })
-  expect(found).toMatchObject({ over: 0, cells: 11 })
+  expect(found).toMatchObject({ over: 0, cells: 12 })
   expect(found.last).toBeLessThanOrEqual(found.floor)
   expect(found.right).toBeLessThanOrEqual(found.width)
 

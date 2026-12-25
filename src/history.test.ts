@@ -41,6 +41,7 @@ describe('해시', () => {
     ['#/video', 'media'],
     ['#/projects?division=security', 'security'],
     ['#/projects?status=done&division=security', 'security'],
+    ['#/projects?division=legal', 'legal'],
     ['#/projects?division=intel', 'intel'],
     ['#/projects?division=schedule', 'schedule'],
     ['#/projects?tag=%ED%95%99%EC%8A%B5&division=cost', 'costs'],
@@ -50,7 +51,7 @@ describe('해시', () => {
 
   it('본부마다 일을 볼 수 있는 화면으로 잇는다', () => {
     expect(UNITS.map((u) => divisionRoute(u.id)).map((r) => hashOf(r.tab, r))).toEqual([
-      '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security', '#/qa',
+      '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security', '#/qa', '#/legal',
     ])
   })
 })

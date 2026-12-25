@@ -20,6 +20,7 @@ import Charter from './views/Charter'
 import Contests from './views/Contests'
 import Costs from './views/Costs'
 import Intel from './views/Intel'
+import Legal from './views/Legal'
 import Media from './views/Media'
 import Org from './views/Org'
 import Overview from './views/Overview'
@@ -42,11 +43,12 @@ const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) =
   { id: 'career', label: '커리어', View: Career },
   { id: 'security', label: '보안센터', View: Security },
   { id: 'qa', bar: '검수', label: '검수팀', View: Qa },
+  { id: 'legal', label: '법무팀', View: Legal },
   { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
 const labelOf = (id: TabId) => TABS.find((t) => t.id === id)!.label
 const WORK: TabId[] = ['projects', 'contests', 'media', 'career']
-const MORE: TabId[] = ['org', 'security', 'intel', 'costs', 'charter']
+const MORE: TabId[] = ['org', 'security', 'legal', 'intel', 'costs', 'charter']
 
 export interface ViewProps {
   state: State
@@ -373,7 +375,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정을 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>

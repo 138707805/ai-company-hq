@@ -4,6 +4,7 @@ import { DIRECTS, DIVISIONS, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
 import { rejection } from '../qa'
+import { ActingLine } from './Acting'
 import { ActingSwitch } from './Unit'
 
 /** 전사 조직도. 개요와 조직도 화면이 함께 쓰고, children은 총괄 비서실 칸에 더 넣을 것이다. */
@@ -55,7 +56,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
   )
 }
 
-export default function Org({ state, update, announce, now, link }: ViewProps) {
+export default function Org({ state, update, announce, now, link, live }: ViewProps) {
   return (
     <>
       <div className="head">
@@ -65,6 +66,7 @@ export default function Org({ state, update, announce, now, link }: ViewProps) {
       <OrgTree state={state} now={now} link={link}>
         <a className="cover" {...link({ tab: 'overview' })} aria-label={`${SECRETARIAT.name}, 개요 화면 열기`} />
         <ActingSwitch state={state} update={update} announce={announce} />
+        <ActingLine state={state} live={live} now={now} />
       </OrgTree>
     </>
   )
