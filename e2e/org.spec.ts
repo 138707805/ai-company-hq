@@ -1,21 +1,50 @@
 import { expect } from '@playwright/test'
 import { TITLES, go, test, type Tab } from './fixtures'
 
-test('직속 보안센터 아래 일곱 본부가 넓은 화면에서는 한 줄, 모바일에서는 세로로 놓이고 넘치지 않는다', async ({ page }, info) => {
-  await page.goto('/')
-  const units = page.getByRole('region', { name: '조직도' }).getByRole('article')
-  await expect(units).toHaveCount(8)
-  await expect(units.first()).toContainText('총괄 비서실 직속')
-  await expect(units.last()).toContainText('토큰·API 비용관리본부')
-  const [direct, ...divisions] = await units.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()))
-  expect(new Set(divisions.map((r) => `${Math.round(r.top)}~${Math.round(r.bottom)}`)).size).toBe(info.project.name === 'desktop' ? 1 : 7)
-  for (const r of divisions) expect(r.top).toBeGreaterThan(direct.bottom)
-  if (info.project.name === 'desktop') {
-    const rows = await page.locator('.divisions .counts > :first-child').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
-    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(1) // 승인 대기 배지가 있어도 줄이 맞는다.
-  }
-  await expect(page.locator('.divisions .waiting')).toHaveCount(2)
-})
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00')))
+
+/** 전사 조직도의 칸과 거기 적힌 글 */
+const NODES = [
+  ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 4'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 4건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 2편', '승인 대기 2'],
+  ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78·−725분'],
+]
+for (const tab of ['overview', 'org'] as const)
+  test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 일곱 본부가 한 줄, 모바일이면 두 줄로 놓인다`, async ({ page }, info) => {
+    await page.goto(`/#/${tab}`)
+    const nodes = page.getByRole('list', { name: '전사 조직도' }).locator('.node')
+    await expect(nodes).toHaveCount(NODES.length)
+    for (const [i, texts] of NODES.entries()) for (const text of texts) await expect(nodes.nth(i)).toContainText(text)
+    if (tab === 'overview') await page.getByRole('heading', { name: '조직도' }).evaluate((el) => el.scrollIntoView())
+    else expect(await page.evaluate('scrollY')).toBe(0)
+
+    const wide = info.project.name === 'desktop'
+    const { boxes, top, bottom, over } = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect()
+      const command = document.querySelector('.command-open')!
+      return {
+        boxes: [...document.querySelectorAll('.tree .node')].map((el) => rect(el).toJSON() as DOMRect),
+        top: rect(document.querySelector('header')!).bottom,
+        bottom: getComputedStyle(command).position === 'fixed' ? rect(command).top : innerHeight, // 모바일은 고정된 명령 버튼과 탭바 위까지만 보인다.
+        over: document.documentElement.scrollWidth - innerWidth,
+      }
+    })
+    expect(over).toBe(0)
+    expect(bottom).toBeLessThanOrEqual(wide ? 720 : 844)
+    for (const [i, box] of boxes.entries()) {
+      expect(box.top, NODES[i][0]).toBeGreaterThanOrEqual(top)
+      expect(box.bottom, NODES[i][0]).toBeLessThanOrEqual(bottom)
+      expect(box.height, NODES[i][0]).toBeGreaterThanOrEqual(44)
+    }
+    const [ceo, secretariat, security, ...divisions] = boxes
+    const middle = (box: DOMRect) => box.left + box.width / 2
+    expect(Math.abs(middle(ceo) - middle(secretariat))).toBeLessThan(1)
+    expect(secretariat.top).toBeGreaterThan(ceo.bottom)
+    expect(security.left).toBeGreaterThan(secretariat.right) // 직속은 비서실 옆에 가로로 붙는다.
+    expect(Math.abs(security.top - secretariat.top)).toBeLessThan(1)
+    expect(new Set(divisions.map((box) => Math.round(box.left))).size).toBe(wide ? 7 : 2)
+    for (const box of divisions) expect(box.top).toBeGreaterThan(secretariat.bottom)
+    await expect(page.locator('.tree .waiting')).toHaveCount(2)
+  })
 
 test('어느 화면도 가로로 넘치지 않고, 버튼과 입력은 44px 이상이다', async ({ page }) => {
   await page.goto('/')

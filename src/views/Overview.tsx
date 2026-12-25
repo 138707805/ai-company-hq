@@ -1,35 +1,20 @@
 import type { ViewProps } from '../App'
-import { ACTING, DIVISIONS, MODES, SECRETARIAT, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
+import { ACTING, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
 import { DUET, copyPlain, handover } from '../handover'
-import { divisionRoute, type Route } from '../history'
+import type { Route } from '../history'
 import { mergeProjects } from '../logic'
-import { agenda, countDueSoon, unitMetrics, type Metric } from '../ops'
+import { agenda, countDueSoon } from '../ops'
+import { OrgTree } from './Org'
 import { External } from './Projects'
 import { ActingSwitch, Report } from './Unit'
 
-const PLACE: Partial<Record<Route['tab'], string>> = {
-  projects: '프로젝트 보드', contests: '공모전 화면', schedule: '일정 화면', costs: '비용 화면', intel: '정보센터 화면', media: '미디어 화면', career: '커리어 화면', security: '보안센터 화면',
-}
-
-const Metrics = ({ items }: { items: Metric[] }) => (
-  <p className="counts">
-    {items.map((m) => (
-      <span key={m.label} className={m.wait ? 'badge wait' : undefined}>
-        {m.label} <b>{m.value}</b>
-        {m.unit}
-        {m.note && <small>{m.note}</small>}
-      </span>
-    ))}
-    {!items.length && <span>남은 일이 없습니다</span>}
-  </p>
-)
+const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', schedule: '일정 화면' }
 
 export default function Overview({ state, update, announce, now, link, setMode }: ViewProps) {
   const acting = state.acting ?? false
   const mode = modeOf(state.mode)
   const urgent = mode.id === 'duet'
   const projects = mergeProjects(state.projects)
-  const metrics = unitMetrics(state, now)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
     { label: STATUS_LABEL.active, value: count('active'), unit: '개 프로젝트', tone: 'active', to: { tab: 'projects', status: 'active' } },
@@ -74,58 +59,7 @@ export default function Overview({ state, update, announce, now, link, setMode }
           <h3 id="org-title">조직도</h3>
           <a className="live org-open" {...link({ tab: 'org' })}>조직도 크게 보기</a>
         </div>
-        <ul className="org">
-          <li>
-            <div className="node">
-              <h4>CEO(대표)</h4>
-              <p>방향을 정하고 최종 승인합니다</p>
-            </div>
-            <ul>
-              <li className="branch">
-                <div className="node">
-                  <h4>{SECRETARIAT.name}</h4>
-                  <p>{SECRETARIAT.role}</p>
-                </div>
-                <ul className="direct">
-                  <li className="branch">
-                    <article className="node division">
-                      <div className="unit-title">
-                        <h4>{SECURITY_DIRECT.name}</h4>
-                        <span className="badge">총괄 비서실 직속</span>
-                      </div>
-                      <p>{SECURITY_DIRECT.role}</p>
-                      <ul className="tags" aria-label="담당 영역">
-                        {SECURITY_DIRECT.areas.map((a) => (
-                          <li key={a}>{a}</li>
-                        ))}
-                      </ul>
-                      <Metrics items={metrics.security} />
-                      {cover(SECURITY_DIRECT.name, divisionRoute(SECURITY_DIRECT.id))}
-                    </article>
-                  </li>
-                </ul>
-                <ul className="divisions">
-                  {DIVISIONS.map((d) => (
-                    <li key={d.id} className={metrics[d.id].some((m) => m.wait) ? 'branch waiting' : 'branch'}>
-                      <article className="node division">
-                        <h4>{d.name}</h4>
-                        <p>{d.role}</p>
-                        <ul className="tags" aria-label="담당 영역">
-                          {d.areas.map((a) => (
-                            <li key={a}>{a}</li>
-                          ))}
-                        </ul>
-                        {'lead' in d && <p className="lead">{d.lead}</p>}
-                        <Metrics items={metrics[d.id]} />
-                        {cover(d.name, divisionRoute(d.id))}
-                      </article>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            </ul>
-          </li>
-        </ul>
+        <OrgTree state={state} now={now} link={link} />
       </section>
 
       <section aria-labelledby="acting-title">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPS, CONTESTS, UNITS } from './data'
+import { APPS, CONTESTS } from './data'
 import { snapshot } from './logic'
 import {
   ASSETS, CAREER_APPS, COST, COST_CARDS, COST_CHECKS, CYCLE, EXAMS, JOBS, SCHEDULE, SECURITY_DONE, SECURITY_LEFT, agenda, assetState, clashOf, countDueSoon, coversDate, formatAt, leftOf,
@@ -125,28 +125,25 @@ describe('실측 데이터', () => {
   })
 })
 
-describe('개요 지표', () => {
-  const flat = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...DEFAULTS, ...change }, at)).map(([id, m]) => [id, m.map((i) => `${i.label} ${i.value}${i.unit ?? ''}`)]))
+describe('조직도 지표', () => {
+  const lines = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...DEFAULTS, ...change }, at)).map(([id, m]) => [id, m.waiting ? `${m.text} | 승인 ${m.waiting}` : m.text]))
 
-  it('기준일의 여덟 카드를 데이터에서 계산한다', () => {
-    expect(flat(now)).toEqual({
-      dev: ['활성 프로젝트 2'],
-      contest: ['공모전 마감 4건', '승인 대기 2'],
-      media: ['완료 자산 2편', '승인 대기 2'],
-      career: ['학습 앱 2', '시험 1', '공고 5'],
-      intel: ['OSINT 4묶음'],
-      schedule: ['다음 일정 D-1', '야간근무 겹침 5건'],
-      cost: ['Console $171.78/$180', 'Actions 월 −725분'],
-      security: ['조치 완료 4', '남은 조치 2'],
+  it('기준일의 여덟 칸을 자료에서 한 줄로 계산한다', () => {
+    expect(lines(now)).toEqual({
+      dev: '활성 2',
+      contest: '공모전 4건 | 승인 2',
+      media: '완료 자산 2편 | 승인 2',
+      career: '학습 앱 2·공고 5',
+      intel: 'OSINT 4묶음',
+      schedule: '다음 일정 D-1',
+      cost: '$171.78·−725분',
+      security: '조치 완료 4',
     })
   })
 
-  it('상태가 바뀌면 따라가고, 0이 된 지표는 뺀다', () => {
-    const later = flat(kst('2027-02-01T00:00:00'))
-    expect(later.contest).toEqual(['승인 대기 2'])
-    expect(later.schedule).toEqual([])
-    expect(later.career).not.toContain('시험 0')
-    expect(flat(now, { projects: { ironfront: { status: 'done' } } }).dev).toEqual(['활성 프로젝트 1'])
-    for (const metrics of [flat(now), later]) for (const unit of UNITS) expect(metrics[unit.id].join()).not.toMatch(/ 0(?![\d.])/)
+  it('결재와 시간이 바뀌면 따라간다', () => {
+    expect(lines(kst('2028-02-01T00:00:00'))).toMatchObject({ contest: '공모전 0건 | 승인 2', schedule: '남은 일정 없음', career: '학습 앱 2·공고 3' })
+    expect(lines(now, { projects: { ironfront: { status: 'done' } } }).dev).toBe('활성 1')
+    expect(lines(now, { projects: { ironfront: { status: 'review' }, 'daesung-ad': { status: 'done' } } })).toMatchObject({ dev: '활성 2 | 승인 1', media: '완료 자산 2편' })
   })
 })

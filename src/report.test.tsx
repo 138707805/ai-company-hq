@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { CONTESTS, DIVISIONS, LEADERS, SECURITY_DIRECT, type LeaderId } from './data'
-import { reportOf } from './ops'
+import { CONTESTS, DIVISIONS, LEADERS, SECURITY_DIRECT, UNITS, type LeaderId, type UnitId } from './data'
+import { reportOf, unitMetrics } from './ops'
 import { DEFAULTS, loadState, type State } from './storage'
 
 const kst = (text: string) => Date.parse(`${text}+09:00`)
@@ -21,11 +21,26 @@ const TITLES: Record<LeaderId, string> = {
   security: '보안센터장 (직속)',
 }
 
+const PARTS: Record<UnitId, string[]> = {
+  dev: ['앱/웹', '게임/3D', '테스트/PR/배포'],
+  contest: ['리서치·스캔', '제안서·HWPX', '모의심사'],
+  media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
+  career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],
+  intel: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'],
+  schedule: ['캘린더·교대', '마감 D-Day', '자동 알림'],
+  cost: ['Claude/API', 'GH Actions', 'CF/Flow'],
+  security: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'],
+}
+
 describe('조직과 책임자', () => {
   it('비서실, 일곱 본부, 직속 보안센터의 순서와 책임자 이름을 한 곳에서 정한다', () => {
     expect(LEADERS.map((l) => [l.id, l.leader])).toEqual(Object.entries(TITLES))
     expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부'])
     expect(SECURITY_DIRECT.leader).toBe('보안센터장 (직속)')
+  })
+
+  it('여덟 본부·센터의 실무 파트를 정한다', () => {
+    expect(Object.fromEntries(UNITS.map((u) => [u.id, u.parts]))).toEqual(PARTS)
   })
 })
 
@@ -95,7 +110,7 @@ describe('요약 보고', () => {
     const banned = /\uC704\uC131|\uAD70|\uAD6D\uBC29|\uC9C1\uC7A5|\uBD80\uB300|\uC774\uBA54\uC77C|undefined|null|NaN|\p{Emoji_Presentation}/u
     for (const at of [now, kst('2027-01-04T09:00:00'), kst('2028-01-01T00:00:00')])
       for (const { id, leader } of LEADERS)
-        for (const line of [leader, ...texts(id, {}, at)]) {
+        for (const line of [leader, ...(id === 'secretary' ? [] : [...PARTS[id], unitMetrics(DEFAULTS, at)[id].text]), ...texts(id, {}, at)]) {
           expect(line, id).not.toMatch(banned)
           expect(line.trim(), id).not.toBe('')
         }
@@ -113,12 +128,16 @@ describe('화면', () => {
 
   it.each<[string, LeaderId]>([
     ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['security', 'security'],
-  ])('#/%s의 제목 바로 아래 첫 카드는 %s의 요약 보고다', (path, id) => {
+  ])('#/%s의 제목 바로 아래 첫 카드는 %s의 요약 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
     open(path)
     const card = screen.getByRole('region', { name: `${TITLES[id]} 요약 보고` })
     expect(card.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
     expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, DEFAULTS, now).flatMap((l) => [l.label, l.text]))
     expect(card).toHaveTextContent('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
+    const team = screen.queryByRole('list', { name: / 조직도$/ })
+    if (id === 'secretary') return expect(team).toHaveAccessibleName('전사 조직도')
+    expect(card.nextElementSibling).toBe(team)
+    expect([...team!.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([TITLES[id], ...PARTS[id]])
   })
 
   it.each(['projects', 'charter', 'org'])('본부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
@@ -132,25 +151,19 @@ describe('화면', () => {
     expect(screen.getByRole('region', { name: `${TITLES.dev} 요약 보고` })).toHaveTextContent('CEO 결재 요청IRONFRONT 승인·보류 결재')
   })
 
-  it('조직도는 CEO, 총괄 비서실, 직속 보안센터, 일곱 본부를 책임자, 지표와 함께 보여 준다', () => {
+  it('조직도는 CEO, 총괄 비서실, 직속 보안센터, 일곱 본부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
     open('org')
     expect(screen.queryByRole('list', { name: '본부 이동' })).toBeNull()
-    const main = within(screen.getByRole('main'))
-    expect(main.getAllByRole('heading').map((h) => h.textContent)).toEqual(['조직도', 'CEO (범용)', '총괄 비서실', '보안센터', ...DIVISIONS.map((d) => d.name)])
-    const [secretariat, security, ...divisions] = main.getAllByRole('article')
-    expect(secretariat).toHaveTextContent('비서 · 총괄 비서실장검수·머지·배포와 브리핑을 맡습니다')
-    expect(security).toHaveTextContent('총괄 비서실 직속 CISO 게이트키퍼보안센터장 (직속)')
-    expect(divisions.map((d) => d.querySelector('.leader')!.textContent)).toEqual(DIVISIONS.map((d) => d.leader))
-    expect([security, ...divisions].map((d) => [...d.querySelectorAll('.figures span')].map((s) => s.textContent).join(', '))).toEqual([
-      '조치 완료 4, 남은 조치 2', '활성 프로젝트 2', '공모전 마감 4건, 승인 대기 2', '완료 자산 2편, 승인 대기 2', '학습 앱 2, 시험 1, 공고 5', 'OSINT 4묶음', '다음 일정 D-1, 야간근무 겹침 5건', 'Console $171.78/$180, Actions 월 −725분',
-    ])
-    expect(main.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs'])
+    const tree = screen.getByRole('list', { name: '전사 조직도' })
+    expect([...tree.querySelectorAll('.node > b')].map((b) => b.textContent)).toEqual(['CEO (범용)', '총괄 비서실', '보안센터', ...DIVISIONS.map((d) => d.name)])
+    expect([...tree.querySelectorAll('.waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부', '영상·미디어제작본부'])
+    expect(within(tree).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs'])
   })
 
-  it('지표가 모두 0이면 조직도에서 지표 줄을 뺀다', () => {
-    vi.setSystemTime(kst('2028-01-01T00:00:00'))
+  it('결재가 끝나면 조직도의 승인 대기 배지와 붉은 선이 사라진다', () => {
+    localStorage.setItem('ai-company-hq:v1:projects', JSON.stringify({ 'daesung-ad': { status: 'done' } }))
     open('org')
-    expect(screen.getByRole('article', { name: '일정관리본부' }).querySelector('.figures')).toBeNull()
+    expect([...document.querySelectorAll('.tree .waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부'])
   })
 
   it('조직도와 개요의 권한대행 스위치는 같은 값을 바꾼다', () => {

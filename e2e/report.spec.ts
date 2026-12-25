@@ -1,20 +1,21 @@
 import { expect, type Page } from '@playwright/test'
-import { expectTab, test, type Tab } from './fixtures'
+import { expectTab, go, test, type Tab } from './fixtures'
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:10:00+09:00')))
 
-/** 조직도에 놓인 순서의 칸: 이름, 책임자, 화면, 그 화면의 요약 보고를 올리는 사람 */
-const NODES: [string, string, Tab, string, string?][] = [
-  ['총괄 비서실', '비서 · 총괄 비서실장', 'overview', '', '총괄 비서실장'],
-  ['보안센터', '보안센터장 (직속)', 'security', ''],
-  ['개발본부', '개발본부장 (Claude Code)', 'projects', '?division=dev'],
-  ['공모전·전략본부', '공모전·전략본부장', 'contests', ''],
-  ['영상·미디어제작본부', '영상·미디어제작본부장', 'media', ''],
-  ['커리어·학습본부', '커리어·학습본부장', 'career', ''],
-  ['정보센터', '정보센터장', 'intel', ''],
-  ['일정관리본부', '일정관리본부장', 'schedule', ''],
-  ['토큰·API 비용관리본부', '토큰·API 비용관리본부장', 'costs', ''],
+/** 조직도에 놓인 순서의 칸: 이름, 화면, 그 화면의 요약 보고를 올리는 책임자, 그 아래 실무 파트 */
+const NODES: [name: string, tab: Tab, query: string, leader: string, parts: string[]][] = [
+  ['총괄 비서실', 'overview', '', '총괄 비서실장', []],
+  ['보안센터', 'security', '', '보안센터장 (직속)', ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문']],
+  ['개발본부', 'projects', '?division=dev', '개발본부장 (Claude Code)', ['앱/웹', '게임/3D', '테스트/PR/배포']],
+  ['공모전·전략본부', 'contests', '', '공모전·전략본부장', ['리서치·스캔', '제안서·HWPX', '모의심사']],
+  ['영상·미디어제작본부', 'media', '', '영상·미디어제작본부장', ['콘티·대본', 'Google Flow', '편집·믹싱']],
+  ['커리어·학습본부', 'career', '', '커리어·학습본부장', ['SpeakFlow', '포트폴리오·이직', '시험·자격']],
+  ['정보센터', 'intel', '', '정보센터장', ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상']],
+  ['일정관리본부', 'schedule', '', '일정관리본부장', ['캘린더·교대', '마감 D-Day', '자동 알림']],
+  ['토큰·API 비용관리본부', 'costs', '', '토큰·API 비용관리본부장', ['Claude/API', 'GH Actions', 'CF/Flow']],
 ]
+const node = (page: Page, name: string) => page.getByRole('list', { name: '전사 조직도' }).getByRole('link', { name: new RegExp(`^${name},`) })
 const report = (page: Page) => page.getByRole('region', { name: /요약 보고$/ })
 const acting = (page: Page) => page.getByRole('switch', { name: /권한대행 모드/ })
 
@@ -27,41 +28,38 @@ test('개요에서 한 번 눌러 조직도를 크게 열고 뒤로가기로 돌
   await expectTab(page, 'overview')
 })
 
-test('조직도는 CEO, 총괄 비서실, 직속 보안센터, 일곱 본부를 결재선으로 잇고 넘치지 않는다', async ({ page }, info) => {
-  await page.goto('/#/org')
-  await expect(page.locator('main h3')).toHaveText(['CEO (범용)', ...NODES.map(([name]) => name)])
-  await expect(page.locator('main .leader')).toHaveText(NODES.map(([, leader]) => leader))
-  await expect(page.getByRole('article', { name: '보안센터' }).locator('.badge')).toHaveText(['총괄 비서실 직속', 'CISO 게이트키퍼'])
-  const boxes = await page.locator('main article').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()))
-  const [secretariat, security, ...divisions] = boxes
-  const wide = info.project.name === 'desktop'
-  if (wide) expect(security.left).toBeGreaterThan(secretariat.right)
-  else expect(security.top).toBeGreaterThan(secretariat.bottom)
-  expect(new Set(divisions.map((r) => Math.round(r.top))).size).toBe(wide ? 1 : 7)
-  for (const r of divisions) expect(r.top).toBeGreaterThan(security.bottom)
-  const small = await page.locator('main :is(a, button)').evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44).map((el) => el.outerHTML))
-  expect(small).toEqual([])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-})
-
-test('조직도의 칸은 저마다의 화면으로 가고, 맨 위 요약 보고를 보여 준 뒤 뒤로가기로 돌아온다', async ({ page }) => {
-  await page.goto('/#/org')
-  for (const [name, leader, tab, query, by = leader] of NODES) {
-    await page.getByRole('article', { name, exact: true }).getByRole('link').click({ position: { x: 20, y: 20 } })
+test('조직도의 칸은 저마다의 화면으로 가고, 요약 보고와 안쪽 조직도를 차례로 보여 준 뒤 뒤로가기로 돌아온다', async ({ page }, info) => {
+  await page.goto('/')
+  await go(page, 'org')
+  for (const [name, tab, query, leader, parts] of NODES) {
+    await node(page, name).click({ position: { x: 12, y: 12 } })
     await expectTab(page, tab, query)
-    await expect(report(page).getByRole('heading')).toHaveText(`${by} 요약 보고`)
+    await expect(report(page).getByRole('heading')).toHaveText(`${leader} 요약 보고`)
     await expect(report(page).locator('dt')).toHaveText(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
     await expect(report(page)).toContainText('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
+    if (parts.length) {
+      const nodes = page.getByRole('list', { name: `${name} 조직도` }).locator('.node')
+      await expect(nodes).toHaveText([leader, ...parts])
+      for (const part of await nodes.all()) await expect(part).toBeVisible()
+    }
     const found = await page.evaluate(() => {
       const card = document.querySelector('.report')!
+      const rect = (el: Element) => el.getBoundingClientRect()
+      const tree = card.nextElementSibling!
+      const [head, ...rest] = [...tree.querySelectorAll('.node')].map(rect)
       return {
         first: card.previousElementSibling === document.querySelector('main > .head') && !document.querySelector('main > .report ~ .report'),
-        long: [...card.querySelectorAll('dd')].filter((dd) => dd.getBoundingClientRect().height > parseFloat(getComputedStyle(dd).lineHeight) * 3.1).map((dd) => dd.textContent),
+        long: [...card.querySelectorAll('dd')].filter((dd) => rect(dd).height > parseFloat(getComputedStyle(dd).lineHeight) * 3.1).map((dd) => dd.textContent),
         over: document.documentElement.scrollWidth - innerWidth,
+        tree: tree.matches('.tree') && rect(tree).top >= rect(card).bottom && rest.every((r) => r.top > head.bottom),
+        columns: new Set(rest.map((r) => Math.round(r.left))).size,
+        small: [head, ...rest].filter((r) => r && r.height < 44).length,
       }
     })
-    expect(found, name).toEqual({ first: true, long: [], over: 0 })
-    await page.goBack()
+    const wide = info.project.name === 'desktop'
+    expect(found, name).toEqual({ first: true, long: [], over: 0, tree: parts.length > 0, columns: wide ? parts.length : Math.min(parts.length, 2), small: 0 })
+    if (tab === 'overview') await go(page, 'org') // 개요는 루트라서 뒤로가면 사이트를 벗어난다.
+    else await page.goBack()
     await expectTab(page, 'org')
   }
 })
@@ -111,7 +109,7 @@ test('결재와 완료 체크, 운영 모드가 요약 보고에 바로 이어�
 })
 
 test('조직도 탭이 늘어도 태블릿 너비에서 헤더가 넘치지 않는다', async ({ page }) => {
-  for (const width of [768, 820, 1024, 1200]) {
+  for (const width of [768, 820, 999, 1000, 1024, 1200]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/#/org')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBe(0)

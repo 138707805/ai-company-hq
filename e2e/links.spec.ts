@@ -103,7 +103,7 @@ test('필터 주소로 바로 열고 새로고침해도 유지하며, 잘못된 
   }
 })
 
-test('필터를 바꿔도 히스토리가 쌓이지 않고, 다른 탭에 다녀와도 남는다', async ({ page }) => {
+test('필터를 바꿔도 히스토리가 쌓이지 않고, 뒤로 갔다가 앞으로 와도 남는다', async ({ page }) => {
   await page.goto('/')
   await go(page, 'projects')
   const before = await length(page)
@@ -114,8 +114,9 @@ test('필터를 바꿔도 히스토리가 쌓이지 않고, 다른 탭에 다녀
   await chip(page, '태그 필터', '모든 태그').click()
   await expectTab(page, 'projects', '?status=active&division=dev')
   expect(await length(page)).toBe(before)
-  await go(page, 'media')
   await page.goBack()
+  await expectTab(page, 'overview')
+  await page.goForward()
   await expectTab(page, 'projects', '?status=active&division=dev')
   await go(page, 'projects') // 필터 없는 주소로 가는 같은 탭 링크
   await expectTab(page, 'projects')

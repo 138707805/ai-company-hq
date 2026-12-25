@@ -12,9 +12,12 @@ export interface Filter {
 export interface Route extends Filter {
   tab: TabId
 }
-/** 히스토리 엔트리 하나. layer는 그 엔트리에서 열려 있는 편집기·모달의 수다. */
+/** 뒤로가기가 돌아오는 화면. 개요가 맨 아래, 조직도가 그 위이고, 나머지 화면은 그 위에 하나만 놓인다. */
+export type Root = Extract<TabId, 'overview' | 'org'>
+/** 히스토리 엔트리 하나. layer는 그 엔트리에서 열려 있는 편집기·모달의 수, base는 그 아래에 깔린 루트들이다. */
 export interface Entry extends Route {
   layer: number
+  base: Root[]
 }
 export type Step = { go: number } | { push: Entry } | { replace: Entry }
 
@@ -53,22 +56,32 @@ function movedTab(hash: string) {
   return parseHash(hash) === 'projects' && MOVED.includes(division) ? OWN_TAB[division as UnitId] : undefined
 }
 
-export function readEntry(hash: string, state: { layer?: number } | null): Entry {
-  const layer = state?.layer ?? 0
+export function readEntry(hash: string, state: Partial<Pick<Entry, 'layer' | 'base'>> | null): Entry {
+  const { layer = 0, base = [] } = state ?? {}
   const moved = movedTab(hash)
-  return moved ? { tab: moved, layer } : { tab: parseHash(hash) ?? 'overview', layer, ...parseFilter(hash) }
+  return moved ? { tab: moved, layer, base } : { tab: parseHash(hash) ?? 'overview', layer, base, ...parseFilter(hash) }
+}
+
+/** 옮겨 갈 화면 아래에 남길 루트들 */
+function baseFor(now: Entry, to: TabId): Root[] {
+  const roots = now.tab === 'overview' || now.tab === 'org' ? [...now.base, now.tab] : now.base
+  if (to === 'overview') return []
+  return to === 'org' ? roots.filter((root) => root === 'overview') : roots
 }
 
 /** 지금 엔트리를 화면 상태에 맞추는 다음 한 단계. 이미 맞으면 null. */
-export function nextStep(now: Entry, want: Entry): Step | null {
+export function nextStep(now: Entry, want: Omit<Entry, 'base'>): Step | null {
   if (now.tab !== want.tab) {
-    const entry = { ...want, layer: 0 }
-    if (now.layer > 1) return { go: 1 - now.layer }
-    return now.layer ? { replace: entry } : { push: entry } // 편집기 엔트리는 새 탭으로 바꿔 써서 남기지 않는다.
+    const base = baseFor(now, want.tab)
+    const extra = now.base.length + now.layer - base.length // 새 화면의 자리보다 위에 쌓인 엔트리 수
+    if (extra > 0) return { go: -extra }
+    const entry = { ...want, layer: 0, base }
+    return extra ? { push: entry } : { replace: entry } // 루트에서 들어갈 때만 한 칸 늘고, 본부끼리는 바꿔 쓴다.
   }
+  const { base } = now
   // 필터만 다르면 맨 아래 엔트리를 바꿔 쓴다. 편집기 엔트리는 그 위에 다시 쌓는다.
-  if (!sameRoute(now, want)) return now.layer ? { go: -now.layer } : { replace: { ...want, layer: 0 } }
+  if (!sameRoute(now, want)) return now.layer ? { go: -now.layer } : { replace: { ...want, layer: 0, base } }
   if (now.layer > want.layer) return { go: want.layer - now.layer }
-  if (now.layer < want.layer) return { push: { ...want, layer: now.layer + 1 } }
+  if (now.layer < want.layer) return { push: { ...want, layer: now.layer + 1, base } }
   return null
 }

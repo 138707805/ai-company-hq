@@ -5,24 +5,44 @@ import { divisionRoute, sameRoute } from '../history'
 import { kstMinute } from '../logic'
 import { MEASURED, NONE, formatAt, leftOf, reportOf, type Order, type Span } from '../ops'
 
-/** 본부장이나 센터장이 화면 맨 위에서 올리는 세 줄 보고 */
+/** 본부장이나 센터장이 화면 맨 위에서 올리는 세 줄 보고. 본부와 센터에서는 바로 아래에 안쪽 조직도가 붙는다. */
 export function Report({ id, state, now }: { id: LeaderId } & Pick<ViewProps, 'state' | 'now'>) {
   const lines = reportOf(id, state, now)
+  const { leader } = LEADERS.find((l) => l.id === id)!
+  const unit = UNITS.find((u) => u.id === id)
   return (
-    <section className={lines[2].text === NONE ? 'report' : 'report asking'} aria-labelledby="report-title">
-      <h3 id="report-title">{LEADERS.find((l) => l.id === id)!.leader} 요약 보고</h3>
-      <dl>
-        {lines.map(({ label, text }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-      <small>
-        기준 시각 {kstMinute(now)} KST · 현황과 실측 자료에서 자동 계산(실측 {MEASURED})
-      </small>
-    </section>
+    <>
+      <section className={lines[2].text === NONE ? 'report' : 'report asking'} aria-labelledby="report-title">
+        <h3 id="report-title">{leader} 요약 보고</h3>
+        <dl>
+          {lines.map(({ label, text }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <small>
+          기준 시각 {kstMinute(now)} KST · 현황과 실측 자료에서 자동 계산(실측 {MEASURED})
+        </small>
+      </section>
+      {unit && (
+        <ul className="tree" aria-label={`${unit.name} 조직도`}>
+          <li>
+            <div className="node">
+              <b>{leader}</b>
+            </div>
+            <ul className="branches">
+              {unit.parts.map((part) => (
+                <li key={part}>
+                  <div className="node">{part}</div>
+                </li>
+              ))}
+            </ul>
+          </li>
+        </ul>
+      )}
+    </>
   )
 }
 

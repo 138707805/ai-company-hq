@@ -36,11 +36,9 @@ test('어느 화면에서든 일곱 본부와 보안센터로 바로 갈 수 있
   }
 })
 
-test('개요의 여덟 카드에는 0이 아닌 지표가 있고, D-7 이내 마감은 두 건이다', async ({ page }) => {
+test('개요의 D-7 이내 마감은 두 건이다', async ({ page }) => {
   await page.goto('/')
   await expect(kpi(page)).toHaveAccessibleName(/^D-7 이내 마감 2건/)
-  const counts = page.getByRole('region', { name: '조직도' }).locator('.counts')
-  await expect(counts).toHaveText([/조치 완료 4남은 조치 2/, /활성 프로젝트 2IRONFRONT·CEO HQ/, /공모전 마감 4건승인 대기 2/, /완료 자산 2편승인 대기 2/, /학습 앱 2시험 1공고 5/, /OSINT 4묶음/, /다음 일정 D-1팀 모임야간근무 겹침 5건/, /\$171\.78\/\$180.*월 −725분/])
 })
 
 test('일정 지시는 날짜와 이름을 채운 명령창을 열고, 닫으면 버튼으로 돌아온다', async ({ page }) => {

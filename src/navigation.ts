@@ -28,7 +28,7 @@ function settle() {
     } else {
       const entry = 'push' in step ? step.push : step.replace
       history.scrollRestoration = entry.layer ? 'manual' : 'auto' // 편집기를 닫을 때 브라우저가 스크롤을 되돌리지 않게 한다.
-      history['push' in step ? 'pushState' : 'replaceState'](entry.layer ? { layer: entry.layer } : null, '', hashOf(entry.tab, entry))
+      history['push' in step ? 'pushState' : 'replaceState']({ layer: entry.layer, base: entry.base }, '', hashOf(entry.tab, entry))
     }
   }
 }

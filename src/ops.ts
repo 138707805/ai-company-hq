@@ -313,43 +313,24 @@ export const JOBS: Order[] = [
   { name: 'AP Satellite', note: '~1/29', at: '2027-01-29' },
 ]
 
-// 개요 지표
+// 조직도
 
-export interface Metric {
-  label: string
-  value: number | string
-  unit?: string
-  note?: string
-  /** 대표의 결재를 기다리는 수 */
-  wait?: boolean
-}
-/** 본부와 보안센터 카드의 지표. 0인 지표는 빼서 빈 숫자가 남지 않게 한다. */
-export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule'>, now: number): Record<UnitId, Metric[]> {
+/** 조직도 칸에 적는 핵심 수치 한 줄과, 대표의 결재를 기다리는 수 */
+export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule'>, now: number): Record<UnitId, { text: string; waiting: number }> {
   const projects = mergeProjects(state.projects)
-  const building = projects.filter((p) => p.division === 'dev' && p.status !== 'done')
   const plans = upcoming(agenda(state, now))
-  const waiting = (id: UnitId): Metric => ({ label: '승인 대기', value: projects.filter((p) => p.division === id && p.status === 'review').length, wait: true })
+  const waiting = (id: UnitId) => projects.filter((p) => p.division === id && p.status === 'review').length
   const films = ASSETS.filter((a) => a.projectId)
-  const metrics: Record<UnitId, Metric[]> = {
-    dev: [{ label: '활성 프로젝트', value: building.length, note: building.map((p) => p.name).join('·') }, waiting('dev')],
-    contest: [{ label: '공모전 마감', value: plans.filter((p) => p.contestId).length, unit: '건' }, waiting('contest')],
-    media: [{ label: '완료 자산', value: films.length, unit: '편' }, { label: '승인 대기', value: films.filter((a) => assetState(a, state.projects).waiting).length, wait: true }],
-    career: [
-      { label: '학습 앱', value: CAREER_APPS.length },
-      { label: '시험', value: EXAMS.filter((e) => e.at && !isPast(e, now)).length },
-      { label: '공고', value: JOBS.filter((j) => !isPast(j, now)).length },
-      waiting('career'),
-    ],
-    intel: [{ label: 'OSINT', value: OSINT_GROUPS.length, unit: '묶음' }],
-    schedule: [
-      ...(plans.length ? [{ label: '다음 일정', value: plans[0].left.label, note: plans[0].name }] : []),
-      { label: '야간근무 겹침', value: plans.filter((p) => p.clash).length, unit: '건' },
-    ],
-    cost: [{ label: 'Console', value: `$${api.spent}/$${api.limit}` }, { label: 'Actions', value: `월 −${savedMinutes}분` }],
-    security: [{ label: '조치 완료', value: SECURITY_DONE.length }, { label: '남은 조치', value: SECURITY_LEFT.length }],
+  return {
+    dev: { text: `활성 ${projects.filter((p) => p.division === 'dev' && p.status !== 'done').length}`, waiting: waiting('dev') },
+    contest: { text: `공모전 ${plans.filter((p) => p.contestId).length}건`, waiting: waiting('contest') },
+    media: { text: `완료 자산 ${films.length}편`, waiting: films.filter((a) => assetState(a, state.projects).waiting).length },
+    career: { text: `학습 앱 ${CAREER_APPS.length}·공고 ${JOBS.filter((j) => !isPast(j, now)).length}`, waiting: waiting('career') },
+    intel: { text: `OSINT ${OSINT_GROUPS.length}묶음`, waiting: waiting('intel') },
+    schedule: { text: plans.length ? `다음 일정 ${plans[0].left.label}` : '남은 일정 없음', waiting: waiting('schedule') },
+    cost: { text: `$${api.spent}·−${savedMinutes}분`, waiting: waiting('cost') },
+    security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
   }
-  for (const id of Object.keys(metrics) as UnitId[]) metrics[id] = metrics[id].filter((m) => m.value !== 0)
-  return metrics
 }
 
 // 요약 보고
