@@ -24,7 +24,7 @@ test('개요에서 한 번 눌러 조직도를 크게 열고 뒤로가기로 돌
   await page.goto('/')
   await page.getByRole('region', { name: '조직도' }).getByRole('link', { name: '조직도 크게 보기' }).click()
   await expectTab(page, 'org')
-  await expect(page.getByRole('list', { name: '본부 이동' })).toHaveCount(0)
+  await expect(page.locator('.units, .work')).toHaveCount(0)
   await page.goBack()
   await expectTab(page, 'overview')
 })

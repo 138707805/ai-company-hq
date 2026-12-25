@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.3.0')).toBeVisible()
+    expect(screen.getByText('v2.3.1')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
