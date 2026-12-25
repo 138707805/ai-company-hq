@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.5'], ['CEO HQ', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.6'], ['CEO HQ', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.4.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.5'])
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.6'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.5']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.6']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', 'CEO HQ'])
@@ -155,7 +155,7 @@ describe('예하 파트', () => {
     expect(screen.getByRole('article', { name: 'Cloudflare Workers' })).toHaveTextContent('version d74f9fae')
   })
 
-  it.each([['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']])('보안센터: ‘%s’은 ‘%s’ 구역으로 초점을 옮기고 그곳만 짚는다', async (part, title) => {
+  it.each([['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']])('보안센터: ‘%s’은 ‘%s’ 구역으로 초점을 옮기고 그곳만 짚는다', async (part, title) => {
     open('security')
     press(part)
     const target = screen.getByRole('region', { name: title })

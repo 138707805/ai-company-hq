@@ -26,7 +26,7 @@ export const DIVISIONS = [
 ] as const satisfies readonly Unit[]
 /** 본부가 아니라 총괄 비서실 직속이다. */
 export const SECURITY_DIRECT = {
-  id: 'security', name: '보안센터', leader: '보안센터장 (직속)', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', parts: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
+  id: 'security', name: '보안센터', leader: '보안센터장 (직속)', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', parts: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
 } as const satisfies Unit
 /** 보안센터와 같은 총괄 비서실 직속. parts는 검수 게이트 네 개이고 순서가 qa.ts의 QA_GATES와 같다. */
 export const QA_DIRECT = {
@@ -84,7 +84,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.5', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.6', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {
@@ -168,6 +168,15 @@ export const APPS: HostedApp[] = [
   { id: 'orbit', name: 'Orbit Academy', live: 'https://satellite-attitude-classroom.vercel.app', host: 'Vercel', repo: `${GITHUB}satellite-attitude-training`, division: 'career', projectId: 'orbit', headers: ['warn', 'CSP 없음. HSTS·X-Frame-Options·Permissions-Policy 실측'], dependabot: ['todo', '알림 꺼짐'], visibility: '비공개(확인 필요)', secrets: ['todo'] },
   { id: 'portfolio', name: 'beomyong-portfolio', live: 'https://beomyong-portfolio.pages.dev', host: 'Cloudflare', repo: `${GITHUB}beomyong-portfolio`, division: 'career', headers: ['ok', '_headers 적용·위반 0건(1차 감사)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['todo'] },
   { id: 'ceo-hq', name: 'CEO HQ', live: 'https://ai-company-hq-3y8.pages.dev', host: 'Cloudflare', repo: `${GITHUB}ai-company-hq`, division: 'dev', projectId: 'ceo-hq', headers: ['ok', '_headers 적용·위반 0건(1차 감사). CSP·HSTS·microphone=(self)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['ok', 'privacy.test.ts 통과'] },
+]
+/** 위에 없는 앱. 공개 저장소만 적는다. 비공개 앱은 이름도 여기 적지 말고 보안센터에서 직접 추가한다. */
+export const MORE_APPS: { name: string; note?: string; repo: string }[] = [
+  { name: 'claude-approver', repo: `${GITHUB}claude-approver` },
+  { name: 'genrank-cite-map', note: '브랜드의 AI 추천 격차 진단', repo: `${GITHUB}genrank-cite-map` },
+  { name: 'safe-lease-check', note: '자취·전월세 계약 함정 판독', repo: `${GITHUB}safe-lease-check` },
+  { name: 'submitcheck', note: '제출 전 규정·누락·감점 점검', repo: `${GITHUB}submitcheck` },
+  { name: 'contest-doc-agent', note: '공모전·제출 서류 관리', repo: `${GITHUB}contest-doc-agent` },
+  { name: 'wonseo-reader', note: '원서 읽기 공부 도우미', repo: `${GITHUB}wonseo-reader` },
 ]
 
 export const STAGES = ['기획', '콘티', '키프레임', '클립 생성', '믹싱/렌더링', '검수', '완료'] as const

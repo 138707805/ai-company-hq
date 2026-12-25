@@ -5,6 +5,7 @@ import { divisionName } from '../commands'
 import { OFFLINE, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
 import { MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
+import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
 import { Facts, Orders, Report } from './Unit'
@@ -38,7 +39,7 @@ function Checks({ app }: { app: HostedApp }) {
 /** 실무 파트가 가리키는 구역. 누르면 그 구역으로 옮겨 가 초점을 두고 테두리로 짚는다. */
 type Panel = ReturnType<typeof panelOf>
 const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className: picked ? 'picked' : undefined })
-const PANELS: Record<PartOf<'security'>, string> = { '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv' }
+const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv' }
 
 function KvCard({ state, update, now, announce, kv, setKv, panel }: ViewProps & { panel: Panel }) {
   const [tokens, setTokens] = useState('')
@@ -169,6 +170,11 @@ export default function Security(props: ViewProps) {
           </article>
         </div>
       </section>
+
+      <section {...panel('계정 점검')} aria-labelledby="accounts-title">
+        <AccountChecks {...props} />
+      </section>
+      <MoreApps {...props} />
 
       <section {...panel('헤더·시크릿')} aria-labelledby="apps-title">
         <div className="head">
