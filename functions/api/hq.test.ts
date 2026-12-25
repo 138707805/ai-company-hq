@@ -59,6 +59,11 @@ describe('POST /api/command', () => {
     expect(saved.tool).toHaveLength(200)
   })
 
+  it('일정 완료 체크는 일정의 id와 이름만 저장한다', async () => {
+    expect((await post({ action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감', projectId: 'x', text: '무시' })).status).toBe(200)
+    expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감' }])
+  })
+
   it('32KB를 넘으면 413, 2,000자를 넘으면 400이다', async () => {
     expect((await post(JSON.stringify({ action: 'instruct', text: 'a'.repeat(33 * 1024) }))).status).toBe(413)
     expect((await post(JSON.stringify({ action: 'instruct', text: '가'.repeat(11_000) }))).status).toBe(413) // 글자 수가 아니라 바이트로 센다.
@@ -74,6 +79,7 @@ describe('POST /api/command', () => {
     ['상속된 이름', { action: 'constructor' }, 'invalid_action'],
     ['빈 지시', { action: 'instruct', text: ' \n ' }, 'missing_field'],
     ['대상 없는 승인', { action: 'approve' }, 'missing_field'],
+    ['대상 없는 완료 체크', { action: 'check', name: '팀 모임', projectId: 'a' }, 'missing_field'],
     ['현황 없는 동기화', { action: 'sync' }, 'state_required'],
   ])('%s은 400이다', async (_, body, error) => {
     const response = await post(body)
@@ -196,6 +202,24 @@ describe('Workers AI 보조', () => {
     expect(commands()).toEqual([])
   })
 
+  it('질문에는 모아 둔 공개 피드의 제목을 묶음마다 다섯 건까지 함께 보내고, 브리핑에는 보내지 않는다', async () => {
+    const item = (title: string) => ({ title, url: 'https://example.com/1', source: '출처', publishedAt: '2026-12-25T00:00:00Z', summary: '본문 요약' })
+    store.set('hq:osint', JSON.stringify({ updatedAt: '2026-12-25T00:00:00Z', groups: { cyber: Array.from({ length: 7 }, (_, i) => item(`권고 ${i + 1}호`)), ai: [item('새 모델')] } }))
+    run.mockResolvedValue(chat('요약입니다'))
+    await ask({ text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }, {}, withAi())
+    for (const part of ['권고 1호', '권고 5호', '새 모델', 'OSINT 4묶음']) expect(prompt()).toContain(part)
+    expect(prompt()).not.toContain('권고 6호')
+    run.mockClear()
+    await ask({}, {}, withAi())
+    expect(prompt()).not.toContain('권고 1호')
+  })
+
+  it('모아 둔 피드를 읽지 못해도 현황만으로 답한다', async () => {
+    run.mockResolvedValue(chat('요약입니다'))
+    store.set('hq:osint', '{')
+    expect((await (await ask({ text: '요약해 주세요' }, {}, withAi())).json()).assist.text).toBe('요약입니다')
+  })
+
   it('질문이 없으면 브리핑을 부탁하고, 현황이 없으면 없다고 알린다', async () => {
     run.mockResolvedValue({ response: '브리핑입니다' }) // Llama 계열의 응답 모양
     expect((await (await ask({}, {}, withAi())).json()).assist.text).toBe('브리핑입니다')
@@ -304,7 +328,7 @@ describe('Workers AI 보조', () => {
 })
 
 describe('GET /api/osint', () => {
-  const ids = ['cyber', 'world', 'industry', 'space']
+  const ids = ['cyber', 'ai', 'space', 'world']
 
   it.each([['KV 없음', false], ['캐시 없음', true]])('%s이면 안내와 네 묶음의 공개 피드, 샘플을 준다', async (_, configured) => {
     const fetched = vi.spyOn(globalThis, 'fetch')
@@ -319,7 +343,7 @@ describe('GET /api/osint', () => {
     const item = { title: '새 권고', url: 'https://example.com/1', source: '출처', publishedAt: '2026-12-25T00:00:00Z', summary: '요약' }
     store.set('hq:osint', JSON.stringify({ updatedAt: '2026-12-25T00:00:00Z', groups: { cyber: [item, { ...item, url: 'javascript:alert(1)' }, null], other: [item] } }))
     const { osint } = await (await call('osint')).json()
-    expect(osint.groups).toEqual({ cyber: [item], world: [], industry: [], space: [] })
+    expect(osint.groups).toEqual({ cyber: [item], ai: [], space: [], world: [] })
   })
 })
 

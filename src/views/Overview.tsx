@@ -2,21 +2,38 @@ import type { ViewProps } from '../App'
 import { ACTING, DIVISIONS, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
 import { DUET, copyPlain, handover } from '../handover'
 import { divisionRoute, type Route } from '../history'
-import { countDueSoon, mergeProjects } from '../logic'
+import { mergeProjects } from '../logic'
+import { agenda, countDueSoon, unitMetrics, type Metric } from '../ops'
 import { External } from './Projects'
 
-const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', contests: '공모전 화면', video: '영상 제작 파이프라인', security: '보안센터 화면' }
+const PLACE: Partial<Record<Route['tab'], string>> = {
+  projects: '프로젝트 보드', contests: '공모전 화면', schedule: '일정 화면', costs: '비용 화면', intel: '정보센터 화면', media: '미디어 화면', career: '커리어 화면', security: '보안센터 화면',
+}
+
+const Metrics = ({ items }: { items: Metric[] }) => (
+  <p className="counts">
+    {items.map((m) => (
+      <span key={m.label} className={m.wait ? 'badge wait' : undefined}>
+        {m.label} <b>{m.value}</b>
+        {m.unit}
+        {m.note && <small>{m.note}</small>}
+      </span>
+    ))}
+    {!items.length && <span>남은 일이 없습니다</span>}
+  </p>
+)
 
 export default function Overview({ state, update, announce, now, link, setMode }: ViewProps) {
   const acting = state.acting ?? false
   const mode = modeOf(state.mode)
   const urgent = mode.id === 'duet'
   const projects = mergeProjects(state.projects)
+  const metrics = unitMetrics(state, now)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
     { label: STATUS_LABEL.active, value: count('active'), unit: '개 프로젝트', tone: 'active', to: { tab: 'projects', status: 'active' } },
     { label: STATUS_LABEL.review, value: count('review'), unit: '개 프로젝트', tone: 'review', to: { tab: 'projects', status: 'review' } },
-    { label: 'D-7 이내 마감', value: countDueSoon(state.contests, now), unit: '개 공모전', tone: 'due', to: { tab: 'contests' } },
+    { label: 'D-7 이내 마감', value: countDueSoon(agenda(state, now)), unit: '건', tone: 'due', to: { tab: 'schedule' } },
     { label: STATUS_LABEL.done, value: count('done'), unit: '개 프로젝트', tone: 'done', to: { tab: 'projects', status: 'done' } },
   ]
   /** 카드 전체를 덮는 링크. 카드 안의 제목과 목록 구조는 그대로 둔다. */
@@ -77,40 +94,28 @@ export default function Overview({ state, update, announce, now, link, setMode }
                           <li key={a}>{a}</li>
                         ))}
                       </ul>
+                      <Metrics items={metrics.security} />
                       {cover(SECURITY_DIRECT.name, divisionRoute(SECURITY_DIRECT.id))}
                     </article>
                   </li>
                 </ul>
                 <ul className="divisions">
-                  {DIVISIONS.map((d) => {
-                    const own = projects.filter((p) => p.division === d.id)
-                    const waiting = own.filter((p) => p.status === 'review').length
-                    return (
-                      <li key={d.id} className={waiting ? 'branch waiting' : 'branch'}>
-                        <article className="node division">
-                          <h4>{d.name}</h4>
-                          <p>{d.role}</p>
-                          <ul className="tags" aria-label="담당 영역">
-                            {d.areas.map((a) => (
-                              <li key={a}>{a}</li>
-                            ))}
-                          </ul>
-                          {'lead' in d && <p className="lead">{d.lead}</p>}
-                          <p className="counts">
-                            <span>
-                              활성 프로젝트 <b>{own.filter((p) => p.status !== 'done').length}</b>
-                            </span>
-                            {waiting > 0 && (
-                              <span className="badge wait">
-                                승인 대기 <b>{waiting}</b>
-                              </span>
-                            )}
-                          </p>
-                          {cover(d.name, divisionRoute(d.id))}
-                        </article>
-                      </li>
-                    )
-                  })}
+                  {DIVISIONS.map((d) => (
+                    <li key={d.id} className={metrics[d.id].some((m) => m.wait) ? 'branch waiting' : 'branch'}>
+                      <article className="node division">
+                        <h4>{d.name}</h4>
+                        <p>{d.role}</p>
+                        <ul className="tags" aria-label="담당 영역">
+                          {d.areas.map((a) => (
+                            <li key={a}>{a}</li>
+                          ))}
+                        </ul>
+                        {'lead' in d && <p className="lead">{d.lead}</p>}
+                        <Metrics items={metrics[d.id]} />
+                        {cover(d.name, divisionRoute(d.id))}
+                      </article>
+                    </li>
+                  ))}
                 </ul>
               </li>
             </ul>

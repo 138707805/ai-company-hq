@@ -38,7 +38,7 @@ interface Props {
   save: (log: Command[]) => boolean
   run: (command: ScreenCommand) => void
   ask: ViewProps['ask']
-  /** 프로젝트나 앱의 [지시]로 열었으면 그 대상 */
+  /** [지시]로 열었으면 그 대상 */
   target?: Target
   acting?: boolean
   /** KV에 연결됐을 때만 있다. */
@@ -47,7 +47,7 @@ interface Props {
 }
 
 export default function CommandPanel({ log, save, run, ask, target, acting, send, onClose }: Props) {
-  const prefix = target ? `[${target.name}] ` : ''
+  const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
@@ -66,14 +66,14 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
   }, [])
 
   async function execute(said: string) {
-    if (!said.trim() || said.trim() === prefix.trim()) return
+    if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
     const command = target ? null : screenCommand(said)
     if (command) return run(command)
     const next = addCommand(log, said, Date.now(), target)
     const added = next.at(-1)!
     const saved = save(next)
     const result = saved ? `업무 지시로 저장했어요 · ${assignee(added)}` : '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.'
-    setText(prefix)
+    setText(target?.text ? '' : prefix) // 같은 글이 두 번 저장되지 않게 한다.
     setMessage({ text: result, error: !saved })
     if (!send) return
     const { data, error } = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })

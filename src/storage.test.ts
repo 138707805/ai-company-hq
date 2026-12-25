@@ -112,6 +112,23 @@ describe('2.0에서 더한 항목', () => {
   })
 })
 
+describe('2.1에서 더한 일정 완료 체크', () => {
+  it('자기 키에 저장하고, 파일로 옮기며, 없던 예전 데이터와 파일도 그대로 받는다', () => {
+    const next: State = { ...sample, schedule: ['team-meeting'] }
+    for (const key of Object.keys(next) as (keyof State)[]) saveKey(key, next[key])
+    expect(localStorage.getItem(`${PREFIX}schedule`)).toBe('["team-meeting"]')
+    expect(loadState()).toEqual({ state: next, corrupted: [] })
+    expect(parseImport(exportJson(next, 0))).toEqual(next)
+    expect(parseImport(exportJson(sample, 0))).not.toHaveProperty('schedule')
+  })
+
+  it.each([['글자', 'team-meeting'], ['숫자 배열', [1]], ['객체', {}]])('형식이 다른 %s는 거절한다', (_, schedule) => {
+    expect(() => parseImport(exported({}, { schedule }))).toThrow('schedule')
+    localStorage.setItem(`${PREFIX}schedule`, JSON.stringify(schedule))
+    expect(loadState()).toEqual({ state: DEFAULTS, corrupted: ['schedule'] })
+  })
+})
+
 describe('JSON 가져오기', () => {
   it('내보낸 파일을 가져오면 같은 상태가 된다', () => {
     expect(parseImport(exportJson(sample, Date.now()))).toEqual(sample)

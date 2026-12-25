@@ -8,7 +8,7 @@ const length = (page: Page) => page.evaluate(() => history.length)
 const KPIS: [RegExp, Tab, string, string?][] = [
   [/^가동 중/, 'projects', '?status=active', '가동 중'],
   [/^검수·승인 대기/, 'projects', '?status=review', '검수·승인 대기'],
-  [/^D-7 이내 마감/, 'contests', ''],
+  [/^D-7 이내 마감/, 'schedule', ''],
   [/^완료/, 'projects', '?status=done', '완료'],
 ]
 for (const [name, tab, query, status] of KPIS)
@@ -36,11 +36,11 @@ for (const [name, tab, query, status] of KPIS)
 const DIVISIONS: [string, Tab, string][] = [
   ['개발본부', 'projects', '?division=dev'],
   ['공모전·전략본부', 'contests', ''],
-  ['영상·미디어제작본부', 'video', ''],
-  ['커리어·학습본부', 'projects', '?division=career'],
-  ['정보센터', 'projects', '?division=intel'],
-  ['일정관리본부', 'projects', '?division=schedule'],
-  ['토큰·API 비용관리본부', 'projects', '?division=cost'],
+  ['영상·미디어제작본부', 'media', ''],
+  ['커리어·학습본부', 'career', ''],
+  ['정보센터', 'intel', ''],
+  ['일정관리본부', 'schedule', ''],
+  ['토큰·API 비용관리본부', 'costs', ''],
   ['보안센터', 'security', ''],
 ]
 test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
@@ -74,7 +74,7 @@ test('KPI와 본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열�
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
   }
   await page.keyboard.press('Enter')
-  await expectTab(page, 'projects', '?division=cost')
+  await expectTab(page, 'costs')
   await page.goBack()
   await page.locator('main').focus()
   await page.keyboard.press('Tab')
@@ -114,7 +114,7 @@ test('필터를 바꿔도 히스토리가 쌓이지 않고, 다른 탭에 다녀
   await chip(page, '태그 필터', '모든 태그').click()
   await expectTab(page, 'projects', '?status=active&division=dev')
   expect(await length(page)).toBe(before)
-  await go(page, 'video')
+  await go(page, 'media')
   await page.goBack()
   await expectTab(page, 'projects', '?status=active&division=dev')
   await go(page, 'projects') // 필터 없는 주소로 가는 같은 탭 링크

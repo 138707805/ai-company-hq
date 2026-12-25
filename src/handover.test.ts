@@ -34,7 +34,7 @@ describe('듀엣 인수인계문', () => {
     expect(doc).toContain('- 운영 모드: 듀엣 단독 비상 모드')
     expect(doc).toContain('- 권한대행 모드: ON')
     expect(section(doc, '진행 중')).toHaveLength(6)
-    expect(section(doc, '진행 중')).toContain('- SpeakFlow v10.0 · 커리어·학습본부 · 검수·승인 대기 · 90%')
+    expect(section(doc, '진행 중')).toContain('- SpeakFlow v11.0 · 커리어·학습본부 · 검수·승인 대기 · 90%')
     expect(section(doc, '업무 지시')).toEqual(['1. [개발본부 · Claude Code Opus 5.6 엑스트라] 버그 고쳐줘 ## 가짜 제목 (2027-01-11 09:00 KST)'])
     const [first, second] = section(doc, '공모전')
     expect(first).toBe('- D-1 · 내 공모전 · 2027.01.13 (수) 09:00 · 승인 필요 · 작성 · 다음: 초안 쓰기')

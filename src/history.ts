@@ -1,6 +1,6 @@
 import { DIVISIONS, STATUSES, TAGS, type DivisionId, type Status, type Tag, type UnitId } from './data'
 
-export const TAB_IDS = ['overview', 'projects', 'contests', 'video', 'security', 'charter'] as const
+export const TAB_IDS = ['overview', 'projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter'] as const
 export type TabId = (typeof TAB_IDS)[number]
 
 /** 프로젝트 화면의 필터. 해시의 쿼리(`#/projects?status=active&division=dev`)와 같은 값이다. */
@@ -27,12 +27,12 @@ export function hashOf(tab: TabId, filter: Filter = {}) {
 }
 export const sameRoute = (a: Route, b: Route) => hashOf(a.tab, a) === hashOf(b.tab, b)
 
-/** 아는 필터가 하나도 없는 쿼리는 모르는 해시로 본다. */
+/** 아는 필터가 하나도 없는 쿼리는 모르는 해시로 본다. 2.0의 `#/video`는 미디어 화면으로 잇는다. */
 export function parseHash(hash: string): TabId | null {
   const [path, query] = hash.split('?')
   const params = new URLSearchParams(query)
   if (query !== undefined && !FILTER_KEYS.some((key) => params.has(key))) return null
-  return TAB_IDS.find((id) => hashOf(id) === path) ?? null
+  return path === '#/video' ? 'media' : (TAB_IDS.find((id) => hashOf(id) === path) ?? null)
 }
 
 /** 필터는 프로젝트 화면에만 있고, 잘못된 값은 버린다. */
@@ -42,15 +42,22 @@ function parseFilter(hash: string): Filter {
   return Object.fromEntries(FILTER_KEYS.flatMap((key) => (FILTERS[key].some((v) => v === params.get(key)) ? [[key, params.get(key)]] : [])))
 }
 
-/** 보안센터가 본부였던 1.1의 주소(`#/projects?division=security`)는 보안센터 탭으로 잇는다. */
-const isOldSecurity = (hash: string) => parseHash(hash) === 'projects' && new URLSearchParams(hash.split('?')[1]).get('division') === 'security'
-
-export const readEntry = (hash: string, state: { layer?: number } | null): Entry =>
-  isOldSecurity(hash) ? { tab: 'security', layer: state?.layer ?? 0 } : { tab: parseHash(hash) ?? 'overview', layer: state?.layer ?? 0, ...parseFilter(hash) }
-
-const OWN_TAB: Partial<Record<UnitId, TabId>> = { contest: 'contests', media: 'video', security: 'security' }
-/** 본부의 일을 볼 수 있는 화면. 공모전, 영상, 보안센터는 자기 탭이 있다. */
+const OWN_TAB: Partial<Record<UnitId, TabId>> = { contest: 'contests', media: 'media', career: 'career', intel: 'intel', schedule: 'schedule', cost: 'costs', security: 'security' }
+/** 본부의 일을 볼 수 있는 화면. 개발본부만 프로젝트 보드를 쓰고 나머지는 자기 화면이 있다. */
 export const divisionRoute = (id: UnitId): Route => (OWN_TAB[id] ? { tab: OWN_TAB[id] } : { tab: 'projects', division: id as DivisionId })
+
+/** 맡은 프로젝트가 없는 곳의 예전 주소(`#/projects?division=intel`)는 빈 보드 대신 자기 화면으로 잇는다. */
+const MOVED: (string | null)[] = ['security', 'intel', 'schedule', 'cost'] satisfies UnitId[]
+function movedTab(hash: string) {
+  const division = new URLSearchParams(hash.split('?')[1]).get('division')
+  return parseHash(hash) === 'projects' && MOVED.includes(division) ? OWN_TAB[division as UnitId] : undefined
+}
+
+export function readEntry(hash: string, state: { layer?: number } | null): Entry {
+  const layer = state?.layer ?? 0
+  const moved = movedTab(hash)
+  return moved ? { tab: moved, layer } : { tab: parseHash(hash) ?? 'overview', layer, ...parseFilter(hash) }
+}
 
 /** 지금 엔트리를 화면 상태에 맞추는 다음 한 단계. 이미 맞으면 null. */
 export function nextStep(now: Entry, want: Entry): Step | null {
