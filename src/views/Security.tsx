@@ -4,8 +4,10 @@ import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp } from
 import { divisionName } from '../commands'
 import { OFFLINE, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
+import { MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
+import { Facts, Orders } from './Unit'
 
 const CHECK = { ok: ['done', '확인'], warn: ['wait', '점검 필요'], todo: ['', '점검 필요'], unknown: ['', '확인 불가'] } as const
 
@@ -108,7 +110,7 @@ function KvCard({ state, update, now, announce, kv, setKv }: ViewProps) {
 }
 
 export default function Security(props: ViewProps) {
-  const { state, instruct } = props
+  const { state, instruct, now } = props
   const projects = mergeProjects(state.projects)
 
   return (
@@ -118,6 +120,33 @@ export default function Security(props: ViewProps) {
         <span className="badge">총괄 비서실 직속</span>
         <p>전 앱·저장소·계정을 방어하고, 분석은 브라우저 안에서만 합니다.</p>
       </div>
+
+      <section aria-labelledby="defense-title">
+        <div className="head">
+          <h2 id="defense-title">1차 방어 조치 현황</h2>
+          <p>
+            <time dateTime={MEASURED}>{MEASURED}</time> 감사·조치 기준, 실시간 아님.
+          </p>
+        </div>
+        <div className="tools">
+          <article className="card stack" aria-label="조치 완료">
+            <h3>
+              조치 완료 <span>{SECURITY_DONE.length}</span>
+            </h3>
+            <Orders label="조치 완료" items={SECURITY_DONE} now={now} />
+          </article>
+          <article className="card stack" aria-label="남은 조치">
+            <h3>
+              남은 조치 <span>{SECURITY_LEFT.length}</span>
+            </h3>
+            <Orders label="남은 조치" items={SECURITY_LEFT} now={now} onOrder={({ name }) => instruct({ name, division: 'security', text: `${name} ` })} />
+          </article>
+          <article className="card stack" aria-label="감사 요약">
+            <h3>감사 요약</h3>
+            <Facts rows={SECURITY_AUDIT} />
+          </article>
+        </div>
+      </section>
 
       <section aria-labelledby="apps-title">
         <div className="head">
@@ -160,7 +189,7 @@ export default function Security(props: ViewProps) {
       </section>
 
       <KvCard {...props} />
-      <Lab now={props.now} />
+      <Lab now={now} />
     </>
   )
 }

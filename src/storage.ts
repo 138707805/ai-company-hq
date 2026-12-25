@@ -18,6 +18,8 @@ export interface State {
   acting?: boolean
   /** 총괄 비서실의 운영 모드. 고른 적이 없으면 없다. */
   mode?: ModeId
+  /** 완료로 표시한 일정 id. 공모전 마감은 contests.done을 함께 쓰므로 여기 없다. 2.0에서 내보낸 파일에는 없다. */
+  schedule?: string[]
 }
 export type Key = keyof State
 
@@ -31,6 +33,7 @@ export const DEFAULTS: State = {
   commands: undefined,
   acting: undefined,
   mode: undefined,
+  schedule: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
 const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
@@ -77,6 +80,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   commands: (v) => v === undefined || (Array.isArray(v) && v.every(isCommand)),
   acting: (v) => v === undefined || typeof v === 'boolean',
   mode: (v) => v === undefined || isMode(v),
+  schedule: (v) => v === undefined || isStrings(v),
 }
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
@@ -119,7 +123,7 @@ export function clearState(): boolean {
 export const exportJson = (data: State, now: number) =>
   JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data }, null, 2)
 
-/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands, acting, mode는 결과에도 없다. */
+/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands, acting, mode, schedule은 결과에도 없다. */
 export function parseImport(text: string): State {
   let file: unknown
   try {

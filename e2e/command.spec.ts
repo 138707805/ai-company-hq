@@ -152,5 +152,5 @@ test('듣는 동안 주홍 점과 안내를 보이고, 들은 말을 입력칸�
   await expect(input(page)).toHaveValue('영상')
   await hear('영상 탭 열어 줘', true)
   await expect(panel(page)).toBeHidden()
-  await expectTab(page, 'video')
+  await expectTab(page, 'media')
 })

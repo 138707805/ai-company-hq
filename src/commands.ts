@@ -16,11 +16,13 @@ export interface Command {
   projectId?: string
 }
 
-/** 프로젝트나 앱의 [지시]로 연 명령창의 대상 */
+/** 프로젝트, 앱, 본부 화면의 [지시]로 연 명령창의 대상 */
 export interface Target {
   name: string
   division: UnitId
   projectId?: string
+  /** 미리 채울 글. 없으면 `[이름] `을 채운다. */
+  text?: string
 }
 
 /** 띄어쓰기와 문장부호를 없애 `커리어·학습 본부`와 `커리어학습본부`를 같게 본다. */
@@ -31,14 +33,14 @@ const SCREENS: [RegExp, Route][] = [
   [/프로젝트/, { tab: 'projects' }],
   [/공모전(전략본부)?/, { tab: 'contests' }],
   [/(d7이내)?마감(임박)?/, { tab: 'contests' }],
-  [/영상(제작|미디어제작)?(본부)?/, { tab: 'video' }],
+  [/(영상)?미디어(제작)?(본부)?|영상(제작)?(본부)?/, divisionRoute('media')],
   [/헌법(sop)?|sop/, { tab: 'charter' }],
   [/개발본부/, divisionRoute('dev')],
-  [/(커리어)?학습본부|커리어본부/, divisionRoute('career')],
+  [/커리어(학습)?(본부)?|학습본부/, divisionRoute('career')],
   [/정보센터/, divisionRoute('intel')],
   [/(정보)?보안(센터)?/, divisionRoute('security')], // ‘정보보안센터’는 보안센터의 예전 이름이다.
-  [/일정(관리)?본부/, divisionRoute('schedule')],
-  [/(토큰api)?비용(관리)?본부/, divisionRoute('cost')],
+  [/일정(관리)?(본부)?/, divisionRoute('schedule')],
+  [/(토큰api)?비용(관리)?(본부)?/, divisionRoute('cost')],
   [/가동중/, { tab: 'projects', status: 'active' }],
   [/(검수)?승인대기(중)?/, { tab: 'projects', status: 'review' }],
   [/완료/, { tab: 'projects', status: 'done' }],

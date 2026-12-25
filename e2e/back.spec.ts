@@ -42,11 +42,21 @@ test('해시가 없거나 모르는 해시면 #/overview로 바꾼다', async ({
   await expectTab(page, 'overview')
   await page.goto('/?x=1#/foo')
   await expectTab(page, 'overview')
-  await go(page, 'video')
+  await go(page, 'media')
   await page.evaluate(() => (location.hash = '#/nope'))
   await expectTab(page, 'overview')
   await page.goBack()
-  await expectTab(page, 'video')
+  await expectTab(page, 'media')
+})
+
+test('2.0의 주소는 새 화면으로 바꿔 열고 엔트리를 더하지 않는다', async ({ page }) => {
+  for (const [old, tab] of [['video', 'media'], ['projects?division=intel', 'intel'], ['projects?division=schedule', 'schedule'], ['projects?division=cost', 'costs']] as const) {
+    await page.goto('about:blank')
+    await page.goto(`/#/${old}`)
+    await expectTab(page, tab)
+    await page.goBack()
+    expect(page.url()).toBe('about:blank')
+  }
 })
 
 test('루트에서 뒤로가면 가짜 엔트리 없이 사이트를 벗어난다', async ({ page }) => {

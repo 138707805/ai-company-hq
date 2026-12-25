@@ -12,7 +12,7 @@ export const kstDate = (now: number) => new Date(now + KST).toISOString().slice(
 /** 시각을 KST 분 단위(`YYYY-MM-DD HH:mm`)로 바꾼다. */
 export const kstMinute = (now: number) => new Date(now + KST).toISOString().slice(0, 16).replace('T', ' ')
 
-const deadlineMs = (deadline: string) => Date.parse(`${deadline}:00+09:00`)
+export const deadlineMs = (deadline: string) => Date.parse(`${deadline}:00+09:00`)
 
 /** 형식뿐 아니라 2월 31일처럼 없는 날짜도 걸러 낸다. */
 export function isDeadline(value: unknown): value is string {
@@ -32,8 +32,8 @@ export function dday(deadline: string, now: number): { days: number; label: stri
 }
 
 /** 남은 마감은 임박순, 지난 마감은 그 뒤에 최근순으로 둔다. */
-export function sortContests(items: Contest[], now: number): Contest[] {
-  const time = (c: Contest) => deadlineMs(c.deadline)
+export function sortContests<T extends { deadline: string }>(items: T[], now: number): T[] {
+  const time = (c: T) => deadlineMs(c.deadline)
   const upcoming = items.filter((c) => time(c) >= now).sort((a, b) => time(a) - time(b))
   const past = items.filter((c) => time(c) < now).sort((a, b) => time(b) - time(a))
   return [...upcoming, ...past]
@@ -55,9 +55,6 @@ export function mergeContests({ items, removed }: ContestState): Contest[] {
   for (const c of items) byId.set(c.id, { ...byId.get(c.id), ...c }) // 1.x에서 고친 샘플에 없는 새 항목은 샘플 값으로 채운다.
   return [...byId.values()].filter((c) => !removed.includes(c.id))
 }
-
-export const countDueSoon = (state: ContestState, now: number) =>
-  mergeContests(state).filter((c) => !state.done.includes(c.id) && ['today', 'red'].includes(dday(c.deadline, now).tone)).length
 
 export type ProjectOverlay = Record<string, { status?: Status; progress?: number }>
 

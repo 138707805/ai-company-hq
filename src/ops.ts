@@ -1,0 +1,341 @@
+// 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
+import { PROJECTS, STATUS_LABEL, type UnitId } from './data'
+import { dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
+import { OSINT_GROUPS } from './osint'
+import type { State } from './storage'
+
+const DAY = 86_400_000
+/** 아래 비용·보안 값을 직접 확인한 날. 실시간 값이 아니다. */
+export const MEASURED = '2026-12-25'
+
+/** 한 시점이거나, end까지 이어지는 기간. `YYYY-MM-DD` 또는 `YYYY-MM-DDTHH:mm`로 적는다. */
+export interface Span {
+  at: string
+  end?: string
+}
+export interface Left {
+  days: number
+  label: string
+  tone: Tone
+}
+
+/** 시각이 없는 날짜는 그날 전체로 본다. */
+const opening = (at: string) => (at.length === 10 ? `${at}T00:00` : at)
+const closing = (at: string) => (at.length === 10 ? `${at}T23:59` : at)
+const dateOf = (at: string) => at.slice(0, 10)
+const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10)
+
+/** 공모전이 아닌 날짜에도 쓰는 D-day. 지난 날은 ‘마감 지남’이 아니라 ‘지남’으로 적는다. */
+export function remaining(at: string, now: number): Left {
+  const left = dday(closing(at), now)
+  return left.tone === 'past' ? { ...left, label: left.days ? `지남 D+${-left.days}` : '오늘 지남' } : left
+}
+/** 다음에 챙길 시각과 D-day. 기간이 시작되기 전에는 시작, 그 뒤에는 끝을 센다. */
+export function leftOf({ at, end }: Span, now: number): { deadline: string; left: Left } {
+  if (!end) return { deadline: closing(at), left: remaining(at, now) }
+  if (now < deadlineMs(opening(at))) return { deadline: opening(at), left: remaining(opening(at), now) }
+  const left = remaining(end, now)
+  return { deadline: closing(end), left: left.tone === 'past' ? left : { ...left, label: `진행 중 ${left.label}` } }
+}
+/** `2026.12.26 (토) 18:00`. 시각이 없으면 날짜와 요일만 적는다. */
+export const formatAt = (at: string) => (at.length === 10 ? formatDeadline(opening(at)).slice(0, -6) : formatDeadline(at))
+export const coversDate = ({ at, end = at }: Span, date: string) => dateOf(at) <= date && date <= dateOf(end)
+
+// 교대근무
+
+export type Shift = 'day' | 'night' | 'off'
+export const SHIFT_LABEL: Record<Shift, string> = { day: '주간', night: '야간', off: '비번' }
+/** 28일 주기의 첫날(월요일, 주간 첫날) */
+export const SHIFT_START = '2026-12-21'
+export const CYCLE = 28
+
+/** 날짜가 주기의 며칠째인지(0부터). 기준일보다 앞선 날짜도 같은 주기로 센다. */
+const cycleIndex = (date: string) => ((((Date.parse(date) - Date.parse(SHIFT_START)) / DAY) % CYCLE) + CYCLE) % CYCLE
+/** 0~6일째는 주간, 그 뒤 21일은 비번·야간·비번을 되풀이해 8, 11, …, 26일째가 야간이다. */
+export function shiftOf(date: string): Shift {
+  const i = cycleIndex(date)
+  return i < 7 ? 'day' : i % 3 === 2 ? 'night' : 'off'
+}
+/** 날짜가 든 주기의 28일. offset으로 앞뒤 주기를 고른다. */
+export function shiftCycle(date: string, offset = 0) {
+  const first = addDays(date, offset * CYCLE - cycleIndex(date))
+  return Array.from({ length: CYCLE }, (_, i) => addDays(first, i)).map((d) => ({ date: d, shift: shiftOf(d) }))
+}
+
+export type Clash = '야간근무 겹침' | '전날 야간근무 주의'
+/** 일정이 야간근무일에 걸리거나, 야간 다음 날 정오까지가 마감이면 겹친 것으로 본다. */
+export function clashOf({ at, end = at }: Span): Clash | null {
+  for (let date = dateOf(at); date <= dateOf(end); date = addDays(date, 1)) if (shiftOf(date) === 'night') return '야간근무 겹침'
+  return shiftOf(addDays(dateOf(end), -1)) === 'night' && closing(end).slice(11) <= '12:00' ? '전날 야간근무 주의' : null
+}
+
+// 일정
+
+export interface Plan extends Span {
+  id: string
+  name: string
+  /** 손으로 붙인 주의 배지. 야간근무 배지는 clashOf가 붙인다. */
+  note?: string
+  /** 공모전 화면과 같은 마감이면 그 id. 마감일과 완료 표시를 공모전 쪽 값으로 맞춘다. */
+  contestId?: string
+}
+
+export const SCHEDULE: Plan[] = [
+  { id: 'team-meeting', name: '팀 모임', at: '2026-12-26T18:00', note: '강추위 주의' },
+  { id: 'grad-documents', name: '대학원 원본서류 마감', at: '2026-12-30T12:00' },
+  { id: 'grad-register', name: '대학원 등록 기간', at: '2027-01-04', end: '2027-01-06' },
+  { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서 마감', at: '2027-01-07T18:00', note: '승인 필요', contestId: 'cell-scientist' },
+  { id: 'genrank', name: 'GenRank 동네 호명부 마감', at: '2027-01-11T23:59', contestId: 'genrank' },
+  { id: 'sangju', name: '상주시 대표축제 HWPX 마감', at: '2027-01-15T18:00', contestId: 'sangju' },
+  { id: 'anyang-home', name: '안양역 자취 후보 입주 가능일', at: '2027-01-16' },
+  { id: 'daesung-ad', name: '대성 AI 영상 광고 마감', at: '2027-01-17T23:59', contestId: 'daesung-ad' },
+  { id: 'exam-apply', name: '정보처리기사 필기 원서접수', at: '2027-01-18T10:00', end: '2027-01-21T18:00' },
+  { id: 'kriss-short', name: 'KRISS 60초 숏폼 마감', at: '2027-01-29' },
+]
+const plan = (id: string) => SCHEDULE.find((s) => s.id === id)!
+
+export interface AgendaItem extends Plan {
+  /** 다음에 챙길 시각. 이 순서로 늘어놓는다. */
+  deadline: string
+  left: Left
+  clash: Clash | null
+  done: boolean
+}
+
+/** 가까운 순서의 전체 일정. 공모전 화면에서 고치고 지우고 더한 마감도 함께 따른다. */
+export function agenda({ contests, schedule = [] }: Pick<State, 'contests' | 'schedule'>, now: number): AgendaItem[] {
+  const merged = mergeContests(contests)
+  const own = SCHEDULE.flatMap((item): Plan[] => {
+    if (!item.contestId) return [item]
+    const contest = merged.find((c) => c.id === item.contestId)
+    return contest ? [{ ...item, at: contest.deadline }] : []
+  })
+  const added = merged.filter((c) => !SCHEDULE.some((s) => s.contestId === c.id)).map((c): Plan => ({ id: c.id, name: `${c.name} 마감`, at: c.deadline, contestId: c.id }))
+  const items = [...own, ...added].map((item) => ({
+    ...item,
+    ...leftOf(item, now),
+    clash: clashOf(item),
+    done: item.contestId ? contests.done.includes(item.contestId) : schedule.includes(item.id),
+  }))
+  return sortContests(items, now)
+}
+export const upcoming = (items: AgendaItem[]) => items.filter((i) => !i.done && i.left.tone !== 'past')
+/** 공모전 마감과 일정을 합친 7일 이내 건수. 같은 마감은 한 번만 센다. */
+export const countDueSoon = (items: AgendaItem[]) => upcoming(items).filter((i) => i.left.days <= 7).length
+
+/** [지시]가 붙는 한 줄. at이 있으면 D-day를 함께 보여 준다. */
+export interface Order extends Partial<Span> {
+  name: string
+  note?: string
+}
+const isPast = ({ at, end }: Order, now: number) => at !== undefined && leftOf({ at, end }, now).left.tone === 'past'
+
+// 비용
+
+export const COST = {
+  claude: { session: 32, week: 14, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00' },
+  console: { spent: 171.78, limit: 180, reset: '2027-01-01T09:00', credit: 19.84, creditUntil: '2027-01-04T19:36' },
+  key: { name: 'firelee-interview', until: '2026-12-30' },
+  actions: {
+    limit: 2000, used: 2038, reset: '2027-01-01T09:00',
+    savings: [{ pr: 'earth-watch-ai #76', minutes: 402 }, { pr: 'satellite-attitude-training #3', minutes: 323 }],
+  },
+  kv: { reads: 6520, readLimit: 100_000, writes: 152, writeLimit: 1000 },
+} as const
+export const savedMinutes = COST.actions.savings.reduce((sum, s) => sum + s.minutes, 0)
+const count = (n: number) => n.toLocaleString('en-US')
+/** 소수 첫째 자리까지의 백분율. 100%를 넘지 않는다. */
+export const percent = (used: number, limit: number) => Math.min(100, Math.round((used / limit) * 1000) / 10)
+const { claude, console: api, actions, kv } = COST
+const spentPercent = Math.round(percent(api.spent, api.limit))
+
+export interface CostCard {
+  title: string
+  sub?: string
+  badge?: string
+  meters?: { label: string; value: number; text: string }[]
+  rows: { term: string; text: string; at?: string }[]
+}
+export const COST_CARDS: CostCard[] = [
+  {
+    title: 'Claude Code 웹',
+    sub: 'Opus 5.6 엑스트라',
+    meters: [
+      { label: '5시간 사용률', value: claude.session, text: `${claude.session}%` },
+      { label: '주간 사용률', value: claude.week, text: `${claude.week}%` },
+    ],
+    rows: [
+      { term: '주간 리셋', text: '목 02:00 (2026-12-31 02:00 KST)', at: claude.weekReset },
+      { term: '전체 초기화', text: '무료 전체 초기화 1회 12-25 16:59 KST 만료', at: claude.freeReset },
+      { term: '프로모션', text: '2배 프로모션 2027-01-04 09:00 KST까지', at: claude.promo },
+    ],
+  },
+  {
+    title: 'Claude Console API',
+    meters: [{ label: '이번 달 사용액', value: spentPercent, text: `$${api.spent} / $${api.limit} (${spentPercent}%)` }],
+    rows: [
+      { term: '남은 한도', text: `$${(api.limit - api.spent).toFixed(2)}` },
+      { term: '리셋', text: '2027-01-01 09:00 KST', at: api.reset },
+      { term: '결제', text: '결제 수단 없음 · 자동 충전 끔' },
+      { term: '크레딧', text: `프로모션 크레딧 $${api.credit} (2027-01-04 19:36 만료)`, at: api.creditUntil },
+    ],
+  },
+  {
+    title: 'GitHub Actions',
+    meters: [{ label: '무료 한도 사용률', value: percent(actions.used, actions.limit), text: `무료 ${count(actions.limit)}분 ${percent(actions.used, actions.limit)}% 소진 (추정 ${count(actions.used)}분)` }],
+    rows: [
+      { term: '리셋', text: '2027-01-01 09:00 KST', at: actions.reset },
+      { term: '절약 PR', text: `${actions.savings.length}건 완료: ${actions.savings.map((s) => `${s.pr} → −${s.minutes}분`).join(', ')}` },
+      { term: '절약 예정', text: `월 −${savedMinutes}분` },
+      { term: '안내', text: '공개 저장소 CI는 계속 무료' },
+    ],
+  },
+  {
+    title: 'Cloudflare Workers',
+    meters: [
+      { label: 'KV 오늘 읽기', value: percent(kv.reads, kv.readLimit), text: `${kv.reads / 1000}k / ${kv.readLimit / 1000}k (${percent(kv.reads, kv.readLimit)}%)` },
+      { label: 'KV 오늘 쓰기', value: percent(kv.writes, kv.writeLimit), text: `${kv.writes} / ${count(kv.writeLimit)} (${percent(kv.writes, kv.writeLimit)}%)` },
+    ],
+    rows: [
+      { term: '재배포', text: 'orbital-watch-push cron 2분→10분 완료 (2026-12-25 15:17 KST, version d74f9fae)' },
+      { term: '하루 실행', text: '720틱→144틱 (1/5)' },
+    ],
+  },
+  {
+    title: 'Google Flow',
+    badge: '매일 무료',
+    rows: [
+      { term: '크레딧', text: '매일 무료 50크레딧, 현재 0/50' },
+      { term: '소모량', text: 'Veo 3.1 Lite 10크레딧/생성' },
+    ],
+  },
+  { title: 'Gemini / Workers AI', badge: '0원 사수', rows: [{ term: '요금', text: '무료 티어' }] },
+]
+export const COST_CHECKS: Order[] = [
+  { name: '결제수단·유료 업그레이드 금지' },
+  { name: 'Kk-api-key 비활성 유지' },
+  { name: `${COST.key.name} 키 12/30 전 교체(승인 필요)`, at: COST.key.until },
+  { name: 'Actions 1/1 리셋 후 재소진 방지 PR 머지', at: actions.reset },
+  { name: 'Cloudflare 유료 업그레이드 불필요' },
+  { name: '프로모션 크레딧 1/4 만료 전 소진 계획', at: api.creditUntil },
+]
+
+// 보안
+
+export const SECURITY_DONE: Order[] = [
+  { name: 'earth-watch-ai 보안 PR 4건 머지·CI 통과', note: '#74 GHSA 8건 보안 패치 · #71 torch · #72 tailwind · #69 Actions' },
+  { name: 'Cloudflare Pages 6곳 _headers 적용', note: '위반 0건' },
+  { name: 'CEO_TOKEN 시크릿 등록', note: '미인증 POST /api/command 401 차단 검증' },
+  { name: 'CLOUDFLARE_WORKERS_TOKEN 볼트 격리', note: '90일, 2027-03-25 만료', at: '2027-03-25' },
+]
+export const SECURITY_LEFT: Order[] = [
+  { name: '31개 저장소 Dependabot 알림 활성화', note: '현재 전면 꺼짐' },
+  { name: 'GET /api/state Cloudflare Access 검토', note: '무인증 읽기' },
+]
+export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿', '저장소·라이브 번들 0건'], ['높음', '0건'], ['보통', '4건'], ['낮음', '5건']] as const
+
+// 정보센터
+
+export const INTEL_NOTES = [
+  { title: 'OPCT OS', source: 'CONNECT AI LAB, 2026-12-10 공개', body: '여러 AI·브라우저·PC를 묶는 데스크톱 앱입니다. 단계 쪼개기 철학은 참고하되, 미검증 실행파일에 세션·키를 넘겨야 하고 토큰·전기세 부담이 본인 몫입니다.', verdict: '0원·보안 중시 상황에선 설치 비추천' },
+  { title: '1365 봉사 공무원 겸직 기준', source: '겸직 기준 메모', body: '무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상이고, 1회성·단발 봉사는 가능합니다. 1365 클릭만으로는 모니터링되지 않습니다.', verdict: '담당자 확인 필요' },
+  { title: '1차 방어 보안 감사', source: `${MEASURED} 감사`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안센터 참고' },
+]
+export const SUMMARY_REQUEST = '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.'
+
+// 영상·미디어
+
+type Facts = readonly (readonly [term: string, text: string])[]
+export interface Asset {
+  name: string
+  facts: Facts
+  /** 완성본이면 결재를 받는 프로젝트의 id */
+  projectId?: string
+  badge?: string
+  /** 완성본이 아닌 카드의 상태 */
+  state?: string
+  at?: string
+}
+export const ASSETS: Asset[] = [
+  { name: '대성 컨셉 A 《둥근 집》', projectId: 'daesung-ad', facts: [['길이', '34.2초'], ['해상도', '1920×1080'], ['용량', '26.39MB'], ['음량', '−15.2 LUFS']] },
+  { name: '대성 컨셉 B v2 《불을 끄고, 공기를 켜다》', projectId: 'daesung-ad', badge: 'B-09 실영상 교체 완료', facts: [['길이', '33.8초'], ['해상도', '1920×1080'], ['용량', '48.13MB'], ['음량', '−14.4 LUFS']] },
+  { name: 'KRISS 60초 숏폼', state: '실사 촬영 대기', at: plan('kriss-short').at, facts: [['길이', '60초'], ['마감', '~2027-01-29']] },
+  { name: 'Google Flow 스펙', state: '일일 무료 50크레딧', facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', '현재 0/50']] },
+]
+/** 완성본의 상태는 프로젝트 보드의 결재를 따른다. */
+export function assetState(asset: Asset, overlay: State['projects']) {
+  const project = mergeProjects(overlay).find((p) => p.id === asset.projectId)
+  if (!project) return { text: asset.state!, waiting: false }
+  const waiting = project.status === 'review'
+  return { text: waiting ? '검수·제출 승인 대기' : STATUS_LABEL[project.status], waiting }
+}
+
+// 커리어·학습
+
+export interface CareerApp {
+  name: string
+  version?: string
+  facts: Facts
+  live: string
+  repo?: string
+}
+export const CAREER_APPS: CareerApp[] = [
+  { name: 'SpeakFlow', version: PROJECTS.find((p) => p.id === 'speakflow')!.version, facts: [['상태', '실시간 단어 초록 점등 배포 완료'], ['테스트', '585/585']], live: 'https://speakflow-en.pages.dev', repo: 'https://github.com/138707805/speakflow-en' },
+  { name: 'Orbit Operations Academy', facts: [['상태', '배포 완료'], ['테스트', '221/221']], live: 'https://satellite-attitude-classroom.vercel.app', repo: 'https://github.com/138707805/satellite-attitude-training' },
+]
+export const PORTFOLIO = {
+  name: 'beomyong-portfolio',
+  live: 'https://beomyong-portfolio.pages.dev',
+  warning: '공개 페이지에 출신대학·메일이 노출됩니다. 사진·출신대학 금지 공고에는 블라인드 PDF로 제출하세요.',
+}
+const exam = plan('exam-apply')
+export const EXAMS: Order[] = [
+  { name: exam.name, note: '2027-01-18 10:00~01-21 18:00', at: exam.at, end: exam.end },
+  { name: '오픽 IH 독학', note: 'SpeakFlow' },
+]
+export const JOBS: Order[] = [
+  { name: '아이옵스', note: '용인·대전' },
+  { name: '나라스페이스' },
+  { name: '한화시스템/ICT AI 인재Pool', note: '~12/31', at: '2026-12-31' },
+  { name: '루미르' },
+  { name: 'AP Satellite', note: '~1/29', at: '2027-01-29' },
+]
+
+// 개요 지표
+
+export interface Metric {
+  label: string
+  value: number | string
+  unit?: string
+  note?: string
+  /** 대표의 결재를 기다리는 수 */
+  wait?: boolean
+}
+/** 본부와 보안센터 카드의 지표. 0인 지표는 빼서 빈 숫자가 남지 않게 한다. */
+export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule'>, now: number): Record<UnitId, Metric[]> {
+  const projects = mergeProjects(state.projects)
+  const building = projects.filter((p) => p.division === 'dev' && p.status !== 'done')
+  const plans = upcoming(agenda(state, now))
+  const waiting = (id: UnitId): Metric => ({ label: '승인 대기', value: projects.filter((p) => p.division === id && p.status === 'review').length, wait: true })
+  const films = ASSETS.filter((a) => a.projectId)
+  const metrics: Record<UnitId, Metric[]> = {
+    dev: [{ label: '활성 프로젝트', value: building.length, note: building.map((p) => p.name).join('·') }, waiting('dev')],
+    contest: [{ label: '공모전 마감', value: plans.filter((p) => p.contestId).length, unit: '건' }, waiting('contest')],
+    media: [{ label: '완료 자산', value: films.length, unit: '편' }, { label: '승인 대기', value: films.filter((a) => assetState(a, state.projects).waiting).length, wait: true }],
+    career: [
+      { label: '학습 앱', value: CAREER_APPS.length },
+      { label: '시험', value: EXAMS.filter((e) => e.at && !isPast(e, now)).length },
+      { label: '공고', value: JOBS.filter((j) => !isPast(j, now)).length },
+      waiting('career'),
+    ],
+    intel: [{ label: 'OSINT', value: OSINT_GROUPS.length, unit: '묶음' }],
+    schedule: [
+      ...(plans.length ? [{ label: '다음 일정', value: plans[0].left.label, note: plans[0].name }] : []),
+      { label: '야간근무 겹침', value: plans.filter((p) => p.clash).length, unit: '건' },
+    ],
+    cost: [{ label: 'Console', value: `$${api.spent}/$${api.limit}` }, { label: 'Actions', value: `월 −${savedMinutes}분` }],
+    security: [{ label: '조치 완료', value: SECURITY_DONE.length }, { label: '남은 조치', value: SECURITY_LEFT.length }],
+  }
+  for (const id of Object.keys(metrics) as UnitId[]) metrics[id] = metrics[id].filter((m) => m.value !== 0)
+  return metrics
+}

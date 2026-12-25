@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTESTS, PROJECTS, type Contest } from './data'
 import {
-  brief, checkedToday, clampProgress, countDueSoon, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
+  brief, checkedToday, clampProgress, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
   mergeContests, mergeProjects, snapshot, sortContests, stageProgress, toggle,
 } from './logic'
 
@@ -51,20 +51,11 @@ describe('D-day 계산', () => {
 })
 
 describe('공모전 상태', () => {
-  const now = kst('2027-01-04T09:00:00')
-  const empty = { items: [], done: [], removed: [] }
-
   it('사용자 항목은 샘플에 더해지고, 같은 id면 샘플을 덮으며, 삭제한 샘플은 숨긴다', () => {
     const merged = mergeContests({ items: [contest('mine', '2027-01-05T09:00'), contest('genrank', '2027-01-06T09:00')], done: [], removed: ['sangju'] })
     expect(merged).toHaveLength(CONTESTS.length)
     expect(merged.find((c) => c.id === 'genrank')?.deadline).toBe('2027-01-06T09:00')
     expect(merged.some((c) => c.id === 'sangju')).toBe(false)
-  })
-
-  it('D-7 이내 집계에서 완료와 지난 마감을 뺀다', () => {
-    expect(countDueSoon(empty, now)).toBe(2) // D-3, D-7
-    expect(countDueSoon({ ...empty, done: ['cell-scientist'] }, now)).toBe(1)
-    expect(countDueSoon({ ...empty, items: [contest('old', '2027-01-01T09:00')] }, now)).toBe(2)
   })
 })
 

@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
+import { DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
 import type { Filter } from '../history'
 import Icon from '../Icon'
 import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
-import Osint from './Osint'
+import { UnitHead } from './Unit'
 
+/** 프로젝트를 맡은 본부. 나머지 본부는 자기 화면에서 일한다. */
+const OWNERS = DIVISIONS.filter((d) => PROJECTS.some((p) => p.division === d.id))
 const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
 
 export function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: [T | null, string][]; value: T | null; onChange: (v: T | null) => void }) {
@@ -124,13 +126,17 @@ export default function Projects({ state, update, announce, ask, route, navigate
 
   return (
     <>
-      <div className="head">
-        <h2>실시간 프로젝트 보드</h2>
-        <p>기본 진행률과 상태는 예시 값입니다. 바꾸면 이 브라우저에 바로 저장됩니다.</p>
-      </div>
+      {division ? (
+        <UnitHead id={division} />
+      ) : (
+        <div className="head">
+          <h2>실시간 프로젝트 보드</h2>
+          <p>기본 진행률과 상태는 예시 값입니다. 바꾸면 이 브라우저에 바로 저장됩니다.</p>
+        </div>
+      )}
       <div className="toolbar">
         <Chips label="상태 필터" value={status} onChange={(v) => setFilter({ status: v })} options={[[null, '전체'], ...STATUSES.map((s): [Status, string] => [s, STATUS_LABEL[s]])]} />
-        <Chips label="본부 필터" value={division} onChange={(v) => setFilter({ division: v })} options={[[null, '전체'], ...DIVISIONS.map((d): [DivisionId, string] => [d.id, d.name])]} />
+        <Chips label="본부 필터" value={division} onChange={(v) => setFilter({ division: v })} options={[[null, '전체'], ...OWNERS.map((d): [DivisionId, string] => [d.id, d.name])]} />
         <Chips label="태그 필터" value={tag} onChange={(v) => setFilter({ tag: v })} options={[[null, '모든 태그'], ...TAGS.map((t): [Tag, string] => [t, t])]} />
         <div className="toolbar-end">
           <div className="chips" role="group" aria-label="보기 방식">
@@ -151,8 +157,6 @@ export default function Projects({ state, update, announce, ask, route, navigate
           </button>
         </div>
       </div>
-
-      {division === 'intel' && <Osint />}
 
       {view === 'kanban' ? (
         <div className="kanban">

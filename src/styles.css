@@ -30,7 +30,7 @@ h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.35; letter-spacing: -0
 h3, h4 { font-size: 0.9375rem; font-weight: 600; line-height: 1.45; }
 small { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
 b, strong { font-weight: 600; }
-h3 > span, h4 > small, th > small, time, dt, .progress b, .counts b, .kpi strong, .dday, .contest dd b, .legend .badge, .stages span, footer span, kbd {
+h3 > span:not(.badge), h4 > small, th > small, time, dt, .progress b, .counts b, .meter b, .kpi strong, .dday, .contest dd b, .legend .badge, .stages span, footer span, kbd {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -118,6 +118,14 @@ nav a {
 }
 nav a:hover { color: var(--ink); }
 nav a[aria-current] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+nav .more { display: none; }
+
+/* 본부 이동: 탭바에 없는 본부까지 가는 2줄 4칸. 넓은 화면은 헤더의 탭이 대신한다 */
+.units { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: -20px -16px 20px; border-bottom: 1px solid var(--line); background: var(--line); }
+.units a { display: grid; place-items: center; min-height: 44px; background: var(--surface); color: var(--muted); font-size: 0.8125rem; font-weight: 500; text-decoration: none; }
+.units a:hover { color: var(--ink); }
+.units a[aria-current] { background: var(--raised); color: var(--ink); font-weight: 600; }
+.units a:focus-visible { outline-offset: -2px; }
 
 /* 명령 바: 모바일은 탭바 위에 띄우고, 넓은 화면은 헤더 안에 둔다 */
 .command-open {
@@ -138,6 +146,7 @@ main { max-width: 1248px; margin: 0 auto; padding: 20px 16px 32px; }
 .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 12px; }
 .head > button { margin-left: auto; }
 main > .head:not(:first-child), section > .head { margin-top: 40px; }
+main > .units + .head, main > .units + section > .head { margin-top: 0; }
 footer {
   display: flex;
   flex-wrap: wrap;
@@ -242,10 +251,10 @@ dialog .form-actions { justify-content: flex-end; margin-top: 20px; }
 .badge.on { border-color: var(--ink); background: none; }
 .error { color: var(--accent); }
 /* 라벨과 값이 짝을 이루는 작은 표 */
-:is(.contest-blocks, .app, .lab) dl > div { display: grid; grid-template-columns: 6.5em 1fr; gap: 0 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.875rem; }
-:is(.contest-blocks, .app, .lab) dt { color: var(--muted); font-family: inherit; font-size: 0.8125rem; line-height: 1.7; }
-:is(.contest-blocks, .app, .lab) dd { min-width: 0; font-variant-numeric: tabular-nums; }
-:is(.contest-blocks, .app) dd .badge { font-size: 0.75rem; line-height: 20px; }
+:is(.contest-blocks dl, .app dl, .lab dl, .facts) > div { display: grid; grid-template-columns: 6.5em 1fr; gap: 0 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.875rem; }
+:is(.contest-blocks, .app, .lab, .facts) dt { color: var(--muted); font-family: inherit; font-size: 0.8125rem; line-height: 1.7; }
+:is(.contest-blocks, .app, .lab, .facts) dd { min-width: 0; font-variant-numeric: tabular-nums; }
+:is(.contest-blocks, .app, .facts) dd .badge { font-size: 0.75rem; line-height: 20px; }
 .sheet-table { display: block; margin-inline: -16px; border-block: 1px solid var(--line); background: var(--surface); font-size: 0.875rem; }
 .sheet-table tbody { display: block; }
 .sheet-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -289,6 +298,7 @@ pre { max-height: 320px; margin: 0; padding: 12px; overflow: auto; border: 1px s
 .counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 26px; margin-top: auto; }
 .division .counts { font-size: 0.8125rem; }
 .counts b { color: var(--ink); font-weight: 500; }
+.counts small { display: block; font-size: 0.75rem; }
 .counts .wait b { color: inherit; }
 
 /* 카드 전체를 덮는 링크. 손을 대면 1px 테두리 색만 달라진다. */
@@ -426,9 +436,53 @@ legend { padding: 0; font-weight: 600; }
 .findings .badge { align-self: start; padding: 0; font-size: 0.75rem; line-height: 20px; text-align: center; }
 .findings b { margin-right: 4px; color: var(--ink); }
 
-/* 정보센터 공개 피드 */
-.osint { margin-bottom: 24px; }
-.osint > .head { margin-top: 20px; }
+/* 본부 화면이 함께 쓰는 카드와 목록 */
+:is(.head, .stack, .orders, .alert) { font-variant-numeric: tabular-nums; }
+.stack { display: grid; gap: 8px; align-content: start; }
+.stack > .app-links { margin-block: -4px; }
+.stack > button { justify-self: start; }
+.orders { margin-inline: -16px; border-block: 1px solid var(--line); background: var(--surface); font-size: 0.875rem; }
+.orders li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 16px; }
+.orders li + li { border-top: 1px solid var(--line); }
+.orders b { margin-right: 4px; font-weight: 500; }
+.orders small { display: block; }
+.orders button { flex: none; }
+.stack .orders { margin-inline: 0; border: 0; }
+.stack .orders li { min-height: 0; padding-inline: 0; border-top: 1px solid var(--line); }
+
+/* 일정관리본부 */
+.plan time { font-size: 0.8125rem; }
+.plan .when { flex-basis: 100%; color: var(--muted); }
+.plan .contest-actions button { border-color: var(--edge); color: var(--ink); }
+.pager { display: flex; gap: 8px; margin-left: auto; }
+.shifts { width: 100%; border-spacing: 0; border-collapse: collapse; table-layout: fixed; font-size: 0.8125rem; }
+.shifts th { padding: 6px 0; color: var(--muted); font-weight: 500; }
+.shifts td { height: 64px; padding: 6px 4px; vertical-align: top; }
+.shifts td > :is(time, span) { display: block; }
+.shifts [aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 근무는 색만이 아니라 채움·빗금·글자로도 나눈다: 주간은 빈 칸, 야간은 채운 칸, 비번은 빗금 */
+.shift { border: 1px solid var(--edge); background: var(--surface); }
+.shift.night { background: var(--ink); color: var(--bg); }
+.shift.off { background: var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-1 9 9-1M-1 1 1-1M7 9 9 7' stroke='%23808087' stroke-opacity='.35'/%3E%3C/svg%3E"); }
+.legend .shift { display: inline-block; padding: 0 8px; border-radius: 6px; font-size: 0.75rem; line-height: 20px; }
+.legend:has(.mark) { gap: 4px 12px; color: var(--muted); font-size: 0.8125rem; }
+.marks { display: flex; gap: 3px; margin-top: 4px; }
+.mark { display: inline-block; width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 4px; background: currentColor; }
+.mark.hot { border-color: var(--accent); background: var(--accent); }
+.night .mark.hot { border-color: var(--bg); }
+
+/* 비용관리본부 */
+.alert { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--accent-line); border-radius: 6px; background: var(--accent-soft); font-size: 0.875rem; }
+.cost { display: grid; gap: 10px; align-content: start; }
+.cost h3 .badge { margin-left: 4px; }
+.meter p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; }
+.meter b { color: var(--ink); font-weight: 500; }
+.meter.hot b { color: var(--accent); }
+.meter.hot .bar i { background: var(--accent); }
+
+/* 정보센터 */
+.summary { max-width: 60em; color: var(--ink); font-size: 0.9375rem; white-space: pre-line; }
+.summary small { display: block; margin-top: 4px; }
 .osint > .note:empty { display: none; }
 .osint > .note { margin-bottom: 8px; }
 .feeds > li { display: grid; gap: 4px; align-content: start; }
@@ -466,7 +520,8 @@ legend { padding: 0; font-weight: 600; }
 }
 
 @media (min-width: 640px) {
-  .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .org, .apps, .feeds, .lab, .modes, .list, .sheet-table, .kv { margin-inline: 0; border: 1px solid var(--line); border-radius: 8px; }
+  .shifts td { height: 72px; padding: 8px 10px; }
+  .orders, .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .org, .apps, .feeds, .lab, .modes, .list, .sheet-table, .kv { margin-inline: 0; border: 1px solid var(--line); border-radius: 8px; }
   .kpi .cover { border-radius: 7px; }
   .contest { grid-template-columns: 1fr auto; align-items: center; }
   .contest-blocks, .contest > .memo { grid-column: 1 / -1; }
@@ -491,7 +546,8 @@ legend { padding: 0; font-weight: 600; }
   .wide { display: inline; }
   nav { position: static; display: flex; flex-basis: 100%; align-self: stretch; order: 1; margin-inline: -12px; padding: 0; border: 0; }
   nav a { min-height: 44px; margin-bottom: -1px; padding: 2px 12px 0; border-top: 0; border-bottom: 2px solid transparent; font-size: 0.875rem; }
-  nav a svg { display: none; }
+  nav a svg, .units { display: none; }
+  nav .more { display: grid; }
   footer { padding-bottom: 24px; }
   .notice p { bottom: 24px; }
   .command-open { position: static; width: auto; margin-block: 8px; }
@@ -521,13 +577,6 @@ legend { padding: 0; font-weight: 600; }
   .list td:nth-child(4) { width: 20%; }
   .list td:nth-child(5) { width: 25%; }
   .list .meta { display: grid; justify-items: start; }
-}
-
-@media (min-width: 1240px) {
-  .top { flex-wrap: nowrap; }
-  nav { flex-basis: auto; order: 0; margin-inline: 12px auto; }
-  nav a { align-content: center; }
-  .brand { margin-right: 0; }
 }
 
 @media (min-width: 1200px) {
@@ -562,7 +611,8 @@ legend { padding: 0; font-weight: 600; }
   .division .cover { inset: -1px; border-radius: inherit; }
   .waiting .cover { border-top-width: 0; } /* 주홍 윗선을 가리지 않는다 */
   .divisions .waiting > .division { border-top: 2px solid var(--accent); padding-top: 13px; }
-  .division .counts { flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 54px; } /* 배지가 있든 없든 같은 높이에서 시작한다 */
+  .division .counts { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+  .divisions .counts { min-height: 74px; } /* 지표가 한 줄이든 세 줄이든 같은 높이에서 시작한다 */
 }
 
 @media (prefers-reduced-motion: reduce) {

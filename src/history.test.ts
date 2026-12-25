@@ -19,13 +19,11 @@ describe('해시', () => {
 
   it.each<[string, object, string]>([
     ['#/projects?status=active', { status: 'active' }, '#/projects?status=active'],
-    ['#/projects?division=schedule', { division: 'schedule' }, '#/projects?division=schedule'],
-    ['#/projects?division=cost', { division: 'cost' }, '#/projects?division=cost'],
+    ['#/projects?division=career', { division: 'career' }, '#/projects?division=career'],
     ['#/projects?division=dev&status=done', { status: 'done', division: 'dev' }, '#/projects?status=done&division=dev'],
     ['#/projects?tag=%EC%98%81%EC%83%81', { tag: '영상' }, '#/projects?tag=%EC%98%81%EC%83%81'],
     ['#/projects?status=xxx', {}, '#/projects'],
     ['#/projects?division=zzz&status=review', { status: 'review' }, '#/projects?status=review'],
-    ['#/projects?division=intel', { division: 'intel' }, '#/projects?division=intel'],
     ['#/projects?status=toString&tag=', {}, '#/projects'],
     ['#/projects?status=review&x=1', { status: 'review' }, '#/projects?status=review'],
   ])('“%s”에서 아는 필터만 읽고 주소를 정리한다', (hash, filter, clean) => {
@@ -38,13 +36,20 @@ describe('해시', () => {
     expect(readEntry('#/contests?status=active', null)).toEqual({ tab: 'contests', layer: 0 })
   })
 
-  it.each(['#/projects?division=security', '#/projects?status=done&division=security'])('1.1의 보안센터 주소 “%s”는 보안센터 탭으로 연다', (hash) => {
-    expect(readEntry(hash, null)).toEqual({ tab: 'security', layer: 0 })
+  it.each([
+    ['#/video', 'media'],
+    ['#/projects?division=security', 'security'],
+    ['#/projects?status=done&division=security', 'security'],
+    ['#/projects?division=intel', 'intel'],
+    ['#/projects?division=schedule', 'schedule'],
+    ['#/projects?tag=%ED%95%99%EC%8A%B5&division=cost', 'costs'],
+  ])('예전 주소 “%s”는 %s 화면으로 연다', (hash, tab) => {
+    expect(readEntry(hash, { layer: 1 })).toEqual({ tab, layer: 1 })
   })
 
   it('본부마다 일을 볼 수 있는 화면으로 잇는다', () => {
     expect(UNITS.map((u) => divisionRoute(u.id)).map((r) => hashOf(r.tab, r))).toEqual([
-      '#/projects?division=dev', '#/contests', '#/video', '#/projects?division=career', '#/projects?division=intel', '#/projects?division=schedule', '#/projects?division=cost', '#/security',
+      '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security',
     ])
   })
 })
@@ -54,16 +59,16 @@ describe('다음 히스토리 동작', () => {
 
   it.each<[string, Entry, Entry, ReturnType<typeof nextStep>]>([
     ['같은 화면이면 아무것도 하지 않는다', at('overview'), at('overview'), null],
-    ['다른 탭은 엔트리를 하나 더한다', at('overview'), at('video'), { push: at('video') }],
+    ['다른 탭은 엔트리를 하나 더한다', at('overview'), at('media'), { push: at('media') }],
     ['편집기를 열면 같은 탭에 하나 더한다', at('contests'), at('contests', 1), { push: at('contests', 1) }],
     ['겹쳐 열 때는 한 단계씩 더한다', at('projects', 1), at('projects', 3), { push: at('projects', 2) }],
     ['닫은 만큼 뒤로 간다', at('projects', 3), at('projects', 1), { go: -2 }],
-    ['편집기에서 탭을 옮기면 그 엔트리를 바꿔 쓴다', at('contests', 1), at('video'), { replace: at('video') }],
+    ['편집기에서 탭을 옮기면 그 엔트리를 바꿔 쓴다', at('contests', 1), at('media'), { replace: at('media') }],
     ['필터를 가진 탭으로 가도 하나만 더한다', at('overview'), { ...at('projects'), status: 'active' }, { push: { ...at('projects'), status: 'active' } }],
     ['같은 탭에서 필터만 바뀌면 바꿔 쓴다', at('projects'), { ...at('projects'), status: 'done' }, { replace: { ...at('projects'), status: 'done' } }],
     ['필터를 풀 때도 바꿔 쓴다', { ...at('projects'), division: 'dev' }, at('projects'), { replace: at('projects') }],
     ['편집기가 열린 채 필터가 바뀌면 맨 아래 엔트리부터 고친다', at('projects', 2), { ...at('projects', 2), status: 'done' }, { go: -2 }],
-    ['여럿이 열렸으면 마지막 하나까지 되돌린 뒤 바꿔 쓴다', at('projects', 3), at('video'), { go: -2 }],
+    ['여럿이 열렸으면 마지막 하나까지 되돌린 뒤 바꿔 쓴다', at('projects', 3), at('media'), { go: -2 }],
   ])('%s', (_, now, want, step) => {
     expect(nextStep(now, want)).toEqual(step)
   })

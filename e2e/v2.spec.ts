@@ -25,12 +25,10 @@ async function serve(page: Page, answer: (path: string) => object = () => ({ con
 test('모든 화면을 둘러봐도 /api를 저절로 부르지 않는다', async ({ page }) => {
   const calls = await serve(page)
   await page.goto('/')
-  for (const tab of ['projects', 'contests', 'video', 'security', 'charter', 'overview'] as const) {
+  for (const tab of ['projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter', 'overview'] as const) {
     await go(page, tab)
     await expectTab(page, tab)
   }
-  await page.goto('/#/projects?division=intel')
-  await expect(button(page, '피드 불러오기')).toBeVisible()
   expect(calls).toEqual([])
 })
 
@@ -225,11 +223,11 @@ for (const view of ['칸반', '리스트'])
     expect(await inside(page)).toBeLessThanOrEqual(0)
   })
 
-test('정보센터 필터에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
+test('정보센터에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
   let osint: object | null = null
   const calls = await serve(page, () => ({ configured: true, osint }))
-  await page.goto('/#/projects?division=intel')
-  const view = page.getByRole('region', { name: '정보센터 공개 피드(OSINT)' })
+  await page.goto('/#/intel')
+  const view = page.getByRole('region', { name: '공개 OSINT 4묶음' })
   await expect(view.getByRole('heading', { level: 3 })).toHaveCount(4)
   await button(page, '피드 불러오기').click()
   await expect(view.getByRole('status')).toContainText('아직 모아 둔 피드가 없습니다')

@@ -15,10 +15,10 @@ export interface Osint {
 }
 
 export const OSINT_GROUPS = [
-  { id: 'cyber', title: '사이버·CVE', feeds: [['CISA 보안 권고 RSS', 'https://www.cisa.gov/cybersecurity-advisories/all.xml'], ['CISA 악용 확인 취약점(KEV)', 'https://www.cisa.gov/resources-tools/resources/kev-catalog']] },
-  { id: 'world', title: '국제안보', feeds: [['UN News 평화·안보', 'https://news.un.org/en/news/topic/peace-and-security'], ['UN News RSS 목록', 'https://news.un.org/en/rss-feeds'], ['IAEA 주요 소식 RSS', 'https://www.iaea.org/feeds/topnews']] },
-  { id: 'industry', title: '방산 공개 보도', feeds: [['Breaking Defense RSS', 'https://breakingdefense.com/full-rss-feed/'], ['Defense News', 'https://www.defensenews.com/']] },
-  { id: 'space', title: '우주·발사', feeds: [['NASA RSS 목록', 'https://www.nasa.gov/rss-feeds/'], ['Spaceflight Now 발사 일정', 'https://spaceflightnow.com/launch-schedule/']] },
+  { id: 'cyber', title: '보안·CVE', feeds: [['CISA 권고 RSS', 'https://www.cisa.gov/cybersecurity-advisories/all.xml'], ['CISA KEV', 'https://www.cisa.gov/resources-tools/resources/kev-catalog'], ['KISA 보호나라', 'https://www.boho.or.kr/main.do'], ['KISA 인터넷침해대응센터', 'https://www.krcert.or.kr'], ['KISA', 'https://www.kisa.or.kr']] },
+  { id: 'ai', title: 'AI·빅테크·오픈소스', feeds: [['OpenAI News RSS', 'https://openai.com/news/rss.xml'], ['Google DeepMind Blog', 'https://deepmind.google/blog/'], ['Hugging Face Blog', 'https://huggingface.co/blog/feed.xml'], ['GitHub Blog', 'https://github.blog/feed/'], ['MIT Technology Review AI', 'https://www.technologyreview.com/topic/artificial-intelligence/']] },
+  { id: 'space', title: '공개 우주·항공·기상', feeds: [['NASA RSS', 'https://www.nasa.gov/rss-feeds/'], ['Spaceflight Now 발사 일정', 'https://spaceflightnow.com/launch-schedule/'], ['기상청 날씨누리', 'https://www.weather.go.kr'], ['NOAA NWS', 'https://www.weather.gov/'], ['FAA Newsroom', 'https://www.faa.gov/newsroom']] },
+  { id: 'world', title: '국제안보·외교 보도', feeds: [['UN News 평화·안보', 'https://news.un.org/en/news/topic/peace-and-security'], ['IAEA 주요 소식 RSS', 'https://www.iaea.org/feeds/topnews'], ['Breaking Defense', 'https://breakingdefense.com/'], ['Defense News', 'https://www.defensenews.com/'], ['CFR', 'https://www.cfr.org/'], ['BBC World', 'https://www.bbc.com/news/world']] },
 ] as const
 
 /** KV의 hq:osint에 넣을 JSON의 예시. 수집기(Workers)는 이 모양으로 저장한다. */
@@ -26,9 +26,9 @@ export const OSINT_SAMPLE: Osint = {
   updatedAt: '2026-12-25T00:00:00.000Z',
   groups: {
     cyber: [{ title: '예시 제목', url: 'https://example.com/post', source: '예시 출처', publishedAt: '2026-12-25T00:00:00.000Z', summary: '두 문장 이내 요약' }],
-    world: [],
-    industry: [],
+    ai: [],
     space: [],
+    world: [],
   },
 }
 

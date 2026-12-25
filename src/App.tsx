@@ -7,23 +7,33 @@ import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
 import { api, OFFLINE, type Kv, type Reply } from './kv'
-import { decided, kstDate, type Decision } from './logic'
+import { decided, kstDate, toggle, type Decision } from './logic'
 import Icon from './Icon'
 import { useRoute } from './navigation'
+import type { AgendaItem } from './ops'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
+import Career from './views/Career'
 import Charter from './views/Charter'
 import Contests from './views/Contests'
+import Costs from './views/Costs'
+import Intel from './views/Intel'
+import Media from './views/Media'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
+import Schedule from './views/Schedule'
 import Security from './views/Security'
-import Video from './views/Video'
+import { UnitNav } from './views/Unit'
 
-/** short는 좁은 화면의 탭바에서 쓰는 이름이다. */
-const TABS: { id: TabId; icon: string; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
+/** 아이콘이 있는 여섯 개만 좁은 화면의 탭바에 나오고, 나머지는 ‘본부 이동’으로 간다. short는 탭바에서 쓰는 이름이다. */
+const TABS: { id: TabId; icon?: string; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
   { id: 'overview', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', label: '개요', View: Overview },
   { id: 'projects', icon: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', label: '프로젝트', View: Projects },
   { id: 'contests', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', label: '공모전', View: Contests },
-  { id: 'video', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z', label: '영상제작', View: Video },
+  { id: 'schedule', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', label: '일정', View: Schedule },
+  { id: 'costs', label: '비용', View: Costs },
+  { id: 'intel', label: '정보센터', View: Intel },
+  { id: 'media', label: '영상·미디어', View: Media },
+  { id: 'career', label: '커리어', View: Career },
   { id: 'security', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4', label: '보안센터', short: '보안', View: Security },
   { id: 'charter', icon: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', label: '헌법·SOP', View: Charter },
 ]
@@ -42,6 +52,8 @@ export interface ViewProps {
   link: (to: Route) => { href: string; onClick: (e: MouseEvent) => void }
   /** 프로젝트를 바로 승인하거나 보류한다. */
   decide: (project: Project, action: Decision) => void
+  /** 일정의 완료 표시를 뒤집고, 완료했고 KV에 연결돼 있으면 거기에도 남긴다. */
+  check: (item: AgendaItem) => void
   /** 대상이 정해진 명령창을 연다. */
   instruct: (target: Target) => void
   /** 운영 모드를 바꾸고, KV에 연결돼 있으면 거기에도 남긴다. */
@@ -154,6 +166,12 @@ export default function App() {
     const to = decided(action, p.progress)
     setStatus(p, to, action, { text: `‘${p.name}’ ${action === 'approve' ? '승인' : '보류'} → ${STATUS_LABEL[to]}`, held: to !== p.status && action === 'hold' ? p : undefined })
   }
+  const check: ViewProps['check'] = ({ id, name, contestId, done }) => {
+    const { contests, schedule = [] } = state
+    const notice = { text: `‘${name}’ 일정을 ${done ? '다시 열었습니다' : '완료로 표시했습니다'}.` }
+    if (contestId ? update('contests', { ...contests, done: toggle(contests.done, contestId) }) : update('schedule', toggle(schedule, id))) setNotice(notice)
+    if (!done) report({ action: 'check', itemId: id, name }, notice)
+  }
   /** 보류 전 상태로 되돌린다. KV에는 검수·승인 대기에서 나온 것이므로 승인으로 남긴다. */
   function undoHold(held: Project) {
     setStatus({ ...held, status: 'review' }, held.status, 'approve', { text: `‘${held.name}’ 보류를 되돌렸습니다 → ${STATUS_LABEL[held.status]}` })
@@ -237,10 +255,11 @@ export default function App() {
             <a
               key={t.id}
               {...link({ tab: t.id })}
+              className={t.icon ? undefined : 'more'}
               aria-current={t.id === tab ? 'page' : undefined}
               aria-label={t.short && t.label}
             >
-              <Icon d={t.icon} />
+              {t.icon && <Icon d={t.icon} />}
               {t.short ? (
                 <span>
                   {t.short}
@@ -274,6 +293,7 @@ export default function App() {
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
+        {tab !== 'overview' && <UnitNav route={route} link={link} />}
         <View
           state={state}
           update={update}
@@ -284,6 +304,7 @@ export default function App() {
           navigate={navigate}
           link={link}
           decide={decide}
+          check={check}
           instruct={(target) => setCommanding({ target })}
           setMode={setMode}
           kv={kv}
@@ -292,7 +313,7 @@ export default function App() {
       </main>
 
       <footer>
-        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
         <button type="button" className="danger" onClick={resetAll}>
           전체 데이터 초기화
         </button>

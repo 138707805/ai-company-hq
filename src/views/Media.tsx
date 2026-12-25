@@ -1,13 +1,31 @@
 import type { ViewProps } from '../App'
 import { STAGES, TOOL_GROUPS, VIDEOS } from '../data'
 import { stageProgress } from '../logic'
+import { ASSETS, assetState } from '../ops'
 import { Bar } from './Projects'
+import { Facts, Left, UnitHead } from './Unit'
 
-export default function Video({ state, update }: ViewProps) {
+export default function Media({ state, update, now }: ViewProps) {
   return (
     <>
+      <UnitHead id="media" />
+      <div className="apps">
+        {ASSETS.map((a) => {
+          const { text, waiting } = assetState(a, state.projects)
+          return (
+            <article key={a.name} className="card stack" aria-label={a.name}>
+              <h3>{a.name}</h3>
+              <p>
+                <span className={waiting ? 'badge wait' : 'badge'}>{text}</span> {a.badge && <span className="badge">{a.badge}</span>} {a.at && <Left at={a.at} now={now} />}
+              </p>
+              <Facts rows={a.facts} />
+            </article>
+          )
+        })}
+      </div>
+
       <div className="head">
-        <h2>영상·미디어 제작 파이프라인</h2>
+        <h2>제작 파이프라인</h2>
         <p>처음 단계는 예시 값입니다. 단계를 누르면 현재 단계로 저장됩니다.</p>
       </div>
       <div className="videos">
