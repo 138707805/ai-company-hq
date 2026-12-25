@@ -1,12 +1,15 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
+import { AWARDS, ESTIMATE, OVERALL, queueId, rangeText, sortAwards, tierMix, type Award, type AwardSort } from '../award'
 import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag, type PartOf } from '../data'
 import { focusSoon } from '../focus'
 import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
 import { useBackClose } from '../navigation'
 import { leftOf, type Order } from '../ops'
 import { CANDIDATES, DOCS, ODDS } from '../parts'
-import { qaItems } from '../qa'
+import { QA_GATES, gateCount, qaItems } from '../qa'
+import { Odds, RangeBar, Tier } from './Award'
+import { Chips } from './Projects'
 import { Orders, QaRequest, Report, usePart } from './Unit'
 
 const NEW = 'new'
@@ -128,30 +131,73 @@ function Docs({ state, link, requestQa }: Pick<ViewProps, 'state' | 'link' | 're
   )
 }
 
-/** 막대는 0~20% 눈금에서 추정 구간만 칠한다. */
-const Odds = () => (
+const Chances = () => (
   <div className="card">
     <p>자체 추정이며 공식 확률이 아닙니다. 주최 쪽이 낸 값이 아니므로 순서를 정할 때만 참고합니다.</p>
     <ul className="odds" aria-label="자체 추정 입상 확률">
-      {ODDS.map(([name, low, high]) => (
+      {ODDS.map(({ name, odds }) => (
         <li key={name}>
           <span>{name}</span>
-          <span className="bar" aria-hidden="true">
-            <i style={{ marginLeft: `${low * 5}%`, width: `${(high - low) * 5}%` }} />
-          </span>
-          <b>
-            {low}~{high}%
-          </b>
+          <RangeBar label={`${name} 입상 추정 확률`} range={odds} />
+          <b>{rangeText(odds)}</b>
         </li>
       ))}
     </ul>
   </div>
 )
 
+/** 검수 큐에서 짝이 되는 항목의 지금 상태 */
+function QaState({ award, qa, gates }: { award: Award; qa: ViewProps['state']['qa']; /** 확인한 게이트 수도 함께 적는다 */ gates?: boolean }) {
+  const item = qaItems(qa).find((i) => i.id === queueId(award))
+  if (!item) return <span className="badge">{award.submitted ?? '검수 전'}</span>
+  if (item.verdict) return <span className={item.verdict === 'pass' ? 'badge on' : 'badge reject'}>{item.verdict === 'pass' ? '통과' : '반려'}</span>
+  return <span className="badge">검수 중{gates && `(게이트 ${gateCount(item)}/${QA_GATES.length})`}</span>
+}
+
+const SORTS: [AwardSort, string][] = [['odds', '확률순'], ['due', '마감순'], ['tier', 'Tier순']]
+
+function Portfolio({ qa, sort, onSort }: { qa: ViewProps['state']['qa']; sort: AwardSort; onSort: (sort: AwardSort) => void }) {
+  return (
+    <section className="card portfolio" aria-label="포트폴리오 수상 기대값">
+      <h2>포트폴리오 수상 기대값</h2>
+      <p className="award-line">
+        <strong>
+          {OVERALL.entries}편 동시 제출 시 1편 이상 입상 추정 {rangeText(OVERALL.odds)}
+        </strong>
+        <span className="badge">{ESTIMATE}</span>
+      </p>
+      <ul className="tiers" aria-label="Tier 분포">
+        {tierMix.map(({ tier, count, odds }) => (
+          <li key={tier}>
+            <Tier tier={tier} /> {count}편({rangeText(odds)})
+          </li>
+        ))}
+      </ul>
+      <Chips label="수상 가능성 정렬" options={SORTS} value={sort} onChange={(id) => onSort(id!)} />
+      <ul className="awards" aria-label="수상 가능성 목록">
+        {sortAwards(sort).map((a) => (
+          <li key={a.id}>
+            <b>{a.name}</b>
+            <Odds name={a.name} award={a}>
+              <Tier tier={a.tier} />
+            </Odds>
+            <small>수상 약점: {a.weak}</small>
+            <small>승산 올릴 액션: {a.action}</small>
+            <small>
+              검수 상태 <QaState award={a} qa={qa} />
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function Contests(props: ViewProps) {
   const { state, update, announce, ask, now, instruct } = props
   const [part, setPart] = usePart<PartOf<'contest'>>()
   const [editing, setEditing] = useState<string | null>(null)
+  const [sort, setSort] = useState<AwardSort>('odds')
   const saved = state.contests
   const all = sortContests(mergeContests(saved), now)
   const open = all.filter((c) => !saved.done.includes(c.id))
@@ -189,6 +235,7 @@ export default function Contests(props: ViewProps) {
   const item = (c: Contest) => {
     const finished = saved.done.includes(c.id)
     const d = dday(c.deadline, now)
+    const award = AWARDS.find((a) => a.contestId === c.id)
     if (editing === c.id)
       return (
         <li key={c.id}>
@@ -235,6 +282,7 @@ export default function Contests(props: ViewProps) {
             ]}
           />
           <Block title="출전 전략" rows={[['핵심 아이디어', c.idea], ['어떻게 나갈지', c.approach], ['다음 한 걸음', c.nextStep]]} />
+          {award && <Block title="수상 가능성" rows={[['Tier', <Tier tier={award.tier} />], ['추정 확률', <Odds name={c.name} award={award} />], ['검수 상태', <QaState award={award} qa={state.qa} gates />]]} />}
         </div>
         {c.memo && <p className="memo">{c.memo}</p>}
       </li>
@@ -271,12 +319,13 @@ export default function Contests(props: ViewProps) {
           ) : part === '제안서·HWPX' ? (
             <Docs {...props} />
           ) : (
-            <Odds />
+            <Chances />
           )
         }
       />
       {!part && (
         <>
+          {!editing && <Portfolio qa={state.qa} sort={sort} onSort={setSort} />}
           <ul className="legend" aria-label="배지 색 기준">
             <li><span className="badge red">D-7 이내</span></li>
             <li><span className="badge yellow">D-14 이내</span></li>

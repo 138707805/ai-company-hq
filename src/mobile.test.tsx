@@ -173,8 +173,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.4.0이다', () => {
+it('버전은 2.5.0이다', () => {
   open('overview')
-  expect(version).toBe('2.4.0')
-  expect(screen.getByText('v2.4.0')).toBeInTheDocument()
+  expect(version).toBe('2.5.0')
+  expect(screen.getByText('v2.5.0')).toBeInTheDocument()
 })

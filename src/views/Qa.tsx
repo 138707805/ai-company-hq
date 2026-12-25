@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
+import { ESTIMATE, awardsOf, rangeText, type Award } from '../award'
 import { divisionName } from '../commands'
 import { QA_DIRECT, STATUS_LABEL, type PartOf } from '../data'
 import { focusSoon } from '../focus'
@@ -7,7 +8,8 @@ import { divisionRoute } from '../history'
 import { cleanText, kstMinute, mergeProjects, toggle } from '../logic'
 import { useBackClose } from '../navigation'
 import { MEASURED } from '../ops'
-import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
+import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
+import { RangeBar, Tier } from './Award'
 import { Bar, Chips } from './Projects'
 import { Facts, Left, UnitHead, When, usePart } from './Unit'
 
@@ -48,6 +50,73 @@ function RejectForm({ name, onSave, onCancel }: { name: string; onSave: (reason:
   )
 }
 
+/** 출품작이 둘이면 이름(A, B)을 앞에 붙인다. */
+const tagged = ({ tag }: Award, text: string) => (tag ? `${tag} ${text}` : text)
+
+/** 카드 제목 아래의 수상 가능성 한 줄. 추정이 없는 항목([검수 요청]으로 더한 앱 등)에는 없다. */
+function AwardLine({ item }: { item: QaEntry }) {
+  const awards = awardsOf(item.id)
+  if (!awards.length) return null
+  const [{ tier, odds, both, finals }, ...rest] = awards
+  return (
+    <p className="award-line">
+      <Tier tier={tier} />
+      <b>{tagged(awards[0], `입상 추정 ${rangeText(odds)}`)}</b>
+      {rest.map((a) => (
+        <b key={a.id}>{tagged(a, rangeText(a.odds))}</b>
+      ))}
+      {both && <b>A+B 동시 {rangeText(both)}</b>}
+      {finals && <b>본선 추정 {rangeText(finals)}</b>}
+      <span className="badge">검수자: {CHECKER}{item.proof ? ' 실측' : ' · 실측 전'}</span>
+      <small>{ESTIMATE}</small>
+    </p>
+  )
+}
+
+/** 보고서 안의 수상 가능성 검토 */
+function AwardReview({ item }: { item: QaEntry }) {
+  const awards = awardsOf(item.id)
+  if (!awards.length) return null
+  const { tier, both, finals } = awards[0]
+  const inline = (text: (award: Award) => string) => awards.map((a) => tagged(a, text(a))).join(' · ')
+  /** 둘의 글이 같으면 한 번만 적는다. */
+  const each = (key: 'weak' | 'action') =>
+    awards.every((a) => a[key] === awards[0][key]) ? (
+      awards[0][key]
+    ) : (
+      <ul>
+        {awards.map((a) => (
+          <li key={a.id}>
+            {a.tag}: {a[key]}
+          </li>
+        ))}
+      </ul>
+    )
+  const rows: [term: string, detail: ReactNode][] = [['Tier', <Tier tier={tier} />], ['입상 추정', inline((a) => rangeText(a.odds))]]
+  if (both) rows.push(['A+B 동시', rangeText(both)])
+  if (finals) rows.push(['본선 추정', rangeText(finals)])
+  if (awards[0].score) rows.push(['모의·실측 점수', inline((a) => a.score!)])
+  rows.push(['수상 약점 / 감점 요인', each('weak')], ['승산 올릴 다음 액션', each('action')], ['근거 등급', ESTIMATE])
+  return (
+    <section className="award-review" aria-label={`${item.name} 수상 가능성 검토`}>
+      <h4>수상 가능성 검토</h4>
+      {awards.map((a) => (
+        <div key={a.id}>
+          <p>{tagged(a, `자체 추정 입상 확률 ${rangeText(a.odds)}`)}</p>
+          <RangeBar label={`${tagged(a, item.name)} 입상 추정 확률`} range={a.odds} />
+        </div>
+      ))}
+      {finals && (
+        <div>
+          <p>본선 추정 {rangeText(finals)}</p>
+          <RangeBar label={`${item.name} 본선 추정 확률`} range={finals} max={30} />
+        </div>
+      )}
+      <Facts rows={rows} />
+    </section>
+  )
+}
+
 /** 실측 근거와 지금의 체크로 만드는 보고서. 체크를 마치면 그만큼 약점과 남은 확인에서 빠진다. */
 function QaReport({ item }: { item: QaEntry }) {
   const { proof } = item
@@ -76,6 +145,7 @@ function QaReport({ item }: { item: QaEntry }) {
   return (
     <section className="qa-report" aria-label={`${item.name} 검수 보고서`}>
       <Facts rows={rows} />
+      <AwardReview item={item} />
     </section>
   )
 }
@@ -128,7 +198,7 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
   const card = (item: QaEntry) => {
     const project = projects.find((p) => p.id === item.linkedProject)
     const pending = isOpen(item)
-    const checked = QA_GATES.filter((g) => item.gates.includes(g.id)).length
+    const checked = gateCount(item)
     const reading = reports.includes(item.id)
     return (
       <article key={item.id} id={`qa-${item.id}`} tabIndex={-1} className="card" aria-label={item.name}>
@@ -140,6 +210,7 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
           {pending && !item.gates.includes('ceo') && <span className="badge wait">CEO 선승인 대기</span>}
           {waiting.some((i) => i.id === item.id) && <span className="badge wait">CEO 결재(승인 대기)</span>}
         </div>
+        <AwardLine item={item} />
         <p>{item.note}</p>
         <div className="meta">
           <a className="live" {...link(divisionRoute(item.division))}>{divisionName(item.division)}</a>

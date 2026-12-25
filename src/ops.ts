@@ -22,7 +22,7 @@ export interface Left {
 
 /** 시각이 없는 날짜는 그날 전체로 본다. */
 const opening = (at: string) => (at.length === 10 ? `${at}T00:00` : at)
-const closing = (at: string) => (at.length === 10 ? `${at}T23:59` : at)
+export const closing = (at: string) => (at.length === 10 ? `${at}T23:59` : at)
 const dateOf = (at: string) => at.slice(0, 10)
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10)
 
