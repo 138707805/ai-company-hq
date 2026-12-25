@@ -81,11 +81,11 @@ describe('/api/agent', () => {
     expect(await ids(claude)).toEqual(['both', 'claude-only', 'open'])
   })
 
-  it('GitHub 소식과 다른 AI의 연결은 AI에게 나가지 않는다', async () => {
+  it('GitHub 소식, 다른 AI의 연결, 비공개 앱과 관리자 주소는 AI에게 나가지 않는다', async () => {
     const muse = await connect('muse')
     await connect('claude')
     sqlite.exec("INSERT INTO events VALUES ('1', '2026-12-25', 'secret-repo', 'pr', 'secret-title', 'open', 'https://github.com/o/secret-repo')")
-    await sync(0, [order('a', { ai: ['muse'] }), ['contest:c', '{"id":"c","name":"내 공모전","deadline":"2027-02-01T18:00","tags":[],"host":"주최"}']])
+    await sync(0, [order('a', { ai: ['muse'] }), ['contest:c', '{"id":"c","name":"내 공모전","deadline":"2027-02-01T18:00","tags":[],"host":"주최"}'], ['app:own', '{"id":"own","name":"secret-app","admin":"https://secret.example/admin"}']])
     const { data } = await work(muse)
     expect(Object.keys(data)).toEqual(['ai', 'acting', 'at', 'brief', 'work'])
     expect(JSON.stringify(data)).not.toMatch(/secret|hash/)

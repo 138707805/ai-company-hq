@@ -16,10 +16,11 @@ function open() {
 }
 const card = (name: string) => within(screen.getByRole('article', { name: `${name} 계정` }))
 const rows = () => within(screen.getByRole('list', { name: '관리자 앱' })).getAllByRole('listitem')
-const add = (name: string, url = '') => {
+const add = (name: string, url = '', admin = '') => {
   const form = within(screen.getByRole('form', { name: '앱 직접 추가' }))
   fireEvent.change(form.getByLabelText('앱 이름'), { target: { value: name } })
   fireEvent.change(form.getByLabelText('주소(선택)'), { target: { value: url } })
+  fireEvent.change(form.getByLabelText('관리자 주소(선택)'), { target: { value: admin } })
   fireEvent.click(form.getByRole('button', { name: '추가' }))
 }
 
@@ -74,16 +75,47 @@ describe('관리자 앱 목록', () => {
     await waitFor(() => expect(screen.getByLabelText('앱 이름')).toHaveFocus())
   })
 
+  it('관리자 주소를 함께 적고, 잠금은 직접 확인한 날을 적기 전까지 미확인이다', () => {
+    open()
+    add('내 앱', 'https://a.example', 'https://a.example/admin')
+    const row = within(rows().at(-1)!)
+    expect(row.getByText('보안 미확인')).toBeVisible()
+    expect(row.getByRole('link', { name: '내 앱 관리자(새 탭)' })).toHaveAttribute('href', 'https://a.example/admin')
+    fireEvent.click(row.getByRole('checkbox', { name: '내 앱 로그인 잠금 확인' }))
+    expect(rows().at(-1)).toHaveTextContent(/로그인 잠금 확인.*2026-12-25 확인/)
+    expect(loadState().state.ownApps).toMatchObject([{ admin: 'https://a.example/admin', locked: '2026-12-25' }])
+    fireEvent.click(row.getByRole('checkbox'))
+    expect(row.getByText('보안 미확인')).toBeVisible()
+    for (const li of rows().slice(0, MORE_APPS.length)) expect(li).toHaveTextContent('보안 미확인')
+  })
+
+  it('여러 개를 한꺼번에 넣되 이름이 겹치면 건너뛰고, 한 줄이라도 틀리면 아무것도 넣지 않는다', () => {
+    open()
+    add('있던 앱')
+    const paste = (value: string) => {
+      const form = within(screen.getByRole('form', { name: '앱 여러 개 추가', hidden: true }))
+      fireEvent.change(form.getByLabelText('한 줄에 하나씩'), { target: { value } })
+      fireEvent.click(form.getByRole('button', { name: '모두 추가', hidden: true }))
+    }
+    paste('첫째 | https://one.example\n둘째 | http://two.example')
+    expect(screen.getByText(/^2번째 줄을 읽지 못해 아무것도/)).toBeVisible()
+    expect(loadState().state.ownApps).toHaveLength(1)
+    paste('첫째 | https://one.example | https://one.example/admin\n\n 있던 앱 \n둘째 | | https://two.example/admin\n둘째')
+    expect(screen.getByText('앱 2개를 넣었습니다. 이름이 이미 있는 2개는 건너뛰었습니다.')).toBeVisible()
+    expect(loadState().state.ownApps!.map(({ id: _, ...a }) => a)).toEqual([{ name: '있던 앱' }, { name: '첫째', url: 'https://one.example', admin: 'https://one.example/admin' }, { name: '둘째', admin: 'https://two.example/admin' }])
+  })
+
   it('빈 이름이나 https가 아닌 주소는 받지 않는다', () => {
     open()
     add('   ')
+    add('나쁜 앱', '', 'javascript:alert(1)')
     for (const url of ['http://a.example', 'javascript:alert(1)']) add('나쁜 앱', url)
     expect(loadState().state.ownApps).toBeUndefined()
   })
 })
 
-describe('이 브라우저에만 남는 값', () => {
-  const secret: Partial<State> = { accounts: { google: { key: '2027-03-03' } }, ownApps: [{ id: '1', name: '숨긴앱', url: 'https://hidden.example' }] }
+describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
+  const secret: Partial<State> = { accounts: { google: { key: '2027-03-03' } }, ownApps: [{ id: '1', name: '숨긴앱', url: 'https://hidden.example', admin: 'https://hidden.example/admin' }] }
   const leaked = (text: string) => ['2027-03-03', '숨긴앱', 'hidden.example', ...LOCAL_ONLY].filter((s) => text.includes(s))
 
   it('내보낸 파일, 인수인계 글, 서버로 보내는 요청에 들어가지 않는다', async () => {
@@ -129,5 +161,7 @@ describe('이 브라우저에만 남는 값', () => {
     ['날짜가 아닌 값', isAccounts, { google: { key: 'abc' } }],
     ['이름 없는 앱', isOwnApps, [{ id: '1' }]],
     ['스크립트 주소', isOwnApps, [{ id: '1', name: 'x', url: 'javascript:alert(1)' }]],
+    ['스크립트 관리자 주소', isOwnApps, [{ id: '1', name: 'x', admin: 'javascript:alert(1)' }]],
+    ['날짜가 아닌 잠금 확인', isOwnApps, [{ id: '1', name: 'x', locked: 'yes' }]],
   ])('%s은 손상으로 본다', (_, valid, value) => expect(valid(value)).toBe(false))
 })

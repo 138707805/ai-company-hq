@@ -22,18 +22,19 @@ const full: State = {
   reports: [{ command: 'a', ai: 'muse', state: 'done', at: '2026-12-25T01:00:00.000Z', text: '결과' }],
   acting: true,
   mode: 'duet',
+  ownApps: [{ id: 'own', name: '숨긴 앱', admin: 'https://hidden.example/admin', locked: '2026-12-25' }],
 }
 
 describe('항목 단위로 맞추기', () => {
   it('펼쳤다가 다시 넣어도 안쪽 칸까지 그대로다', () => {
-    const { commands, reports, projects, schedule, qa, contests, acting, mode } = full
+    const { commands, reports, projects, schedule, qa, contests, acting, mode, ownApps } = full
     const all = Object.entries(flatten(full))
-    expect(merge(full, all)).toEqual({ commands, reports, projects, schedule, qa, contests, acting, mode })
-    expect(merge(DEFAULTS, all)).toEqual({ commands, reports, projects, schedule, qa, acting, mode, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
+    expect(merge(full, all)).toEqual({ commands, reports, projects, schedule, qa, contests, acting, mode, ownApps })
+    expect(merge(DEFAULTS, all)).toEqual({ commands, reports, projects, schedule, qa, acting, mode, ownApps, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
   })
 
-  it('메모와 전략, 계정 점검표, 직접 추가한 앱, 화면 설정은 서버로 가지 않는다', () => {
-    const state = { ...full, theme: 'dark', accounts: { google: '비밀 계정' }, ownApps: [{ name: '비밀 앱' }] } as unknown as State
+  it('메모와 전략, 계정 점검표, 화면 설정은 서버로 가지 않는다', () => {
+    const state = { ...full, theme: 'dark', accounts: { google: '비밀 계정' } } as unknown as State
     const text = JSON.stringify(flatten(state))
     expect(text).toContain('내 공모전')
     expect(text).not.toMatch(/비밀|dark/)
@@ -296,7 +297,7 @@ describe('실시간 연결', () => {
     const first = leave()
     await connect()
     expect(document.querySelector('.mode-now')).toHaveTextContent('듀엣 비상')
-    expect(loadState().state).toMatchObject({ acting: true, reports: full.reports })
+    expect(loadState().state).toMatchObject({ acting: true, reports: full.reports, ownApps: full.ownApps })
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
     act(() => save({ commands: [order('bb')] }))
     act(() => void dispatchEvent(new StorageEvent('storage')))
