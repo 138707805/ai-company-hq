@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { expectLayer, expectTab, go, test } from './fixtures'
+import { expectLayer, expectTab, go, openSettings, test } from './fixtures'
 
 // 의존성을 늘리지 않으려고 Node 타입 대신 쓰는 만큼만 적는다.
 declare const Buffer: { from(text: string, encoding?: string): { toString(encoding: string): string } }
@@ -262,6 +262,7 @@ test('운영 모드 세 가지를 바꾸면 헤더와 개요의 배지가 따라
   await go(page, 'charter')
   await expect(mark(page)).toContainText('듀엣 비상')
 
+  await openSettings(page)
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'JSON 내보내기').click()])
   const path = await file.path()
   await page.evaluate(() => localStorage.clear())

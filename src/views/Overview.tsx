@@ -3,12 +3,13 @@ import { ACTING, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../
 import { DUET, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
 import { mergeProjects } from '../logic'
-import { agenda, countDueSoon } from '../ops'
+import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
 import { OrgTree } from './Org'
-import { External } from './Projects'
+import { Bar, External, Meter, Mix } from './Projects'
 import { ActingSwitch, Report } from './Unit'
 
-const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', schedule: '일정 화면' }
+const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', schedule: '일정 화면', costs: '비용 화면' }
+const [CONSOLE, ...OTHERS] = LIMITS
 
 export default function Overview({ state, update, announce, now, link, setMode }: ViewProps) {
   const acting = state.acting ?? false
@@ -36,9 +37,8 @@ export default function Overview({ state, update, announce, now, link, setMode }
     <>
       <div className="head">
         <h2>개요</h2>
-        <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
-        <p className={`badge mode-on ${urgent ? 'wait' : ''}`}>{mode.name}</p>
-        {acting && <p className="badge wait acting-on">권한대행 모드 ON</p>}
+        <p className={`badge mode-on ${urgent ? 'warn' : ''}`}>{mode.name}</p>
+        {acting && <p className="badge warn acting-on">권한대행 모드 ON</p>}
       </div>
       <Report id="secretary" state={state} now={now} />
       <dl className="kpis" aria-label="핵심 지표">
@@ -53,10 +53,37 @@ export default function Overview({ state, update, announce, now, link, setMode }
           </div>
         ))}
       </dl>
+      <div className="glance">
+        <section className="card" aria-labelledby="mix-title">
+          <h3 id="mix-title">
+            프로젝트 구성 <span>{projects.length}</span>
+          </h3>
+          <Mix projects={projects} />
+        </section>
+        <section className="card limits" aria-labelledby="limits-title">
+          <h3 id="limits-title">
+            비용·한도 <small>{MEASURED} 실측</small>
+          </h3>
+          <div className={CONSOLE.value >= 95 ? 'meter hero hot' : 'meter hero'}>
+            <p>
+              {CONSOLE.brief} <b>{CONSOLE.value}%</b>
+            </p>
+            <p>
+              <strong>${COST.console.spent}</strong> / ${COST.console.limit}
+            </p>
+            <Bar label={CONSOLE.brief} value={CONSOLE.value} />
+          </div>
+          {OTHERS.map((m) => (
+            <Meter key={m.brief} label={m.brief} value={m.value} text={m.short ?? m.text} />
+          ))}
+          {cover('비용·한도', { tab: 'costs' })}
+        </section>
+      </div>
 
       <section aria-labelledby="org-title">
         <div className="head">
-          <h3 id="org-title">조직도</h3>
+          <h2 id="org-title">조직도</h2>
+          <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
           <a className="live org-open" {...link({ tab: 'org' })}>조직도 크게 보기</a>
         </div>
         <OrgTree state={state} now={now} link={link} />

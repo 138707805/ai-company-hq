@@ -18,21 +18,25 @@ for (const tab of ['overview', 'org'] as const)
     else expect(await page.evaluate('scrollY')).toBe(0)
 
     const wide = info.project.name === 'desktop'
-    const { boxes, top, bottom, over } = await page.evaluate(() => {
+    const { boxes, top, bottom, left, over } = await page.evaluate(() => {
       const rect = (el: Element) => el.getBoundingClientRect()
-      const command = document.querySelector('.command-open')!
+      const [header, nav] = [rect(document.querySelector('header')!), rect(document.querySelector('nav')!)]
+      const sidebar = header.height === innerHeight // 넓은 화면의 헤더는 왼쪽 사이드바다. 모바일은 헤더와 하단 탭바 사이만 보인다.
       return {
         boxes: [...document.querySelectorAll('.tree .node')].map((el) => rect(el).toJSON() as DOMRect),
-        top: rect(document.querySelector('header')!).bottom,
-        bottom: getComputedStyle(command).position === 'fixed' ? rect(command).top : innerHeight, // 모바일은 고정된 명령 버튼과 탭바 위까지만 보인다.
+        top: sidebar ? 0 : header.bottom,
+        bottom: sidebar ? innerHeight : nav.top,
+        left: sidebar ? header.right : 0,
         over: document.documentElement.scrollWidth - innerWidth,
       }
     })
     expect(over).toBe(0)
-    expect(bottom).toBeLessThanOrEqual(wide ? 720 : 844)
+    expect(left > 0).toBe(wide)
+    expect(bottom).toBeLessThanOrEqual(wide ? 720 : 844 - 56)
     for (const [i, box] of boxes.entries()) {
       expect(box.top, NODES[i][0]).toBeGreaterThanOrEqual(top)
       expect(box.bottom, NODES[i][0]).toBeLessThanOrEqual(bottom)
+      expect(box.left, NODES[i][0]).toBeGreaterThan(left)
       expect(box.height, NODES[i][0]).toBeGreaterThanOrEqual(44)
     }
     const [ceo, secretariat, security, ...divisions] = boxes
@@ -55,7 +59,7 @@ test('어느 화면도 가로로 넘치지 않고, 버튼과 입력은 44px 이�
       if (view) await page.getByRole('button', { name: view }).click()
       const found = await page.evaluate(() => ({
         over: document.documentElement.scrollWidth - innerWidth,
-        small: [...document.querySelectorAll<HTMLElement>('nav a, main :is(button, input, textarea, select, summary, a.live, .units a, .app-links a, .links a)')]
+        small: [...document.querySelectorAll<HTMLElement>('header button, nav a, footer summary, main :is(button, input, textarea, select, summary, a.live, .units a, .app-links a, .links a)')]
           .filter((el) => el.checkVisibility() && !el.closest('label.check') && el.getBoundingClientRect().height < 44)
           .map((el) => el.outerHTML.slice(0, 100)),
       }))

@@ -1,6 +1,6 @@
 import type { ViewProps } from '../App'
 import { COST, COST_CARDS, COST_CHECKS, MEASURED } from '../ops'
-import { Bar } from './Projects'
+import { Meter } from './Projects'
 import { Facts, Left, Orders, UnitHead } from './Unit'
 
 export default function Costs({ state, now, instruct }: ViewProps) {
@@ -26,12 +26,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
               {c.badge && <span className="badge">{c.badge}</span>}
             </h3>
             {c.meters?.map((m) => (
-              <div key={m.label} className={m.value >= 90 ? 'meter hot' : 'meter'}>
-                <p>
-                  {m.label} <b>{m.text}</b>
-                </p>
-                <Bar label={`${c.title} ${m.label}`} value={m.value} />
-              </div>
+              <Meter key={m.label} of={c.title} label={m.label} value={m.value} text={m.text} />
             ))}
             <Facts rows={c.rows.map((r) => [r.term, <>{r.text} {r.at && <Left at={r.at} now={now} plain />}</>])} />
           </article>

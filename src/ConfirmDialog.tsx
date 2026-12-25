@@ -9,7 +9,7 @@ export default function ConfirmDialog({ text, onConfirm, onClose }: { text: stri
         <button type="button" onClick={onClose}>취소</button>
         <button
           type="button"
-          className="danger"
+          className="primary"
           onClick={() => {
             onClose()
             onConfirm()

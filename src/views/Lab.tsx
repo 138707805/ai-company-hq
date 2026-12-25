@@ -89,7 +89,7 @@ function HashTool() {
         비교할 해시값
         <input className="code" value={pasted} onChange={(e) => setPasted(e.target.value)} autoComplete="off" spellCheck={false} />
       </label>
-      <p role="status">{verdict && <span className={verdict === 'match' ? 'badge on' : 'badge wait'}>{COMPARE[verdict]}</span>}</p>
+      <p role="status">{verdict && <span className={verdict === 'match' ? 'badge on' : 'badge warn'}>{COMPARE[verdict]}</span>}</p>
     </Tool>
   )
 }
@@ -122,7 +122,7 @@ function FileTool() {
     <Tool title="파일 시그니처·메타데이터" note="확장자가 아니라 파일 앞부분의 바이트로 형식을 가리고, JPEG·PNG의 촬영 정보를 읽습니다.">
       <FilePick label="파일(끌어다 놓아도 됩니다)" onRead={inspect} />
       <p role="status">
-        {file && <span className={file.disguised ? 'badge wait' : 'badge on'}>{file.verdict}</span>}
+        {file && <span className={file.disguised ? 'badge warn' : 'badge on'}>{file.verdict}</span>}
         {file?.disguised && ' 확장자와 실제 내용이 다릅니다. 출처를 확인하기 전에는 열지 마세요.'}
       </p>
       {file && <Rows rows={file.rows} />}
@@ -141,7 +141,7 @@ function attempt<T>(input: string, read: () => T): { value?: T; error?: string }
   }
 }
 
-const LEVEL = { pass: ['on', '통과'], warn: ['wait', '주의'], info: ['', '정보'] } as const
+const LEVEL = { pass: ['on', '통과'], warn: ['warn', '주의'], info: ['', '정보'] } as const
 
 function MailTool() {
   const [raw, setRaw] = useState('')
@@ -194,7 +194,7 @@ function DecodeTool({ now }: { now: number }) {
       {jwt?.value && (
         <>
           <p>
-            <span className={jwt.value.state === '만료됨' ? 'badge wait' : 'badge'}>{jwt.value.state}</span> 서명은 검증하지 않았습니다
+            <span className={jwt.value.state === '만료됨' ? 'badge warn' : 'badge'}>{jwt.value.state}</span> 서명은 검증하지 않았습니다
           </p>
           <Rows rows={jwt.value.times} />
           <h4>header</h4>

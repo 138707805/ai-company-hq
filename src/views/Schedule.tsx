@@ -25,15 +25,17 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
             가까운 순서입니다. 남은 일정 <b>{open.length}</b>건, 야간근무 겹침 <b>{open.filter((i) => i.clash).length}</b>건. 공모전 마감은 공모전 화면과 함께 바뀝니다.
           </p>
         </div>
-        <ul className="contests">
+        <ul className="contests plans">
           {items.map((i) => (
             <li key={i.id} className={`card contest plan ${i.done ? 'finished' : i.left.tone}`}>
               <div className="contest-body">
                 <span className={`badge dday ${i.done ? 'past' : i.left.tone}`}>{i.done ? '완료' : i.left.label}</span>
-                <h3>{i.name}</h3>
-                {i.clash && <span className="badge wait">{i.clash}</span>}
-                {i.note && <span className="badge">{i.note}</span>}
-                <When at={i.at} end={i.end} />
+                <div>
+                  <h3>{i.name}</h3>
+                  {i.clash && <span className="badge warn">{i.clash}</span>}
+                  {i.note && <span className={i.note === '승인 필요' ? 'badge wait' : 'badge'}>{i.note}</span>}
+                  <When at={i.at} end={i.end} />
+                </div>
               </div>
               <div className="contest-actions">
                 <label className="check">
@@ -65,8 +67,8 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
           {(Object.keys(SHIFT_LABEL) as Shift[]).map((s) => (
             <li key={s}><span className={`shift ${s}`}>{SHIFT_LABEL[s]}</span></li>
           ))}
-          <li><i className="mark" /> 일정</li>
-          <li><i className="mark hot" /> 야간근무 겹침</li>
+          <li><i className="mark" />일정</li>
+          <li><i className="mark hot" />야간근무 겹침</li>
         </ul>
         <table className="shifts">
           <caption className="sr">날짜별 근무와 일정</caption>
@@ -90,7 +92,10 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
                       {plans.length > 0 && (
                         <span className="marks">
                           {plans.map((p) => (
-                            <i key={p.id} className={p.clash ? 'mark hot' : 'mark'} />
+                            <span key={p.id} aria-hidden="true">
+                              <i className={p.clash ? 'mark hot' : 'mark'} />
+                              <small>{p.short ?? p.name}</small>
+                            </span>
                           ))}
                           <span className="sr">{plans.map((p) => p.name).join(', ')}</span>
                         </span>
