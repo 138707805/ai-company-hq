@@ -14,15 +14,41 @@ export type Tag = (typeof TAGS)[number]
 export const CONTEST_TAGS = ['0원', '승인 필요', '재제출 가능'] as const
 export type ContestTag = (typeof CONTEST_TAGS)[number]
 
+/** 실무 본부 7개. work와 tool은 총괄 비서실의 배정표다. */
 export const DIVISIONS = [
-  { id: 'dev', name: '개발본부', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'] },
-  { id: 'contest', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'] },
-  { id: 'media', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'] },
-  { id: 'career', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'] },
-  { id: 'intel', name: '정보센터', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', areas: ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE'] },
-  { id: 'security', name: '보안센터', role: '본인 계정·저장소·웹앱을 방어하고 보안 앱과 사업을 기획합니다', areas: ['방어 보안', '취약점 탐지', '이상 접속 로그'] },
-] as const satisfies readonly { id: string; name: string; lead?: string; role: string; areas: readonly string[] }[]
+  { id: 'dev', name: '개발본부', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'], work: '개발·웹앱·게임·PR·리팩터링', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'contest', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'media', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
+  { id: 'career', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'intel', name: '정보센터', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', areas: ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE'], work: '공개 OSINT·국제안보·CVE·우주', tool: 'RSS + Cloudflare Workers AI·Gemini' },
+  { id: 'schedule', name: '일정관리본부', role: '일정과 교대근무 충돌을 살피고 마감을 알립니다', areas: ['일정', '교대근무 충돌', '마감 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER 캘린더 + 스케줄 자동화' },
+  { id: 'cost', name: '토큰·API 비용관리본부', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', areas: ['0원 사수', '토큰·API 한도', '비용 추적'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
+] as const satisfies readonly Unit[]
+/** 본부가 아니라 총괄 비서실 직속이다. */
+export const SECURITY_DIRECT = {
+  id: 'security', name: '보안센터', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', areas: ['방어 보안', '로컬 포렌식·암호학', 'KV 명령 큐 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
+} as const satisfies Unit
+interface Unit { id: string; name: string; lead?: string; role: string; areas: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
+/** 일을 맡는 곳: 본부 7개와 직속 보안센터 */
+export const UNITS = [...DIVISIONS, SECURITY_DIRECT]
+export type UnitId = (typeof UNITS)[number]['id']
+
+/** 권한대행 모드의 안전 경계. 안내일 뿐이고 이 앱이 실제로 실행하는 일은 없다. */
+export const ACTING = [
+  { title: '대행 가능', note: '0원이고 되돌릴 수 있는 일', items: ['공개 OSINT 수집·요약', '코드 분석·테스트·PR 초안', '로컬 보안·취약점 사전 탐지', '보고서·비교 시트', '기존 위임된 무료·온라인 공모전 마감 임박 폴백 제출'] },
+  { title: '절대 보류', note: '대표 승인 필수', items: ['돈 지출·결제', '모든 전화', '외부 메일·문자·게시물 발송', '계정·비밀번호 변경·삭제', '소속·기관 승인 필요 제출'] },
+] as const
+
+/** 총괄 비서실의 운영 모드. 고른 적이 없으면 첫 번째다. short는 헤더 배지에 쓴다. */
+export const MODES = [
+  { id: 'lead', name: '피클 총괄 모드', short: '피클 총괄', desc: '피클이 배정·검수·일정·보고를 총괄합니다' },
+  { id: 'claude', name: '클로드 메인 · 피클 보조 모드', short: '클로드 메인', desc: '무거운 개발·실행은 클로드 코드와 듀엣이 맡고, 피클은 조율·마감·검수만 해 토큰을 아낍니다' },
+  { id: 'duet', name: '듀엣 단독 비상 모드', short: '듀엣 비상', desc: '피클 토큰이 0일 때 씁니다. KV에 연결하면 지시마다 무료 Workers AI가 답하고, 큰일은 클로드 듀엣에 넘깁니다' },
+] as const
+export type ModeId = (typeof MODES)[number]['id']
+export const isMode = (v: unknown): v is ModeId => MODES.some((m) => m.id === v)
+export const modeOf = (id?: ModeId) => MODES.find((m) => m.id === id) ?? MODES[0]
 
 export interface Project {
   id: string
@@ -46,7 +72,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v1.1', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.0', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {
@@ -56,13 +82,80 @@ export interface Contest {
   deadline: string
   tags: ContestTag[]
   memo: string
+  // 아래는 2.0에서 더한 선택 항목이다. 예전 데이터에는 없다.
+  host?: string
+  field?: string
+  prize?: string
+  stage?: string
+  score?: number | null
+  /** 만점, 순위처럼 점수를 읽는 데 필요한 설명 */
+  scoreNote?: string
+  status?: string
+  idea?: string
+  approach?: string
+  nextStep?: string
 }
 
+/** 진행 상태 입력칸의 추천 값. 다른 말도 적을 수 있다. */
+export const CONTEST_STATUSES = ['준비', '작성', '검수', '검수 대기', '서명 대기', '제출 준비', '제출 완료', '재제출 가능']
+
 export const CONTESTS: Contest[] = [
-  { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서', deadline: '2027-01-07T18:00', tags: ['0원', '승인 필요'], memo: '' },
-  { id: 'genrank', name: 'GenRank 동네 호명부', deadline: '2027-01-11T23:59', tags: ['0원', '재제출 가능'], memo: '' },
-  { id: 'sangju', name: '상주시 대표축제', deadline: '2027-01-15T18:00', tags: ['0원', '승인 필요'], memo: '' },
-  { id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59', tags: ['0원', '승인 필요'], memo: '' },
+  {
+    id: 'cell-scientist', name: 'Cell-Scientist 사전제안서', deadline: '2027-01-07T18:00', tags: ['0원', '승인 필요'], memo: '',
+    host: '과기정통부 AI Co-Scientist Track 2', field: 'AI·연구 자동화', prize: '확인 필요',
+    status: '제출 준비', stage: '사전제안서 v2 완성', score: 84.5, scoreNote: '모의심사 100점 만점, 70→84.5',
+    idea: '세포 이미지 분석 실험 자동 설계·검증 보조', approach: 'PDF 6쪽+HWPX, pytest 35/35 공개 저장소로 방어하기', nextStep: '익명 팀명 확정 → 소속 승인 → 대표 최종 승인 후 제출',
+  },
+  {
+    id: 'genrank', name: 'GenRank 동네 호명부', deadline: '2027-01-11T23:59', tags: ['0원', '재제출 가능'], memo: '',
+    host: 'GenRank.com', field: '개발·영상 공모전', prize: '총 1,000만 원(개발 1위 300만 원)',
+    status: '재제출 가능', stage: '4차 심사 후 재제출 대기', score: 51.4, scoreNote: '80점 만점, 89위/151',
+    idea: '지역 호명·검색 노출을 견주는 Cite-Map', approach: '무제한 재제출로 AI 심사 피드백 반영 반복', nextStep: '다음 재제출 슬롯에 개선판 제출',
+  },
+  {
+    id: 'sangju', name: '상주시 대표축제', deadline: '2027-01-15T18:00', tags: ['0원', '승인 필요'], memo: '',
+    host: '상주시', field: '축제 기획·아이디어', prize: '총 6,000만 원(대상 3,000만 원)',
+    status: '서명 대기', stage: '공식 HWPX 1~6 작성 완료',
+    idea: '상주 삼백야(三白夜)', approach: '공식 서식 2·3(3쪽·22쪽) 기획서로 정면 승부', nextStep: '주소·날짜·서명·동의 체크 후 제출 승인',
+  },
+  {
+    id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59', tags: ['0원', '승인 필요'], memo: '',
+    host: '대성', field: 'AI 영상 광고', prize: '총 2,000만 원',
+    status: '검수 대기', stage: '컨셉 A·B v2 완성',
+    idea: '둥근 집 / 불을 끄고 공기를 켜다', approach: '0원 도구로 만든 2편 광고, 약관 확인 후 유튜브+폼 제출', nextStep: '영상 검수·약관 확인·대표 제출 승인',
+  },
+]
+
+/** 확인: 직접 봤음, 주의: 봤고 고칠 점이 있음, 나머지는 아직 모르는 것이다. */
+type Check = [state: 'ok' | 'warn' | 'todo' | 'unknown', note?: string]
+export interface HostedApp {
+  id: string
+  name: string
+  live: string
+  /** 보조 주소 */
+  mirror?: string
+  host: 'Cloudflare' | 'Vercel'
+  repo: string
+  division: DivisionId
+  /** 연결된 프로젝트. 없으면 진행률을 보이지 않는다. */
+  projectId?: string
+  headers: Check
+  dependabot: Check
+  visibility: string
+  secrets: Check
+}
+/** 아래 값을 직접 확인한 날. 실시간 값이 아니다. */
+export const APPS_CHECKED = '2026-12-25'
+const GITHUB = 'https://github.com/138707805/'
+export const APPS: HostedApp[] = [
+  { id: 'speakflow', name: 'SpeakFlow', live: 'https://speakflow-en.pages.dev', host: 'Cloudflare', repo: `${GITHUB}speakflow-en`, division: 'career', projectId: 'speakflow', headers: ['ok', 'CSP·HSTS·Permissions-Policy. X-Frame-Options는 없고 CSP frame-ancestors none으로 막음'], dependabot: ['unknown'], visibility: '비공개', secrets: ['todo'] },
+  { id: 'today-space', name: '오늘우주', live: 'https://space-intel-chi.vercel.app', host: 'Vercel', repo: `${GITHUB}Algorithm`, division: 'dev', projectId: 'today-space', headers: ['ok', 'CSP·HSTS·X-Frame-Options'], dependabot: ['todo'], visibility: '비공개', secrets: ['todo'] },
+  { id: 'ironfront', name: 'IRONFRONT', live: 'https://ironfront-fps.pages.dev', host: 'Cloudflare', repo: `${GITHUB}ironfront-fps`, division: 'dev', projectId: 'ironfront', headers: ['ok', 'CSP·HSTS·X-Frame-Options'], dependabot: ['todo'], visibility: '공개', secrets: ['todo'] },
+  { id: 'vivi', name: '비비의 찻잎 언덕', live: 'https://vivi-tea-leaf-hill.pages.dev', host: 'Cloudflare', repo: `${GITHUB}vivi-tea-leaf-hill`, division: 'dev', projectId: 'vivi', headers: ['ok', 'CSP·HSTS·X-Frame-Options'], dependabot: ['todo'], visibility: '비공개', secrets: ['todo'] },
+  { id: 'judo-pulse', name: 'judo-pulse', live: 'https://just-judo-news.pages.dev', mirror: 'https://judo-pulse.pages.dev', host: 'Cloudflare', repo: `${GITHUB}judo-pulse`, division: 'dev', headers: ['ok'], dependabot: ['todo'], visibility: '공개', secrets: ['todo'] },
+  { id: 'orbit', name: 'Orbit Academy', live: 'https://satellite-attitude-classroom.vercel.app', host: 'Vercel', repo: `${GITHUB}satellite-attitude-training`, division: 'career', projectId: 'orbit', headers: ['warn', 'CSP 없음. HSTS·X-Frame-Options·Permissions-Policy는 확인'], dependabot: ['todo'], visibility: '비공개(확인 필요)', secrets: ['todo'] },
+  { id: 'portfolio', name: 'beomyong-portfolio', live: 'https://beomyong-portfolio.pages.dev', host: 'Cloudflare', repo: `${GITHUB}beomyong-portfolio`, division: 'career', headers: ['ok'], dependabot: ['todo'], visibility: '공개', secrets: ['todo'] },
+  { id: 'ceo-hq', name: 'CEO HQ', live: 'https://ai-company-hq-3y8.pages.dev', host: 'Cloudflare', repo: `${GITHUB}ai-company-hq`, division: 'dev', projectId: 'ceo-hq', headers: ['ok', 'CSP·HSTS·microphone=(self)'], dependabot: ['todo'], visibility: '공개', secrets: ['ok', 'privacy.test.ts 통과'] },
 ]
 
 export const STAGES = ['기획', '콘티', '키프레임', '클립 생성', '믹싱/렌더링', '검수', '완료'] as const

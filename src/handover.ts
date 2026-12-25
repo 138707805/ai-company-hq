@@ -1,0 +1,64 @@
+import { commandLines } from './commands'
+import { ACTING, DIVISIONS, LAWS, STATUS_LABEL, modeOf } from './data'
+import { cleanText, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
+import type { State } from './storage'
+
+export const DUET = 'https://claude.ai/duet'
+
+/** 클로드 듀엣에 붙여넣을 인수인계문. 메모는 넣지 않고, 사용자가 쓴 글은 한 줄로 줄여 목록 모양을 지킨다. */
+export function handover(state: State, now: number): string {
+  const projects = mergeProjects(state.projects)
+  const active = projects.filter((p) => p.status !== 'done')
+  const queue = (state.commands ?? []).filter((c) => !c.done).map((c) => ({ ...c, text: cleanText(c.text, 300) }))
+  const contests = sortContests(mergeContests(state.contests), now).filter((c) => !state.contests.done.includes(c.id) && dday(c.deadline, now).tone !== 'past')
+  const mode = modeOf(state.mode)
+  const section = (title: string, lines: string[]) => ['', `## ${title}`, ...(lines.length ? lines : ['- 없음'])]
+  const line = (...parts: (string | false | undefined)[]) => `- ${parts.filter(Boolean).join(' · ')}`
+
+  return [
+    '# [피클 권한대행 인수인계]',
+    '',
+    `- 작성: ${kstMinute(now)} KST, CEO HQ`,
+    `- 운영 모드: ${mode.name} (${mode.desc})`,
+    `- 권한대행 모드: ${state.acting ? 'ON' : 'OFF'}`,
+    '- 요청: 총괄 비서실의 일을 이어받아 아래 현황을 확인하고, 헌법과 대행 경계 안에서 급한 것부터 제안해 주세요.',
+    ...section(`진행 중 프로젝트 ${active.length}건`, active.map((p) => line(p.name + (p.version ? ` ${p.version}` : ''), DIVISIONS.find((d) => d.id === p.division)!.name, STATUS_LABEL[p.status], `${p.progress}%`))),
+    ...section(`업무 지시 대기열(미완료) ${queue.length}건`, commandLines(queue)),
+    ...section(
+      `공모전 마감 임박순 ${contests.length}건`,
+      contests.map((c) => line(dday(c.deadline, now).label, cleanText(c.name, 200), formatDeadline(c.deadline), c.tags.join(', '), c.status && cleanText(c.status, 200), c.nextStep && `다음: ${cleanText(c.nextStep, 300)}`)),
+    ),
+    ...section(
+      '7본부 현황',
+      DIVISIONS.map((d) => {
+        const count = (status: string) => projects.filter((p) => p.division === d.id && p.status === status).length
+        return `- ${d.name}: 가동 중 ${count('active')}, 검수·승인 대기 ${count('review')}, 완료 ${count('done')}`
+      }),
+    ),
+    ...section('5대 절대 헌법', LAWS.map((l, i) => `${i + 1}. ${l.title}: ${l.body}${l.exception ? ` 예외: ${l.exception}` : ''}`)),
+    ...section('대행 경계', ACTING.map((a) => `- ${a.title}(${a.note}): ${a.items.join(', ')}`)),
+  ].join('\n')
+}
+
+/** 클립보드에 넣는다. 최신 API가 막히면 예전 방식으로 한 번 더 해 본다. */
+export async function copyPlain(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true })
+    area.style.cssText = 'position:fixed;top:0;opacity:0'
+    const focused = document.activeElement
+    document.body.append(area)
+    area.focus({ preventScroll: true })
+    area.select()
+    try {
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      area.remove()
+      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
+    }
+  }
+}

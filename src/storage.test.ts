@@ -70,6 +70,48 @@ describe('업무 지시 기록', () => {
   })
 })
 
+describe('2.0에서 더한 항목', () => {
+  const command = { id: '1', at: '2026-12-01T00:00:00.000Z', text: '헤더 점검', division: 'security', done: false } as const
+
+  it('1.1의 저장 데이터는 손상 처리 없이 그대로 열린다', () => {
+    localStorage.setItem('ceo-hq.commands.v1', JSON.stringify([command]))
+    localStorage.setItem(`${PREFIX}contests`, JSON.stringify(sample.contests))
+    const { state, corrupted } = loadState()
+    expect(corrupted).toEqual([])
+    expect(state.commands).toEqual([command])
+    expect(state.contests).toEqual(sample.contests)
+    expect(state.acting).toBeUndefined()
+    expect(state.mode).toBeUndefined()
+  })
+
+  it('권한대행 모드와 지시의 도구·프로젝트, 공모전의 새 항목을 저장하고 파일로 옮긴다', () => {
+    const next: State = {
+      ...sample,
+      acting: true,
+      mode: 'duet',
+      commands: [{ ...command, tool: '로컬 분석', projectId: 'ironfront' }],
+      contests: { ...sample.contests, items: [{ ...sample.contests.items[0], host: '주최', score: 84.5, status: '작성', idea: '' }] },
+    }
+    for (const key of Object.keys(next) as (keyof State)[]) saveKey(key, next[key])
+    expect(loadState()).toEqual({ state: next, corrupted: [] })
+    expect(localStorage.getItem(`${PREFIX}acting`)).toBe('true')
+    expect(parseImport(exportJson(next, 0))).toEqual(next)
+    expect(parseImport(exportJson(sample, 0))).not.toHaveProperty('acting')
+    expect(parseImport(exportJson(sample, 0))).not.toHaveProperty('mode')
+  })
+
+  it.each([
+    ['acting', { acting: 'on' }],
+    ['mode', { mode: 'assist' }],
+    ['mode', { mode: null }],
+    ['commands', { commands: [{ ...command, tool: 1 }] }],
+    ['contests', { contests: { ...sample.contests, items: [{ ...sample.contests.items[0], score: '84' }] } }],
+    ['contests', { contests: { ...sample.contests, items: [{ ...sample.contests.items[0], idea: 3 }] } }],
+  ])('형식이 다른 %s는 거절한다', (key, data) => {
+    expect(() => parseImport(exported({}, data))).toThrow(key)
+  })
+})
+
 describe('JSON 가져오기', () => {
   it('내보낸 파일을 가져오면 같은 상태가 된다', () => {
     expect(parseImport(exportJson(sample, Date.now()))).toEqual(sample)

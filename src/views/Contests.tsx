@@ -1,11 +1,24 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { CONTEST_TAGS, type Contest, type ContestTag } from '../data'
+import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag } from '../data'
 import { focusSoon } from '../focus'
 import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
 import { useBackClose } from '../navigation'
 
 const NEW = 'new'
+
+/** 비워도 저장되는 글 항목 */
+const TEXTS = [
+  ['status', '진행 상태', '예: 제출 준비'],
+  ['stage', '단계', '예: 초안 완성'],
+  ['scoreNote', '점수 설명', '예: 모의심사 100점 만점'],
+  ['host', '주최', '모르면 확인 필요'],
+  ['field', '분야', ''],
+  ['prize', '상금', '모르면 확인 필요'],
+  ['idea', '핵심 아이디어', ''],
+  ['approach', '어떻게 나갈지', ''],
+  ['nextStep', '다음 한 걸음', ''],
+] as const satisfies readonly [keyof Contest, string, string][]
 
 function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave: (c: Omit<Contest, 'id'>) => void; onCancel: () => void }) {
   useBackClose(onCancel)
@@ -15,7 +28,15 @@ function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave:
     const name = String(form.get('name')).trim()
     const deadline = form.get('deadline')
     if (!name || !isDeadline(deadline)) return
-    onSave({ name, deadline, tags: form.getAll('tags') as ContestTag[], memo: String(form.get('memo')).trim() })
+    const score = String(form.get('score'))
+    onSave({
+      name,
+      deadline,
+      tags: form.getAll('tags') as ContestTag[],
+      memo: String(form.get('memo')).trim(),
+      score: score ? Number(score) : null,
+      ...Object.fromEntries(TEXTS.map(([key]) => [key, String(form.get(key)).trim()])),
+    })
   }
   return (
     <form className="card contest-form" onSubmit={submit} aria-label={contest ? `${contest.name} 수정` : '새 공모전 추가'}>
@@ -36,6 +57,24 @@ function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave:
           </label>
         ))}
       </fieldset>
+      <fieldset className="optional">
+        <legend>진행상황·정보·전략(선택)</legend>
+        <label>
+          점수
+          <input name="score" type="number" min="0" step="any" defaultValue={contest?.score ?? ''} />
+        </label>
+        {TEXTS.map(([key, label, hint]) => (
+          <label key={key}>
+            {label}
+            <input name={key} maxLength={200} placeholder={hint} defaultValue={contest?.[key]} list={key === 'status' ? 'contest-statuses' : undefined} />
+          </label>
+        ))}
+        <datalist id="contest-statuses">
+          {CONTEST_STATUSES.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      </fieldset>
       <label>
         메모(선택)
         <textarea name="memo" rows={2} maxLength={300} defaultValue={contest?.memo} aria-describedby="memo-hint" />
@@ -48,6 +87,21 @@ function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave:
     </form>
   )
 }
+
+/** 제목이 있는 한 칸. 빈 값은 ‘미입력’으로 적는다. */
+const Block = ({ title, rows }: { title: string; rows: [label: string, value: ReactNode][] }) => (
+  <div>
+    <h4>{title}</h4>
+    <dl>
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value || <span className="none">미입력</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+)
 
 export default function Contests({ state, update, announce, ask, now }: ViewProps) {
   const [editing, setEditing] = useState<string | null>(null)
@@ -94,12 +148,8 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
       )
     return (
       <li key={c.id} className={`card contest ${finished ? 'finished' : d.tone}`}>
-        <span className={`badge ${finished ? 'past' : d.tone}`}>{finished ? '완료' : d.label}</span>
         <div className="contest-body">
           <h3>{c.name}</h3>
-          <p>
-            <time dateTime={`${c.deadline}+09:00`}>{formatDeadline(c.deadline)}</time> 마감
-          </p>
           {c.tags.length > 0 && (
             <ul className="tags" aria-label="태그">
               {c.tags.map((t) => (
@@ -107,7 +157,6 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
               ))}
             </ul>
           )}
-          {c.memo && <p className="memo">{c.memo}</p>}
         </div>
         <div className="contest-actions">
           <label className="check">
@@ -117,6 +166,28 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
           <button type="button" id={`edit-${c.id}`} aria-label={`${c.name} 수정`} onClick={() => setEditing(c.id)}>수정</button>
           <button type="button" aria-label={`${c.name} 삭제`} onClick={() => remove(c)}>삭제</button>
         </div>
+        <div className="contest-blocks">
+          <Block
+            title="진행상황"
+            rows={[
+              ['마감까지', <span className={`badge dday ${finished ? 'past' : d.tone}`}>{finished ? '완료' : d.label}</span>],
+              ['진행 상태', c.status && <span className="badge">{c.status}</span>],
+              ['단계', c.stage],
+              ['점수', c.score != null && <><b>{c.score}</b> {c.scoreNote && <small>{c.scoreNote}</small>}</>],
+            ]}
+          />
+          <Block
+            title="공모전 정보"
+            rows={[
+              ['주최', c.host],
+              ['분야', c.field],
+              ['상금', c.prize],
+              ['마감일', <time dateTime={`${c.deadline}+09:00`}>{formatDeadline(c.deadline)}</time>],
+            ]}
+          />
+          <Block title="출전 전략" rows={[['핵심 아이디어', c.idea], ['어떻게 나갈지', c.approach], ['다음 한 걸음', c.nextStep]]} />
+        </div>
+        {c.memo && <p className="memo">{c.memo}</p>}
       </li>
     )
   }
@@ -124,8 +195,8 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
   return (
     <>
       <div className="head">
-        <h2>공모전 D-day</h2>
-        <p>마감이 가까운 순서로 정렬합니다. 날짜는 한국 시간 기준입니다.</p>
+        <h2>공모전·전략본부</h2>
+        <p>무료·온라인 공모전을 최대한 많이 출전합니다. 마감 D-day와 출전 전략을 한 화면에서 봅니다.</p>
         <button type="button" id="edit-new" className="primary" onClick={() => setEditing(NEW)} disabled={editing === NEW}>
           새 항목 추가
         </button>

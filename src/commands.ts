@@ -1,4 +1,4 @@
-import { DIVISIONS, type DivisionId } from './data'
+import { UNITS, type UnitId } from './data'
 import { divisionRoute, sameRoute, type Route } from './history'
 import { kstMinute } from './logic'
 
@@ -9,8 +9,18 @@ export interface Command {
   id: string
   at: string
   text: string
-  division: DivisionId | null
+  division: UnitId | null
   done: boolean
+  /** 배정한 도구. 1.1에서 남긴 지시에는 없다. */
+  tool?: string
+  projectId?: string
+}
+
+/** 프로젝트나 앱의 [지시]로 연 명령창의 대상 */
+export interface Target {
+  name: string
+  division: UnitId
+  projectId?: string
 }
 
 /** 띄어쓰기와 문장부호를 없애 `커리어·학습 본부`와 `커리어학습본부`를 같게 본다. */
@@ -26,7 +36,9 @@ const SCREENS: [RegExp, Route][] = [
   [/개발본부/, divisionRoute('dev')],
   [/(커리어)?학습본부|커리어본부/, divisionRoute('career')],
   [/정보센터/, divisionRoute('intel')],
-  [/(정보)?보안센터/, divisionRoute('security')], // ‘정보보안센터’는 보안센터의 예전 이름이다.
+  [/(정보)?보안(센터)?/, divisionRoute('security')], // ‘정보보안센터’는 보안센터의 예전 이름이다.
+  [/일정(관리)?본부/, divisionRoute('schedule')],
+  [/(토큰api)?비용(관리)?본부/, divisionRoute('cost')],
   [/가동중/, { tab: 'projects', status: 'active' }],
   [/(검수)?승인대기(중)?/, { tab: 'projects', status: 'review' }],
   [/완료/, { tab: 'projects', status: 'done' }],
@@ -57,30 +69,51 @@ export function screenCommand(input: string): ScreenCommand | null {
   return routes.length && routes.every((r) => sameRoute({ ...go, ...r }, go)) ? { go } : null
 }
 
-/** 위에서부터 먼저 맞는 본부로 보낸다. 요약이나 개발 낱말은 다른 본부 일에도 자주 섞이므로 뒤에 둔다. */
-const KEYWORDS: [DivisionId, RegExp][] = [
+/** 위에서부터 먼저 맞는 곳으로 보낸다. 요약이나 개발 낱말은 다른 본부 일에도 자주 섞이므로 뒤에 둔다. */
+const KEYWORDS: [UnitId, RegExp][] = [
+  // ‘0원 방어’의 방어나 ‘마감 알림’의 마감이 다른 곳으로 새지 않도록 뜻이 분명한 말만 맨 앞에서 본다.
+  ['cost', /비용 ?관리|0원 ?(방어|사수|유지)|(토큰|api) ?(한도|비용|요금|사용량|잔여)/],
+  ['schedule', /일정 ?관리|교대 ?근무|근무 ?충돌|마감 ?알림/],
   ['intel', /정보센터|뉴스|동향|osint/],
-  ['security', /보안|취약점|방어|계정|헤더|(접근|접속) ?로그|해킹|유출|시크릿|피싱|의존성|csp/],
+  ['security', /보안|취약점|방어|계정|헤더|(접근|접속) ?로그|해킹|유출|시크릿|피싱|의존성|csp|포렌식|암호학/],
   ['contest', /공모전|제안서|출품|제출|접수|심사|대회|마감|전략|리서치/],
-  ['media', /영상|비디오|콘티|키프레임|클립|편집|자막|렌더링|믹싱|내레이션|썸네일|광고|촬영/],
+  ['media', /영상|비디오|콘티|키프레임|클립|편집|자막|렌더링|믹싱|내레이션|썸네일|광고|촬영|숏폼/],
   ['career', /커리어|학습|공부|영어|어학|교육|강의|자격증|포트폴리오|이력서|면접|채용/],
   ['intel', /cve|정책|국제안보|소식|요약/],
-  ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화/],
+  ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|\bpr\b/],
+  // 2.0에서 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
+  ['intel', /우주/],
+  ['schedule', /일정|캘린더|스케줄|알림/],
+  ['cost', /토큰|한도|비용|요금|0원/],
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
-export const classify = (text: string): DivisionId | null => KEYWORDS.find(([, words]) => words.test(text.normalize('NFC').toLowerCase()))?.[0] ?? null
-export const divisionName = (id: DivisionId | null) => DIVISIONS.find((d) => d.id === id)?.name ?? '미분류'
+export const classify = (text: string): UnitId | null => KEYWORDS.find(([, words]) => words.test(text.normalize('NFC').toLowerCase()))?.[0] ?? null
+const unit = (id: UnitId | null) => UNITS.find((u) => u.id === id)
+export const divisionName = (id: UnitId | null) => unit(id)?.name ?? '미분류'
 
-export const addCommand = (log: Command[], text: string, now: number): Command[] => [
+/** 담당과 도구를 배정표에서 찾는다. 도구는 담당을 정하지 못하면 없다. */
+export function assign(text: string): { division: UnitId | null; tool?: string } {
+  const division = classify(text)
+  return { division, tool: toolOf(division) }
+}
+export const toolOf = (id: UnitId | null): string | undefined => unit(id)?.tool
+/** 화면과 복사에 쓰는 ‘담당 · 도구’. 도구가 없는 예전 지시는 배정표를 따른다. */
+export const assignee = ({ division, tool = toolOf(division) }: Pick<Command, 'division' | 'tool'>) => [divisionName(division), tool].filter(Boolean).join(' · ')
+
+export const addCommand = (log: Command[], text: string, now: number, target?: Target): Command[] => [
   ...log,
-  { id: `${now}-${log.length}`, at: new Date(now).toISOString(), text: text.trim(), division: classify(text), done: false },
+  {
+    id: `${now}-${log.length}`,
+    at: new Date(now).toISOString(),
+    text: text.trim(),
+    done: false,
+    ...(target ? { division: target.division, tool: toolOf(target.division), projectId: target.projectId } : assign(text)),
+  },
 ]
 export const toggleCommand = (log: Command[], id: string) => log.map((c) => (c.id === id ? { ...c, done: !c.done } : c))
 export const removeCommand = (log: Command[], id: string) => log.filter((c) => c.id !== id)
 
-/** 비서 채팅에 붙여넣을 글. 오래된 지시부터 번호를 매긴다. */
-export const copyText = (log: Command[]) =>
-  [
-    `[CEO HQ 업무 지시 ${log.length}건]`,
-    ...log.map((c, i) => `${i + 1}. ${c.done ? '[완료] ' : ''}[${divisionName(c.division)}] ${c.text} (${kstMinute(Date.parse(c.at))} KST)`),
-  ].join('\n')
+/** 오래된 지시부터 번호를 매긴 목록 */
+export const commandLines = (log: Command[]) => log.map((c, i) => `${i + 1}. ${c.done ? '[완료] ' : ''}[${assignee(c)}] ${c.text} (${kstMinute(Date.parse(c.at))} KST)`)
+/** 비서 채팅에 붙여넣을 글 */
+export const copyText = (log: Command[]) => [`[CEO HQ 업무 지시 ${log.length}건]`, ...commandLines(log)].join('\n')

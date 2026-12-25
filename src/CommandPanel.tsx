@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import type { ViewProps } from './App'
-import { addCommand, copyText, divisionName, removeCommand, screenCommand, toggleCommand, type Command, type ScreenCommand } from './commands'
+import { addCommand, assign, assignee, copyText, divisionName, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { focusSoon } from './focus'
 import Icon from './Icon'
+import { assistOf, type Assist, type Reply } from './kv'
 import { kstMinute } from './logic'
 import Modal from './Modal'
 import { Chips } from './views/Projects'
@@ -37,12 +38,18 @@ interface Props {
   save: (log: Command[]) => boolean
   run: (command: ScreenCommand) => void
   ask: ViewProps['ask']
+  /** 프로젝트나 앱의 [지시]로 열었으면 그 대상 */
+  target?: Target
+  acting?: boolean
+  /** KV에 연결됐을 때만 있다. */
+  send?: (body: object) => Promise<Reply>
   onClose: () => void
 }
 
-export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
-  const [text, setText] = useState('')
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+export default function CommandPanel({ log, save, run, ask, target, acting, send, onClose }: Props) {
+  const prefix = target ? `[${target.name}] ` : ''
+  const [text, setText] = useState(prefix)
+  const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
   const [scope, setScope] = useState<'open' | 'all'>('open')
   const input = useRef<HTMLInputElement>(null)
@@ -50,20 +57,27 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
   const Speech = SpeechRecognition ?? webkitSpeechRecognition
   const chosen = scope === 'all' ? log : log.filter((c) => !c.done)
 
-  useLayoutEffect(() => input.current!.focus(), [])
+  const command = target ? null : screenCommand(text) // 대상을 정하고 연 창에서는 모두 업무 지시로 본다.
+  const { division, tool } = assign(text)
 
-  function execute(said: string) {
-    if (!said.trim()) return
-    const command = screenCommand(said)
+  useLayoutEffect(() => {
+    input.current!.focus()
+    input.current!.setSelectionRange(prefix.length, prefix.length)
+  }, [])
+
+  async function execute(said: string) {
+    if (!said.trim() || said.trim() === prefix.trim()) return
+    const command = target ? null : screenCommand(said)
     if (command) return run(command)
-    const next = addCommand(log, said, Date.now())
+    const next = addCommand(log, said, Date.now(), target)
+    const added = next.at(-1)!
     const saved = save(next)
-    setText('')
-    setMessage(
-      saved
-        ? { text: `업무 지시로 저장했어요 · ${divisionName(next.at(-1)!.division)}` }
-        : { text: '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.', error: true },
-    )
+    const result = saved ? `업무 지시로 저장했어요 · ${assignee(added)}` : '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.'
+    setText(prefix)
+    setMessage({ text: result, error: !saved })
+    if (!send) return
+    const { data, error } = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })
+    setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}`, error: !saved || Boolean(error), assist: assistOf(data) })
   }
 
   const onFinal = useEffectEvent((said: string) => {
@@ -86,7 +100,7 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
     recognition.onresult = (e) => {
       const results = Array.from(e.results)
       const last = results.at(-1)!
-      said = results.map((r) => r[0].transcript).join('')
+      said = prefix + results.map((r) => r[0].transcript).join('')
       final = last.isFinal
       setText(said)
       // 안드로이드 Chrome은 중간 결과도 confidence가 0인 최종 결과로 보내므로, 그때는 인식이 끝난 뒤 실행한다.
@@ -139,7 +153,7 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
             type="button"
             onClick={() => {
               setMessage(null)
-              if (!listening) setText('')
+              if (!listening) setText(prefix)
               setListening(!listening)
             }}
           >
@@ -152,11 +166,20 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
         <p className="mic">이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요</p>
       )}
 
+      {acting && <p className="acting-note">권한대행 모드 ON. 돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다</p>}
+      {target && (
+        <p className="target">
+          대상 <b>{`${target.name} · ${assignee(target)}`}</b>
+        </p>
+      )}
       <form className="command-form" onSubmit={submit}>
         <label htmlFor="command-input">화면 명령 또는 업무 지시</label>
-        <input id="command-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="go" placeholder="예: 프로젝트 열어, 승인 대기, 다크모드" />
+        <input id="command-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="go" placeholder="예: 프로젝트 열어, 승인 대기, 다크모드" aria-describedby="command-assign" />
         <button type="submit" className="primary">실행</button>
       </form>
+      <p id="command-assign" className="assign">
+        {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
+      </p>
       <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
         {listening ? (
           <>
@@ -165,13 +188,19 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
         ) : (
           message?.text
         )}
+        {!listening && message?.assist && (
+          <span className="assist">
+            {message.assist.text}
+            <small>{message.assist.by}</small>
+          </span>
+        )}
       </p>
 
       <section aria-labelledby="command-log">
         <h3 id="command-log" tabIndex={-1}>
           업무 지시 <span>{log.length}</span>
         </h3>
-        <p className="note">정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요</p>
+        <p className="note">{send ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. ' : ''}정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요</p>
         <div className="copy">
           <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
           <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
@@ -185,7 +214,8 @@ export default function CommandPanel({ log, save, run, ask, onClose }: Props) {
               </label>
               <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
               <p>
-                <time dateTime={c.at}>{kstMinute(Date.parse(c.at))} KST</time> <span className="badge">{divisionName(c.division)}</span>
+                <time dateTime={c.at}>{kstMinute(Date.parse(c.at))} KST</time> <span className="badge">{divisionName(c.division)}</span>{' '}
+                {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
               </p>
             </li>
           ))}

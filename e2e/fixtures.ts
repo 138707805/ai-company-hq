@@ -20,8 +20,9 @@ export const test = base.extend<{ clean: void }>({
 export const TITLES = {
   overview: ['개요', '개요'],
   projects: ['프로젝트', '실시간 프로젝트 보드'],
-  contests: ['공모전', '공모전 D-day'],
+  contests: ['공모전', '공모전·전략본부'],
   video: ['영상제작', '영상·미디어 제작 파이프라인'],
+  security: ['보안센터', '보안센터'],
   charter: ['헌법·SOP', '5대 절대 헌법'],
 } as const
 export type Tab = keyof typeof TITLES
@@ -29,7 +30,7 @@ export type Tab = keyof typeof TITLES
 export const go = (page: Page, tab: Tab) => page.getByRole('navigation').getByRole('link', { name: TITLES[tab][0] }).click()
 
 export async function expectTab(page: Page, tab: Tab, query = '') {
-  await expect(page.locator('nav [aria-current="page"]')).toContainText(TITLES[tab][0])
+  await expect(page.locator('nav [aria-current="page"]')).toHaveAccessibleName(TITLES[tab][0])
   await expect(page.locator('main h2').first()).toHaveText(TITLES[tab][1])
   expect(new URL(page.url()).hash).toBe(`#/${tab}${query}`)
 }

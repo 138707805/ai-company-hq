@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { CONTESTS, PROJECTS } from './data'
+import { APPS, CONTESTS, PROJECTS } from './data'
 import self from './privacy.test.ts?raw' // glob은 자기 파일을 빼므로 따로 넣는다.
 
 // 금지어를 그대로 적으면 이 파일이 검색에 걸리므로 유니코드 이스케이프로 쓴다.
@@ -14,11 +14,11 @@ const RULES = {
 
 const files: Record<string, string> = {
   '/src/privacy.test.ts': self,
-  ...import.meta.glob<string>(['/src/**/*', '/e2e/**/*', '/public/**/*', '/index.html', '/README.md', '/package.json'], { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>(['/src/**/*', '/functions/**/*', '/e2e/**/*', '/public/**/*', '/index.html', '/README.md', '/package.json', '/wrangler.toml'], { query: '?raw', import: 'default', eager: true }),
 }
 
 it('공개 파일에 개인정보와 금지 문구가 없다', () => {
-  expect(Object.keys(files)).toEqual(expect.arrayContaining(['/README.md', '/index.html', '/src/data.ts', '/src/views/Charter.tsx']))
+  expect(Object.keys(files)).toEqual(expect.arrayContaining(['/README.md', '/index.html', '/src/data.ts', '/src/views/Charter.tsx', '/functions/api/hq.ts', '/functions/api/[[route]].ts']))
   const hits = Object.entries(files).flatMap(([path, text]) =>
     Object.entries(RULES).flatMap(([rule, pattern]) => {
       const match = text.match(pattern)
@@ -33,6 +33,12 @@ it('검사 규칙이 실제 위반을 잡아낸다', () => {
   Object.values(RULES).forEach((rule, i) => expect(bad[i]).toMatch(rule))
 })
 
+it('코드와 문구에 이모지가 없다', () => {
+  // 화살표나 체크 표시처럼 글자로 그려지는 기호는 빼고, 그림으로 그려지는 것만 본다.
+  const hits = Object.entries(files).flatMap(([path, text]) => [...text.matchAll(/\p{Emoji_Presentation}|\uFE0F/gu)].map((m) => `${path} ${m[0]}`))
+  expect(hits).toEqual([])
+})
+
 it('배포 헤더는 마이크를 이 사이트에만 허용한다', () => {
   expect(files['/public/_headers']).toContain('microphone=(self)')
 })
@@ -40,4 +46,5 @@ it('배포 헤더는 마이크를 이 사이트에만 허용한다', () => {
 it('샘플에 개인 메모가 없고 링크는 모두 https다', () => {
   expect(CONTESTS.every((c) => c.memo === '')).toBe(true)
   expect(PROJECTS.every((p) => !p.url || p.url.startsWith('https://'))).toBe(true)
+  expect(APPS.every((a) => [a.live, a.repo, a.mirror ?? 'https://'].every((url) => url.startsWith('https://')))).toBe(true)
 })

@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react'
 import { version } from '../package.json'
 import CommandPanel from './CommandPanel'
-import { divisionName, type ScreenCommand } from './commands'
+import { divisionName, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
-import { STATUS_LABEL } from './data'
+import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
-import { kstDate } from './logic'
+import { api, OFFLINE, type Kv, type Reply } from './kv'
+import { decided, kstDate, type Decision } from './logic'
 import Icon from './Icon'
 import { useRoute } from './navigation'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
@@ -14,13 +15,16 @@ import Charter from './views/Charter'
 import Contests from './views/Contests'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
+import Security from './views/Security'
 import Video from './views/Video'
 
-const TABS: { id: TabId; icon: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
+/** short는 좁은 화면의 탭바에서 쓰는 이름이다. */
+const TABS: { id: TabId; icon: string; label: string; short?: string; View: (props: ViewProps) => ReactNode }[] = [
   { id: 'overview', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', label: '개요', View: Overview },
   { id: 'projects', icon: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', label: '프로젝트', View: Projects },
   { id: 'contests', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', label: '공모전', View: Contests },
   { id: 'video', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z', label: '영상제작', View: Video },
+  { id: 'security', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4', label: '보안센터', short: '보안', View: Security },
   { id: 'charter', icon: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', label: '헌법·SOP', View: Charter },
 ]
 
@@ -28,7 +32,7 @@ export interface ViewProps {
   state: State
   /** 브라우저에 저장하지 못했으면 알림을 띄우고 false. */
   update: <K extends Key>(key: K, value: State[K]) => boolean
-  announce: (text: string) => void
+  announce: (text: string, error?: boolean) => void
   /** 확인창을 띄우고 ‘확인’을 누르면 action을 부른다. */
   ask: (text: string, action: () => void) => void
   now: number
@@ -36,6 +40,14 @@ export interface ViewProps {
   navigate: (to: Route) => void
   /** 앱 안에서 이동하는 <a>의 속성 */
   link: (to: Route) => { href: string; onClick: (e: MouseEvent) => void }
+  /** 프로젝트를 바로 승인하거나 보류한다. */
+  decide: (project: Project, action: Decision) => void
+  /** 대상이 정해진 명령창을 연다. */
+  instruct: (target: Target) => void
+  /** 운영 모드를 바꾸고, KV에 연결돼 있으면 거기에도 남긴다. */
+  setMode: (id: ModeId) => void
+  kv: Kv
+  setKv: (change: Partial<Kv>) => void
 }
 
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -55,11 +67,12 @@ export default function App() {
   const { tab } = route
   const { View } = TABS.find((t) => t.id === tab)!
   const [now, setNow] = useState(Date.now)
-  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(() =>
+  const [notice, setNotice] = useState<{ text: string; error?: boolean; held?: Project } | null>(() =>
     initial.corrupted.length ? { text: `저장 데이터 일부가 손상되어 기본값으로 열었습니다: ${initial.corrupted.join(', ')}`, error: true } : null,
   )
   const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
-  const [commanding, setCommanding] = useState(false)
+  const [commanding, setCommanding] = useState<{ target?: Target } | null>(null)
+  const [kv, setKvState] = useState<Kv>({ connected: false, token: '' })
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
   const theme = state.theme ?? systemTheme()
@@ -81,7 +94,7 @@ export default function App() {
 
   useEffect(() => {
     if (!notice || notice.error) return
-    const timer = setTimeout(() => setNotice(null), 5000)
+    const timer = setTimeout(() => setNotice(null), notice.held ? 10_000 : 5000) // 되돌릴 시간을 더 준다.
     return () => clearTimeout(timer)
   }, [notice])
 
@@ -90,7 +103,7 @@ export default function App() {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== 'k' && e.code !== 'KeyK')) return
     e.preventDefault()
     if (question) return
-    setCommanding(true)
+    setCommanding((now) => now ?? {})
     focusSoon('command-input')
   })
   useEffect(() => {
@@ -116,8 +129,39 @@ export default function App() {
     },
   })
 
+  const setKv: ViewProps['setKv'] = (change) => setKvState((k) => ({ ...k, ...change }))
+  async function record(body: object): Promise<Reply> {
+    const reply = await api('command', kv.token, body)
+    if (reply.error === OFFLINE) setKv({ connected: false })
+    return reply
+  }
+  /** 화면에서 이미 바꾼 일을 KV에도 남긴다. 실패했을 때만 알린다. */
+  function report(body: object, notice: { text: string; held?: Project }) {
+    if (!kv.connected) return
+    record(body).then(({ error }) => error && setNotice({ ...notice, text: `${notice.text} · KV에는 기록하지 못했습니다. ${error}`, error: true }))
+  }
+
+  function setStatus(p: Project, to: Status, action: Decision, notice: { text: string; held?: Project }) {
+    if (update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], status: to } })) setNotice(notice)
+    report({ action, projectId: p.id, name: p.name, division: p.division, from: p.status, to }, notice)
+  }
+  const setMode: ViewProps['setMode'] = (mode) => {
+    const notice = { text: `운영 모드를 ‘${modeOf(mode).name}’로 바꿨습니다.` }
+    if (update('mode', mode)) setNotice(notice)
+    report({ action: 'mode', mode }, notice)
+  }
+  const decide: ViewProps['decide'] = (p, action) => {
+    const to = decided(action, p.progress)
+    setStatus(p, to, action, { text: `‘${p.name}’ ${action === 'approve' ? '승인' : '보류'} → ${STATUS_LABEL[to]}`, held: to !== p.status && action === 'hold' ? p : undefined })
+  }
+  /** 보류 전 상태로 되돌린다. KV에는 검수·승인 대기에서 나온 것이므로 승인으로 남긴다. */
+  function undoHold(held: Project) {
+    setStatus({ ...held, status: 'review' }, held.status, 'approve', { text: `‘${held.name}’ 보류를 되돌렸습니다 → ${STATUS_LABEL[held.status]}` })
+    focusSoon(`project-${held.id}`)
+  }
+
   function runCommand(command: ScreenCommand) {
-    setCommanding(false)
+    setCommanding(null)
     if ('theme' in command) {
       if (update('theme', command.theme)) setNotice({ text: `${command.theme === 'dark' ? '다크' : '라이트'} 모드로 바꿨습니다.` })
       return
@@ -161,6 +205,7 @@ export default function App() {
     ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요.', () => {
       const cleared = clearState()
       setState(DEFAULTS)
+      setKv({ connected: false, token: '' })
       setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
     })
   }
@@ -183,6 +228,9 @@ export default function App() {
           <h1>
             <span>범용 AI 컴퍼니</span> <span className="sr">—</span> <strong>CEO HQ</strong>
           </h1>
+          <p className={`badge mode-now ${state.mode === 'duet' ? 'wait' : ''}`}>
+            <span className="sr">운영 모드</span> {modeOf(state.mode).short}
+          </p>
         </div>
         <nav aria-label="주요 화면">
           {TABS.map((t) => (
@@ -190,13 +238,21 @@ export default function App() {
               key={t.id}
               {...link({ tab: t.id })}
               aria-current={t.id === tab ? 'page' : undefined}
+              aria-label={t.short && t.label}
             >
               <Icon d={t.icon} />
-              {t.label}
+              {t.short ? (
+                <span>
+                  {t.short}
+                  <span className="wide">{t.label.slice(t.short.length)}</span>
+                </span>
+              ) : (
+                t.label
+              )}
             </a>
           ))}
         </nav>
-        <button type="button" className="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding(true)}>
+        <button type="button" className="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding({})}>
           <Icon d={ICONS.command} />
           명령창 열기
           <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
@@ -218,11 +274,25 @@ export default function App() {
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
-        <View state={state} update={update} now={now} announce={(text) => setNotice({ text })} ask={ask} route={route} navigate={navigate} link={link} />
+        <View
+          state={state}
+          update={update}
+          now={now}
+          announce={(text, error) => setNotice({ text, error })}
+          ask={ask}
+          route={route}
+          navigate={navigate}
+          link={link}
+          decide={decide}
+          instruct={(target) => setCommanding({ target })}
+          setMode={setMode}
+          kv={kv}
+          setKv={setKv}
+        />
       </main>
 
       <footer>
-        <p>모든 변경 내용은 이 브라우저에만 저장됩니다. 서버로 보내지 않습니다.</p>
+        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
         <button type="button" className="danger" onClick={resetAll}>
           전체 데이터 초기화
         </button>
@@ -232,7 +302,12 @@ export default function App() {
       <div className="notice" role={notice?.error ? 'alert' : 'status'}>
         {notice && (
           <p className={notice.error ? 'error' : undefined}>
-            {notice.text}
+            <span>{notice.text}</span>
+            {notice.held && (
+              <button type="button" className="undo" onClick={() => undoHold(notice.held!)}>
+                되돌리기
+              </button>
+            )}
             <button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기">
               ✕
             </button>
@@ -240,7 +315,18 @@ export default function App() {
         )}
       </div>
 
-      {commanding && <CommandPanel log={state.commands ?? []} save={(log) => update('commands', log)} run={runCommand} ask={ask} onClose={() => setCommanding(false)} />}
+      {commanding && (
+        <CommandPanel
+          log={state.commands ?? []}
+          save={(log) => update('commands', log)}
+          run={runCommand}
+          ask={ask}
+          target={commanding.target}
+          acting={state.acting}
+          send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
+          onClose={() => setCommanding(null)}
+        />
+      )}
       {question && <ConfirmDialog text={question.text} onConfirm={question.action} onClose={() => setQuestion(null)} />}
     </>
   )

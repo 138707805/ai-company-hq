@@ -3,6 +3,10 @@ import { CONTESTS, PROJECTS, STAGES, type Contest, type DivisionId, type Project
 const KST = 9 * 3_600_000
 const DAY = 86_400_000
 
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** 밖에서 온 글에서 제어문자와 글 방향을 뒤집는 문자를 지우고 길이를 줄인다. 글이 아니면 빈 문자열이다. */
+export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim().slice(0, max) : '')
+
 /** 시각을 KST 날짜(`YYYY-MM-DD`)로 바꾼다. */
 export const kstDate = (now: number) => new Date(now + KST).toISOString().slice(0, 10)
 /** 시각을 KST 분 단위(`YYYY-MM-DD HH:mm`)로 바꾼다. */
@@ -47,7 +51,8 @@ export interface ContestState {
 }
 
 export function mergeContests({ items, removed }: ContestState): Contest[] {
-  const byId = new Map([...CONTESTS, ...items].map((c) => [c.id, c]))
+  const byId = new Map(CONTESTS.map((c) => [c.id, c]))
+  for (const c of items) byId.set(c.id, { ...byId.get(c.id), ...c }) // 1.x에서 고친 샘플에 없는 새 항목은 샘플 값으로 채운다.
   return [...byId.values()].filter((c) => !removed.includes(c.id))
 }
 
@@ -62,6 +67,39 @@ export const mergeProjects = (overlay: ProjectOverlay): Project[] =>
 
 export const filterProjects = (projects: Project[], status?: Status | null, tag?: Tag | null, division?: DivisionId | null) =>
   projects.filter((p) => (!status || p.status === status) && (!tag || p.tags.includes(tag)) && (!division || p.division === division))
+
+/** 승인하면 진행률에 따라 완료나 가동 중으로, 보류하면 검수·승인 대기로 간다. */
+export type Decision = 'approve' | 'hold'
+export const decided = (action: Decision, progress: number): Status => (action === 'hold' ? 'review' : progress >= 100 ? 'done' : 'active')
+
+/** KV에 올리는 전사 현황. 메모와 출전 전략은 넣지 않는다. */
+export function snapshot(overlay: ProjectOverlay, contests: ContestState, tokens: string, now: number) {
+  const projects = mergeProjects(overlay).map(({ id, name, division, status, progress }) => ({ id, name, division, status, progress }))
+  return {
+    active: projects.filter((p) => p.status !== 'done'),
+    done: projects.filter((p) => p.status === 'done'),
+    deadlines: sortContests(mergeContests(contests), now)
+      .filter((c) => !contests.done.includes(c.id) && deadlineMs(c.deadline) >= now)
+      .slice(0, 50)
+      .map(({ id, name, deadline }) => ({ id, name, deadline })),
+    tokens,
+  }
+}
+
+/**
+ * 규칙 기반 요약 세 줄. AI를 쓰지 못할 때 서버와 화면이 함께 쓴다.
+ * KV에서 읽은 현황도 받으므로 마감 형식을 다시 확인하고, 동기화한 뒤에 지난 마감은 뺀다.
+ */
+export function brief({ active, done, deadlines, tokens }: { active: { name?: string; status?: string }[]; done: unknown[]; deadlines: { name?: string; deadline?: string }[]; tokens: string }, now: number) {
+  if (!active.length && !done.length) return '아직 동기화한 현황이 없습니다. 보안센터에서 ‘지금 동기화’를 먼저 눌러 주세요.'
+  const waiting = active.filter((p) => p.status === 'review').map((p) => p.name)
+  const next = deadlines.flatMap(({ name, deadline }) => (isDeadline(deadline) && deadlineMs(deadline) >= now ? [{ name, deadline, ...dday(deadline, now) }] : [])).sort((a, b) => deadlineMs(a.deadline) - deadlineMs(b.deadline))
+  return [
+    `진행 중 ${active.length}건(검수·승인 대기 ${waiting.length}건), 완료 ${done.length}건입니다.${tokens && ` 토큰 잔여량: ${tokens}`}`,
+    next.length ? `가장 가까운 마감은 ${next[0].name} ${next[0].label}(${formatDeadline(next[0].deadline)})이고, 7일 안에 ${next.filter((d) => d.days <= 7).length}건입니다.` : '다가오는 마감이 없습니다.',
+    `먼저 할 일: ${waiting.length ? `${waiting.slice(0, 3).join(', ')} 결재` : next.length ? `${next[0].name} 마감 준비` : '진행 중인 일 이어 가기'}`,
+  ].join('\n')
+}
 
 export const clampProgress = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
 
