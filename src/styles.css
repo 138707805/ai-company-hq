@@ -58,7 +58,7 @@ button, select {
   transition: background-color 0.15s;
 }
 button:hover:not(:disabled), select:hover { background: var(--fill-2); }
-button:disabled { color: var(--label); opacity: 0.55; cursor: not-allowed; }
+button:is(:disabled, [aria-disabled='true']) { color: var(--label); opacity: 0.55; cursor: not-allowed; }
 .primary { background: var(--ink); color: var(--bg); }
 .primary:hover:not(:disabled) { background: light-dark(#3a3a42, #d2d2d8); }
 .primary:disabled { color: var(--bg); }
@@ -244,6 +244,7 @@ dialog > .form-actions button { flex: 1; }
 .command-log li > p { grid-column: 1 / -1; padding-left: 28px; color: var(--label); font-size: 0.8125rem; }
 .command-log li > button { padding: 0 8px; background: none; color: var(--label); font-weight: 500; }
 .command-log li > button:hover { color: var(--ink); }
+.command-log .run { grid-column: 1 / -1; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-left: 28px; font-size: 0.8125rem; }
 .command-log .badge { white-space: normal; }
 .assign, .target, .acting-note { font-size: 0.8125rem; }
 .assign { min-height: 21px; margin-top: 6px; color: var(--muted); }

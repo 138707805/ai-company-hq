@@ -14,6 +14,8 @@ export interface Command {
   /** 배정한 도구. 1.1에서 남긴 지시에는 없다. */
   tool?: string
   projectId?: string
+  /** Claude로 실행했으면 그 작업의 링크 */
+  run?: string
 }
 
 /** 프로젝트, 앱, 본부 화면의 [지시]로 연 명령창의 대상 */
@@ -123,3 +125,9 @@ export const removeCommand = (log: Command[], id: string) => log.filter((c) => c
 export const commandLines = (log: Command[]) => log.map((c, i) => `${i + 1}. ${c.done ? '[완료] ' : ''}[${assignee(c)}] ${c.text} (${kstMinute(Date.parse(c.at))} KST)`)
 /** 비서 채팅에 붙여넣을 글 */
 export const copyText = (log: Command[]) => [`[CEO HQ 업무 지시 ${log.length}건]`, ...commandLines(log)].join('\n')
+
+export const RUN_HOME = 'https://claude.ai/code'
+/** 가져온 파일의 값도 링크로 쓰므로 다른 주소나 스크립트를 막는다. */
+export const isRunLink = (v: unknown): v is string => typeof v === 'string' && v.startsWith('https://claude.ai/')
+/** CEO HQ는 다른 작업이 늘 고치고 있어 겹치지 않게 Claude 실행에서 뺀다. */
+export const runnable = ({ projectId }: Pick<Command, 'projectId'>) => projectId !== 'ceo-hq'

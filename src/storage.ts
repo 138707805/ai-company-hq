@@ -1,4 +1,4 @@
-import type { Command } from './commands'
+import { isRunLink, type Command } from './commands'
 import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
 import { isQa, type QaState } from './qa'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
@@ -67,7 +67,8 @@ const isCommand = (v: unknown): v is Command =>
   isIn([null, ...UNITS.map((u) => u.id)], v.division) &&
   typeof v.done === 'boolean' &&
   isText(v.tool) &&
-  isText(v.projectId)
+  isText(v.projectId) &&
+  (v.run === undefined || isRunLink(v.run))
 
 /** localStorage와 가져온 파일, 두 신뢰 경계가 같은 검사를 쓴다. */
 const VALID: Record<Key, (v: unknown) => boolean> = {

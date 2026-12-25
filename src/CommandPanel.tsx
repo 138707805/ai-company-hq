@@ -6,6 +6,7 @@ import Icon from './Icon'
 import { assistOf, type Assist, type Reply } from './kv'
 import { kstMinute } from './logic'
 import Modal from './Modal'
+import RunButton, { RunNote } from './RunButton'
 import { Chips } from './views/Projects'
 
 // TypeScript의 DOM 타입에는 생성자가 없어 쓰는 만큼만 적는다.
@@ -198,6 +199,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
           업무 지시 <span>{log.length}</span>
         </h3>
         <p className="note">{send ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. ' : ''}정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요</p>
+        <RunNote />
         <div className="copy">
           <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
           <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
@@ -214,6 +216,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
                 <time dateTime={c.at}>{kstMinute(Date.parse(c.at))} KST</time> <span className="badge">{divisionName(c.division)}</span>{' '}
                 {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
               </p>
+              <RunButton command={c} />
             </li>
           ))}
         </ul>
