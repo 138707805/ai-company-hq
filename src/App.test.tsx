@@ -88,8 +88,9 @@ describe('미니 시각화와 저장 안내·설정', () => {
       ['Claude Code 5시간 진행률', '32', false],
       ['Claude Code 주간 진행률', '14', false],
       ['GitHub Actions 진행률', '100', true],
-      ['Google Flow 오늘 진행률', '100', true],
+      ['Google Flow 오늘 진행률', '0', false],
     ])
+    expect(within(card).getByText(/^Google Flow 오늘/)).toHaveTextContent('Google Flow 오늘 0 / 50')
   })
 
   it('비용 화면의 게이지도 같은 값과 기준을 쓴다', () => {
@@ -98,6 +99,10 @@ describe('미니 시각화와 저장 안내·설정', () => {
     expect(all).toHaveLength(7)
     for (const [name, value, hot] of all) expect(hot, String(name)).toBe(Number(value) >= 95)
     expect(all[0]).toEqual(['Claude Console API 이번 달 사용액 진행률', '95', true])
+    expect(all).toContainEqual(['Google Flow 오늘 쓴 크레딧 진행률', '0', false])
+    const flow = screen.getByRole('heading', { name: /^Google Flow/ }).closest('.cost')
+    expect(flow).toHaveTextContent('오늘 쓴 크레딧 0 / 50')
+    expect(flow).toHaveTextContent('현재 0/50')
   })
 
   it('저장 안내·설정은 접혀 있다가 펴면 버튼 세 개를 보이고, 화면을 옮기면 다시 접힌다', async () => {

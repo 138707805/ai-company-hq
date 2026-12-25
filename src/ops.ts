@@ -147,7 +147,7 @@ export const COST = {
     savings: [{ pr: 'earth-watch-ai #76', minutes: 402 }, { pr: 'satellite-attitude-training #3', minutes: 323 }],
   },
   kv: { reads: 6520, readLimit: 100_000, writes: 152, writeLimit: 1000 },
-  flow: { left: 0, daily: 50 },
+  flow: { used: 0, daily: 50 }, // used는 오늘 쓴 양이다. 2026-12-25 13:51 KST에 50개가 모두 남아 있었다.
 } as const
 export const savedMinutes = COST.actions.savings.reduce((sum, s) => sum + s.minutes, 0)
 const count = (n: number) => n.toLocaleString('en-US')
@@ -212,9 +212,9 @@ export const COST_CARDS: CostCard[] = [
   {
     title: 'Google Flow',
     badge: '매일 무료',
-    meters: [{ brief: 'Google Flow 오늘', label: '오늘 쓴 크레딧', value: percent(flow.daily - flow.left, flow.daily), text: `${flow.daily - flow.left} / ${flow.daily}` }],
+    meters: [{ brief: 'Google Flow 오늘', label: '오늘 쓴 크레딧', value: percent(flow.used, flow.daily), text: `${flow.used} / ${flow.daily}` }],
     rows: [
-      { term: '크레딧', text: `매일 무료 ${flow.daily}크레딧, 현재 ${flow.left}/${flow.daily}` },
+      { term: '크레딧', text: `매일 무료 ${flow.daily}크레딧, 현재 ${flow.used}/${flow.daily}` },
       { term: '소모량', text: 'Veo 3.1 Lite 10크레딧/생성' },
     ],
   },
@@ -273,7 +273,7 @@ export const ASSETS: Asset[] = [
   { name: '대성 컨셉 A 《둥근 집》', short: '대성 컨셉 A', projectId: 'daesung-ad', facts: [['길이', '34.2초'], ['해상도', '1920×1080'], ['용량', '26.39MB'], ['음량', '−15.2 LUFS']] },
   { name: '대성 컨셉 B v2 《불을 끄고, 공기를 켜다》', short: 'B', projectId: 'daesung-ad', badge: 'B-09 실영상 교체 완료', facts: [['길이', '33.8초'], ['해상도', '1920×1080'], ['용량', '48.13MB'], ['음량', '−14.4 LUFS']] },
   { name: 'KRISS 60초 숏폼', state: '실사 촬영 대기', at: plan('kriss-short').at, facts: [['길이', '60초'], ['마감', '~2027-01-29']] },
-  { name: 'Google Flow 스펙', state: `일일 무료 ${flow.daily}크레딧`, facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', `현재 ${flow.left}/${flow.daily}`]] },
+  { name: 'Google Flow 스펙', state: `일일 무료 ${flow.daily}크레딧`, facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', `현재 ${flow.used}/${flow.daily}`]] },
 ]
 /** 완성본의 상태는 프로젝트 보드의 결재를 따른다. */
 export function assetState(asset: Asset, overlay: State['projects']) {
@@ -400,7 +400,7 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
     ],
     media: [
       `완료 자산 ${films.length}편(${[`${titles(films)} ${filmVersion}`, ...films.flatMap((a) => a.badge ?? [])].join(', ')})`,
-      join(reviewing.length > 0 && `검수·제출 승인 대기 ${reviewing.length}편`, shooting && `${shoot.name} ${shoot.state}(${shooting.left.label})`, `Google Flow 크레딧 ${flow.left}/${flow.daily}`),
+      join(reviewing.length > 0 && `검수·제출 승인 대기 ${reviewing.length}편`, shooting && `${shoot.name} ${shoot.state}(${shooting.left.label})`, `Google Flow 크레딧 ${flow.used}/${flow.daily}`),
       reviewing.length ? `${titles(reviewing)} 검수·제출 승인` : NONE,
     ],
     career: [
