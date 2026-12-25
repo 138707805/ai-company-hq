@@ -254,7 +254,7 @@ dialog > .form-actions button { flex: 1; }
 /* 카드 묶음과 카드 */
 .kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes, .glance { display: grid; gap: 12px; }
 :is(.kpis, .kanban, .contests, .videos, .tools, .laws, .sop, .apps, .feeds, .lab, .modes, .glance) > *,
-.report, .orders, .list, .sheet-table, .kv, .plans, main > .contest-form {
+.report, .orders, .list, .sheet-table, .kv, .plans, .own-app, main > .contest-form {
   min-width: 0;
   padding: 18px;
   border-radius: var(--r);
@@ -482,7 +482,7 @@ section:focus:not(:focus-visible) { outline: none; }
 .contest-form { display: grid; gap: 18px; }
 main > .contest-form { margin-bottom: 16px; }
 .contests > li:has(> .contest-form) { padding: 18px; }
-.contest-form label:not(.check), .kv label, .lab label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
+:is(.contest-form, .account) label:not(.check), .kv label, .lab label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
 fieldset { display: flex; flex-wrap: wrap; gap: 0 20px; min-width: 0; border: 0; font-size: 0.875rem; }
 legend { padding: 0; font-weight: 600; }
 .optional { display: grid; gap: 14px 16px; }
@@ -551,6 +551,13 @@ legend { padding: 0; font-weight: 600; }
 .orders button { flex: none; }
 .stack .orders { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .stack .orders li { min-height: 0; }
+.more-apps div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account { gap: 0; }
+.account h3 { margin-bottom: 4px; }
+.account label:not(.check) { margin-top: 8px; }
+.account small { display: block; color: var(--label); font-size: 0.8125rem; }
+.own-app { margin-top: 12px; gap: 14px; }
+.own-app button { justify-self: start; }
 
 /* 본부장·센터장 요약 보고. 대표의 결재가 필요할 때만 마지막 줄이 주홍이다 */
 .report { margin-bottom: 12px; padding: 16px 18px; }

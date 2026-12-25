@@ -257,7 +257,7 @@ export default function App() {
   }
 
   function resetAll() {
-    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요.', () => {
+    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.', () => {
       const cleared = clearState()
       setState(DEFAULTS)
       setKv({ connected: false, token: '' })
