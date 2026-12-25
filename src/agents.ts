@@ -12,32 +12,42 @@ export const AIS = [
 export type AiId = (typeof AIS)[number]['id']
 export const ORDER = AIS.map((a) => a.name).join(' → ')
 export const isAi = (v: unknown): v is AiId => AIS.some((a) => a.id === v)
-export const isAis = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isAi))
-export const aiName = (id: AiId) => AIS.find((a) => a.id === id)!.name
+
+/** 서버가 대신 부르는 AI에는 연결 코드와 권한대행 서열이 없다. Gemini는 공개 자료를 조사하고, GPT는 지시를 맡지 않고 보고만 검수한다. */
+export const TASK_AIS = [...AIS, { id: 'gemini', name: 'Gemini' }] as const
+export type TaskAi = (typeof TASK_AIS)[number]['id']
+export type Reporter = TaskAi | 'gpt'
+const isTaskAi = (v: unknown): v is TaskAi => TASK_AIS.some((a) => a.id === v)
+export const isAis = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isTaskAi))
+export const aiName = (id: TaskAi) => TASK_AIS.find((a) => a.id === id)!.name
 /** 지금 총괄 비서실을 맡은 AI */
 export const headOf = (mode?: ModeId): AiId => modeOf(mode).head
 
-/** AI가 직접 올린 기록. 지시와 AI마다 한 건이다. */
+/** AI가 직접 올리거나 서버가 대신 받은 기록. 지시와 AI마다 한 건이다. */
 export interface Report {
   command: string
-  ai: AiId
-  state: 'doing' | 'done'
+  ai: Reporter
+  /** failed는 서버가 대신 부른 AI에만 있고, text에 까닭을 적는다. */
+  state: 'doing' | 'done' | 'failed'
   /** 서버가 받은 시각(ISO) */
   at: string
   text?: string
 }
 export const isReports = (v: unknown) =>
   v === undefined ||
-  (Array.isArray(v) && v.every((r) => isRecord(r) && typeof r.command === 'string' && isAi(r.ai) && (r.state === 'doing' || r.state === 'done') && typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)) && (r.text === undefined || typeof r.text === 'string')))
-export const reportId = (command: string, ai: AiId) => `${command}/${ai}`
+  (Array.isArray(v) && v.every((r) => isRecord(r) && typeof r.command === 'string' && (isTaskAi(r.ai) || r.ai === 'gpt') && ['doing', 'done', 'failed'].includes(String(r.state)) && typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)) && (r.text === undefined || typeof r.text === 'string')))
+export const reportId = (command: string, ai: Reporter) => `${command}/${ai}`
+
+/** 그 지시를 맡은 AI의 기록. GPT의 검수는 뺀다. */
+export const taskReports = (id: string, reports: Report[] = []) => reports.filter((r): r is Report & { ai: TaskAi } => r.command === id && r.ai !== 'gpt')
 
 /**
  * 그 지시를 맡은 AI. 정하지 않은 지시는 먼저 시작한 AI가, 아직 없으면 지금의 총괄 비서실이 맡는다.
  * 비상 모드에서는 앞의 AI가 시작만 하고 끝내지 못한 것도 총괄 비서실이 이어받는다.
  */
-export function owners({ id, ai }: Command, reports: Report[] = [], mode?: ModeId): AiId[] {
+export function owners({ id, ai }: Command, reports: Report[] = [], mode?: ModeId): TaskAi[] {
   if (ai?.length) return ai
-  const own = reports.filter((r) => r.command === id)
+  const own = taskReports(id, reports)
   const open = isUrgent(mode) ? !own.some((r) => r.state === 'done') : !own.length
   return [...new Set([...own.map((r) => r.ai), ...(open ? [headOf(mode)] : [])])]
 }

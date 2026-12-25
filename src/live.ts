@@ -152,15 +152,19 @@ const ERRORS: Record<string, string> = {
   unauthorized: 'CEO 토큰이 맞지 않습니다. 다시 확인해 주세요',
   rate_limited: '요청이 많아 잠시 막혔습니다. 잠시 뒤에 다시 받습니다',
   secret_in_body: '보내는 내용에 CEO 토큰이 들어 있어 저장하지 않았습니다. 그 지시나 일정을 지워 주세요',
+  not_found: '지시가 아직 서버에 없습니다. 잠시 뒤에 다시 눌러 주세요',
+  already_taken: '이미 보낸 지시입니다. 결과를 기다려 주세요',
+  gemini_missing: 'Gemini 키가 아직 없습니다. README의 ‘GPT 검수와 Gemini 조사’ 순서를 따라 주세요',
+  review_failed: 'GPT 검수를 받지 못했습니다. 오늘의 무료 사용량을 다 썼을 수 있으니 나중에 다시 눌러 주세요',
   db_missing: '서버 DB가 아직 없습니다. README의 ‘실시간 연결’ 순서를 따라 주세요',
 }
 /** 실패하면 화면에 보일 글을 준다. denied는 토큰이 틀린 것이다. */
 type Answer<T> = { data: T; error?: undefined; denied?: undefined } | { data?: undefined; error: string; denied?: boolean }
-async function post(path: string, token: string, body: object): Promise<Answer<Record<string, unknown>>> {
+async function post(path: string, token: string, body: object, wait = 10_000): Promise<Answer<Record<string, unknown>>> {
   try {
     const response = await fetch(`/api/${path}`, {
       method: 'POST',
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(wait),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
     })
@@ -184,3 +188,5 @@ export async function exchange(token: string, since: number, changes: Change[]):
 }
 /** AI의 연결 코드를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
 export const agentKey = (token: string, ai: AiId, on: boolean) => post('agent/key', token, { ai, on })
+/** 서버에 GPT 검수(review)나 Gemini 조사(research)를 맡긴다. 검수는 답을 받을 때까지 기다린다. */
+export const helper = (token: string, path: 'review' | 'research', body: { id: string; text?: string }) => post(path, token, body, 30_000)

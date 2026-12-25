@@ -545,7 +545,9 @@ describe('운영 모드와 듀엣 인수인계', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '클로드 듀엣' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '뮤즈' }))
     give('시장 조사해줘')
-    expect(loadState().state.commands!.map((c) => c.ai)).toEqual([undefined, ['claude', 'muse']])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gemini' }))
+    give('공개 자료 조사해줘')
+    expect(loadState().state.commands!.map((c) => c.ai)).toEqual([undefined, ['claude', 'muse'], ['claude', 'muse', 'gemini']])
     expect(screen.getByRole('checkbox', { name: '‘시장 조사해줘’ 완료' }).closest('li')).toHaveTextContent('클로드 듀엣 뮤즈')
   })
 

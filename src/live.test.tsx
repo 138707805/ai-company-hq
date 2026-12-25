@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { onRequest as agent } from '../functions/api/agent/[[route]]'
 import { onRequest } from '../functions/api/live'
 import type { LiveEnv } from '../functions/api/live'
+import { onRequest as research } from '../functions/api/research'
+import { onRequest as review } from '../functions/api/review'
 import App from './App'
 import type { Contest } from './data'
 import { flatten, merge, pending, portion } from './live'
@@ -19,7 +21,11 @@ const full: State = {
   schedule: ['plan-1'],
   qa: { requests: [{ id: 'q', name: '큐', division: 'dev', note: '3D' }], marks: { q: { gates: ['rule'] } } },
   contests: { items: [contest], done: ['mine'], removed: ['old'] },
-  reports: [{ command: 'a', ai: 'muse', state: 'done', at: '2026-12-25T01:00:00.000Z', text: '결과' }],
+  reports: [
+    { command: 'a', ai: 'gemini', state: 'failed', at: '2026-12-25T01:00:00.000Z', text: '까닭' },
+    { command: 'a', ai: 'gpt', state: 'done', at: '2026-12-25T01:00:00.000Z', text: '의견' },
+    { command: 'a', ai: 'muse', state: 'done', at: '2026-12-25T01:00:00.000Z', text: '결과' },
+  ],
   acting: true,
   mode: 'duet',
   ownApps: [{ id: 'own', name: '숨긴 앱', admin: 'https://hidden.example/admin', locked: '2026-12-25' }],
@@ -96,7 +102,7 @@ describe('실시간 연결', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
       if (!String(url).startsWith('/api/')) return new Response() // 앱 접속 확인
       if (url === '/api/live') requests.push(JSON.parse(String(init!.body)))
-      return (url === '/api/live' ? onRequest : agent)({ request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
+      return ({ '/api/live': onRequest, '/api/research': research, '/api/review': review }[String(url)] ?? agent)({ waitUntil: () => {}, request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
     })
   })
 
@@ -291,6 +297,34 @@ describe('실시간 연결', () => {
     expect((await muse('work')).status).toBe(401)
   })
 
+  it('Gemini에는 확인창에서 본 글만 보내고, 온 결과를 GPT 의견과 나란히 보여 주며, 검수 요청에는 GPT를 보고한 AI로 적지 않는다', async () => {
+    env = { ...env, GEMINI_API_KEY: 'test-only-gemini', AI: { run: async () => ({ choices: [{ message: { content: '보완 필요' } }] }) } }
+    save({ commands: [{ ...order('job', '우주 소식 조사'), division: 'intel', ai: ['gemini'] }] })
+    await connect()
+    const results = () => panel().getByRole('list', { name: '‘우주 소식 조사’ 결과' })
+    const posts = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === path)
+    expect(panel().queryByRole('button', { name: /GPT 검수 받기/ })).toBeNull()
+    await wait(1100)
+    fireEvent.click(panel().getByRole('button', { name: '우주 소식 조사 Gemini에 보내기' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText(/‘우주 소식 조사’.*사람이 읽을 수도/)).toBeVisible()
+    fireEvent.click(dialog.getByRole('button', { name: '취소' }))
+    expect(posts('/api/research')).toEqual([])
+    fireEvent.click(panel().getByRole('button', { name: '우주 소식 조사 Gemini에 보내기' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
+    await waitFor(() => expect(results()).toHaveTextContent(/^Gemini 진행 중/))
+    expect(posts('/api/research').map(([, init]) => JSON.parse(String(init!.body)))).toEqual([{ id: 'job', text: '우주 소식 조사' }])
+    expect(panel().queryByRole('button', { name: '우주 소식 조사 Gemini에 보내기' })).toBeNull()
+
+    await env.HQ_DB!.batch([env.HQ_DB!.prepare("UPDATE items SET value = ?1, rev = rev + 100 WHERE key = 'report:job/gemini'").bind(JSON.stringify({ command: 'job', ai: 'gemini', state: 'done', at: '2026-12-25T06:01:00.000Z', text: '조사 결과' }))])
+    await wait(30_000)
+    await waitFor(() => expect(results()).toHaveTextContent('조사 결과'))
+    fireEvent.click(panel().getByRole('button', { name: '우주 소식 조사 GPT 검수 받기' }))
+    await waitFor(() => expect(results()).toHaveTextContent(/조사 결과GPT 검수 참고 의견검수한 시각 .*보완 필요$/))
+    fireEvent.click(panel().getByRole('button', { name: '우주 소식 조사 검수 요청' }))
+    expect(loadState().state.qa!.requests).toMatchObject([{ note: 'Gemini 보고' }])
+  })
+
   it('운영 모드를 다른 기기와 맞추고, 지시를 지우면 그 보고도 서버에서 지운다', async () => {
     save(full)
     await connect()
@@ -302,7 +336,7 @@ describe('실시간 연결', () => {
     act(() => save({ commands: [order('bb')] }))
     act(() => void dispatchEvent(new StorageEvent('storage')))
     await wait(1100)
-    await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['report:a/muse', null], ['mode:now', '{"id":"muse"}']])))
+    await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['report:a/muse', null], ['report:a/gpt', null], ['mode:now', '{"id":"muse"}']])))
     leave(first)
     await connect()
     expect(document.querySelector('.mode-now')).toHaveTextContent('뮤즈 비상')

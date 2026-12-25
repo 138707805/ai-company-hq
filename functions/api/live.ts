@@ -1,6 +1,7 @@
 // 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
 import { WATCHED, isChanges, type Change, type LiveCheck } from '../../src/live'
-import { accept, json, serve, type Env } from './hq'
+import { accept, json, serveLater, type Env, type Later } from './hq'
+import { collect, type Run } from './research'
 
 interface Statement {
   bind(...values: (string | number)[]): Statement
@@ -9,10 +10,11 @@ export interface DB {
   prepare(sql: string): Statement
   batch(list: Statement[]): Promise<{ results: Record<string, unknown>[] }[]>
 }
-/** HQ_DB는 wrangler.toml에, GITHUB_WEBHOOK_SECRET은 Pages secret에만 둔다. */
+/** HQ_DB는 wrangler.toml에, 나머지는 Pages secret에만 둔다. */
 export interface LiveEnv extends Env {
   HQ_DB?: DB
   GITHUB_WEBHOOK_SECRET?: string
+  GEMINI_API_KEY?: string
 }
 
 /** 앱 접속을 다시 확인하는 간격. Pages에는 예약 실행이 없어, 화면이 연결된 동안에만 확인한다. */
@@ -28,6 +30,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS events_at ON events (at)',
   'CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, hash TEXT NOT NULL, seen TEXT) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, status INTEGER NOT NULL, at TEXT NOT NULL) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, run TEXT, at TEXT NOT NULL) WITHOUT ROWID', // Gemini가 아직 조사하는 지시
 ]
 /** 표가 없으면 만들고, 모두 한 트랜잭션으로 돌린다. */
 export const run = async (db: DB, ...list: [sql: string, ...values: (string | number)[]][]) =>
@@ -45,7 +48,7 @@ const probe = async ({ id, live }: { id: string; live: string }): Promise<LiveCh
   at: new Date().toISOString(),
 })
 
-async function live(request: Request, env: LiveEnv): Promise<Response> {
+async function live(request: Request, env: LiveEnv, later?: Later): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
@@ -54,7 +57,7 @@ async function live(request: Request, env: LiveEnv): Promise<Response> {
   const { since, changes } = accepted.body
   if (typeof since !== 'number' || !Number.isInteger(since) || since < 0 || !isChanges(changes)) return json({ error: 'invalid_changes' }, 400)
 
-  const [, items, [{ rev }], events, agents, saved] = await run(
+  const [, items, [{ rev }], events, agents, saved, runs] = await run(
     db,
     [SAVE, JSON.stringify(changes), since],
     ['SELECT key, value FROM items WHERE rev > ?1', since],
@@ -62,7 +65,9 @@ async function live(request: Request, env: LiveEnv): Promise<Response> {
     ['SELECT id, at, repo, kind, title, state, url FROM events ORDER BY at DESC LIMIT ?1', MAX_EVENTS],
     ['SELECT id, seen FROM agents'],
     ['SELECT id, status, at FROM checks'],
+    ['SELECT id, run, at FROM runs'],
   )
+  if (runs.length) later?.(collect(env, db, runs as unknown as Run[], now)) // 결과는 다음 차례에 화면으로 간다.
   let checks = saved as unknown as LiveCheck[]
   const due = WATCHED.filter((a) => !checks.some((c) => c.id === a.id && now - Date.parse(c.at) < CHECK_EVERY))
   if (due.length) {
@@ -73,4 +78,4 @@ async function live(request: Request, env: LiveEnv): Promise<Response> {
   return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks })
 }
 
-export const onRequest = serve([['/api/live', 'POST', live]])
+export const onRequest = serveLater([['/api/live', 'POST', live]])
