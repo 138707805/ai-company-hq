@@ -33,6 +33,10 @@ it('검사 규칙이 실제 위반을 잡아낸다', () => {
   Object.values(RULES).forEach((rule, i) => expect(bad[i]).toMatch(rule))
 })
 
+it('배포 헤더는 마이크를 이 사이트에만 허용한다', () => {
+  expect(files['/public/_headers']).toContain('microphone=(self)')
+})
+
 it('샘플에 개인 메모가 없고 링크는 모두 https다', () => {
   expect(CONTESTS.every((c) => c.memo === '')).toBe(true)
   expect(PROJECTS.every((p) => !p.url || p.url.startsWith('https://'))).toBe(true)

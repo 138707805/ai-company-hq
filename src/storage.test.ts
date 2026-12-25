@@ -46,6 +46,30 @@ describe('localStorage', () => {
   })
 })
 
+describe('업무 지시 기록', () => {
+  const KEY = 'ceo-hq.commands.v1'
+  const commands: State['commands'] = [{ id: '1', at: '2027-01-04T00:00:00.000Z', text: '제안서 초안', division: 'contest', done: false }]
+
+  it('별도 키에 저장하고 복원하며, 초기화하면 함께 지운다', () => {
+    saveKey('commands', commands)
+    expect(Object.keys(localStorage)).toEqual([KEY])
+    expect(loadState()).toEqual({ state: { ...DEFAULTS, commands }, corrupted: [] })
+    clearState()
+    expect(localStorage).toHaveLength(0)
+  })
+
+  it.each(['{', 'null', '{}', '[{"id":"1"}]', JSON.stringify([{ ...commands[0], at: '어제' }]), JSON.stringify([{ ...commands[0], division: 'zzz' }])])('손상된 값 %s은 비운 채로 연다', (raw) => {
+    localStorage.setItem(KEY, raw)
+    expect(loadState()).toEqual({ state: DEFAULTS, corrupted: ['commands'] })
+  })
+
+  it('JSON 파일로 옮기고, 기록이 없는 예전 파일도 받는다', () => {
+    expect(parseImport(exportJson({ ...sample, commands }, 0)).commands).toEqual(commands)
+    expect(parseImport(exportJson(sample, 0))).not.toHaveProperty('commands')
+    expect(() => parseImport(exported({}, { commands: [{ id: 1 }] }))).toThrow('commands')
+  })
+})
+
 describe('JSON 가져오기', () => {
   it('내보낸 파일을 가져오면 같은 상태가 된다', () => {
     expect(parseImport(exportJson(sample, Date.now()))).toEqual(sample)

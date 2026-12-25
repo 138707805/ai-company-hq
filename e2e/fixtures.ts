@@ -28,10 +28,10 @@ export type Tab = keyof typeof TITLES
 
 export const go = (page: Page, tab: Tab) => page.getByRole('navigation').getByRole('link', { name: TITLES[tab][0] }).click()
 
-export async function expectTab(page: Page, tab: Tab) {
+export async function expectTab(page: Page, tab: Tab, query = '') {
   await expect(page.locator('nav [aria-current="page"]')).toContainText(TITLES[tab][0])
   await expect(page.locator('main h2').first()).toHaveText(TITLES[tab][1])
-  expect(new URL(page.url()).hash).toBe(`#/${tab}`)
+  expect(new URL(page.url()).hash).toBe(`#/${tab}${query}`)
 }
 
 /** 히스토리에 남은 편집기·모달 엔트리 수가 n이 될 때까지 기다린다. */

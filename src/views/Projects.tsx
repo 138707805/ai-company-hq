@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type Project, type Status, type Tag } from '../data'
+import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
+import type { Filter } from '../history'
 import { clampProgress, filterProjects, mergeProjects } from '../logic'
 import { useBackClose } from '../navigation'
 
 const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
 
-function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: [T | null, string][]; value: T | null; onChange: (v: T | null) => void }) {
+export function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: [T | null, string][]; value: T | null; onChange: (v: T | null) => void }) {
   return (
     <div className="chips" role="group" aria-label={label}>
       {options.map(([id, text]) => (
@@ -41,11 +42,11 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export default function Projects({ state, update, announce, ask }: ViewProps) {
-  const [status, setStatus] = useState<Status | null>(null)
-  const [tag, setTag] = useState<Tag | null>(null)
+export default function Projects({ state, update, announce, ask, route, navigate }: ViewProps) {
+  const { status = null, tag = null, division = null } = route
+  const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
-  const shown = filterProjects(mergeProjects(state.projects), status, tag)
+  const shown = filterProjects(mergeProjects(state.projects), status, tag, division)
 
   const edit = (p: Project, change: { status?: Status; progress?: number }) =>
     update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], ...change } })
@@ -107,8 +108,9 @@ export default function Projects({ state, update, announce, ask }: ViewProps) {
         <p>기본 진행률과 상태는 예시 값입니다. 바꾸면 이 브라우저에 바로 저장됩니다.</p>
       </div>
       <div className="toolbar">
-        <Chips label="상태 필터" value={status} onChange={setStatus} options={[[null, '전체'], ...STATUSES.map((s): [Status, string] => [s, STATUS_LABEL[s]])]} />
-        <Chips label="태그 필터" value={tag} onChange={setTag} options={[[null, '모든 태그'], ...TAGS.map((t): [Tag, string] => [t, t])]} />
+        <Chips label="상태 필터" value={status} onChange={(v) => setFilter({ status: v })} options={[[null, '전체'], ...STATUSES.map((s): [Status, string] => [s, STATUS_LABEL[s]])]} />
+        <Chips label="본부 필터" value={division} onChange={(v) => setFilter({ division: v })} options={[[null, '전체'], ...DIVISIONS.map((d): [DivisionId, string] => [d.id, d.name])]} />
+        <Chips label="태그 필터" value={tag} onChange={(v) => setFilter({ tag: v })} options={[[null, '모든 태그'], ...TAGS.map((t): [Tag, string] => [t, t])]} />
         <div className="toolbar-end">
           <div className="chips" role="group" aria-label="보기 방식">
             <button type="button" aria-pressed={view === 'kanban'} onClick={() => update('view', 'kanban')}>칸반</button>

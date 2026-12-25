@@ -1,4 +1,5 @@
-import { CONTEST_TAGS, STAGES, STATUSES, type Contest } from './data'
+import type { Command } from './commands'
+import { CONTEST_TAGS, DIVISIONS, STAGES, STATUSES, type Contest } from './data'
 import { isDeadline, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 
 export const PREFIX = 'ai-company-hq:v1:'
@@ -11,6 +12,8 @@ export interface State {
   contests: ContestState
   pipeline: Record<string, number>
   checklist: Checklist
+  /** 업무 지시 기록. 1.0에서 내보낸 파일에는 없으므로 비어 있을 수 있다. */
+  commands?: Command[]
 }
 export type Key = keyof State
 
@@ -21,8 +24,10 @@ export const DEFAULTS: State = {
   contests: { items: [], done: [], removed: [] },
   pipeline: {},
   checklist: { date: '', done: [] },
+  commands: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
+const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
@@ -35,6 +40,14 @@ const isContest = (v: unknown): v is Contest =>
   isStrings(v.tags) &&
   v.tags.every((t) => isIn(CONTEST_TAGS, t)) &&
   typeof v.memo === 'string'
+const isCommand = (v: unknown): v is Command =>
+  isRecord(v) &&
+  typeof v.id === 'string' &&
+  typeof v.at === 'string' &&
+  !Number.isNaN(Date.parse(v.at)) &&
+  typeof v.text === 'string' &&
+  isIn([null, ...DIVISIONS.map((d) => d.id)], v.division) &&
+  typeof v.done === 'boolean'
 
 /** localStorage와 가져온 파일, 두 신뢰 경계가 같은 검사를 쓴다. */
 const VALID: Record<Key, (v: unknown) => boolean> = {
@@ -51,6 +64,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   contests: (v) => isRecord(v) && Array.isArray(v.items) && v.items.every(isContest) && isStrings(v.done) && isStrings(v.removed),
   pipeline: (v) => isRecord(v) && Object.values(v).every((n) => Number.isInteger(n) && isIn([...STAGES.keys()], n)),
   checklist: (v) => isRecord(v) && typeof v.date === 'string' && isStrings(v.done),
+  commands: (v) => v === undefined || (Array.isArray(v) && v.every(isCommand)),
 }
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
@@ -59,7 +73,7 @@ export function loadState(): { state: State; corrupted: Key[] } {
   const corrupted: Key[] = []
   for (const key of KEYS) {
     try {
-      const raw = localStorage.getItem(PREFIX + key)
+      const raw = localStorage.getItem(storageKey(key))
       if (raw === null) continue
       const value: unknown = JSON.parse(raw)
       if (!VALID[key](value)) throw new Error('invalid')
@@ -74,7 +88,7 @@ export function loadState(): { state: State; corrupted: Key[] } {
 /** 저장 공간이 없거나 막혀 있으면 false. */
 export function saveKey<K extends Key>(key: K, value: State[K]): boolean {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    localStorage.setItem(storageKey(key), JSON.stringify(value))
     return true
   } catch {
     return false
@@ -83,7 +97,7 @@ export function saveKey<K extends Key>(key: K, value: State[K]): boolean {
 
 export function clearState(): boolean {
   try {
-    for (const key of KEYS) localStorage.removeItem(PREFIX + key)
+    for (const key of KEYS) localStorage.removeItem(storageKey(key))
     return true
   } catch {
     return false
@@ -93,7 +107,7 @@ export function clearState(): boolean {
 export const exportJson = (data: State, now: number) =>
   JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data }, null, 2)
 
-/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. */
+/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands는 결과에도 없다. */
 export function parseImport(text: string): State {
   let file: unknown
   try {
@@ -106,5 +120,5 @@ export function parseImport(text: string): State {
   const { data } = file
   const bad = KEYS.filter((key) => !VALID[key](data[key]))
   if (bad.length) throw new Error(`파일 내용이 올바르지 않습니다: ${bad.join(', ')}`)
-  return Object.fromEntries(KEYS.map((key) => [key, data[key]])) as unknown as State
+  return Object.fromEntries(KEYS.filter((key) => key in data).map((key) => [key, data[key]])) as unknown as State
 }

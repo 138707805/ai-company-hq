@@ -1,16 +1,21 @@
 import type { ViewProps } from '../App'
 import { DIVISIONS, STATUS_LABEL } from '../data'
+import { divisionRoute, type Route } from '../history'
 import { countDueSoon, mergeProjects } from '../logic'
 
-export default function Overview({ state, now }: ViewProps) {
+const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', contests: '공모전 D-day', video: '영상 제작 파이프라인' }
+
+export default function Overview({ state, now, link }: ViewProps) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
-  const kpis = [
-    { label: STATUS_LABEL.active, value: count('active'), unit: '개 프로젝트', tone: 'active' },
-    { label: STATUS_LABEL.review, value: count('review'), unit: '개 프로젝트', tone: 'review' },
-    { label: 'D-7 이내 마감', value: countDueSoon(state.contests, now), unit: '개 공모전', tone: 'due' },
-    { label: STATUS_LABEL.done, value: count('done'), unit: '개 프로젝트', tone: 'done' },
+  const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
+    { label: STATUS_LABEL.active, value: count('active'), unit: '개 프로젝트', tone: 'active', to: { tab: 'projects', status: 'active' } },
+    { label: STATUS_LABEL.review, value: count('review'), unit: '개 프로젝트', tone: 'review', to: { tab: 'projects', status: 'review' } },
+    { label: 'D-7 이내 마감', value: countDueSoon(state.contests, now), unit: '개 공모전', tone: 'due', to: { tab: 'contests' } },
+    { label: STATUS_LABEL.done, value: count('done'), unit: '개 프로젝트', tone: 'done', to: { tab: 'projects', status: 'done' } },
   ]
+  /** 카드 전체를 덮는 링크. 카드 안의 제목과 목록 구조는 그대로 둔다. */
+  const cover = (name: string, to: Route) => <a className="cover" {...link(to)} aria-label={`${name}, ${PLACE[to.tab]}에서 보기`} />
 
   return (
     <>
@@ -25,6 +30,7 @@ export default function Overview({ state, now }: ViewProps) {
             <dd>
               <strong>{k.value}</strong>
               {k.unit}
+              {cover(`${k.label} ${k.value}${k.unit}`, k.to)}
             </dd>
           </div>
         ))}
@@ -69,6 +75,7 @@ export default function Overview({ state, now }: ViewProps) {
                               </span>
                             )}
                           </p>
+                          {cover(d.name, divisionRoute(d.id))}
                         </article>
                       </li>
                     )

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { DEFAULTS, PREFIX, exportJson, loadState } from './storage'
 
@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2')
     expect(kpi('완료')).toHaveTextContent('3')
     for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
-    expect(screen.getByText('v1.0.1')).toBeVisible()
+    expect(screen.getByText('v1.1.0')).toBeVisible()
   })
 
   it('조직도는 다섯 본부를 보여 주고, 정보보안센터의 역할과 담당 영역을 적는다', () => {
@@ -301,5 +301,208 @@ describe('뒤로가기', () => {
     await traverse(-1)
     expect(tab()).toContain('공모전')
     expect(screen.queryByRole('form')).toBeNull()
+  })
+})
+
+describe('개요 링크와 프로젝트 필터', () => {
+  const pressed = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
+
+  it('KPI와 본부 카드는 목적지를 밝히는 링크다', () => {
+    open('overview')
+    const links = within(screen.getByRole('main')).getAllByRole('link')
+    expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['가동 중 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
+      ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
+      ['D-7 이내 마감 2개 공모전, 공모전 D-day에서 보기', '#/contests'],
+      ['완료 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
+      ['개발본부, 프로젝트 보드에서 보기', '#/projects?division=dev'],
+      ['공모전·전략본부, 공모전 D-day에서 보기', '#/contests'],
+      ['영상·미디어제작본부, 영상 제작 파이프라인에서 보기', '#/video'],
+      ['커리어·학습본부, 프로젝트 보드에서 보기', '#/projects?division=career'],
+      ['정보보안센터, 프로젝트 보드에서 보기', '#/projects?division=security'],
+    ])
+    for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
+  })
+
+  it('쿼리로 열면 필터가 켜지고, 칩을 바꾸면 엔트리를 늘리지 않고 주소만 바꾼다', () => {
+    open('projects?status=review')
+    expect(pressed('상태 필터')).toEqual(['검수·승인 대기'])
+    expect(pressed('본부 필터')).toEqual(['전체'])
+    expect(screen.getAllByRole('article')).toHaveLength(3)
+    const push = vi.spyOn(history, 'pushState')
+    click('공모전·전략본부')
+    expect(location.hash).toBe('#/projects?status=review&division=contest')
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    click('공모전')
+    expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('공모전')
+    fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
+    expect(location.hash).toBe('#/projects')
+    expect(screen.getAllByRole('article')).toHaveLength(10)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('잘못된 필터는 무시하고 주소를 정리한다', () => {
+    open('projects?status=xxx&division=zzz')
+    expect(location.hash).toBe('#/projects')
+    expect(pressed('상태 필터')).toEqual(['전체'])
+    expect(screen.getAllByRole('article')).toHaveLength(10)
+  })
+})
+
+describe('명령창', () => {
+  const KEY = 'ceo-hq.commands.v1'
+  const input = () => screen.getByLabelText('화면 명령 또는 업무 지시')
+  const say = (text: string) => {
+    fireEvent.change(input(), { target: { value: text } })
+    click('실행')
+  }
+
+  it('Ctrl+K로 열고, 화면 명령은 실행한 뒤 닫고 알린다', () => {
+    open('overview')
+    fireEvent.keyDown(document.body, { code: 'KeyK', key: 'ㅏ', ctrlKey: true })
+    expect(input()).toHaveFocus()
+    say('승인 대기 보여줘')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(location.hash).toBe('#/projects?status=review')
+    expect(screen.getByText('‘프로젝트 · 검수·승인 대기’ 화면을 열었습니다.')).toBeVisible()
+    click('명령창 열기')
+    say('다크 모드로 바꿔 줘')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(loadState().state.theme).toBe('dark')
+  })
+
+  it('업무 지시는 시각과 본부를 붙여 저장하고, 완료와 삭제를 할 수 있다', () => {
+    const { unmount } = open('overview')
+    click('명령창 열기')
+    say('   ')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    say('공모전 마감 좀 봐줘')
+    expect(input()).toHaveValue('')
+    unmount()
+    render(<App />)
+    click('명령창 열기')
+    const item = screen.getByRole('checkbox', { name: '‘공모전 마감 좀 봐줘’ 완료' }).closest('li')!
+    expect(item).toHaveTextContent('2027-01-04 09:00 KST')
+    expect(item).toHaveTextContent('공모전·전략본부')
+    fireEvent.click(within(item).getByRole('checkbox'))
+    expect(loadState().state.commands).toMatchObject([{ done: true }])
+    expect(screen.getByRole('button', { name: '비서 채팅용 복사' })).toBeDisabled()
+    click('전체', within(screen.getByRole('group', { name: '복사 범위' })))
+    expect(screen.getByRole('button', { name: '비서 채팅용 복사' })).toBeEnabled()
+    click('‘공모전 마감 좀 봐줘’ 삭제')
+    click('확인')
+    expect(loadState().state.commands).toEqual([])
+  })
+
+  it('저장하거나 복사하지 못하면 그대로 알린다', async () => {
+    open('overview')
+    click('명령창 열기')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    say('제안서 초안 써줘')
+    expect(screen.getByText(/브라우저에 저장하지 못했어요/)).toBeVisible()
+    click('비서 채팅용 복사')
+    expect(await screen.findByText(/복사하지 못했어요/)).toBeVisible()
+  })
+
+  it('기록이 없는 예전 파일을 가져와도 지금 기록을 지킨다', async () => {
+    open('overview')
+    click('명령창 열기')
+    say('제안서 초안 써줘')
+    click('명령창 닫기')
+    fireEvent.change(screen.getByTestId('import'), { target: { files: [new File([exportJson(DEFAULTS, 0)], 'hq.json')] } })
+    fireEvent.click(await screen.findByRole('button', { name: '확인' }))
+    expect(await screen.findByText('JSON 파일을 가져왔습니다.')).toBeVisible()
+    expect(loadState()).toMatchObject({ state: { commands: [{ text: '제안서 초안 써줘' }] }, corrupted: [] })
+    click('명령창 열기')
+    expect(screen.getByRole('checkbox', { name: /제안서 초안/ })).toBeVisible()
+  })
+
+  describe('음성인식', () => {
+    class Fake {
+      static last: Fake
+      onresult?: ((e: object) => void) | null
+      onerror?: ((e: object) => void) | null
+      onend?: (() => void) | null
+      start = vi.fn()
+      abort = vi.fn()
+      constructor() {
+        Fake.last = this
+      }
+      hear = (transcript: string, isFinal: boolean, confidence = 0.9) => act(() => this.onresult?.({ results: [{ isFinal, 0: { transcript, confidence } }] }))
+    }
+    const listen = () => {
+      vi.stubGlobal('webkitSpeechRecognition', Fake)
+      open('overview')
+      click('명령창 열기')
+      click('말하기')
+      return Fake.last
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('지원하지 않으면 안내하고 입력은 받는다', () => {
+      open('overview')
+      click('명령창 열기')
+      expect(screen.getByText('이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요')).toBeVisible()
+      expect(screen.queryByRole('button', { name: '말하기' })).toBeNull()
+      expect(input()).toBeEnabled()
+    })
+
+    it('한국어로 듣고, 중간 결과를 보여 주다가 최종 결과를 한 번만 실행한다', () => {
+      const mic = listen()
+      expect(mic).toMatchObject({ lang: 'ko-KR', interimResults: true, continuous: false })
+      expect(mic.start).toHaveBeenCalledOnce()
+      expect(screen.getByText('듣고 있어요')).toBeVisible()
+      mic.hear('제안서', false)
+      expect(input()).toHaveValue('제안서')
+      act(() => {
+        const { onresult, onend } = mic
+        const result = { results: [{ isFinal: true, 0: { transcript: '제안서 초안 써줘', confidence: 0.9 } }] }
+        onresult!(result)
+        mic.onresult?.(result)
+        mic.onend?.()
+        expect(onend).toBeTruthy()
+      })
+      expect(screen.queryByText('듣고 있어요')).toBeNull()
+      expect(loadState().state.commands).toMatchObject([{ text: '제안서 초안 써줘', division: 'contest' }])
+    })
+
+    it('confidence가 0인 최종 결과는 인식이 끝난 뒤에 실행한다', () => {
+      const mic = listen()
+      mic.hear('프로젝트', true, 0)
+      expect(location.hash).toBe('#/overview')
+      mic.hear('프로젝트 승인 대기', true, 0)
+      act(() => mic.onend!())
+      expect(location.hash).toBe('#/projects?status=review')
+    })
+
+    it('중지하거나 명령창을 닫으면 마이크를 놓고 실행하지 않는다', () => {
+      const mic = listen()
+      mic.hear('프로젝트', false)
+      click('중지')
+      expect(mic.abort).toHaveBeenCalledOnce()
+      expect(mic.onresult).toBeNull()
+      expect(input()).toHaveValue('프로젝트')
+      click('말하기')
+      click('명령창 닫기')
+      expect(Fake.last.abort).toHaveBeenCalledOnce()
+      expect(location.hash).toBe('#/overview')
+    })
+
+    it.each([
+      ['not-allowed', /권한이 꺼져/],
+      ['no-speech', /말소리가 들리지/],
+      ['network', /연결하지 못했어요/],
+      ['그 밖의 오류', /알아듣지 못했어요/],
+    ])('%s 오류는 사유를 알린다', (error, text) => {
+      const mic = listen()
+      act(() => {
+        mic.onerror!({ error })
+        mic.onend!()
+      })
+      expect(screen.getByText(text)).toBeVisible()
+      expect(screen.getByRole('button', { name: '말하기' })).toBeVisible()
+    })
   })
 })
