@@ -8,3 +8,8 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "HQ_KV"
 id = "cf92d1cf0e9b4bc5937601df66fbe0bb"
+# id는 비밀값이 아니다. 읽고 쓸 때는 CEO_TOKEN이 있어야 한다.
+[[d1_databases]]
+binding = "HQ_DB"
+database_name = "ceo-hq"
+database_id = "fdfa1b94-5a62-4893-9f07-eec63853ce59"
