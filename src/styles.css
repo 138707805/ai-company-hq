@@ -22,7 +22,7 @@
   color: var(--ink);
   background: var(--bg);
 }
-html { scroll-padding: 130px 0 90px; } /* 초점이 고정 헤더와 하단 탭바에 가리지 않게 */
+html { scroll-padding: 130px 0 calc(90px + env(safe-area-inset-bottom)); } /* 초점이 고정 헤더와 하단 탭바에 가리지 않게 */
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
@@ -154,6 +154,18 @@ footer p { margin-right: auto; }
 }
 .notice .error { border-color: var(--red); color: var(--red); }
 .notice button { flex: none; width: 44px; padding: 0; border: 0; background: none; }
+
+dialog {
+  width: min(420px, 100% - 32px);
+  padding: 20px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 8px 28px #0005;
+}
+dialog::backdrop { background: #0008; }
+dialog .form-actions { justify-content: flex-end; margin-top: 20px; }
 
 /* 공통 카드와 표식 */
 .card, .node, .kpi { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }

@@ -11,7 +11,6 @@ const click = (name: string | RegExp, within_ = screen as Pick<typeof screen, 'g
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: Date.parse('2027-01-04T09:00:00+09:00') })
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 
 describe('헤더와 개요', () => {
@@ -23,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2')
     expect(kpi('완료')).toHaveTextContent('3')
     for (const name of [/개발본부/, /공모전·전략본부/, /영상·미디어제작본부/, /커리어·학습본부/, 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
-    expect(screen.getByText('v1.0.0')).toBeVisible()
+    expect(screen.getByText('v1.0.1')).toBeVisible()
   })
 
   it('탭 링크로 화면을 바꾼다', async () => {
@@ -80,6 +79,7 @@ describe('프로젝트 보드', () => {
     expect(within(screen.getByRole('region', { name: '완료' })).getByRole('article', { name: 'IRONFRONT' })).toBe(card())
     await vi.waitFor(() => expect(card()).toHaveFocus())
     click('초기화')
+    click('확인')
     expect(within(card()).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '45')
     expect(loadState().state.projects).toEqual({})
   })
@@ -115,6 +115,7 @@ describe('공모전', () => {
     expect(loadState().state.contests.items).toMatchObject([{ name: '테스트 공모전', deadline: '2027-02-05T10:00', tags: ['0원'] }])
 
     click('테스트 공모전 삭제')
+    click('확인')
     expect(names()).not.toContain('테스트 공모전')
   })
 
@@ -165,6 +166,7 @@ describe('JSON 파일과 초기화', () => {
   it('올바른 파일은 확인 뒤 화면과 저장소에 반영한다', async () => {
     open('projects')
     pick(exportJson({ ...DEFAULTS, projects: { ironfront: { progress: 12 } } }, 0))
+    fireEvent.click(await screen.findByRole('button', { name: '확인' }))
     expect(await screen.findByText('JSON 파일을 가져왔습니다.')).toBeVisible()
     expect(within(screen.getByRole('article', { name: 'IRONFRONT' })).getByText('12%')).toBeVisible()
     expect(loadState().state.projects).toEqual({ ironfront: { progress: 12 } })
@@ -181,10 +183,11 @@ describe('JSON 파일과 초기화', () => {
   it('전체 초기화는 확인을 취소하면 아무것도 지우지 않는다', () => {
     localStorage.setItem(`${PREFIX}view`, '"list"')
     open('projects')
-    vi.mocked(confirm).mockReturnValueOnce(false)
     click('전체 데이터 초기화')
+    click('취소')
     expect(loadState().state.view).toBe('list')
     click('전체 데이터 초기화')
+    click('확인')
     expect(localStorage).toHaveLength(0)
   })
 
@@ -193,5 +196,100 @@ describe('JSON 파일과 초기화', () => {
     open('contests')
     expect(screen.getByRole('alert')).toHaveTextContent('손상')
     expect(screen.getByRole('heading', { name: 'GenRank 동네 호명부' })).toBeVisible()
+  })
+})
+
+describe('뒤로가기', () => {
+  const tab = () => screen.getByRole('navigation').querySelector('[aria-current]')!.textContent
+  const go = (name: string) => fireEvent.click(screen.getByRole('link', { name }))
+  const traverse = (delta: number) =>
+    act(async () => {
+      const done = new Promise((resolve) => addEventListener('popstate', resolve, { once: true }))
+      history.go(delta)
+      await done
+      await new Promise((resolve) => setTimeout(resolve, 20)) // hashchange와 뒤따르는 정리까지 기다린다.
+    })
+  const layer = (n: number) => vi.waitFor(() => expect(history.state?.layer ?? 0).toBe(n))
+
+  it.each(['', '#/foo'])('해시가 “%s”이면 엔트리를 늘리지 않고 개요로 바꾼다', (hash) => {
+    location.hash = hash
+    const before = history.length
+    render(<App />)
+    expect(location.hash).toBe('#/overview')
+    expect(tab()).toContain('개요')
+    expect(history).toHaveLength(before)
+  })
+
+  it('같은 탭은 엔트리를 만들지 않고, 뒤로가기는 직전 탭으로 돌아간다', async () => {
+    open('overview')
+    const push = vi.spyOn(history, 'pushState')
+    go('개요')
+    expect(push).not.toHaveBeenCalled()
+    go('프로젝트')
+    go('공모전')
+    expect(push).toHaveBeenCalledTimes(2)
+    document.documentElement.scrollTop = 500
+    await traverse(-1)
+    expect(tab()).toContain('프로젝트')
+    expect(document.documentElement.scrollTop).toBe(0)
+    await traverse(-1)
+    expect(tab()).toContain('개요')
+    expect(push).toHaveBeenCalledTimes(2)
+  })
+
+  it('확인창, 편집기, 탭 순서로 하나씩 되돌린다', async () => {
+    open('overview')
+    go('프로젝트')
+    const editor = within(screen.getByRole('article', { name: 'IRONFRONT' })).getByText('진행률·상태 수정').closest('details')!
+    fireEvent.click(editor.querySelector('summary')!)
+    await layer(1)
+    click('전체 데이터 초기화')
+    await layer(2)
+
+    await traverse(-1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(editor).toHaveAttribute('open')
+    await traverse(-1)
+    expect(editor).not.toHaveAttribute('open')
+    expect(tab()).toContain('프로젝트')
+    await traverse(-1)
+    expect(tab()).toContain('개요')
+  })
+
+  it.each([
+    ['취소', () => click('취소')],
+    ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+  ])('%s로 폼을 닫으면 엔트리도 정리한다', async (_, close) => {
+    open('overview')
+    go('공모전')
+    for (let i = 0; i < 3; i++) {
+      click('새 항목 추가')
+      await layer(1)
+      close()
+      expect(screen.queryByRole('form')).toBeNull()
+      await layer(0)
+    }
+    await traverse(-1)
+    expect(tab()).toContain('개요')
+  })
+
+  it('조합 중인 글자를 지우는 Escape는 폼을 닫지 않는다', () => {
+    open('contests')
+    click('새 항목 추가')
+    fireEvent.keyDown(screen.getByLabelText('이름'), { key: 'Escape', isComposing: true })
+    expect(screen.getByRole('form')).toBeVisible()
+  })
+
+  it('폼을 연 채 다른 탭으로 가면 폼 엔트리는 남지 않는다', async () => {
+    open('contests')
+    click('새 항목 추가')
+    await layer(1)
+    const before = history.length
+    go('영상제작')
+    expect(location.hash).toBe('#/video')
+    expect(history).toHaveLength(before)
+    await traverse(-1)
+    expect(tab()).toContain('공모전')
+    expect(screen.queryByRole('form')).toBeNull()
   })
 })

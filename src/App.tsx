@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { version } from '../package.json'
+import ConfirmDialog from './ConfirmDialog'
+import { hashOf, type TabId } from './history'
 import { kstDate } from './logic'
+import { useTab } from './navigation'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import Charter from './views/Charter'
 import Contests from './views/Contests'
@@ -8,7 +11,7 @@ import Overview from './views/Overview'
 import Projects from './views/Projects'
 import Video from './views/Video'
 
-const TABS = [
+const TABS: { id: TabId; icon: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
   { id: 'overview', icon: '🏢', label: '개요', View: Overview },
   { id: 'projects', icon: '📋', label: '프로젝트', View: Projects },
   { id: 'contests', icon: '🏆', label: '공모전', View: Contests },
@@ -20,10 +23,11 @@ export interface ViewProps {
   state: State
   update: <K extends Key>(key: K, value: State[K]) => void
   announce: (text: string) => void
+  /** 확인창을 띄우고 ‘확인’을 누르면 action을 부른다. */
+  ask: (text: string, action: () => void) => void
   now: number
 }
 
-const currentTab = () => TABS.find((t) => location.hash === `#/${t.id}`) ?? TABS[0]
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
 const Icon = ({ d }: { d: string }) => (
@@ -41,28 +45,24 @@ const ICONS = {
 export default function App() {
   const [initial] = useState(loadState)
   const [state, setState] = useState(initial.state)
-  const [tab, setTab] = useState(currentTab)
+  const [tab, navigate] = useTab()
+  const { View } = TABS.find((t) => t.id === tab)!
   const [now, setNow] = useState(Date.now)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(() =>
     initial.corrupted.length ? { text: `저장 데이터 일부가 손상되어 기본값으로 열었습니다: ${initial.corrupted.join(', ')}`, error: true } : null,
   )
+  const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
   const theme = state.theme ?? systemTheme()
 
   useEffect(() => {
-    const onHash = () => {
-      setTab(currentTab())
-      document.documentElement.scrollTop = 0
-    }
     // 다른 탭에서 바꾼 내용을 이 탭의 오래된 상태로 덮어쓰지 않게 한다.
     const onStorage = () => setState(loadState().state)
     const timer = setInterval(() => setNow(Date.now()), 30_000)
-    addEventListener('hashchange', onHash)
     addEventListener('storage', onStorage)
     return () => {
       clearInterval(timer)
-      removeEventListener('hashchange', onHash)
       removeEventListener('storage', onStorage)
     }
   }, [])
@@ -82,6 +82,8 @@ export default function App() {
     if (!saveKey(key, value)) setNotice({ text: '브라우저에 저장하지 못했습니다. 저장 공간이나 비공개 모드를 확인하세요.', error: true })
   }
 
+  const ask: ViewProps['ask'] = (text, action) => setQuestion({ text, action })
+
   function exportFile() {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([exportJson(state, Date.now())], { type: 'application/json' }))
@@ -97,10 +99,11 @@ export default function App() {
     if (!file) return
     try {
       const next = parseImport(await file.text())
-      if (!confirm('지금 저장된 데이터를 파일 내용으로 모두 바꿀까요?')) return
-      setState(next)
-      const saved = KEYS.map((key) => saveKey(key, next[key])).every(Boolean)
-      setNotice(saved ? { text: 'JSON 파일을 가져왔습니다.' } : { text: '화면에는 반영했지만 브라우저에 저장하지 못했습니다.', error: true })
+      ask('지금 저장된 데이터를 파일 내용으로 모두 바꿀까요?', () => {
+        setState(next)
+        const saved = KEYS.map((key) => saveKey(key, next[key])).every(Boolean)
+        setNotice(saved ? { text: 'JSON 파일을 가져왔습니다.' } : { text: '화면에는 반영했지만 브라우저에 저장하지 못했습니다.', error: true })
+      })
     } catch (error) {
       setNotice({ text: `가져오지 못했습니다. ${(error as Error).message}`, error: true })
     } finally {
@@ -109,10 +112,11 @@ export default function App() {
   }
 
   function resetAll() {
-    if (!confirm('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요.')) return
-    const cleared = clearState()
-    setState(DEFAULTS)
-    setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
+    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요.', () => {
+      const cleared = clearState()
+      setState(DEFAULTS)
+      setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
+    })
   }
 
   return (
@@ -136,7 +140,16 @@ export default function App() {
         </div>
         <nav aria-label="주요 화면">
           {TABS.map((t) => (
-            <a key={t.id} href={`#/${t.id}`} aria-current={t === tab ? 'page' : undefined}>
+            <a
+              key={t.id}
+              href={hashOf(t.id)}
+              aria-current={t.id === tab ? 'page' : undefined}
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // 새 탭·창으로 열기는 브라우저에 맡긴다.
+                e.preventDefault()
+                navigate(t.id)
+              }}
+            >
               <span aria-hidden="true">{t.icon}</span>
               {t.label}
             </a>
@@ -159,7 +172,7 @@ export default function App() {
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
-        <tab.View state={state} update={update} now={now} announce={(text) => setNotice({ text })} />
+        <View state={state} update={update} now={now} announce={(text) => setNotice({ text })} ask={ask} />
       </main>
 
       <footer>
@@ -180,6 +193,8 @@ export default function App() {
           </p>
         )}
       </div>
+
+      {question && <ConfirmDialog text={question.text} onConfirm={question.action} onClose={() => setQuestion(null)} />}
     </>
   )
 }
