@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react'
 import { version } from '../package.json'
+import CommandPanel from './CommandPanel'
+import { divisionName, type ScreenCommand } from './commands'
 import ConfirmDialog from './ConfirmDialog'
-import { hashOf, type TabId } from './history'
+import { STATUS_LABEL } from './data'
+import { focusSoon } from './focus'
+import { hashOf, type Route, type TabId } from './history'
 import { kstDate } from './logic'
-import { useTab } from './navigation'
+import Icon from './Icon'
+import { useRoute } from './navigation'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import Charter from './views/Charter'
 import Contests from './views/Contests'
@@ -21,37 +26,40 @@ const TABS: { id: TabId; icon: string; label: string; View: (props: ViewProps) =
 
 export interface ViewProps {
   state: State
-  update: <K extends Key>(key: K, value: State[K]) => void
+  /** 브라우저에 저장하지 못했으면 알림을 띄우고 false. */
+  update: <K extends Key>(key: K, value: State[K]) => boolean
   announce: (text: string) => void
   /** 확인창을 띄우고 ‘확인’을 누르면 action을 부른다. */
   ask: (text: string, action: () => void) => void
   now: number
+  route: Route
+  navigate: (to: Route) => void
+  /** 앱 안에서 이동하는 <a>의 속성 */
+  link: (to: Route) => { href: string; onClick: (e: MouseEvent) => void }
 }
 
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-)
 const ICONS = {
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
   download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
   upload: 'M12 15V3M7 8l5-5 5 5M4 20h16',
+  command: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3',
 }
 
 export default function App() {
   const [initial] = useState(loadState)
   const [state, setState] = useState(initial.state)
-  const [tab, navigate] = useTab()
+  const [route, navigate] = useRoute()
+  const { tab } = route
   const { View } = TABS.find((t) => t.id === tab)!
   const [now, setNow] = useState(Date.now)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(() =>
     initial.corrupted.length ? { text: `저장 데이터 일부가 손상되어 기본값으로 열었습니다: ${initial.corrupted.join(', ')}`, error: true } : null,
   )
   const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
+  const [commanding, setCommanding] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
   const theme = state.theme ?? systemTheme()
@@ -77,9 +85,47 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    // 한글 입력 상태에서는 key가 ‘ㅏ’일 수 있어 자판 위치도 본다.
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== 'k' && e.code !== 'KeyK')) return
+    e.preventDefault()
+    if (question) return
+    setCommanding(true)
+    focusSoon('command-input')
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onShortcut(e)
+    addEventListener('keydown', listener)
+    return () => removeEventListener('keydown', listener)
+  }, [])
+
   const update: ViewProps['update'] = (key, value) => {
     setState((s) => ({ ...s, [key]: value }))
-    if (!saveKey(key, value)) setNotice({ text: '브라우저에 저장하지 못했습니다. 저장 공간이나 비공개 모드를 확인하세요.', error: true })
+    const saved = saveKey(key, value)
+    if (!saved) setNotice({ text: '브라우저에 저장하지 못했습니다. 저장 공간이나 비공개 모드를 확인하세요.', error: true })
+    return saved
+  }
+
+  const link: ViewProps['link'] = (to) => ({
+    href: hashOf(to.tab, to),
+    onClick: (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // 새 탭·창으로 열기는 브라우저에 맡긴다.
+      e.preventDefault()
+      navigate(to)
+      if (main.current?.contains(e.currentTarget)) focusSoon('main') // 본문 안의 링크는 화면과 함께 사라진다.
+    },
+  })
+
+  function runCommand(command: ScreenCommand) {
+    setCommanding(false)
+    if ('theme' in command) {
+      if (update('theme', command.theme)) setNotice({ text: `${command.theme === 'dark' ? '다크' : '라이트'} 모드로 바꿨습니다.` })
+      return
+    }
+    const { go } = command
+    navigate(go)
+    const names = [TABS.find((t) => t.id === go.tab)!.label, go.status && STATUS_LABEL[go.status], go.division && divisionName(go.division)]
+    setNotice({ text: `‘${names.filter(Boolean).join(' · ')}’ 화면을 열었습니다.` })
   }
 
   const ask: ViewProps['ask'] = (text, action) => setQuestion({ text, action })
@@ -100,8 +146,8 @@ export default function App() {
     try {
       const next = parseImport(await file.text())
       ask('지금 저장된 데이터를 파일 내용으로 모두 바꿀까요?', () => {
-        setState(next)
-        const saved = KEYS.map((key) => saveKey(key, next[key])).every(Boolean)
+        setState((s) => ({ ...s, ...next }))
+        const saved = KEYS.filter((key) => key in next).map((key) => saveKey(key, next[key])).every(Boolean)
         setNotice(saved ? { text: 'JSON 파일을 가져왔습니다.' } : { text: '화면에는 반영했지만 브라우저에 저장하지 못했습니다.', error: true })
       })
     } catch (error) {
@@ -142,19 +188,19 @@ export default function App() {
           {TABS.map((t) => (
             <a
               key={t.id}
-              href={hashOf(t.id)}
+              {...link({ tab: t.id })}
               aria-current={t.id === tab ? 'page' : undefined}
-              onClick={(e) => {
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // 새 탭·창으로 열기는 브라우저에 맡긴다.
-                e.preventDefault()
-                navigate(t.id)
-              }}
             >
               <Icon d={t.icon} />
               {t.label}
             </a>
           ))}
         </nav>
+        <button type="button" className="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommanding(true)}>
+          <Icon d={ICONS.command} />
+          명령창 열기
+          <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
+        </button>
         <div className="actions">
           <button type="button" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
             <Icon d={theme === 'dark' ? ICONS.sun : ICONS.moon} />
@@ -172,7 +218,7 @@ export default function App() {
       </header>
 
       <main id="main" ref={main} tabIndex={-1}>
-        <View state={state} update={update} now={now} announce={(text) => setNotice({ text })} ask={ask} />
+        <View state={state} update={update} now={now} announce={(text) => setNotice({ text })} ask={ask} route={route} navigate={navigate} link={link} />
       </main>
 
       <footer>
@@ -194,6 +240,7 @@ export default function App() {
         )}
       </div>
 
+      {commanding && <CommandPanel log={state.commands ?? []} save={(log) => update('commands', log)} run={runCommand} ask={ask} onClose={() => setCommanding(false)} />}
       {question && <ConfirmDialog text={question.text} onConfirm={question.action} onClose={() => setQuestion(null)} />}
     </>
   )

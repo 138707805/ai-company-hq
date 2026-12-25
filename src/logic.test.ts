@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTESTS, PROJECTS, type Contest } from './data'
 import {
-  checkedToday, clampProgress, countDueSoon, dday, filterProjects, formatDeadline, isDeadline, kstDate,
+  checkedToday, clampProgress, countDueSoon, dday, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
   mergeContests, mergeProjects, sortContests, stageProgress, toggle,
 } from './logic'
 
@@ -30,6 +30,7 @@ describe('D-day 계산', () => {
   it('KST 자정에 날짜가 바뀐다', () => {
     expect(kstDate(kst('2027-01-06T23:59:59'))).toBe('2027-01-06')
     expect(kstDate(kst('2027-01-07T00:00:00'))).toBe('2027-01-07')
+    expect(kstMinute(kst('2027-01-07T00:05:59'))).toBe('2027-01-07 00:05')
     expect(dday('2027-01-07T18:00', kst('2027-01-06T23:59:59')).label).toBe('D-1')
     expect(dday('2027-01-07T18:00', kst('2027-01-07T00:00:00')).label).toBe('D-DAY')
   })
@@ -73,6 +74,13 @@ describe('프로젝트', () => {
     expect(filterProjects(PROJECTS, 'review', null).map((p) => p.id)).toEqual(['cell-scientist', 'daesung-ad', 'sangju'])
     expect(filterProjects(PROJECTS, 'active', '학습').map((p) => p.id)).toEqual(['speakflow'])
     expect(filterProjects(PROJECTS, 'done', '영상')).toEqual([])
+  })
+
+  it('본부까지 함께 거른다', () => {
+    expect(filterProjects(PROJECTS, null, null, 'career').map((p) => p.id)).toEqual(['speakflow', 'orbit'])
+    expect(filterProjects(PROJECTS, 'active', null, 'dev').map((p) => p.id)).toEqual(['ironfront', 'ceo-hq'])
+    expect(filterProjects(PROJECTS, null, '웹앱', 'career').map((p) => p.id)).toEqual(['speakflow'])
+    for (const id of ['intel', 'security'] as const) expect(filterProjects(PROJECTS, null, null, id)).toEqual([])
   })
 
   it('오버레이는 상태와 진행률만 바꾸고 원본과 링크는 건드리지 않는다', () => {

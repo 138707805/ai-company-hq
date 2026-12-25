@@ -1,10 +1,12 @@
-import { CONTESTS, PROJECTS, STAGES, type Contest, type Project, type Status, type Tag } from './data'
+import { CONTESTS, PROJECTS, STAGES, type Contest, type DivisionId, type Project, type Status, type Tag } from './data'
 
 const KST = 9 * 3_600_000
 const DAY = 86_400_000
 
 /** 시각을 KST 날짜(`YYYY-MM-DD`)로 바꾼다. */
 export const kstDate = (now: number) => new Date(now + KST).toISOString().slice(0, 10)
+/** 시각을 KST 분 단위(`YYYY-MM-DD HH:mm`)로 바꾼다. */
+export const kstMinute = (now: number) => new Date(now + KST).toISOString().slice(0, 16).replace('T', ' ')
 
 const deadlineMs = (deadline: string) => Date.parse(`${deadline}:00+09:00`)
 
@@ -58,8 +60,8 @@ export type ProjectOverlay = Record<string, { status?: Status; progress?: number
 export const mergeProjects = (overlay: ProjectOverlay): Project[] =>
   PROJECTS.map((p) => ({ ...p, status: overlay[p.id]?.status ?? p.status, progress: overlay[p.id]?.progress ?? p.progress }))
 
-export const filterProjects = (projects: Project[], status: Status | null, tag: Tag | null) =>
-  projects.filter((p) => (!status || p.status === status) && (!tag || p.tags.includes(tag)))
+export const filterProjects = (projects: Project[], status?: Status | null, tag?: Tag | null, division?: DivisionId | null) =>
+  projects.filter((p) => (!status || p.status === status) && (!tag || p.tags.includes(tag)) && (!division || p.division === division))
 
 export const clampProgress = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
 

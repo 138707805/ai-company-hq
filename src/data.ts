@@ -19,7 +19,8 @@ export const DIVISIONS = [
   { id: 'contest', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'] },
   { id: 'media', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'] },
   { id: 'career', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'] },
-  { id: 'security', name: '정보보안센터', role: '공개 OSINT 수집과 본인 저장소·웹앱 방어 보안 점검', areas: ['OSINT', '방어 보안', '취약점 점검'] },
+  { id: 'intel', name: '정보센터', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', areas: ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE'] },
+  { id: 'security', name: '보안센터', role: '본인 계정·저장소·웹앱을 방어하고 보안 앱과 사업을 기획합니다', areas: ['방어 보안', '취약점 탐지', '이상 접속 로그'] },
 ] as const satisfies readonly { id: string; name: string; lead?: string; role: string; areas: readonly string[] }[]
 export type DivisionId = (typeof DIVISIONS)[number]['id']
 
@@ -45,7 +46,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v1.0', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v1.1', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {
