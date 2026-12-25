@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.3'], ['CEO HQ', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.4'], ['CEO HQ', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.4.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.3'])
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.4'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.3']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.4']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', 'CEO HQ'])

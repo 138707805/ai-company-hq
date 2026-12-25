@@ -259,11 +259,18 @@ test.describe('하단 탭바와 더보기', () => {
   })
 })
 
-for (const [width, height] of [[390, 700], [360, 800], [390, 844]])
-  test(`${width}×${height}의 첫 화면에 요약 보고 세 줄과 KPI 네 칸이 스크롤 없이 다 보인다`, async ({ page }) => {
+for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390, 700, '검수 통과·반려가 쌓인 뒤 ']] as const)
+  test(`${judged ?? ''}${width}×${height}의 첫 화면에 요약 보고 세 줄과 KPI 네 칸이 스크롤 없이 다 보인다`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
+    if (judged)
+      await page.addInitScript(() => {
+        const [pass, at] = [{ gates: ['rule', 'facts', 'look', 'ceo'], verdict: 'pass' }, '2026-12-25T08:30:00.000Z']
+        const marks = { ...Object.fromEntries(['cell-scientist-v3', 'orbit-scientist', 'sangju-v3', 'lovefruit-ab', 'daesung-ad'].map((id) => [id, { ...pass, at }])), 'yuncho-v2': { gates: [], verdict: 'reject', reason: '여백', at } }
+        localStorage.setItem('ai-company-hq:v1:qa', JSON.stringify({ requests: [], marks }))
+      })
     await page.goto('/')
+    if (judged) await expect(page.locator('.report')).toContainText('검수 통과 5건: Cell-Scientist v3 폴리싱 외 4건')
     const report = page.getByRole('region', { name: '총괄 비서실장 요약 보고' })
     await expect(report.locator('dt')).toHaveText(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
     await expect(page.locator('.kpi dt')).toHaveText(['가동 중', '검수·승인 대기', 'D-7 이내 마감', '완료'])

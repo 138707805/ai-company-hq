@@ -403,15 +403,14 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const checking = checks.filter(isOpen)
   const rejected = checks.filter((i) => i.verdict === 'reject')
   const passed = qaWaiting(state.qa, state.projects)
-  const loose = passed.filter((i) => !i.linkedProject) // 연결된 프로젝트가 있으면 이미 waiting에 들어 있다.
   const unsigned = checking.filter((i) => !i.gates.includes('ceo'))
   const due = checking.flatMap(({ at, name }) => (at && !isPast({ name, at }, now) ? [{ at, name }] : [])).sort((a, b) => a.at.localeCompare(b.at)).at(0)
 
   const lines: Record<LeaderId, [now: string, risk: string, ask: string]> = {
     secretary: [
       join(`가동 중 ${count('active')}`, `검수·승인 대기 ${count('review')}`, `완료 ${count('done')} 프로젝트, D-7 이내 마감 ${countDueSoon(items)}건`, mode !== MODES[0] && `운영 모드 ${mode.short}`),
-      join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, `${COST.key.name} 키 ${expired ? '만료됨' : key.label}`),
-      join(waiting.length > 0 && `검수·승인 대기 ${waiting.length}건: ${list(waiting)}`, loose.length > 0 && `검수 통과 ${loose.length}건: ${list(loose.map(nameOf))}`),
+      join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, `${COST.key.name} 키 ${expired ? '만료됨' : key.label}`, rejected.length > 0 && `검수 반려 ${rejected.length}건`),
+      join(waiting.length > 0 && `검수·승인 대기 ${waiting.length}건: ${list(waiting)}`, passed.length > 0 && `검수 통과 ${passed.length}건: ${nameOf(passed[0])}${passed.length > 1 ? ` 외 ${passed.length - 1}건` : ''}`), // 이름은 하나만 적어 폰의 첫 화면을 지킨다.
     ],
     dev: [`활성 프로젝트 ${building.length}개${building.length ? `: ${list(building.map((p) => `${p.name}(${p.progress}%)`))}` : ''}`, held || '검수·승인 대기 0건', decision || NONE],
     contest: [

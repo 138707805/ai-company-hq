@@ -11,7 +11,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'today-space', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'vivi', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.3.1)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.4.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 
 // 공모전·전략본부

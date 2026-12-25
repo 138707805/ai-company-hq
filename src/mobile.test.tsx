@@ -82,6 +82,7 @@ describe('하단 탭바', () => {
       click('반려 확정')
     }
     expect(badge()).toBeNull()
+    click('반려 6')
     click(`${names[0]} 재검수`)
     expect(badge()).toHaveTextContent(/^1 대기 1건$/)
   })
@@ -172,8 +173,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.3.1이다', () => {
+it('버전은 2.4.0이다', () => {
   open('overview')
-  expect(version).toBe('2.3.1')
-  expect(screen.getByText('v2.3.1')).toBeInTheDocument()
+  expect(version).toBe('2.4.0')
+  expect(screen.getByText('v2.4.0')).toBeInTheDocument()
 })

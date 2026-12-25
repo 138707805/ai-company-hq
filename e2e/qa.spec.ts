@@ -9,6 +9,8 @@ const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '�
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const card = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 const cell = (page: Page, name: string) => page.getByRole('list', { name: '전사 조직도' }).locator('.node').filter({ has: page.getByRole('link', { name: `${name}, 화면 열기` }) })
+const chip = (page: Page, name: string) => page.getByRole('group', { name: '검수 필터' }).getByRole('button', { name: new RegExp(`^${name} \\d+$`) })
+const log = (page: Page) => page.getByRole('list', { name: '검수 완료·반려 이력' }).getByRole('listitem')
 const length = 'history.length'
 
 test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키면 결재 대기로 바뀌며, 새로고침해도 남는다', async ({ page }) => {
@@ -24,8 +26,9 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   await reason.fill('서식2 여백과 글꼴을 다시 맞추고 출처가 빠진 수치 두 곳을 채운 뒤 다시 요청해 주세요')
   await button(page, '반려 확정').click()
   await expectLayer(page, 0)
-  await expect(card(page, SANGJU)).toBeFocused()
-  await expect(card(page, SANGJU)).toContainText('반려: 서식2 여백')
+  await expect(card(page, SANGJU)).toHaveCount(0)
+  await expect(log(page).first()).toBeFocused()
+  await expect(log(page).first()).toContainText('반려: 서식2 여백')
 
   await go(page, 'contests')
   await expect(page.getByRole('list', { name: '검수 결과' })).toContainText(`${SANGJU} 반려: 서식2 여백`)
@@ -45,7 +48,9 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
 
   await cell(page, '검수팀').getByRole('link').click()
   await expectTab(page, 'qa')
+  await chip(page, '전체').click()
   await button(page, `${SANGJU} 재검수`).click()
+  await expect(card(page, SANGJU)).toBeFocused()
   const pass = button(page, `${SANGJU} 검수 통과`)
   for (const gate of GATES) {
     await expect(pass).toBeDisabled()
@@ -55,6 +60,8 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   await expect(card(page, SANGJU)).toContainText('CEO 결재(승인 대기)')
   await expect(card(page, SANGJU)).toContainText('2026-12-25 17:30 KST')
   await page.reload()
+  await expect(log(page).first()).toContainText(SANGJU)
+  await chip(page, '통과').click()
   await expect(card(page, SANGJU)).toContainText('CEO 결재(승인 대기)')
   await page.goBack()
   await expectTab(page, 'org')
@@ -89,6 +96,122 @@ test('반려 양식은 뒤로가기로 닫히고, 그다음 뒤로가기가 조�
   await expect(button(page, `${CELL} 반려`)).toBeFocused()
   await page.goBack()
   await expectTab(page, 'org')
+})
+
+/** 하단 탭바의 배지. 넓은 화면에서는 숨어 있어 글자로만 본다. */
+const badge = (page: Page) => page.locator('nav .count')
+
+test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만 확인하면 통과해 이력과 배지, 개요에 바로 이어진다', async ({ page }) => {
+  await page.goto('/')
+  await go(page, 'qa')
+  const cell = card(page, CELL)
+  await expect(cell).toContainText('검수 게이트 3/4')
+  await expect(cell.getByRole('checkbox', { checked: true })).toHaveCount(3)
+  await expect(cell).toContainText('pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01')
+  await expect(cell).toContainText('대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요')
+  await expect(badge(page)).toHaveText('6 대기 6건')
+  await expect(log(page)).toHaveCount(4)
+  const pass = button(page, `${CELL} 검수 통과`)
+  await expect(pass).toBeDisabled()
+  await page.getByRole('checkbox', { name: `${CELL} ${GATES[3]}` }).check()
+  await pass.click()
+
+  await expect(cell).toHaveCount(0)
+  await expect(log(page)).toHaveCount(5)
+  await expect(log(page).first()).toBeFocused()
+  await expect(log(page).first()).toBeInViewport()
+  await expect(log(page).first()).toContainText(CELL)
+  await expect(log(page).first()).toContainText('CEO 결재(승인 대기)')
+  await expect(log(page).first()).toContainText('2026-12-25 17:30 KST · 검수팀(피클)')
+  await expect(badge(page)).toHaveText('5 대기 5건')
+  await expect(page.getByRole('region', { name: '검수팀장 (직속) 요약 보고' })).toContainText('검수 큐 6건 · 검수 중 5 · 통과 1 · 반려 0')
+  await chip(page, '통과').click()
+  await expect(cell).toContainText('CEO 결재(승인 대기)')
+  await expect(page.locator('.queue').getByRole('article')).toHaveCount(1)
+
+  const report = page.getByRole('region', { name: '총괄 비서실장 요약 보고' })
+  await go(page, 'overview')
+  await expect(report).toContainText(`검수 통과 1건: ${CELL}`)
+  await expect(page.getByRole('link', { name: /^검수·승인 대기 3개/ })).toBeVisible()
+
+  // 반려하면 결재 대기이던 프로젝트가 내려가 KPI도 함께 줄어든다.
+  await go(page, 'qa')
+  await button(page, `${SANGJU} 반려`).click()
+  await button(page, '수치·근거 보완').click()
+  await expect(badge(page)).toHaveText('4 대기 4건')
+  await go(page, 'overview')
+  await expect(report).toContainText('검수 반려 1건')
+  await expect(page.getByRole('link', { name: /^검수·승인 대기 2개/ })).toBeVisible()
+})
+
+test('사유 칩은 한 번 눌러 반려하고, 직접 입력은 입력칸으로 가며, 사유가 이력과 본부에 남는다', async ({ page }) => {
+  const orbit = 'Orbit-Scientist 폴리싱'
+  await page.goto('/')
+  await go(page, 'qa')
+  await button(page, `${orbit} 반려`).click()
+  await expectLayer(page, 1)
+  await button(page, '직접 입력').click()
+  await expect(page.getByLabel('반려 사유(필수, 200자까지)')).toBeFocused()
+  await expect(card(page, orbit)).toBeVisible()
+  await button(page, '디자인/여백 수정').click()
+  await expectLayer(page, 0)
+  await expect(card(page, orbit)).toHaveCount(0)
+  await expect(log(page).first()).toBeFocused()
+  await expect(log(page).first()).toContainText('반려: 디자인/여백 수정')
+  await expect(badge(page)).toHaveText('5 대기 5건')
+  await go(page, 'contests')
+  await expect(page.getByRole('list', { name: '검수 결과' })).toContainText(`${orbit} 반려: 디자인/여백 수정`)
+  await page.goBack()
+  await expectTab(page, 'overview')
+})
+
+test('보고서와 필터는 히스토리를 쌓지 않고, 새로고침하면 대기 필터로 돌아온다', async ({ page }) => {
+  await page.goto('/')
+  await go(page, 'org')
+  await go(page, 'qa')
+  const before = await page.evaluate(length)
+  const report = page.getByRole('region', { name: `${CELL} 검수 보고서` })
+  await button(page, `${CELL} 보고서 보기`).click()
+  await expect(button(page, `${CELL} 보고서 접기`)).toHaveAttribute('aria-expanded', 'true')
+  for (const text of ['금지어·소속 문구 0건 · 블라인드 유지', 'CEO 선승인 미완 — 익명 팀명 확정', '2026-12-25 실측', '검수팀(피클)']) await expect(report).toContainText(text)
+  await button(page, `${CELL} 보고서 접기`).click()
+  await expect(report).toHaveCount(0)
+  for (const [name, count] of [['통과', 0], ['반려', 0], ['전체', 6], ['대기', 6]] as const) {
+    await chip(page, name).click()
+    await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.queue > article')).toHaveCount(count)
+  }
+  await chip(page, '전체').click()
+  expect(await page.evaluate(length)).toBe(before)
+  await expectTab(page, 'qa')
+  await page.reload()
+  await expect(chip(page, '대기')).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expectTab(page, 'org')
+})
+
+test('보고서와 반려 양식을 펴도 390·360·320px에서 넘치지 않고, 누르는 칸은 모두 44px 이상이다', async ({ page }) => {
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('about:blank')
+    await page.goto('/#/qa')
+    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /보고서 보기$/ }).first().click()
+    await expect(page.getByRole('region', { name: /검수 보고서$/ })).toHaveCount(6)
+    await button(page, `${SANGJU} 반려`).click()
+    const found = await page.evaluate(() => {
+      const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility())
+      return {
+        over: document.documentElement.scrollWidth - innerWidth,
+        small: shown('main :is(button, input:not([type=checkbox]), label.check, a.live)').filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.outerHTML.slice(0, 100)),
+        cut: shown('main :is(button, .proof, .qa-report, .qa-log li)').filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth).map((el) => el.outerHTML.slice(0, 100)),
+        // 근거 줄은 체크박스 이름 아래에 겹치지 않게 놓인다.
+        overlap: shown('.gates div > .proof').filter((el) => el.getBoundingClientRect().top < el.previousElementSibling!.getBoundingClientRect().bottom - 0.5).length,
+      }
+    })
+    expect(found, String(width)).toEqual({ over: 0, small: [], cut: [], overlap: 0 })
+    await page.goBack()
+    await expect(page.getByLabel(/^반려 사유/)).toHaveCount(0)
+  }
 })
 
 /** 화면, 파트, 그 파트를 눌렀을 때만 보이는 것 */
