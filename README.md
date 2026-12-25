@@ -439,17 +439,9 @@ KV에 연결된 동안 바꾼 모드는 서버에도 남습니다. 다른 기기
 
 ### 준비
 
-1. Cloudflare 대시보드의 **Storage & databases > D1 SQL database**에서 **Create Database**를 누르고 이름을 `ceo-hq`로 만듭니다. 만든 DB의 `Database ID`를 복사합니다. 이 id는 비밀값이 아닙니다.
+1. DB는 준비돼 있습니다. Cloudflare D1에 `ceo-hq`를 만들었고 `wrangler.toml`의 `HQ_DB`가 그 DB를 가리킵니다. `database_id`는 비밀값이 아닙니다. 다른 계정에서 쓰려면 **Storage & databases > D1 SQL database**에서 새로 만들어 id를 바꿉니다.
 2. Pages 프로젝트의 **Settings > Variables and Secrets**에 `GITHUB_WEBHOOK_SECRET`을 암호화한 값(Encrypt)으로 넣습니다. 길고 무작위인 새 값을 쓰고 저장소에는 적지 않습니다. `CEO_TOKEN`은 [아래](#kv와-workers-ai-연결선택)에서 넣은 것을 그대로 씁니다.
-3. `wrangler.toml` 맨 아래에 다음을 더하고 배포합니다. 표는 처음 연결할 때 저절로 생깁니다.
-
-   ```toml
-   [[d1_databases]]
-   binding = "HQ_DB"
-   database_name = "ceo-hq"
-   database_id = "복사한 Database ID"
-   ```
-
+3. 배포합니다. 표는 처음 연결할 때 저절로 생깁니다.
 4. 소식을 받을 GitHub 저장소마다 **Settings > Webhooks > Add webhook**을 엽니다. Payload URL은 `https://ai-company-hq-3y8.pages.dev/api/github`, Content type은 `application/json`, Secret은 2번의 값입니다. **Let me select individual events**에서 `Pull requests`, `Check runs`, `Deployment statuses`만 고릅니다.
 5. 지금까지 쓰던 기기의 개요에서 `CEO 토큰`을 넣고 `연결`을 누른 뒤, 다른 기기에서도 똑같이 합니다.
 
