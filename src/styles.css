@@ -573,6 +573,16 @@ legend { padding: 0; font-weight: 600; }
 .gates legend { float: left; margin-block: 8px; } /* float여야 안쪽 여백을 지킨다 */
 .gates .bar { flex: none; width: 100%; height: 4px; }
 .gates input:checked + span { color: var(--muted); }
+.proof { display: block; margin: 0 0 6px 28px; font-size: 0.75rem; line-height: 1.45; } /* 체크박스 너비만큼 들여 이름 바로 아래에 둔다 */
+.gates > .proof { margin-left: 0; }
+.queue .report-toggle { justify-self: start; }
+.qa-report { padding: 8px 14px; border-radius: 12px; background: var(--fill); }
+.qa-report li + li { margin-top: 4px; }
+#queue > .chips { margin-bottom: 8px; }
+.qa-log li { display: grid; gap: 2px; justify-content: stretch; padding-block: 12px; }
+.qa-log small span { white-space: nowrap; }
+.qa-log li:focus:not(:focus-visible) { outline: none; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .verdict small { display: block; }
 .reject-form { display: grid; gap: 10px; }
 .reject-form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
