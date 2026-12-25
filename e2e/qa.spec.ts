@@ -214,6 +214,33 @@ test('보고서와 반려 양식을 펴도 390·360·320px에서 넘치지 않�
   }
 })
 
+test('검수 카드는 제목 아래에 Tier와 입상 추정, 검수자를 적고, 보고서를 펴면 수상 가능성 검토가 약점과 다음 액션까지 보여 준다', async ({ page }) => {
+  await page.goto('/')
+  await go(page, 'qa')
+  const before = await page.evaluate(length)
+  const line = card(page, CELL).locator('.qa-title + .award-line')
+  for (const text of ['Tier 1', '입상 추정 8~15%', '검수자: 검수팀(피클) 실측', '자체 추정 · 공식 확률 아님']) await expect(line.getByText(text, { exact: true })).toBeVisible()
+  await expect(card(page, '《윤초》 v2 1차')).toContainText('검수자: 검수팀(피클) · 실측 전')
+  await expect(page.locator('.queue .award-line')).toHaveCount(6)
+
+  const review = page.getByRole('region', { name: `${CELL} 수상 가능성 검토` })
+  await expect(review).toHaveCount(0)
+  await button(page, `${CELL} 보고서 보기`).click()
+  await expect(review.getByRole('heading', { name: '수상 가능성 검토' })).toBeVisible()
+  await expect(review.locator('dt')).toHaveText(['Tier', '입상 추정', '모의·실측 점수', '수상 약점 / 감점 요인', '승산 올릴 다음 액션', '근거 등급'])
+  await expect(review.locator('dd')).toHaveText(['Tier 1', '8~15%', '모의 84.5/100', '익명 팀명·소속 승인 미완', '팀명 확정 + 승인 후 최종 제출', '자체 추정 · 공식 확률 아님'])
+  // 막대는 0~25% 눈금에서 8~15% 구간만 칠한다.
+  const bar = await review.getByRole('img', { name: `${CELL} 입상 추정 확률` }).evaluate((el) => {
+    const [track, fill] = [el.getBoundingClientRect(), el.firstElementChild!.getBoundingClientRect()]
+    return [(fill.left - track.left) / track.width, (fill.right - track.left) / track.width].map((v) => v * 25)
+  })
+  expect(bar[0]).toBeCloseTo(8, 1)
+  expect(bar[1]).toBeCloseTo(15, 1)
+  expect(await page.evaluate(length)).toBe(before)
+  await page.goBack()
+  await expectTab(page, 'overview')
+})
+
 /** 화면, 파트, 그 파트를 눌렀을 때만 보이는 것 */
 const PARTS: [Tab, string, string, string][] = [
   ['projects', '?division=dev', '앱/웹', '테스트·PR·배포 현황'],

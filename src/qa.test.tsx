@@ -225,7 +225,7 @@ describe('검수팀 화면', () => {
     open('qa')
     const push = vi.spyOn(history, 'pushState')
     const report = (name: string) => screen.queryByRole('region', { name: `${name} 검수 보고서` })
-    const rows = (name: string) => Object.fromEntries([...report(name)!.querySelectorAll('dl > div')].map((row) => [row.querySelector('dt')!.textContent, [...row.querySelectorAll('li')].map((li) => li.textContent).join(' / ') || row.querySelector('dd')!.textContent]))
+    const rows = (name: string) => Object.fromEntries([...report(name)!.querySelectorAll(':scope > dl > div')].map((row) => [row.querySelector('dt')!.textContent, [...row.querySelectorAll('li')].map((li) => li.textContent).join(' / ') || row.querySelector('dd')!.textContent]))
     expect(report(CELL)).toBeNull()
     expect(screen.getByRole('button', { name: `${CELL} 보고서 보기` })).toHaveAttribute('aria-expanded', 'false')
     for (const name of [CELL, DAESUNG, YUNCHO]) click(`${name} 보고서 보기`)

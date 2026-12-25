@@ -1,5 +1,5 @@
 /* 테두리 대신 서피스의 밝기로 층을 나눈다: 바탕(bg) → 구역(surface) → 누르는 카드(card). 헤어라인은 줄을 나눌 때만 쓴다.
-   주홍은 대표의 결재 요청, 승인 대기, 95% 이상 찬 한도에만 쓴다. 오류 문구와 음성을 듣는 표시만 예외다. 정상 상태는 무채색과 옅은 녹회색이다. */
+   주홍은 대표의 결재 요청, 승인 대기, 95% 이상 찬 한도, 가장 승산 있는 Tier 1에만 쓴다. 오류 문구와 음성을 듣는 표시만 예외다. 정상 상태는 무채색과 옅은 녹회색이다. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f6f6f8, #0c0c0e);
@@ -17,6 +17,8 @@
   --accent: light-dark(#b0341a, #f0866c);
   --accent-soft: light-dark(#fcece7, #2b1a16);
   --hot: light-dark(#dd4a2c, #ee6748); /* 주홍 막대와 점 */
+  --gold: light-dark(#7a5200, #e5bd5c); /* Tier 2 */
+  --gold-soft: light-dark(#fbf0d2, #2b2414);
   --ok: light-dark(#5d8776, #7fa796);
   --idle: light-dark(#b9b9c3, #5c5c66);
   --track: light-dark(#e7e7ec, #2b2b31);
@@ -589,8 +591,24 @@ legend { padding: 0; font-weight: 600; }
 .card-actions .qa-request { flex-basis: 100%; }
 a.qa-request { color: var(--muted); }
 a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 3px; background: var(--ok); vertical-align: 0.12em; }
-.odds li { display: grid; grid-template-columns: 8.5em 1fr 4.5em; align-items: center; gap: 12px; min-height: 40px; font-size: 0.875rem; }
+/* 수상 가능성: 추정 구간만 칠한 막대는 양 끝에 눈금을 적는다. 빗금 뒤의 빈 글은 화면 읽기 프로그램이 눈금을 읽지 않게 한다 */
+.badge.tier1 { background: var(--accent-soft); color: var(--accent); }
+.badge.tier2 { background: var(--gold-soft); color: var(--gold); }
+.range { display: flex; align-items: center; gap: 8px; color: var(--label); font-size: 0.6875rem; line-height: 1.6; }
+.range::before { content: '0' / ''; }
+.range::after { content: attr(data-max) '%' / ''; }
+.award-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.card .award-line { color: var(--ink); }
+.award-line small { font-size: 0.75rem; }
+.award-review { display: grid; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.odds li { display: grid; grid-template-columns: 1fr 4.5em; align-items: center; gap: 0 12px; padding: 8px 0; font-size: 0.875rem; }
+.odds li > span { grid-column: 1 / -1; }
 .odds b { text-align: right; }
+.portfolio { display: grid; gap: 10px; margin-bottom: 20px; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
+.portfolio strong { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; }
+.tiers { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8125rem; }
+.awards li { display: grid; gap: 2px; padding: 12px 0; }
+.awards li + li { border-top: 1px solid var(--line); }
 .dependabot { display: grid; gap: 14px 28px; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
 .dependabot li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dependabot li + li { border-top: 1px solid var(--line); }
@@ -788,6 +806,11 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .videos, .lab, .queue { grid-template-columns: repeat(2, 1fr); }
   .feeds { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .contest-blocks { grid-template-columns: 1fr 1fr 1.3fr; }
+  .contest-blocks:has(> :nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+  .odds li { grid-template-columns: 18em 1fr 4.5em; }
+  .odds li > span { grid-column: auto; }
+  .awards li { grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .awards li > div { grid-area: 1 / 2 / span 4; }
 
   /* 조직도: 가로선에서 한 줄로 내려온다(┬). 양 끝은 둥글게 꺾는다. */
   .branches { grid-auto-columns: minmax(0, 14rem); grid-auto-flow: column; justify-content: center; gap: 8px; padding-top: var(--drop); }

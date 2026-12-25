@@ -1,4 +1,5 @@
 // 본부 안 실무 파트의 패널에 채우는 자료. ops.ts와 같은 날(MEASURED) 확인했고, 확인하지 못한 값은 ‘미확인’으로 적는다.
+import { sortAwards } from './award'
 import type { PartOf } from './data'
 import { COST, MEASURED, type Order } from './ops'
 
@@ -11,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'today-space', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'vivi', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.4.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.5.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 
 // 공모전·전략본부
@@ -31,16 +32,8 @@ export const DOCS = [
   { name: '사랑의열매 A 「복지 누락 영수증」', note: '82/100 · 서명 대기', qa: 'lovefruit-ab' },
   { name: '사랑의열매 B 「수면 부채 상환소」', note: '80/100 · 서명 대기', qa: 'lovefruit-ab' },
 ] as const
-/** 자체 추정 입상 확률(%)의 아래와 위. 주최 쪽이 낸 값이 아니다. */
-export const ODDS = [
-  ['사랑의열매 A', 10, 20],
-  ['Cell-Scientist', 8, 15],
-  ['Orbit-Scientist', 7, 14],
-  ['상주 삼백야', 5, 12],
-  ['대성', 3, 8],
-  ['《윤초》', 2, 5],
-  ['GenRank', 1, 3],
-] as const
+/** 자체 추정 입상 확률을 높은 순서로. 주최 쪽이 낸 값이 아니다. */
+export const ODDS = sortAwards('odds')
 
 // 영상·미디어제작본부
 
