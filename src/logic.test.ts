@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CONTESTS, PROJECTS, type Contest } from './data'
 import {
-  checkedToday, clampProgress, countDueSoon, dday, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
-  mergeContests, mergeProjects, sortContests, stageProgress, toggle,
+  checkedToday, clampProgress, countDueSoon, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
+  mergeContests, mergeProjects, snapshot, sortContests, stageProgress, toggle,
 } from './logic'
 
 const kst = (text: string) => Date.parse(`${text}+09:00`)
@@ -68,6 +68,31 @@ describe('공모전 상태', () => {
   })
 })
 
+describe('승인·보류와 현황 스냅샷', () => {
+  it('승인은 진행률이 100%면 완료, 아니면 가동 중으로, 보류는 늘 검수·승인 대기로 보낸다', () => {
+    expect([decided('approve', 100), decided('approve', 99), decided('hold', 100), decided('hold', 10)]).toEqual(['done', 'active', 'review', 'review'])
+  })
+
+  it('진행 중과 완료를 나누고, 남은 마감만 임박순으로 담으며, 메모와 전략은 넣지 않는다', () => {
+    const now = kst('2027-01-12T09:00:00')
+    const mine = { ...contest('mine', '2027-01-13T09:00'), memo: '비밀 메모' }
+    const board = snapshot({ ironfront: { status: 'done', progress: 100 } }, { items: [mine], done: ['sangju'], removed: [] }, 'Claude 62%', now)
+    expect(board.done.map((p) => p.id)).toContain('ironfront')
+    expect(board.active.map((p) => p.id)).not.toContain('ironfront')
+    expect(board.active.length + board.done.length).toBe(PROJECTS.length)
+    expect(board.deadlines).toEqual([{ id: 'mine', name: 'mine', deadline: '2027-01-13T09:00' }, { id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59' }])
+    expect(board.tokens).toBe('Claude 62%')
+    expect(JSON.stringify(board)).not.toMatch(/비밀 메모|둥근 집/)
+  })
+
+  it('1.1에서 고친 샘플에는 새 항목을 샘플 값으로 채우고, 비워서 저장한 값은 지킨다', () => {
+    const old = contest('genrank', '2027-01-06T09:00')
+    const find = (item: Contest) => mergeContests({ items: [item], done: [], removed: [] }).find((c) => c.id === 'genrank')
+    expect(find(old)).toMatchObject({ deadline: '2027-01-06T09:00', host: 'GenRank.com', score: 51.4 })
+    expect(find({ ...old, host: '', score: null })).toMatchObject({ host: '', score: null })
+  })
+})
+
 describe('프로젝트', () => {
   it('상태와 태그로 함께 거른다', () => {
     expect(filterProjects(PROJECTS, null, null)).toHaveLength(PROJECTS.length)
@@ -80,7 +105,7 @@ describe('프로젝트', () => {
     expect(filterProjects(PROJECTS, null, null, 'career').map((p) => p.id)).toEqual(['speakflow', 'orbit'])
     expect(filterProjects(PROJECTS, 'active', null, 'dev').map((p) => p.id)).toEqual(['ironfront', 'ceo-hq'])
     expect(filterProjects(PROJECTS, null, '웹앱', 'career').map((p) => p.id)).toEqual(['speakflow'])
-    for (const id of ['intel', 'security'] as const) expect(filterProjects(PROJECTS, null, null, id)).toEqual([])
+    for (const id of ['intel', 'schedule', 'cost'] as const) expect(filterProjects(PROJECTS, null, null, id)).toEqual([])
   })
 
   it('오버레이는 상태와 진행률만 바꾸고 원본과 링크는 건드리지 않는다', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addCommand, classify, copyText, divisionName, removeCommand, screenCommand, toggleCommand, type Command } from './commands'
+import { addCommand, assign, classify, copyText, divisionName, removeCommand, screenCommand, toggleCommand, type Command } from './commands'
+import { UNITS } from './data'
 import { hashOf } from './history'
 
 const run = (text: string) => {
@@ -15,8 +16,11 @@ describe('화면 명령', () => {
     ['헌법', '#/charter'],
     ['개요', '#/overview'],
     ['정보센터', '#/projects?division=intel'],
-    ['보안센터', '#/projects?division=security'],
-    ['정보보안센터', '#/projects?division=security'],
+    ['보안센터', '#/security'],
+    ['정보보안센터', '#/security'],
+    ['일정관리본부', '#/projects?division=schedule'],
+    ['토큰·API 비용관리본부', '#/projects?division=cost'],
+    ['비용관리본부', '#/projects?division=cost'],
     ['개발본부', '#/projects?division=dev'],
     ['커리어·학습본부', '#/projects?division=career'],
     ['공모전·전략본부', '#/contests'],
@@ -41,8 +45,11 @@ describe('화면 명령', () => {
     ['개요로 돌아가 줘', '#/overview'],
     ['헌법·SOP 페이지를 띄워 줘', '#/charter'],
     ['정보 센터 화면 보여줘', '#/projects?division=intel'],
-    ['보안 센터로 이동해 주세요', '#/projects?division=security'],
-    ['정보 보안 센터 열어봐', '#/projects?division=security'],
+    ['보안 센터로 이동해 주세요', '#/security'],
+    ['보안 탭 열어줘', '#/security'],
+    ['일정 관리 본부 화면 보여줘', '#/projects?division=schedule'],
+    ['토큰 API 비용관리본부 완료된 프로젝트 보여줘', '#/projects?status=done&division=cost'],
+    ['정보 보안 센터 열어봐', '#/security'],
     ['검수·승인 대기 목록 보여줘', '#/projects?status=review'],
     ['가동 중인 프로젝트만 보여줘', '#/projects?status=active'],
     ['개발본부 완료된 프로젝트 보여줘요', '#/projects?status=done&division=dev'],
@@ -54,7 +61,7 @@ describe('화면 명령', () => {
 
   it.each([
     '공모전 마감 좀 봐줘', '프로젝트 보고해줘', '프로젝트 정리해줘', '영상 만들어줘', '헌법 바꿔줘', '프로젝트 승인해줘', '마감 확인',
-    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보센터 보안센터 열어줘', '가동 중 완료', '화면', '열어줘', '', '?!',
+    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보센터 보안센터 열어줘', '보안센터 완료', '보안 점검해줘', '일정 정리해줘', '가동 중 완료', '화면', '열어줘', '', '?!',
   ])('“%s”은 화면 명령이 아니다', (text) => expect(run(text)).toBeNull())
 })
 
@@ -86,13 +93,48 @@ describe('본부 분류', () => {
   })
 })
 
+describe('AI 배정기', () => {
+  it.each([
+    ['로그인 화면 PR 만들어줘', 'dev', 'Claude Code Opus 5.6 엑스트라'],
+    ['결제 모듈 리팩터링해줘', 'dev', 'Claude Code Opus 5.6 엑스트라'],
+    ['공모전 출품 자료 써줘', 'contest', 'Claude Code Opus 5.6 엑스트라'],
+    ['숏폼 하나 만들어줘', 'media', 'Google Flow Veo 3.1 Lite'],
+    ['광고 키프레임 뽑아줘', 'media', 'Google Flow Veo 3.1 Lite'],
+    ['국제안보 흐름 정리해줘', 'intel', 'RSS + Cloudflare Workers AI·Gemini'],
+    ['우주 발사 정리해줘', 'intel', 'RSS + Cloudflare Workers AI·Gemini'],
+    ['시크릿 점검해줘', 'security', '브라우저 100% 로컬 분석'],
+    ['파일 포렌식 해줘', 'security', '브라우저 100% 로컬 분석'],
+    ['교대근무 충돌 확인해줘', 'schedule', 'Google·NAVER 캘린더 + 스케줄 자동화'],
+    ['마감 알림 걸어줘', 'schedule', 'Google·NAVER 캘린더 + 스케줄 자동화'],
+    ['내일 일정 정리해줘', 'schedule', 'Google·NAVER 캘린더 + 스케줄 자동화'],
+    ['API 한도 얼마나 남았어', 'cost', 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow'],
+    ['0원 방어 상태 알려줘', 'cost', 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow'],
+    ['토큰 남은 양 알려줘', 'cost', 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow'],
+    ['영어 포트폴리오 다듬어줘', 'career', 'Claude Code Opus 5.6 엑스트라'],
+  ])('“%s” → %s, %s', (text, division, tool) => expect(assign(text)).toEqual({ division, tool }))
+
+  it.each([
+    ['공모전 일정 정리해줘', 'contest'],
+    ['영어 공부 일정 짜줘', 'career'],
+    ['일정 앱 버그 고쳐줘', 'dev'],
+    ['오늘우주 앱 배포해줘', 'dev'],
+    ['토큰 유출 점검해줘', 'security'],
+    ['0원 광고 영상 만들어줘', 'media'],
+  ])('새 낱말이 섞여도 1.1의 담당을 지킨다: “%s” → %s', (text, want) => expect(classify(text)).toBe(want))
+
+  it('담당을 정하지 못하면 도구도 없고, 배정표의 작업 이름은 제 담당으로 간다', () => {
+    expect(assign('점심 메뉴 골라줘')).toEqual({ division: null, tool: undefined })
+    for (const u of UNITS) expect(classify(u.work), u.work).toBe(u.id)
+  })
+})
+
 describe('업무 지시 기록', () => {
   const now = Date.parse('2027-01-04T09:00:00+09:00')
   const log = addCommand(addCommand([], ' 제안서 초안 써줘 ', now), '점심 메뉴 골라줘', now)
 
   it('ISO 시각과 담당 본부를 붙여 뒤에 더한다', () => {
     expect(log).toMatchObject<Partial<Command>[]>([
-      { at: '2027-01-04T00:00:00.000Z', text: '제안서 초안 써줘', division: 'contest', done: false },
+      { at: '2027-01-04T00:00:00.000Z', text: '제안서 초안 써줘', division: 'contest', tool: 'Claude Code Opus 5.6 엑스트라', done: false },
       { text: '점심 메뉴 골라줘', division: null, done: false },
     ])
     expect(new Set(log.map((c) => c.id)).size).toBe(2)
@@ -107,7 +149,16 @@ describe('업무 지시 기록', () => {
 
   it('비서 채팅에 붙여넣을 글을 한국 시간으로 만든다', () => {
     expect(copyText(toggleCommand(log, log[1].id))).toBe(
-      '[CEO HQ 업무 지시 2건]\n1. [공모전·전략본부] 제안서 초안 써줘 (2027-01-04 09:00 KST)\n2. [완료] [미분류] 점심 메뉴 골라줘 (2027-01-04 09:00 KST)',
+      '[CEO HQ 업무 지시 2건]\n1. [공모전·전략본부 · Claude Code Opus 5.6 엑스트라] 제안서 초안 써줘 (2027-01-04 09:00 KST)\n2. [완료] [미분류] 점심 메뉴 골라줘 (2027-01-04 09:00 KST)',
     )
+  })
+  it('대상을 정한 지시는 낱말과 상관없이 그 본부와 프로젝트로 남긴다', () => {
+    const [saved] = addCommand([], '[IRONFRONT] 광고 영상 만들어줘', now, { name: 'IRONFRONT', division: 'dev', projectId: 'ironfront' })
+    expect(saved).toMatchObject({ division: 'dev', tool: 'Claude Code Opus 5.6 엑스트라', projectId: 'ironfront' })
+  })
+
+  it('도구가 없는 1.1 지시도 배정표의 도구를 붙여 복사한다', () => {
+    const old: Command = { id: '1', at: '2027-01-04T00:00:00.000Z', text: '헤더 점검', division: 'security', done: false }
+    expect(copyText([old])).toContain('1. [보안센터 · 브라우저 100% 로컬 분석] 헤더 점검')
   })
 })

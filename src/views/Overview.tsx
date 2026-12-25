@@ -1,11 +1,12 @@
 import type { ViewProps } from '../App'
-import { DIVISIONS, STATUS_LABEL } from '../data'
+import { ACTING, DIVISIONS, SECURITY_DIRECT, STATUS_LABEL, UNITS } from '../data'
 import { divisionRoute, type Route } from '../history'
 import { countDueSoon, mergeProjects } from '../logic'
 
-const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', contests: '공모전 D-day', video: '영상 제작 파이프라인' }
+const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', contests: '공모전 화면', video: '영상 제작 파이프라인', security: '보안센터 화면' }
 
-export default function Overview({ state, now, link }: ViewProps) {
+export default function Overview({ state, update, announce, now, link }: ViewProps) {
+  const acting = state.acting ?? false
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
@@ -22,6 +23,7 @@ export default function Overview({ state, now, link }: ViewProps) {
       <div className="head">
         <h2>개요</h2>
         <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
+        {acting && <p className="badge wait acting-on">권한대행 모드 ON</p>}
       </div>
       <dl className="kpis" aria-label="핵심 지표">
         {kpis.map((k) => (
@@ -50,6 +52,23 @@ export default function Overview({ state, now, link }: ViewProps) {
                   <h4>총괄 비서실</h4>
                   <p>검수·머지·배포와 브리핑을 맡습니다</p>
                 </div>
+                <ul className="direct">
+                  <li className="branch">
+                    <article className="node division">
+                      <div className="unit-title">
+                        <h4>{SECURITY_DIRECT.name}</h4>
+                        <span className="badge">총괄 비서실 직속</span>
+                      </div>
+                      <p>{SECURITY_DIRECT.role}</p>
+                      <ul className="tags" aria-label="담당 영역">
+                        {SECURITY_DIRECT.areas.map((a) => (
+                          <li key={a}>{a}</li>
+                        ))}
+                      </ul>
+                      {cover(SECURITY_DIRECT.name, divisionRoute(SECURITY_DIRECT.id))}
+                    </article>
+                  </li>
+                </ul>
                 <ul className="divisions">
                   {DIVISIONS.map((d) => {
                     const own = projects.filter((p) => p.division === d.id)
@@ -85,6 +104,66 @@ export default function Overview({ state, now, link }: ViewProps) {
             </ul>
           </li>
         </ul>
+      </section>
+
+      <section aria-labelledby="acting-title">
+        <div className="head">
+          <h2 id="acting-title">권한대행 보드</h2>
+          <p>대표가 자리를 비운 동안 총괄 비서실이 지킬 경계입니다. 화면 표시와 안내만 바뀌고, 이 앱이 대신 실행하는 일은 없습니다.</p>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={acting}
+            className={acting ? 'primary' : undefined}
+            onClick={() => update('acting', !acting) && announce(`권한대행 모드를 ${acting ? '껐습니다' : '켰습니다'}.`)}
+          >
+            권한대행 모드 {acting ? 'ON' : 'OFF'}
+          </button>
+        </div>
+        <table className="sheet-table bounds">
+          <tbody>
+            {ACTING.map((a) => (
+              <tr key={a.title}>
+                <th scope="row">
+                  {a.title}
+                  <small>{a.note}</small>
+                </th>
+                <td>
+                  <ul>
+                    {a.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="assign-title">
+        <div className="head">
+          <h2 id="assign-title">AI 자동 배정표</h2>
+          <p>명령창에 쓴 업무 지시를 낱말 규칙으로 나눠 담당과 도구를 붙입니다.</p>
+        </div>
+        <table className="sheet-table">
+          <thead>
+            <tr>
+              <th scope="col">작업</th>
+              <th scope="col">담당</th>
+              <th scope="col">도구</th>
+            </tr>
+          </thead>
+          <tbody>
+            {UNITS.map((u) => (
+              <tr key={u.id}>
+                <th scope="row">{u.work}</th>
+                <td>{u.name}{u.id === SECURITY_DIRECT.id && '(직속)'}</td>
+                <td>{u.tool}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     </>
   )

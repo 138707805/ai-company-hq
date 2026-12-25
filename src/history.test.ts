@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIVISIONS } from './data'
+import { UNITS } from './data'
 import { TAB_IDS, divisionRoute, hashOf, nextStep, parseHash, readEntry, type Entry } from './history'
 
 describe('해시', () => {
@@ -19,7 +19,8 @@ describe('해시', () => {
 
   it.each<[string, object, string]>([
     ['#/projects?status=active', { status: 'active' }, '#/projects?status=active'],
-    ['#/projects?division=security', { division: 'security' }, '#/projects?division=security'],
+    ['#/projects?division=schedule', { division: 'schedule' }, '#/projects?division=schedule'],
+    ['#/projects?division=cost', { division: 'cost' }, '#/projects?division=cost'],
     ['#/projects?division=dev&status=done', { status: 'done', division: 'dev' }, '#/projects?status=done&division=dev'],
     ['#/projects?tag=%EC%98%81%EC%83%81', { tag: '영상' }, '#/projects?tag=%EC%98%81%EC%83%81'],
     ['#/projects?status=xxx', {}, '#/projects'],
@@ -37,9 +38,13 @@ describe('해시', () => {
     expect(readEntry('#/contests?status=active', null)).toEqual({ tab: 'contests', layer: 0 })
   })
 
+  it.each(['#/projects?division=security', '#/projects?status=done&division=security'])('1.1의 보안센터 주소 “%s”는 보안센터 탭으로 연다', (hash) => {
+    expect(readEntry(hash, null)).toEqual({ tab: 'security', layer: 0 })
+  })
+
   it('본부마다 일을 볼 수 있는 화면으로 잇는다', () => {
-    expect(DIVISIONS.map((d) => divisionRoute(d.id)).map((r) => hashOf(r.tab, r))).toEqual([
-      '#/projects?division=dev', '#/contests', '#/video', '#/projects?division=career', '#/projects?division=intel', '#/projects?division=security',
+    expect(UNITS.map((u) => divisionRoute(u.id)).map((r) => hashOf(r.tab, r))).toEqual([
+      '#/projects?division=dev', '#/contests', '#/video', '#/projects?division=career', '#/projects?division=intel', '#/projects?division=schedule', '#/projects?division=cost', '#/security',
     ])
   })
 })

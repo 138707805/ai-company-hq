@@ -3,8 +3,10 @@ import type { ViewProps } from '../App'
 import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
 import type { Filter } from '../history'
-import { clampProgress, filterProjects, mergeProjects } from '../logic'
+import Icon from '../Icon'
+import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
+import Osint from './Osint'
 
 const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
 
@@ -28,6 +30,14 @@ export function Bar({ label, value }: { label: string; value: number }) {
   )
 }
 
+/** 새 탭으로 여는 바깥 링크 */
+export const External = ({ href, label, children }: { href: string; label?: string; children: ReactNode }) => (
+  <a className="live" href={href} target="_blank" rel="noopener noreferrer" aria-label={label && `${label}(새 탭)`}>
+    {children}
+    <Icon d="M7 17L17 7M9 7h8v8" />
+  </a>
+)
+
 function Editor({ id, children }: { id: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   useBackClose(() => {
@@ -42,7 +52,7 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export default function Projects({ state, update, announce, ask, route, navigate }: ViewProps) {
+export default function Projects({ state, update, announce, ask, route, navigate, decide, instruct }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
@@ -82,13 +92,24 @@ export default function Projects({ state, update, announce, ask, route, navigate
     </div>
   )
 
+  function judge(p: Project, action: Decision) {
+    decide(p, action)
+    // 카드가 다른 열로 옮겨 가거나, 리스트에서 승인 버튼이 비활성이 되면 초점이 사라지므로 따라간다.
+    if (action === 'approve' || (view === 'kanban' && p.status !== 'review')) focusSoon(`project-${p.id}`)
+  }
+
   const actions = (p: Project) => (
     <div className="card-actions">
+      <div className="decide" role="group" aria-label={`${p.name} 결재`}>
+        <button type="button" className={p.status === 'review' ? 'primary' : undefined} aria-label={`${p.name} 승인`} disabled={p.status !== 'review'} onClick={() => judge(p, 'approve')}>승인</button>
+        <button type="button" aria-label={`${p.name} 보류`} onClick={() => judge(p, 'hold')}>보류</button>
+        <button type="button" aria-label={`${p.name} 지시`} aria-haspopup="dialog" onClick={() => instruct({ name: p.name, division: p.division, projectId: p.id })}>지시</button>
+      </div>
       <Editor id={`edit-${p.id}`}>{editors(p)}</Editor>
       {p.url && (
-        <a className="live" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} 라이브 열기(새 탭)`}>
-          라이브 열기 ↗
-        </a>
+        <External href={p.url} label={`${p.name} 라이브 열기`}>
+          라이브 열기
+        </External>
       )}
     </div>
   )
@@ -130,6 +151,8 @@ export default function Projects({ state, update, announce, ask, route, navigate
           </button>
         </div>
       </div>
+
+      {division === 'intel' && <Osint />}
 
       {view === 'kanban' ? (
         <div className="kanban">
@@ -175,7 +198,7 @@ export default function Projects({ state, update, announce, ask, route, navigate
           </thead>
           <tbody>
             {shown.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} id={`project-${p.id}`} tabIndex={-1}>
                 <th scope="row">
                   {p.name} {p.version && <small>{p.version}</small>}
                   <p>{p.desc}</p>

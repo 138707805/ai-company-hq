@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { APPS, PROJECTS } from './data'
 import { DEFAULTS, PREFIX, exportJson, loadState } from './storage'
 
 const open = (tab: string) => {
@@ -21,17 +22,20 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2')
     expect(kpi('완료')).toHaveTextContent('3')
-    for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
-    expect(screen.getByText('v1.1.0')).toBeVisible()
+    for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부', '보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
+    expect(screen.getByText('v2.0.0')).toBeVisible()
   })
 
-  it('조직도는 여섯 본부를 보여 주고, 정보센터와 보안센터의 역할과 담당 영역을 적는다', () => {
+  it('조직도는 비서실 직속 보안센터와 일곱 본부를 보여 주고, 역할과 담당 영역을 적는다', () => {
     open('overview')
     const divisions = within(screen.getByRole('region', { name: '조직도' })).getAllByRole('article')
-    expect(divisions).toHaveLength(6)
+    expect(divisions).toHaveLength(8)
+    expect(within(divisions[0]).getByText('총괄 비서실 직속')).toBeVisible()
     for (const [i, name, role, areas] of [
-      [4, '정보센터', '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE']],
-      [5, '보안센터', '본인 계정·저장소·웹앱을 방어하고 보안 앱과 사업을 기획합니다', ['방어 보안', '취약점 탐지', '이상 접속 로그']],
+      [0, '보안센터', '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', ['방어 보안', '로컬 포렌식·암호학', 'KV 명령 큐 검문']],
+      [5, '정보센터', '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE']],
+      [6, '일정관리본부', '일정과 교대근무 충돌을 살피고 마감을 알립니다', ['일정', '교대근무 충돌', '마감 알림']],
+      [7, '토큰·API 비용관리본부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다', ['0원 사수', '토큰·API 한도', '비용 추적']],
     ] as const) {
       const card = within(divisions[i])
       expect(card.getByRole('heading', { name })).toBeVisible()
@@ -43,7 +47,7 @@ describe('헤더와 개요', () => {
   it('탭 링크로 화면을 바꾼다', async () => {
     open('overview')
     fireEvent.click(screen.getByRole('link', { name: '공모전' }))
-    expect(await screen.findByRole('heading', { name: '공모전 D-day' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: '공모전·전략본부' })).toBeVisible()
     expect(screen.getByRole('link', { name: '공모전' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -309,6 +313,251 @@ describe('뒤로가기', () => {
   })
 })
 
+describe('공모전 워룸', () => {
+  const card = (name: string) => screen.getByRole('heading', { level: 3, name }).closest('li')!
+  const block = (name: string, title: string) => within(card(name)).getByRole('heading', { level: 4, name: title }).parentElement!
+
+  it('카드마다 진행상황, 공모전 정보, 출전 전략을 제목과 함께 보여 준다', () => {
+    open('contests')
+    expect(block('GenRank 동네 호명부', '진행상황')).toHaveTextContent('점수51.4 80점 만점')
+    expect(block('GenRank 동네 호명부', '공모전 정보')).toHaveTextContent('GenRank.com')
+    expect(within(block('GenRank 동네 호명부', '출전 전략')).getAllByRole('term').map((t) => t.textContent)).toEqual(['핵심 아이디어', '어떻게 나갈지', '다음 한 걸음'])
+  })
+
+  it('비워 둔 항목은 미입력으로 적고, 채우면 저장해 보여 준다', () => {
+    open('contests')
+    click('새 항목 추가')
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: '빈 공모전' } })
+    fireEvent.change(screen.getByLabelText(/마감일과 시간/), { target: { value: '2027-01-05T10:00' } })
+    click('저장')
+    expect(within(card('빈 공모전')).getAllByText('미입력')).toHaveLength(9)
+    click('빈 공모전 수정')
+    for (const [label, value] of [['주최', '주최 기관'], ['점수', '0'], ['진행 상태', '검수'], ['다음 한 걸음', '초안 쓰기']]) fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    click('저장')
+    expect(within(card('빈 공모전')).getAllByText('미입력')).toHaveLength(5)
+    expect(block('빈 공모전', '진행상황')).toHaveTextContent('점수0')
+    expect(loadState().state.contests.items).toMatchObject([{ host: '주최 기관', score: 0, status: '검수', nextStep: '초안 쓰기', prize: '' }])
+  })
+})
+
+describe('승인·보류·지시', () => {
+  const card = (name: string) => screen.getByRole('article', { name })
+  const column = (name: string) => card(name).closest('section')!.getAttribute('aria-label')
+
+  it.each([['칸반', 'article'], ['리스트', 'row']] as const)('%s의 모든 프로젝트에 세 버튼이 있고, 승인은 승인 대기에서만 눌린다', (view, role) => {
+    open('projects')
+    click(view)
+    const cards = screen.getAllByRole(role).filter((el) => within(el).queryByRole('group', { name: /결재$/ }))
+    expect(cards).toHaveLength(10)
+    const enabled = cards.filter((el) => {
+      expect(within(el).getByRole('button', { name: /보류$/ })).toBeEnabled()
+      expect(within(el).getByRole('button', { name: /지시$/ })).toBeEnabled()
+      return !(within(el).getByRole('button', { name: /승인$/ }) as HTMLButtonElement).disabled
+    })
+    expect(enabled).toHaveLength(3)
+  })
+
+  it('승인하면 진행률에 따라 가동 중이나 완료로 옮기고 알린다', () => {
+    localStorage.setItem(`${PREFIX}projects`, JSON.stringify({ ironfront: { status: 'review' }, 'vivi': { status: 'review', progress: 100 } }))
+    open('projects')
+    click('IRONFRONT 승인')
+    expect(column('IRONFRONT')).toBe('가동 중')
+    expect(screen.getByText('‘IRONFRONT’ 승인 → 가동 중')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull()
+    const vivi = PROJECTS.find((p) => p.id === 'vivi')!.name
+    click(`${vivi} 승인`)
+    expect(column(vivi)).toBe('완료')
+    expect(loadState().state.projects).toMatchObject({ ironfront: { status: 'active' }, 'vivi': { status: 'done', progress: 100 } })
+  })
+
+  it('보류는 묻지 않고 승인 대기로 옮기고, 되돌리기로 앞선 상태를 찾는다', () => {
+    open('projects')
+    click('IRONFRONT 보류')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(column('IRONFRONT')).toBe('검수·승인 대기')
+    click('되돌리기')
+    expect(column('IRONFRONT')).toBe('가동 중')
+    expect(screen.getByText(/보류를 되돌렸습니다/)).toBeVisible()
+    expect(loadState().state.projects.ironfront).toEqual({ status: 'active' })
+  })
+
+  it('지시는 이름을 채운 명령창을 열고, 담당과 도구, 프로젝트를 함께 남긴다', () => {
+    open('projects')
+    click('IRONFRONT 지시')
+    const input = screen.getByLabelText('화면 명령 또는 업무 지시')
+    expect(input).toHaveValue('[IRONFRONT] ')
+    expect(screen.getByRole('dialog')).toHaveTextContent('대상 IRONFRONT · 개발본부 · Claude Code Opus 5.6 엑스트라')
+    click('실행') // 이름만 있으면 보내지 않는다.
+    expect(loadState().state.commands).toBeUndefined()
+    fireEvent.change(input, { target: { value: '[IRONFRONT] 다크모드' } }) // 화면 명령으로 새지 않는다.
+    click('실행')
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(loadState().state.commands).toMatchObject([{ text: '[IRONFRONT] 다크모드', division: 'dev', tool: 'Claude Code Opus 5.6 엑스트라', projectId: 'ironfront' }])
+  })
+})
+
+describe('AI 배정 미리보기와 권한대행', () => {
+  it('입력하는 동안 담당과 도구를 보여 주고, 저장한 지시에도 붙인다', () => {
+    open('overview')
+    click('명령창 열기')
+    const preview = (text: string) => {
+      fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
+      return document.getElementById('command-assign')!.textContent
+    }
+    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어제작본부 · 도구: Google Flow Veo 3.1 Lite')
+    expect(preview('점심 메뉴 골라줘')).toBe('담당: 미분류 · 도구: 비서실이 정합니다')
+    expect(preview('다크모드')).toBe('화면 명령입니다. 바로 실행합니다')
+    expect(preview('')).toBe('')
+    preview('파일 포렌식 해줘')
+    click('실행')
+    expect(screen.getByRole('checkbox').closest('li')).toHaveTextContent('보안센터 브라우저 100% 로컬 분석')
+  })
+
+  it('권한대행은 꺼진 채로 시작하고, 켜면 개요와 명령창에 알리며 새로고침해도 남는다', () => {
+    const { unmount } = open('overview')
+    const board = screen.getByRole('switch', { name: '권한대행 모드 OFF' })
+    expect(board).not.toBeChecked()
+    expect(screen.getByRole('rowheader', { name: /대행 가능/ }).closest('tr')).toHaveTextContent('공개 OSINT')
+    expect(screen.getByRole('rowheader', { name: /절대 보류/ }).closest('tr')).toHaveTextContent('모든 전화')
+    fireEvent.click(board)
+    unmount()
+    render(<App />)
+    expect(screen.getByRole('switch', { name: '권한대행 모드 ON' })).toBeChecked()
+    expect(screen.getByText('권한대행 모드 ON', { selector: 'p' })).toBeVisible()
+    click('명령창 열기')
+    expect(screen.getByText(/돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다/)).toBeVisible()
+  })
+})
+
+describe('보안센터와 KV', () => {
+  const SECRET = 'test-only-value'
+  const reply = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
+  const mode = () => document.querySelector('.kv-mode')!
+  const sent = (call: unknown[]) => ({ url: call[0], auth: (call[1] as RequestInit).headers, body: JSON.parse(String((call[1] as RequestInit).body)) })
+  /** 토큰을 넣고 동기화해 연결한다. */
+  async function connect(fetched: ReturnType<typeof mockFetch>) {
+    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: SECRET } })
+    click('지금 동기화')
+    await screen.findByText('KV 연결됨')
+    fetched.mockClear()
+  }
+  const mockFetch = (answer: () => Response = () => reply({ configured: true, ok: true, updatedAt: '2027-01-04T00:00:00.000Z' })) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer())
+
+  it('앱 여덟 개의 점검 배지와 바로가기, 직접 지시를 보여 주고, 확인하지 못한 것은 그대로 적는다', () => {
+    const fetched = mockFetch()
+    open('security')
+    expect(screen.getByRole('heading', { level: 2, name: '보안센터' })).toBeVisible()
+    expect(screen.getByText(/수동 점검 스냅샷, 실시간 아님/)).toHaveTextContent('2026-12-25')
+    for (const app of APPS) {
+      const card = within(screen.getByRole('article', { name: app.name }))
+      expect(card.getAllByRole('term').map((t) => t.textContent)).toEqual(['보안 헤더', 'Dependabot', '공개 여부', '민감정보 점검'])
+      for (const a of card.getAllByRole('link')) expect([a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer'])
+    }
+    expect(screen.getByRole('article', { name: 'Orbit Academy' })).toHaveTextContent(/점검 필요|확인 불가/)
+    click('IRONFRONT 직접 지시')
+    expect(screen.getByLabelText('화면 명령 또는 업무 지시')).toHaveValue('[IRONFRONT] ')
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['configured: false', () => reply({ configured: false })],
+    ['정적 호스팅의 404', () => reply('<!doctype html>', 404)],
+    ['index.html', () => reply('<!doctype html>')],
+    ['끊긴 연결', () => { throw new TypeError('failed') }],
+  ])('%s이면 로컬 모드라고 알리고 계속 저장한다', async (_, answer) => {
+    mockFetch(answer)
+    open('security')
+    click('연결 확인')
+    expect(await screen.findAllByText('KV가 연결되지 않아 로컬 모드로 동작합니다')).toHaveLength(2)
+    expect(mode()).toHaveTextContent('KV 미연결 · 로컬 모드')
+    fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
+    click('IRONFRONT 보류')
+    expect(loadState().state.projects.ironfront).toEqual({ status: 'review' })
+  })
+
+  it('동기화는 현황을 보내고, 토큰은 저장하거나 내보내지 않으며 새로 열면 사라진다', async () => {
+    const fetched = mockFetch()
+    const { unmount } = open('security')
+    expect(screen.getByLabelText(/CEO 토큰/)).toHaveAttribute('type', 'password')
+    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: SECRET } })
+    fireEvent.change(screen.getByLabelText(/토큰 잔여량/), { target: { value: 'Claude 62%' } })
+    click('지금 동기화')
+    expect(await screen.findByText('현황을 동기화했습니다 2027-01-04 09:00 KST')).toBeVisible()
+    expect(mode()).toHaveTextContent('KV 연결됨')
+    const { url, auth, body } = sent(fetched.mock.calls[0])
+    expect([url, auth]).toEqual(['/api/command', { 'Content-Type': 'application/json', Authorization: `Bearer ${SECRET}` }])
+    expect(body).toMatchObject({ action: 'sync', state: { active: expect.any(Array), done: expect.any(Array), deadlines: expect.any(Array), tokens: 'Claude 62%' } })
+    const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, exportJson(loadState().state, 0), document.documentElement.outerHTML.replace(/value="[^"]*"/g, '')])
+    expect(stored).not.toContain(SECRET)
+    unmount()
+    render(<App />)
+    expect(screen.getByLabelText(/CEO 토큰/)).toHaveValue('')
+    expect(mode()).toHaveTextContent('KV 미연결')
+  })
+
+  it('토큰이 틀리면 사유를 알리고 연결로 치지 않는다', async () => {
+    mockFetch(() => reply({ error: 'unauthorized' }, 401))
+    open('security')
+    click('지금 동기화')
+    expect(await screen.findByText(/CEO 토큰이 맞지 않습니다/)).toBeVisible()
+    expect(mode()).toHaveTextContent('KV 미연결')
+  })
+
+  it('연결된 동안 승인, 보류, 지시를 KV에도 남기고, 실패하면 알린다', async () => {
+    const fetched = mockFetch()
+    localStorage.setItem(`${PREFIX}projects`, JSON.stringify({ ironfront: { status: 'review' } }))
+    open('security')
+    await connect(fetched)
+    fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
+    const base = { projectId: 'ironfront', name: 'IRONFRONT', division: 'dev' }
+    click('IRONFRONT 승인')
+    click('IRONFRONT 보류')
+    click('되돌리기')
+    expect(fetched.mock.calls.map((c) => sent(c).body)).toEqual([
+      { action: 'approve', ...base, from: 'review', to: 'active' },
+      { action: 'hold', ...base, from: 'active', to: 'review' },
+      { action: 'approve', ...base, from: 'review', to: 'active' },
+    ])
+    click('IRONFRONT 지시')
+    fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: '[IRONFRONT] 버그 고쳐줘' } })
+    click('실행')
+    expect(await screen.findByText(/KV에도 기록했어요/)).toBeVisible()
+    expect(sent(fetched.mock.lastCall!).body).toEqual({ action: 'instruct', ...base, text: '[IRONFRONT] 버그 고쳐줘', tool: 'Claude Code Opus 5.6 엑스트라' })
+
+    fetched.mockImplementation(async () => reply({ error: 'rate_limited' }, 429))
+    fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: '[IRONFRONT] 하나 더' } })
+    click('실행')
+    expect(await screen.findByText(/KV에는 기록하지 못했어요\. 요청이 많아/)).toBeVisible()
+    expect(loadState().state.commands).toHaveLength(2)
+  })
+})
+
+describe('정보센터 공개 피드', () => {
+  it('정보센터 필터에서만 보이고, 버튼을 눌러야 부르며, 미연결이면 공개 링크와 샘플을 보여 준다', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }))
+    open('projects')
+    expect(screen.queryByRole('region', { name: '정보센터 공개 피드(OSINT)' })).toBeNull()
+    click('정보센터')
+    const view = within(screen.getByRole('region', { name: '정보센터 공개 피드(OSINT)' }))
+    expect(view.getAllByRole('heading', { level: 3 })).toHaveLength(4)
+    expect(fetched).not.toHaveBeenCalled()
+    click('피드 불러오기')
+    expect(await view.findByText(/로컬 모드로 동작합니다/)).toBeVisible()
+    expect(view.getByText('샘플 스키마(JSON)')).toBeVisible()
+    for (const a of view.getAllByRole('link')) expect(a).toHaveAttribute('href', expect.stringMatching(/^https:/))
+  })
+
+  it('모아 둔 피드를 글자로만 보여 주고 https가 아닌 링크는 버린다', async () => {
+    const item = { title: '<b>새 권고</b>', url: 'https://example.com/1', source: '출처', publishedAt: '2027-01-04T00:00:00Z', summary: '요약' }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ configured: true, osint: { updatedAt: '2027-01-04T00:00:00Z', groups: { cyber: [item, { ...item, title: '나쁜 링크', url: 'javascript:alert(1)' }] } } }))
+    open('projects?division=intel')
+    click('피드 불러오기')
+    expect(await screen.findByRole('link', { name: '<b>새 권고</b>(새 탭)' })).toHaveAttribute('href', item.url)
+    expect(screen.queryByText('나쁜 링크')).toBeNull()
+    expect(screen.getAllByText('모아 둔 소식이 없습니다.')).toHaveLength(3)
+  })
+})
+
 describe('개요 링크와 프로젝트 필터', () => {
   const pressed = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
 
@@ -318,14 +567,16 @@ describe('개요 링크와 프로젝트 필터', () => {
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       ['가동 중 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
-      ['D-7 이내 마감 2개 공모전, 공모전 D-day에서 보기', '#/contests'],
+      ['D-7 이내 마감 2개 공모전, 공모전 화면에서 보기', '#/contests'],
       ['완료 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
+      ['보안센터, 보안센터 화면에서 보기', '#/security'],
       ['개발본부, 프로젝트 보드에서 보기', '#/projects?division=dev'],
-      ['공모전·전략본부, 공모전 D-day에서 보기', '#/contests'],
+      ['공모전·전략본부, 공모전 화면에서 보기', '#/contests'],
       ['영상·미디어제작본부, 영상 제작 파이프라인에서 보기', '#/video'],
       ['커리어·학습본부, 프로젝트 보드에서 보기', '#/projects?division=career'],
       ['정보센터, 프로젝트 보드에서 보기', '#/projects?division=intel'],
-      ['보안센터, 프로젝트 보드에서 보기', '#/projects?division=security'],
+      ['일정관리본부, 프로젝트 보드에서 보기', '#/projects?division=schedule'],
+      ['토큰·API 비용관리본부, 프로젝트 보드에서 보기', '#/projects?division=cost'],
     ])
     for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
   })
