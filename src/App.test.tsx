@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.2.0')).toBeVisible()
+    expect(screen.getByText('v2.3.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -30,7 +30,7 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 4 ', '개발본부활성 2 ', '공모전·전략본부공모전 4건 승인 대기 2', '영상·미디어제작본부완료 자산 2편 승인 대기 2',
+      'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 4 ', '검수팀직속검수 큐 6건 ', '개발본부활성 2 ', '공모전·전략본부공모전 4건 승인 대기 2', '영상·미디어제작본부완료 자산 2편 승인 대기 2',
       '커리어·학습본부학습 앱 2·공고 5 ', '정보센터OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '토큰·API 비용관리본부$171.78·−725분 ',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
@@ -769,6 +769,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['비용·한도, 비용 화면에서 보기', '#/costs'],
       [null, '#/org'],
       ['보안센터, 화면 열기', '#/security'],
+      ['검수팀, 화면 열기', '#/qa'],
       ['개발본부, 화면 열기', '#/projects?division=dev'],
       ['공모전·전략본부, 화면 열기', '#/contests'],
       ['영상·미디어제작본부, 화면 열기', '#/media'],
@@ -814,12 +815,12 @@ describe('본부 화면', () => {
     ['media', '영상·미디어제작본부', '기획부터 렌더링까지 영상을 만듭니다'],
     ['career', '커리어·학습본부', '학습 도구와 교육 콘텐츠를 키웁니다'],
     ['projects?division=dev', '개발본부', '앱과 게임을 구현하고 테스트합니다'],
-  ])('#/%s는 %s의 이름과 미션을 먼저 적고, 여덟 화면으로 가는 링크를 둔다', (path, name, mission) => {
+  ])('#/%s는 %s의 이름과 미션을 먼저 적고, 아홉 화면으로 가는 링크를 둔다', (path, name, mission) => {
     open(path)
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(name)
     expect(screen.getByText(mission)).toBeVisible()
     const links = within(screen.getByRole('list', { name: '본부 이동' })).getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security', '#/qa'])
     expect(links.filter((a) => a.hasAttribute('aria-current')).map((a) => a.getAttribute('aria-label'))).toEqual([name])
   })
 

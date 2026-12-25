@@ -1,25 +1,37 @@
 import type { ViewProps } from '../App'
+import type { PartOf } from '../data'
 import { COST, COST_CARDS, COST_CHECKS, MEASURED } from '../ops'
+import { EXPIRIES } from '../parts'
 import { Meter } from './Projects'
-import { Facts, Left, Orders, UnitHead } from './Unit'
+import { Facts, Left, Orders, UnitHead, usePart } from './Unit'
 
 export default function Costs({ state, now, instruct }: ViewProps) {
+  const [part, setPart] = usePart<PartOf<'cost'>>()
   return (
     <>
-      <UnitHead id="cost" state={state} now={now}>
+      <UnitHead
+        id="cost"
+        state={state}
+        now={now}
+        part={part}
+        onPart={setPart}
+        panel={part !== 'Claude/API' || <Orders label="만료 경보" items={EXPIRIES} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} 만료 전 ` })} />}
+      >
         <span className="badge">{MEASURED} 실측</span>
       </UnitHead>
 
-      <article className="alert" aria-label="API 키 만료 경고">
-        <h3>
-          API 키 ‘{COST.key.name}’ {COST.key.until} 만료
-        </h3>
-        <Left at={COST.key.until} now={now} />
-        <p>교체 시 대표 승인이 필요합니다.</p>
-      </article>
+      {!part && (
+        <article className="alert" aria-label="API 키 만료 경고">
+          <h3>
+            API 키 ‘{COST.key.name}’ {COST.key.until} 만료
+          </h3>
+          <Left at={COST.key.until} now={now} />
+          <p>교체 시 대표 승인이 필요합니다.</p>
+        </article>
+      )}
 
       <div className="tools">
-        {COST_CARDS.map((c) => (
+        {COST_CARDS.filter((c) => !part || c.part === part).map((c) => (
           <article key={c.title} className="card cost" aria-label={c.title}>
             <h3>
               {c.title} {c.sub && <small>{c.sub}</small>}
@@ -38,7 +50,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
           <h2 id="checks-title">0원 방어 체크리스트</h2>
           <p>지시를 누르면 내용을 채운 명령창이 열립니다.</p>
         </div>
-        <Orders label="0원 방어 체크리스트" items={COST_CHECKS} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} ` })} />
+        <Orders label="0원 방어 체크리스트" items={COST_CHECKS.filter((c) => !part || !c.part || c.part === part)} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} ` })} />
       </section>
     </>
   )

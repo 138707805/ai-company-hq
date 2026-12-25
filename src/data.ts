@@ -28,14 +28,21 @@ export const DIVISIONS = [
 export const SECURITY_DIRECT = {
   id: 'security', name: '보안센터', leader: '보안센터장 (직속)', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', parts: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
 } as const satisfies Unit
+/** 보안센터와 같은 총괄 비서실 직속. parts는 검수 게이트 네 개이고 순서가 qa.ts의 QA_GATES와 같다. */
+export const QA_DIRECT = {
+  id: 'qa', name: '검수팀', leader: '검수팀장 (직속)', short: '검수', role: '본부의 결과물을 따로 검수해, 네 게이트를 모두 통과한 것만 CEO 결재로 올립니다', parts: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인'], work: '독립 검수·4대 게이트·반려', tool: '브라우저 로컬 검수 + KV',
+} as const satisfies Unit
+export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT] as const
 /** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
 interface Unit { id: string; name: string; leader: string; short: string; role: string; parts: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
-/** 일을 맡는 곳: 본부 7개와 직속 보안센터 */
-export const UNITS = [...DIVISIONS, SECURITY_DIRECT]
+/** 일을 맡는 곳: 본부 7개와 직속 보안센터·검수팀 */
+export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
+/** 그 본부나 센터의 실무 파트 이름 */
+export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
-/** 요약 보고를 올리는 아홉 자리 */
+/** 요약 보고를 올리는 열 자리 */
 export const LEADERS = [SECRETARIAT, ...UNITS]
 export type LeaderId = (typeof LEADERS)[number]['id']
 
@@ -68,7 +75,7 @@ export interface Project {
 }
 
 export const PROJECTS: Project[] = [
-  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.3.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
+  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.4.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
   { id: 'speakflow', name: 'SpeakFlow', version: 'v11.0', desc: '듣고 따라 말하고 AI와 대화하는 영어 학습 앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
   { id: 'today-space', name: '오늘우주', desc: '우주정거장 관측과 로켓 발사 일정을 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
   { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '여덟 스테이지를 달리는 2D 액션 플랫포머', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
@@ -77,7 +84,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.2', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.3', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

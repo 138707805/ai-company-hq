@@ -50,7 +50,7 @@ describe('해시', () => {
 
   it('본부마다 일을 볼 수 있는 화면으로 잇는다', () => {
     expect(UNITS.map((u) => divisionRoute(u.id)).map((r) => hashOf(r.tab, r))).toEqual([
-      '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security',
+      '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security', '#/qa',
     ])
   })
 })

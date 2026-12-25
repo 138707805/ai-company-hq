@@ -1,5 +1,5 @@
 import type { ViewProps } from '../App'
-import { ACTING, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
+import { ACTING, DIRECTS, MODES, STATUS_LABEL, UNITS, modeOf } from '../data'
 import { DUET, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
 import { mergeProjects } from '../logic'
@@ -149,7 +149,7 @@ export default function Overview({ state, update, announce, now, link, setMode }
             {UNITS.map((u) => (
               <tr key={u.id}>
                 <th scope="row">{u.work}</th>
-                <td>{u.name}{u.id === SECURITY_DIRECT.id && '(직속)'}</td>
+                <td>{u.name}{DIRECTS.some((d) => d.id === u.id) && '(직속)'}</td>
                 <td>{u.tool}</td>
               </tr>
             ))}

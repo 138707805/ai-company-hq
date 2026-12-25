@@ -7,6 +7,7 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:10
 const NODES: [name: string, tab: Tab, query: string, leader: string, parts: string[]][] = [
   ['총괄 비서실', 'overview', '', '총괄 비서실장', []],
   ['보안센터', 'security', '', '보안센터장 (직속)', ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문']],
+  ['검수팀', 'qa', '', '검수팀장 (직속)', ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인']],
   ['개발본부', 'projects', '?division=dev', '개발본부장 (Claude Code)', ['앱/웹', '게임/3D', '테스트/PR/배포']],
   ['공모전·전략본부', 'contests', '', '공모전·전략본부장', ['리서치·스캔', '제안서·HWPX', '모의심사']],
   ['영상·미디어제작본부', 'media', '', '영상·미디어제작본부장', ['콘티·대본', 'Google Flow', '편집·믹싱']],

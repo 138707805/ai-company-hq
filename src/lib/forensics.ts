@@ -305,6 +305,28 @@ export function decodeHex(input: string): Decoded {
   return decoded(Uint8Array.from(text.match(/../g)!, (pair) => parseInt(pair, 16)))
 }
 
+/** 커밋이나 메시지에 섞이면 안 되는 값의 꼴. 숫자·글자 수는 각 서비스가 쓰는 접두사와 길이를 따른다. */
+const SECRETS: [name: string, pattern: RegExp][] = [
+  ['비밀키 블록', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/g],
+  ['GitHub 토큰', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pa[t]_\w{40,})/g],
+  ['AI API 키', /\bsk-[A-Za-z0-9_-]{20,}/g],
+  ['Google API 키', /\bAIza[\w-]{35}/g],
+  ['AWS 액세스 키', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
+  ['Slack 토큰', /\bxox[abeprs]-[A-Za-z0-9-]{10,}/g],
+  ['JWT', /\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*/g],
+  ['이름이 수상한 대입', /\b[\w-]*(?:api[_-]?key|secret|token|passwd|password)[\w-]*["']?\s*[:=]\s*["']?(?!\$|process\.|env\.)[^\s"',;]{12,}/gi],
+]
+/** 찾은 값은 앞 네 글자만 남기고 가린다. 한 자리는 먼저 맞은 꼴 하나로만 센다. */
+export function findSecrets(text: string): Row[] {
+  const taken: { start: number; end: number; name: string; value: string }[] = []
+  for (const [name, pattern] of SECRETS)
+    for (const { 0: value, index: start } of text.matchAll(pattern)) {
+      const end = start + value.length
+      if (!taken.some((t) => start < t.end && t.start < end)) taken.push({ start, end, name, value })
+    }
+  return taken.sort((a, b) => a.start - b.start).map(({ start, name, value }) => [`${text.slice(0, start).split('\n').length}번째 줄`, `${name} · ${value.slice(0, 4)}…(${value.length}자)`])
+}
+
 export interface Jwt {
   header: string
   payload: string

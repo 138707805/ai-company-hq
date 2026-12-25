@@ -100,7 +100,11 @@ main:focus, .card:focus:not(:focus-visible) { outline: none; }
   background: var(--bg);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
-.brand img { width: 32px; height: 32px; border-radius: 9px; }
+/* 로고: 바탕과 획이 테마를 따라 뒤집히고, 주홍은 가운데 점 하나다 */
+.logo { flex: none; width: 32px; height: 32px; stroke: var(--bg); }
+.logo rect { fill: var(--ink); stroke: none; }
+.logo .shell { opacity: 0.42; }
+.logo circle { fill: var(--hot); stroke: none; }
 h1 { display: grid; font-size: 0.75rem; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: var(--label); }
 h1 strong { font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .theme { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
@@ -113,7 +117,7 @@ nav {
   z-index: 10;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   padding: 0 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--surface);
@@ -134,12 +138,12 @@ nav a {
 nav svg { width: 22px; height: 22px; }
 nav a:hover, nav a[aria-current] { color: var(--ink); }
 nav a[aria-current] { font-weight: 700; }
-nav a[aria-current] svg { stroke-width: 2; }
+nav a[aria-current] svg { stroke-width: 1.9; }
 nav a:focus-visible { outline-offset: -3px; }
 nav .more { display: none; }
 
 /* 본부 이동: 탭바에 없는 본부까지 가는 한 줄 세그먼트. 넓은 화면은 헤더의 탭이 대신한다 */
-.units { display: grid; grid-template-columns: repeat(8, 1fr); margin-bottom: 20px; border-radius: 12px; background: var(--well); }
+.units { display: grid; grid-template-columns: repeat(9, 1fr); margin-bottom: 20px; border-radius: 12px; background: var(--well); }
 .units a { position: relative; z-index: 0; display: grid; place-items: center; min-height: 44px; color: var(--muted); font-size: 0.75rem; font-weight: 500; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
 .units a:hover, .units a[aria-current] { color: var(--ink); }
 .units a[aria-current] { font-weight: 700; }
@@ -266,6 +270,7 @@ dialog > .form-actions button { flex: 1; }
   vertical-align: 0.12em;
 }
 .badge:is(.on, .active)::before { background: var(--ok); }
+.badge.reject { max-width: 100%; overflow: hidden; background: var(--fill-2); color: var(--ink); font-style: normal; text-overflow: ellipsis; }
 .badge.warn { color: var(--ink); }
 .badge.warn::before { background: currentColor; }
 .badge:is(.review, .wait) { background: var(--accent-soft); color: var(--accent); }
@@ -368,19 +373,28 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .tree ul { margin-top: var(--drop); }
 .tree .staff > li { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 200px) minmax(0, 1fr); }
 .staff > li > .node { grid-column: 2; }
-.tree .direct { display: grid; max-width: 220px; margin: 0; }
+.tree .direct { display: grid; margin: 0; }
 .tree .branches { grid-column: 1 / -1; display: grid; }
-.direct > li, .branches > li { position: relative; display: grid; }
-.direct > li { padding-left: 14px; }
+.direct > li, .branches > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); } /* 긴 반려 사유가 칸을 넓히지 않게 한다 */
 .tree .node:not(:last-child)::after, :is(.direct, .branches) > li::before, .branches > li::after { content: ''; position: absolute; border: 0 solid var(--wire); }
 .tree .node:not(:last-child)::after { top: 100%; right: calc(50% - 0.75px); height: var(--drop); border-right-width: 1.5px; } /* 세로선은 모두 오른쪽 테두리로 그어야 배율과 상관없이 맞물린다 */
-.direct > li::before { top: 50%; left: 0; width: 14px; border-top-width: 1.5px; }
 .tree .waiting::before { z-index: 1; border-color: var(--hot); }
 /* 본부 안: 책임자는 검은 칸 대신 카드, 실무 파트는 한 단 낮은 칸 */
 .report + .tree { --drop: 14px; }
 .report + .tree .node { min-height: 44px; border-radius: 12px; }
 .report + .tree > li > .node { background: var(--card); color: var(--ink); }
 .report + .tree .branches .node { background: var(--well); box-shadow: none; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
+.report + .tree .branches .node:hover { background: var(--fill-2); }
+.report + .tree .branches [aria-pressed='true'] { background: var(--fill-2); box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-weight: 600; }
+/* 고른 파트의 실무 패널과, 보안센터에서 짚어 준 구역 */
+.panel { margin-bottom: 24px; }
+.panel > .head { margin-top: 0; }
+.panel > .head:only-child { margin-bottom: -36px; } /* 바로 아래 구역이 패널의 내용이다 */
+.panel h2 { scroll-margin-bottom: 200px; }
+.panel > .note { margin-bottom: 10px; }
+.picked { margin: 28px -8px 0; padding: 12px 8px 8px; border-radius: var(--r); box-shadow: 0 0 0 1.5px var(--ink); }
+.picked > .head { margin-top: 0; }
+section:focus:not(:focus-visible) { outline: none; }
 
 /* 권한대행 보드: 운영 모드와 듀엣 인수인계 */
 .mode-now { line-height: 20px; }
@@ -526,9 +540,32 @@ legend { padding: 0; font-weight: 600; }
 .report dt { color: var(--label); font-size: 0.75rem; font-weight: 500; line-height: 1.6; }
 .report dd { font-size: 0.9375rem; font-weight: 500; line-height: 1.5; letter-spacing: -0.01em; }
 .report small { display: block; color: var(--label); font-size: 0.75rem; }
+.verdicts { display: grid; gap: 6px; margin-bottom: 12px; font-size: 0.875rem; }
+.verdicts .badge { padding-block: 1px; border-radius: 11px; line-height: 20px; white-space: normal; }
 .asking dl > :last-child { margin-inline: -8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
 .asking dl > :last-child > * { color: var(--accent); }
 .report + .tree { margin-top: 16px; }
+
+/* 검수팀 */
+.queue { display: grid; gap: 12px; }
+.queue > .card, .panel > .card { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
+.qa-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.qa-title h3 { margin-right: 4px; font-size: 1.0625rem; }
+.gates { display: grid; gap: 0 20px; padding: 4px 14px 6px; border-radius: 12px; background: var(--fill); }
+.gates legend { float: left; margin-block: 8px; } /* float여야 안쪽 여백을 지킨다 */
+.gates .bar { flex: none; width: 100%; height: 4px; }
+.gates input:checked + span { color: var(--muted); }
+.verdict small { display: block; }
+.reject-form { display: grid; gap: 10px; }
+.reject-form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
+.card-actions .qa-request { flex-basis: 100%; }
+a.qa-request { color: var(--muted); }
+a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 3px; background: var(--ok); vertical-align: 0.12em; }
+.odds li { display: grid; grid-template-columns: 8.5em 1fr 4.5em; align-items: center; gap: 12px; min-height: 40px; font-size: 0.875rem; }
+.odds b { text-align: right; }
+.dependabot { display: grid; gap: 14px 28px; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
+.dependabot li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dependabot li + li { border-top: 1px solid var(--line); }
 
 /* 일정관리본부 */
 .contests.plans { gap: 0; padding: 4px 18px; }
@@ -602,7 +639,7 @@ legend { padding: 0; font-weight: 600; }
 /* 좁은 폰에서는 회사 이름 자리에 운영 모드 배지를 놓아 헤더를 한 줄로 지킨다 */
 @media (max-width: 767px) {
   .brand { display: grid; grid-template-columns: auto auto; gap: 0 10px; }
-  .brand img { grid-row: span 2; }
+  .logo { grid-row: span 2; }
   .brand h1 { grid-area: 1 / 2; }
   .brand h1 span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   .mode-now { justify-self: start; padding: 0; background: none; font-size: 0.6875rem; line-height: 15px; font-weight: 500; }
@@ -613,7 +650,12 @@ legend { padding: 0; font-weight: 600; }
 
 /* 넓지 않으면 두 줄로 놓고 가운데 줄기에서 좌우로 뻗는다(├┤). 홀수로 끝나는 마지막 칸은 둥글게 꺾는다. */
 @media (max-width: 999px) {
-  .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; }
+  .branches, .direct { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; }
+  .staff > li > .direct { grid-column: 1 / -1; margin-top: var(--drop); } /* 비서실 아래 한 줄. 줄기는 본부까지 이어진다 */
+  .direct > li:nth-child(odd)::before { left: 100%; }
+  .direct > li:nth-child(even)::before { right: 100%; }
+  .direct > li::before { top: 50%; width: 14px; border-top-width: 1.5px; }
+  .direct > li:first-child::after { content: ''; position: absolute; top: 0; bottom: calc(-1 * var(--drop)); left: 100%; width: 14.75px; border: 0 solid var(--wire); border-right-width: 1.5px; }
   .branches > li::before { top: 50%; width: 14px; border-top-width: 1.5px; }
   .branches > .waiting::before { border-top-width: 2px; }
   .branches > li:nth-child(odd)::before { left: 100%; }
@@ -640,7 +682,8 @@ legend { padding: 0; font-weight: 600; }
   .optional { grid-template-columns: 1fr 1fr; }
   .apps { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
   .feeds { grid-template-columns: repeat(2, 1fr); }
-  .limits { grid-template-columns: 1fr 1fr; }
+  .limits, .gates, .dependabot { grid-template-columns: 1fr 1fr; }
+  .gates > :is(legend, .bar) { grid-column: 1 / -1; }
   .limits > :is(h3, .hero) { grid-column: 1 / -1; }
   .sheet-table tr { grid-template-columns: 14em 1fr; gap: 2px 24px; }
   .sheet-table thead { position: static; display: block; width: auto; height: auto; clip-path: none; border-bottom: 1px solid var(--line); color: var(--label); font-size: 0.8125rem; }
@@ -667,7 +710,7 @@ legend { padding: 0; font-weight: 600; }
   .top { padding: 8px 24px 0; }
   kbd { display: inline; }
   nav { position: static; display: flex; flex-basis: 100%; margin-inline: -12px; padding: 0; border: 0; background: none; }
-  nav a { min-height: 44px; padding: 0 min(12px, 1.3vw); border-radius: 0; font-size: 0.875rem; }
+  nav a { min-height: 44px; padding: 0 min(12px, 1vw); border-radius: 0; font-size: 0.875rem; } /* 768px에서도 12개가 한 줄에 들어간다 */
   nav a[aria-current] { box-shadow: inset 0 -2px var(--ink); font-weight: 600; }
   nav a svg, .units { display: none; }
   nav .more { display: grid; }
@@ -692,8 +735,8 @@ legend { padding: 0; font-weight: 600; }
   .kanban { grid-template-columns: repeat(3, 1fr); }
   .kanban:has(> :only-child) { grid-template-columns: 1fr; }
   .tools, .modes { grid-template-columns: repeat(3, 1fr); }
-  .videos, .lab { grid-template-columns: repeat(2, 1fr); }
-  .feeds { grid-template-columns: repeat(4, 1fr); }
+  .videos, .lab, .queue { grid-template-columns: repeat(2, 1fr); }
+  .feeds { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .contest-blocks { grid-template-columns: 1fr 1fr 1.3fr; }
 
   /* 조직도: 가로선에서 한 줄로 내려온다(┬). 양 끝은 둥글게 꺾는다. */
@@ -706,8 +749,8 @@ legend { padding: 0; font-weight: 600; }
   .branches > li:last-child::before { left: -4px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 10px; }
   main > .head + .tree { --drop: 28px; }
   main > .head + .tree ul .node { min-height: 92px; }
-  .direct > li { padding-left: 32px; }
-  .direct > li::before { width: 32px; }
+  .direct { grid-column: 3; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 24px; padding-left: 24px; }
+  .direct > li::before { top: 50%; right: 100%; width: 24px; border-top-width: 1.5px; }
 
   .list { display: table; width: 100%; padding: 4px 6px; border-spacing: 0; border-collapse: separate; }
   .list tbody { display: table-row-group; }
@@ -727,7 +770,7 @@ legend { padding: 0; font-weight: 600; }
   .top { position: fixed; inset: 0 auto 0 0; flex-flow: row wrap; align-content: start; gap: 0; width: 224px; padding: 16px 12px; overflow-y: auto; border: 0; border-right: 1px solid var(--line); background: var(--surface); }
   .brand { flex: 1; padding-left: 8px; }
   .brand { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; }
-  .brand img { grid-row: span 2; }
+  .logo { grid-row: span 2; }
   .brand h1 span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   .brand h1 { grid-area: 1 / 2; }
   .mode-now { justify-self: start; padding: 0; background: none; line-height: 16px; font-weight: 500; }
@@ -737,7 +780,7 @@ legend { padding: 0; font-weight: 600; }
   nav a svg { display: block; width: 18px; height: 18px; color: var(--label); }
   nav a:hover { background: var(--fill); }
   nav a[aria-current] { background: var(--fill-2); box-shadow: none; }
-  nav a[aria-current] svg { color: var(--ink); stroke-width: 1.75; }
+  nav a[aria-current] svg { color: var(--ink); }
   main { padding: 32px 28px; }
   footer { padding-inline: 28px; }
   .tree .branches .node { font-size: 0.8125rem; }

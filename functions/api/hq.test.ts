@@ -64,6 +64,33 @@ describe('POST /api/command', () => {
     expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감' }])
   })
 
+  it('검수 판정과 검수 요청은 허용한 항목만 저장하고, 사유는 다듬어 200자까지만 둔다', async () => {
+    const item = { itemId: 'sangju-v3', name: '상주 삼백야 v3 서식2·3', division: 'contest' }
+    for (const body of [
+      { action: 'qa', ...item, verdict: 'pass', gates: ['rule'], from: 'review' },
+      { action: 'qa', ...item, verdict: 'reject', reason: `여백\n조정 ${'가'.repeat(300)}`, text: '무시' },
+      { action: 'qa_request', ...item, verdict: 'pass', reason: '무시' },
+    ])
+      expect((await post(body)).status).toBe(200)
+    const kept = { id: expect.any(String), at: expect.stringMatching(/Z$/), ...item }
+    expect(commands()).toEqual([
+      { ...kept, action: 'qa', verdict: 'pass', reason: '' },
+      { ...kept, action: 'qa', verdict: 'reject', reason: expect.stringMatching(/^여백 조정 가+$/) },
+      { ...kept, action: 'qa_request' },
+    ])
+    expect(commands()[1].reason).toHaveLength(200)
+  })
+
+  it('검수도 토큰, 32KB 한도, 본문의 비밀값 검사를 똑같이 받는다', async () => {
+    const qa = { action: 'qa', itemId: 'sangju-v3', verdict: 'reject', reason: '여백' }
+    expect((await post(qa, { Authorization: '' })).status).toBe(401)
+    expect((await post({ ...qa, reason: 'a'.repeat(33 * 1024) })).status).toBe(413)
+    const leaked = await post({ ...qa, reason: `토큰 ${SECRET}` })
+    expect([leaked.status, await leaked.json()]).toEqual([400, { error: 'secret_in_body' }])
+    expect(await (await post(qa, {}, { CEO_TOKEN: SECRET })).json()).toEqual({ configured: false })
+    expect(store.size).toBe(0)
+  })
+
   it('32KB를 넘으면 413, 2,000자를 넘으면 400이다', async () => {
     expect((await post(JSON.stringify({ action: 'instruct', text: 'a'.repeat(33 * 1024) }))).status).toBe(413)
     expect((await post(JSON.stringify({ action: 'instruct', text: '가'.repeat(11_000) }))).status).toBe(413) // 글자 수가 아니라 바이트로 센다.
@@ -80,6 +107,11 @@ describe('POST /api/command', () => {
     ['빈 지시', { action: 'instruct', text: ' \n ' }, 'missing_field'],
     ['대상 없는 승인', { action: 'approve' }, 'missing_field'],
     ['대상 없는 완료 체크', { action: 'check', name: '팀 모임', projectId: 'a' }, 'missing_field'],
+    ['대상 없는 검수', { action: 'qa', verdict: 'pass', projectId: 'a' }, 'missing_field'],
+    ['대상 없는 검수 요청', { action: 'qa_request', name: 'IRONFRONT' }, 'missing_field'],
+    ['판정 없는 검수', { action: 'qa', itemId: 'a' }, 'invalid_verdict'],
+    ['모르는 판정', { action: 'qa', itemId: 'a', verdict: 'maybe' }, 'invalid_verdict'],
+    ['사유가 공백뿐인 반려', { action: 'qa', itemId: 'a', verdict: 'reject', reason: ' \n ' }, 'missing_field'],
     ['현황 없는 동기화', { action: 'sync' }, 'state_required'],
   ])('%s은 400이다', async (_, body, error) => {
     const response = await post(body)

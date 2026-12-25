@@ -5,7 +5,7 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30
 
 /** 전사 조직도의 칸과 거기 적힌 글 */
 const NODES = [
-  ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 4'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 4건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 2편', '승인 대기 2'],
+  ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 4'], ['검수팀', '직속', '검수 큐 6건'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 4건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 2편', '승인 대기 2'],
   ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78·−725분'],
 ]
 for (const tab of ['overview', 'org'] as const)
@@ -39,12 +39,20 @@ for (const tab of ['overview', 'org'] as const)
       expect(box.left, NODES[i][0]).toBeGreaterThan(left)
       expect(box.height, NODES[i][0]).toBeGreaterThanOrEqual(44)
     }
-    const [ceo, secretariat, security, ...divisions] = boxes
+    const [ceo, secretariat, security, qa, ...divisions] = boxes
     const middle = (box: DOMRect) => box.left + box.width / 2
     expect(Math.abs(middle(ceo) - middle(secretariat))).toBeLessThan(1)
     expect(secretariat.top).toBeGreaterThan(ceo.bottom)
-    expect(security.left).toBeGreaterThan(secretariat.right) // 직속은 비서실 옆에 가로로 붙는다.
-    expect(Math.abs(security.top - secretariat.top)).toBeLessThan(1)
+    // 직속 두 칸은 나란히 놓인다. 넓으면 비서실 옆이고, 좁으면 비서실과 본부 사이의 한 줄이다.
+    expect(qa.left).toBeGreaterThan(security.right)
+    expect(Math.abs(security.top - qa.top)).toBeLessThan(1)
+    if (wide) {
+      expect(security.left).toBeGreaterThan(secretariat.right)
+      expect(Math.abs(security.top - secretariat.top)).toBeLessThan(1)
+    } else {
+      expect(security.top).toBeGreaterThan(secretariat.bottom)
+      expect(Math.min(...divisions.map((box) => box.top))).toBeGreaterThan(security.bottom)
+    }
     expect(new Set(divisions.map((box) => Math.round(box.left))).size).toBe(wide ? 7 : 2)
     for (const box of divisions) expect(box.top).toBeGreaterThan(secretariat.bottom)
     await expect(page.locator('.tree .waiting')).toHaveCount(2)

@@ -40,6 +40,7 @@ const SCREENS: [RegExp, Route][] = [
   [/커리어(학습)?(본부)?|학습본부/, divisionRoute('career')],
   [/정보센터/, divisionRoute('intel')],
   [/(정보)?보안(센터)?/, divisionRoute('security')], // ‘정보보안센터’는 보안센터의 예전 이름이다.
+  [/검수팀(직속)?/, divisionRoute('qa')],
   [/일정(관리)?(본부)?/, divisionRoute('schedule')],
   [/(토큰api)?비용(관리)?(본부)?/, divisionRoute('cost')],
   [/가동중/, { tab: 'projects', status: 'active' }],
@@ -77,6 +78,7 @@ const KEYWORDS: [UnitId, RegExp][] = [
   // ‘0원 방어’의 방어나 ‘마감 알림’의 마감이 다른 곳으로 새지 않도록 뜻이 분명한 말만 맨 앞에서 본다.
   ['cost', /비용 ?관리|0원 ?(방어|사수|유지)|(토큰|api) ?(한도|비용|요금|사용량|잔여)/],
   ['schedule', /일정 ?관리|교대 ?근무|근무 ?충돌|마감 ?알림/],
+  ['qa', /검수팀|독립 ?검수/],
   ['intel', /정보센터|뉴스|동향|osint/],
   ['security', /보안|취약점|방어|계정|헤더|(접근|접속) ?로그|해킹|유출|시크릿|피싱|의존성|csp|포렌식|암호학/],
   ['contest', /공모전|제안서|출품|제출|접수|심사|대회|마감|전략|리서치/],
@@ -84,10 +86,11 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['career', /커리어|학습|공부|영어|어학|교육|강의|자격증|포트폴리오|이력서|면접|채용/],
   ['intel', /cve|정책|국제안보|소식|요약/],
   ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|\bpr\b/],
-  // 2.0에서 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
+  // 2.0부터 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
   ['intel', /우주/],
   ['schedule', /일정|캘린더|스케줄|알림/],
   ['cost', /토큰|한도|비용|요금|0원/],
+  ['qa', /검수|반려|게이트/],
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
 export const classify = (text: string): UnitId | null => KEYWORDS.find(([, words]) => words.test(text.normalize('NFC').toLowerCase()))?.[0] ?? null

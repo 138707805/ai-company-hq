@@ -42,8 +42,9 @@ const DIVISIONS: [string, Tab, string][] = [
   ['일정관리본부', 'schedule', ''],
   ['토큰·API 비용관리본부', 'costs', ''],
   ['보안센터', 'security', ''],
+  ['검수팀', 'qa', ''],
 ]
-test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
+test('본부 카드 일곱 개와 직속 보안센터·검수팀은 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
   await page.goto('/')
   const cards = page.getByRole('region', { name: '조직도' }).locator('a.cover')
   await expect(cards).toHaveCount(DIVISIONS.length)
@@ -62,7 +63,7 @@ test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으�
 test('KPI와 비용·본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열린다', async ({ page }) => {
   await page.goto('/')
   const links = page.locator('main a.cover')
-  await expect(links).toHaveCount(13)
+  await expect(links).toHaveCount(14)
   for (const box of await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON()))) {
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(box.width).toBeGreaterThanOrEqual(44)
