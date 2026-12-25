@@ -1,12 +1,16 @@
 import type { ViewProps } from '../App'
-import { ACTING, DIVISIONS, SECURITY_DIRECT, STATUS_LABEL, UNITS } from '../data'
+import { ACTING, DIVISIONS, MODES, SECURITY_DIRECT, STATUS_LABEL, UNITS, modeOf } from '../data'
+import { DUET, copyPlain, handover } from '../handover'
 import { divisionRoute, type Route } from '../history'
 import { countDueSoon, mergeProjects } from '../logic'
+import { External } from './Projects'
 
 const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 보드', contests: '공모전 화면', video: '영상 제작 파이프라인', security: '보안센터 화면' }
 
-export default function Overview({ state, update, announce, now, link }: ViewProps) {
+export default function Overview({ state, update, announce, now, link, setMode }: ViewProps) {
   const acting = state.acting ?? false
+  const mode = modeOf(state.mode)
+  const urgent = mode.id === 'duet'
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
@@ -18,11 +22,19 @@ export default function Overview({ state, update, announce, now, link }: ViewPro
   /** 카드 전체를 덮는 링크. 카드 안의 제목과 목록 구조는 그대로 둔다. */
   const cover = (name: string, to: Route) => <a className="cover" {...link(to)} aria-label={`${name}, ${PLACE[to.tab]}에서 보기`} />
 
+  async function handOver() {
+    const copying = copyPlain(handover(state, Date.now()))
+    open(DUET, '_blank', 'noopener,noreferrer') // noopener면 늘 null이라 막혔는지 알 수 없다. 그래서 옆에 링크를 항상 둔다.
+    if (await copying) announce('인수인계문을 클립보드에 복사했어요. 듀엣에 붙여넣으세요')
+    else announce('인수인계문을 복사하지 못했어요. 브라우저의 클립보드 권한을 확인하고 다시 눌러 주세요', true)
+  }
+
   return (
     <>
       <div className="head">
         <h2>개요</h2>
         <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
+        <p className={`badge mode-on ${urgent ? 'wait' : ''}`}>{mode.name}</p>
         {acting && <p className="badge wait acting-on">권한대행 모드 ON</p>}
       </div>
       <dl className="kpis" aria-label="핵심 지표">
@@ -119,6 +131,22 @@ export default function Overview({ state, update, announce, now, link }: ViewPro
           >
             권한대행 모드 {acting ? 'ON' : 'OFF'}
           </button>
+        </div>
+        <div className="modes" role="radiogroup" aria-label="운영 모드">
+          {MODES.map((m) => (
+            <label key={m.id} className="check">
+              <input type="radio" name="mode" checked={m.id === mode.id} onChange={() => setMode(m.id)} />
+              <span>
+                <b>{m.name}</b>
+                <small>{m.desc}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className={urgent ? 'handover urgent' : 'handover'}>
+          <button type="button" className={urgent ? 'primary' : undefined} onClick={handOver}>클로드 듀엣 대행 넘기기</button>
+          <External href={DUET} label="듀엣 열기">듀엣 열기</External>
+          <p className="note">지금 현황을 인수인계문으로 복사하고 클로드 듀엣을 새 탭으로 엽니다. 새 탭이 열리지 않으면 ‘듀엣 열기’를 누르세요. 업무 지시와 공모전 이름이 그대로 들어가니 붙여넣은 뒤 보내기 전에 확인하세요.</p>
         </div>
         <table className="sheet-table bounds">
           <tbody>

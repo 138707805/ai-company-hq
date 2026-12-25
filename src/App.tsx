@@ -3,10 +3,10 @@ import { version } from '../package.json'
 import CommandPanel from './CommandPanel'
 import { divisionName, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
-import { STATUS_LABEL, type Project, type Status } from './data'
+import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
-import { api, OFFLINE, type Kv } from './kv'
+import { api, OFFLINE, type Kv, type Reply } from './kv'
 import { decided, kstDate, type Decision } from './logic'
 import Icon from './Icon'
 import { useRoute } from './navigation'
@@ -32,7 +32,7 @@ export interface ViewProps {
   state: State
   /** 브라우저에 저장하지 못했으면 알림을 띄우고 false. */
   update: <K extends Key>(key: K, value: State[K]) => boolean
-  announce: (text: string) => void
+  announce: (text: string, error?: boolean) => void
   /** 확인창을 띄우고 ‘확인’을 누르면 action을 부른다. */
   ask: (text: string, action: () => void) => void
   now: number
@@ -44,6 +44,8 @@ export interface ViewProps {
   decide: (project: Project, action: Decision) => void
   /** 대상이 정해진 명령창을 연다. */
   instruct: (target: Target) => void
+  /** 운영 모드를 바꾸고, KV에 연결돼 있으면 거기에도 남긴다. */
+  setMode: (id: ModeId) => void
   kv: Kv
   setKv: (change: Partial<Kv>) => void
 }
@@ -128,19 +130,25 @@ export default function App() {
   })
 
   const setKv: ViewProps['setKv'] = (change) => setKvState((k) => ({ ...k, ...change }))
-  /** KV에 기록한다. 실패하면 사유를, 성공하면 null을 돌려준다. */
-  async function record(body: object) {
-    const { error = null } = await api('command', kv.token, body)
-    if (error === OFFLINE) setKv({ connected: false })
-    return error
+  async function record(body: object): Promise<Reply> {
+    const reply = await api('command', kv.token, body)
+    if (reply.error === OFFLINE) setKv({ connected: false })
+    return reply
+  }
+  /** 화면에서 이미 바꾼 일을 KV에도 남긴다. 실패했을 때만 알린다. */
+  function report(body: object, notice: { text: string; held?: Project }) {
+    if (!kv.connected) return
+    record(body).then(({ error }) => error && setNotice({ ...notice, text: `${notice.text} · KV에는 기록하지 못했습니다. ${error}`, error: true }))
   }
 
   function setStatus(p: Project, to: Status, action: Decision, notice: { text: string; held?: Project }) {
     if (update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], status: to } })) setNotice(notice)
-    if (!kv.connected) return
-    record({ action, projectId: p.id, name: p.name, division: p.division, from: p.status, to }).then(
-      (error) => error && setNotice({ ...notice, text: `${notice.text} · KV에는 기록하지 못했습니다. ${error}`, error: true }),
-    )
+    report({ action, projectId: p.id, name: p.name, division: p.division, from: p.status, to }, notice)
+  }
+  const setMode: ViewProps['setMode'] = (mode) => {
+    const notice = { text: `운영 모드를 ‘${modeOf(mode).name}’로 바꿨습니다.` }
+    if (update('mode', mode)) setNotice(notice)
+    report({ action: 'mode', mode }, notice)
   }
   const decide: ViewProps['decide'] = (p, action) => {
     const to = decided(action, p.progress)
@@ -220,6 +228,9 @@ export default function App() {
           <h1>
             <span>범용 AI 컴퍼니</span> <span className="sr">—</span> <strong>CEO HQ</strong>
           </h1>
+          <p className={`badge mode-now ${state.mode === 'duet' ? 'wait' : ''}`}>
+            <span className="sr">운영 모드</span> {modeOf(state.mode).short}
+          </p>
         </div>
         <nav aria-label="주요 화면">
           {TABS.map((t) => (
@@ -267,20 +278,21 @@ export default function App() {
           state={state}
           update={update}
           now={now}
-          announce={(text) => setNotice({ text })}
+          announce={(text, error) => setNotice({ text, error })}
           ask={ask}
           route={route}
           navigate={navigate}
           link={link}
           decide={decide}
           instruct={(target) => setCommanding({ target })}
+          setMode={setMode}
           kv={kv}
           setKv={setKv}
         />
       </main>
 
       <footer>
-        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시를 이 사이트의 서버에도 남깁니다.</p>
+        <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
         <button type="button" className="danger" onClick={resetAll}>
           전체 데이터 초기화
         </button>
@@ -311,7 +323,7 @@ export default function App() {
           ask={ask}
           target={commanding.target}
           acting={state.acting}
-          send={kv.connected ? record : undefined}
+          send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
           onClose={() => setCommanding(null)}
         />
       )}

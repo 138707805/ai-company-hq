@@ -19,6 +19,8 @@ const call = (path: string, init: RequestInit = {}, on = env) =>
   onRequest({ request: new Request(`${ORIGIN}/api/${path}`, { ...init, headers: { 'CF-Connecting-IP': `192.0.2.${ip}`, ...init.headers } }), env: on })
 const post = (body: unknown, headers: Record<string, string> = {}, on = env) =>
   call('command', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }, on)
+const ask = (body: unknown = {}, headers: Record<string, string> = {}, on = env) =>
+  call('ask', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }, on)
 const commands = () => JSON.parse(store.get('hq:commands') ?? '[]')
 const approve = { action: 'approve', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev', from: 'review', to: 'active' }
 
@@ -129,8 +131,175 @@ describe('GET /api/state', () => {
     expect(commands()).toEqual([])
     expect(await (await call('state')).json()).toEqual({
       configured: true,
-      state: { updatedAt, active: [project], done: [], deadlines: [{ id: 'c', name: '공모전', deadline: '2027-01-07T18:00' }], tokens: 'Claude 62%' },
+      state: { updatedAt, active: [project], done: [], deadlines: [{ id: 'c', name: '공모전', deadline: '2027-01-07T18:00' }], tokens: 'Claude 62%', mode: 'lead' },
     })
+  })
+})
+
+describe('운영 모드', () => {
+  const mode = async () => (await (await call('state')).json()).state.mode
+
+  it('바꾼 모드를 기록하고, 현황은 그대로 둔 채 /api/state에서 읽힌다', async () => {
+    await post({ action: 'sync', state: { active: [{ id: 'a', name: '이름' }], tokens: '62%' } })
+    expect(await mode()).toBe('lead')
+    expect((await post({ action: 'mode', mode: 'duet' })).status).toBe(200)
+    expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'mode', mode: 'duet' }])
+    const { state } = await (await call('state')).json()
+    expect(state).toMatchObject({ mode: 'duet', tokens: '62%', active: [{ id: 'a' }] })
+  })
+
+  it('동기화 전에도 모드를 남기고, 모드를 고른 적 없는 기기의 동기화가 지우지 않는다', async () => {
+    await post({ action: 'mode', mode: 'claude' })
+    expect(await (await call('state')).json()).toEqual({ configured: true, state: { mode: 'claude' } })
+    await post({ action: 'sync', state: {} })
+    expect(await mode()).toBe('claude')
+    await post({ action: 'sync', state: { mode: 'duet' } })
+    expect(await mode()).toBe('duet')
+    await post({ action: 'sync', state: { mode: 'evil' } })
+    expect(await mode()).toBe('duet')
+  })
+
+  it.each([
+    [{ action: 'mode' }],
+    [{ action: 'mode', mode: 'assist' }],
+    [{ action: 'instruct', text: '일', mode: 'duet' }],
+    [{ ...approve, mode: 'assist' }],
+  ])('%j은 400이고 저장하지 않는다', async (body) => {
+    const response = await post(body)
+    expect([response.status, await response.json()]).toEqual([400, { error: 'invalid_mode' }])
+    expect(store.size).toBe(0)
+  })
+})
+
+describe('Workers AI 보조', () => {
+  const GEMMA = '@cf/google/gemma-4-26b-a4b-it'
+  const LLAMA = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+  const chat = (content: string) => ({ choices: [{ message: { content } }] })
+  const run = vi.fn<(model: string, input: object) => Promise<unknown>>()
+  const withAi = () => ({ ...env, AI: { run } })
+  const RULE = '진행 중 2건(검수·승인 대기 1건), 완료 1건입니다. 토큰 잔여량: 62%'
+  const prompt = () => JSON.stringify(run.mock.calls)
+
+  beforeEach(async () => {
+    run.mockReset()
+    const project = { division: 'dev', status: 'active', progress: 45 }
+    store.set('hq:state', JSON.stringify({ updatedAt: '2026-12-25T00:00:00.000Z', active: [{ ...project, id: 'a', name: '알파' }, { ...project, id: 'b', name: '베타', status: 'review' }], done: [{ ...project, id: 'c', name: '감마', status: 'done' }], deadlines: [{ id: 'd', name: '먼 공모전', deadline: '2099-01-05T10:00' }], tokens: '62%', mode: 'duet' }))
+  })
+
+  it('/api/ask는 저장된 현황과 질문을 모델에 보내고 답을 돌려주며, 명령 기록은 남기지 않는다', async () => {
+    run.mockResolvedValue(chat('베타부터 결재하세요.\n\n둘째 줄\n셋째 줄\n넷째 줄'))
+    const response = await ask({ text: '무엇부터 할까요?' }, {}, withAi())
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ configured: true, assist: { ok: true, model: GEMMA, text: '베타부터 결재하세요.\n둘째 줄\n셋째 줄' } })
+    expect(run).toHaveBeenCalledOnce()
+    for (const part of ['알파', '베타', '먼 공모전', '62%', '무엇부터 할까요?', RULE]) expect(prompt()).toContain(part)
+    expect(commands()).toEqual([])
+  })
+
+  it('질문이 없으면 브리핑을 부탁하고, 현황이 없으면 없다고 알린다', async () => {
+    run.mockResolvedValue({ response: '브리핑입니다' }) // Llama 계열의 응답 모양
+    expect((await (await ask({}, {}, withAi())).json()).assist.text).toBe('브리핑입니다')
+    expect(prompt()).toContain('브리핑하고')
+    store.clear()
+    expect((await (await ask()).json()).assist).toEqual({ ok: false, fallback: true, text: expect.stringContaining('아직 동기화한 현황이 없습니다') })
+  })
+
+  it('mode: assist는 지시를 queued로 먼저 기록하고 조언을 함께 준다', async () => {
+    run.mockImplementation(async () => {
+      expect(commands()).toHaveLength(1) // AI를 부를 때는 이미 저장돼 있다.
+      return chat('바로 시작하세요.')
+    })
+    const response = await post({ mode: 'assist', text: '버그 고쳐줘', division: 'dev', evil: 1 }, {}, withAi())
+    const body = await response.json()
+    const queued = { id: expect.any(String), at: expect.any(String), action: 'instruct', status: 'queued', projectId: '', name: '', division: 'dev', tool: '', text: '버그 고쳐줘' }
+    expect(body).toEqual({ configured: true, ok: true, id: body.queued.id, queued, assist: { ok: true, model: GEMMA, text: '바로 시작하세요.' } })
+    expect(commands()).toEqual([queued])
+  })
+
+  it.each([
+    ['던지면', async () => Promise.reject(new Error('3036: daily free allocation'))],
+    ['바로 던지면', () => { throw new Error('sync') }],
+    ['빈 답이면', async () => chat(' \n ')],
+    ['모르는 모양이면', async () => ({ choices: 'x' })],
+  ])('첫 모델이 %s 다른 무료 모델에 한 번 더 묻는다', async (_, first) => {
+    run.mockImplementationOnce(first).mockResolvedValueOnce({ response: '대신 답합니다' })
+    expect((await (await ask({}, {}, withAi())).json()).assist).toEqual({ ok: true, model: LLAMA, text: '대신 답합니다' })
+    expect(run.mock.calls.map(([model]) => model)).toEqual([GEMMA, LLAMA])
+  })
+
+  it.each([
+    ['바인딩이 없으면', () => env, 0],
+    ['두 모델이 모두 실패하면', () => (run.mockRejectedValue(new Error(`내부 오류 ${SECRET}`)), withAi()), 2],
+  ])('%s 지시는 저장하고 규칙 기반 요약을 준다', async (_, on, calls) => {
+    const response = await post({ mode: 'assist', text: '버그 고쳐줘' }, {}, on())
+    expect(response.status).toBe(200)
+    const { queued, assist } = await response.json()
+    expect(assist).toEqual({ ok: false, fallback: true, text: expect.stringContaining(RULE) })
+    expect(assist.text).toContain('먼저 할 일: 베타 결재')
+    expect(commands()).toEqual([queued])
+    expect(run).toHaveBeenCalledTimes(calls)
+  })
+
+  it('8초 안에 답이 없으면 기다리지 않고 규칙 기반 요약을 준다', async () => {
+    const wait = setTimeout // 토큰 비교는 진짜 시간이 걸리므로 가짜로 바꾸기 전의 것을 쓴다.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      run.mockReturnValue(new Promise(() => {}))
+      let done = false
+      const answered = ask({}, {}, withAi()).then((r) => ((done = true), r))
+      while (!run.mock.calls.length) await new Promise((resolve) => wait(resolve))
+      await vi.advanceTimersByTimeAsync(7999)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect((await (await answered).json()).assist).toMatchObject({ ok: false, fallback: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('답에서 제어문자와 그림 문자를 지우고 길이를 줄이며, 태그는 글자 그대로 둔다', async () => {
+    run.mockResolvedValue(chat(`<b>좋아요</b>\u0000\u202e${String.fromCodePoint(0x1f680)}\n${'가'.repeat(500)}`))
+    const { text } = (await (await ask({}, {}, withAi())).json()).assist
+    expect(text.split('\n')).toEqual(['<b>좋아요</b>', '가'.repeat(300)])
+  })
+
+  it('/api/ask도 KV, 토큰, 오리진, 길이, 형식, 횟수를 똑같이 검사하고 걸리면 AI를 부르지 않는다', async () => {
+    const on = withAi()
+    expect(await (await ask({}, {}, { CEO_TOKEN: SECRET, AI: { run } })).json()).toEqual({ configured: false })
+    for (const [body, headers, status, error] of [
+      [{}, { Authorization: 'Bearer wrong' }, 401, 'unauthorized'],
+      [{}, { Authorization: '' }, 401, 'unauthorized'],
+      [{}, { Origin: 'https://evil.example' }, 403, 'forbidden_origin'],
+      ['{', {}, 400, 'invalid_json'],
+      [{ text: '가'.repeat(2001) }, {}, 400, 'text_too_long'],
+      [{ text: ' ' }, {}, 400, 'missing_field'],
+      [{ text: 1 }, {}, 400, 'missing_field'],
+      [{ text: 'a'.repeat(33 * 1024) }, {}, 413, 'body_too_large'],
+    ] as [unknown, Record<string, string>, number, string][]) {
+      const response = await ask(body, headers, on)
+      expect([response.status, await response.json()]).toEqual([status, { error }])
+    }
+    expect((await call('ask', {}, on)).status).toBe(405)
+    for (let i = 0; i < 30; i++) await ask('{', {}, on)
+    expect((await ask({}, {}, on)).status).toBe(429)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('토큰은 프롬프트, 응답, 기록 어디에도 없고, 본문에 잘못 넣으면 저장하지 않고 거절한다', async () => {
+    const logs = (['log', 'error', 'warn'] as const).map((name) => vi.spyOn(console, name))
+    run.mockRejectedValueOnce(new Error(`실패 ${SECRET}`)).mockResolvedValue(chat('네'))
+    const on = withAi()
+    const saved = store.get('hq:state')
+    const texts = [await ask({}, {}, on), await post({ mode: 'assist', text: '일' }, {}, on)].map((r) => r.text())
+    expect((await Promise.all(texts)).join() + prompt() + [...store.values()].join()).not.toContain(SECRET)
+    run.mockClear()
+    for (const response of [await ask({ text: `내 토큰은 ${SECRET}` }, {}, on), await post({ mode: 'assist', text: SECRET }, {}, on), await post({ action: 'sync', state: { tokens: SECRET } }, {}, on)]) {
+      expect([response.status, await response.json()]).toEqual([400, { error: 'secret_in_body' }])
+    }
+    expect(run).not.toHaveBeenCalled()
+    expect(store.get('hq:state')).toBe(saved)
+    expect(commands()).toHaveLength(1)
+    for (const log of logs) expect(log).not.toHaveBeenCalled()
   })
 })
 

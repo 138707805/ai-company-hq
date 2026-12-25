@@ -429,6 +429,45 @@ describe('AI 배정 미리보기와 권한대행', () => {
   })
 })
 
+describe('운영 모드와 듀엣 인수인계', () => {
+  const badges = () => [document.querySelector('.mode-now')!.textContent, document.querySelector('.mode-on')?.textContent]
+
+  it('피클 총괄로 시작하고, 바꾸면 헤더와 개요의 배지가 따라가며 새로고침해도 남는다', () => {
+    const { unmount } = open('overview')
+    expect(badges()).toEqual(['운영 모드 피클 총괄', '피클 총괄 모드'])
+    expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('radio', { name: /클로드 메인 · 피클 보조 모드/ }))
+    expect(badges()).toEqual(['운영 모드 클로드 메인', '클로드 메인 · 피클 보조 모드'])
+    expect(screen.getByText('운영 모드를 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다.')).toBeVisible()
+    expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
+    fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
+    expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).toHaveClass('primary')
+    unmount()
+    render(<App />)
+    expect(badges()).toEqual(['운영 모드 듀엣 비상', '듀엣 단독 비상 모드'])
+    expect(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ })).toBeChecked()
+    expect(loadState().state.mode).toBe('duet')
+    fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
+    expect(badges()[0]).toBe('운영 모드 듀엣 비상')
+  })
+
+  it.each([
+    ['복사되면', async () => {}, '인수인계문을 클립보드에 복사했어요. 듀엣에 붙여넣으세요', 'status'],
+    ['막히면', async () => Promise.reject(new Error('denied')), /인수인계문을 복사하지 못했어요/, 'alert'],
+  ])('한 번 누르면 복사와 새 탭을 함께 하고, %s 알린다', async (_, answer, notice, role) => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(answer)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const tab = vi.spyOn(window, 'open').mockReturnValue(null)
+    open('overview')
+    click('클로드 듀엣 대행 넘기기')
+    expect(tab).toHaveBeenCalledExactlyOnceWith('https://claude.ai/duet', '_blank', 'noopener,noreferrer')
+    expect(writeText.mock.calls[0][0]).toMatch(/^# \[피클 권한대행 인수인계\]\n/)
+    expect((await screen.findByText(notice)).closest('.notice')).toHaveAttribute('role', role)
+    const link = screen.getByRole('link', { name: '듀엣 열기(새 탭)' })
+    expect(['href', 'target', 'rel'].map((name) => link.getAttribute(name))).toEqual(['https://claude.ai/duet', '_blank', 'noopener noreferrer'])
+  })
+})
+
 describe('보안센터와 KV', () => {
   const SECRET = 'test-only-value'
   const reply = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
@@ -493,6 +532,72 @@ describe('보안센터와 KV', () => {
     render(<App />)
     expect(screen.getByLabelText(/CEO 토큰/)).toHaveValue('')
     expect(mode()).toHaveTextContent('KV 미연결')
+  })
+
+  it('연결 확인은 다른 기기에서 바꾼 운영 모드를 가져오고, 모르는 값은 무시한다', async () => {
+    let saved: object = { updatedAt: '2027-01-04T00:00:00.000Z', mode: 'claude' }
+    mockFetch(() => reply({ configured: true, state: saved }))
+    open('security')
+    click('연결 확인')
+    expect(await screen.findByText('마지막 동기화 2027-01-04 09:00 KST · 운영 모드를 KV에 맞춰 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다')).toBeVisible()
+    expect(loadState().state.mode).toBe('claude')
+    saved = { mode: 'evil' }
+    click('연결 확인')
+    expect(await screen.findByText('아직 동기화한 현황이 없습니다')).toBeVisible()
+    expect(loadState().state.mode).toBe('claude')
+  })
+
+  it('현황 브리핑은 AI의 답을 보여 주고, 서버가 대신한 요약이면 그렇게 적는다', async () => {
+    let assist: object = { ok: true, model: '@cf/test', text: '첫 줄\n<b>둘째</b>' }
+    const fetched = mockFetch(() => reply({ configured: true, assist }))
+    open('security')
+    click('현황 브리핑')
+    expect(await screen.findByText('Workers AI @cf/test · 마지막으로 동기화한 현황 기준')).toBeVisible()
+    expect(document.querySelector('.kv .assist')).toHaveTextContent('첫 줄 <b>둘째</b>') // 태그로 그리지 않는다.
+    expect(sent(fetched.mock.calls[0])).toMatchObject({ url: '/api/ask', body: {} })
+    expect(mode()).toHaveTextContent('KV 연결됨')
+    assist = { ok: false, fallback: true, text: '규칙 요약' }
+    click('현황 브리핑')
+    expect(await screen.findByText('규칙 기반 요약 · 마지막으로 동기화한 현황 기준')).toBeVisible()
+  })
+
+  it.each([
+    ['연결되지 않으면', () => reply({ configured: false }), 'KV가 연결되지 않아 로컬 모드로 동작합니다'],
+    ['토큰이 틀리면', () => reply({ error: 'unauthorized' }, 401), /CEO 토큰이 맞지 않습니다/],
+  ])('현황 브리핑은 %s 사유와 함께 이 브라우저의 현황을 규칙으로 요약한다', async (_, answer, text) => {
+    mockFetch(answer)
+    open('security')
+    click('현황 브리핑')
+    expect(await screen.findByText('규칙 기반 요약 · 이 브라우저의 현황 기준')).toBeVisible()
+    expect(mode()).toHaveTextContent('진행 중 7건(검수·승인 대기 3건), 완료 3건입니다.')
+    expect(within(mode() as HTMLElement).getByText(text)).toBeVisible()
+  })
+
+  it('연결된 동안 운영 모드를 KV에도 남기고, 비상 모드의 지시에는 AI의 답을 함께 보여 준다', async () => {
+    const fetched = mockFetch(() => reply({ configured: true, ok: true, assist: { ok: true, model: '@cf/test', text: '바로 시작하세요' } }))
+    open('security')
+    await connect(fetched)
+    fireEvent.click(screen.getByRole('link', { name: '개요' }))
+    const instruct = async (text: string) => {
+      click('명령창 열기')
+      fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
+      click('실행')
+      await screen.findByText(/KV에도 기록했어요/)
+      const { body } = sent(fetched.mock.lastCall!)
+      const advised = screen.queryByText(/바로 시작하세요/) !== null
+      click('명령창 닫기')
+      return [body.mode, advised]
+    }
+    await instruct('버그 고쳐줘')
+    expect(sent(fetched.mock.lastCall!).body).not.toHaveProperty('mode')
+    fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
+    expect(sent(fetched.mock.lastCall!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
+    expect(await instruct('버그 고쳐줘')).toEqual(['assist', true])
+
+    fetched.mockImplementation(async () => reply({ error: 'storage_failed' }, 503))
+    fireEvent.click(screen.getByRole('radio', { name: /피클 총괄 모드/ }))
+    expect(await screen.findByText(/‘피클 총괄 모드’로 바꿨습니다\. · KV에는 기록하지 못했습니다/)).toBeVisible()
+    expect(loadState().state.mode).toBe('lead')
   })
 
   it('토큰이 틀리면 사유를 알리고 연결로 치지 않는다', async () => {
@@ -577,6 +682,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['정보센터, 프로젝트 보드에서 보기', '#/projects?division=intel'],
       ['일정관리본부, 프로젝트 보드에서 보기', '#/projects?division=schedule'],
       ['토큰·API 비용관리본부, 프로젝트 보드에서 보기', '#/projects?division=cost'],
+      ['듀엣 열기(새 탭)', 'https://claude.ai/duet'],
     ])
     for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
   })

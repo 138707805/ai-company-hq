@@ -1,0 +1,8 @@
+name = "ai-company-hq"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-25"
+[ai]
+binding = "AI"
+[[kv_namespaces]]
+binding = "HQ_KV"
+id = "cf92d1cf0e9b4bc5937601df66fbe0bb"

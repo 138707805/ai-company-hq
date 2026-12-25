@@ -243,3 +243,114 @@ test('정보센터 필터에서 공개 피드를 불러오고, 미연결이면 �
   await expect(view.getByRole('status')).toContainText('2026-12-25 09:00 KST 갱신')
   expect(calls.map((c) => [c.method, c.path])).toEqual([['GET', '/api/osint'], ['GET', '/api/osint']])
 })
+
+const mark = (page: Page) => page.locator('.mode-now')
+
+test('운영 모드 세 가지를 바꾸면 헤더와 개요의 배지가 따라가고, 새로고침과 파일로도 이어진다', async ({ page }) => {
+  await page.goto('/')
+  for (const [name, short] of [['클로드 메인 · 피클 보조 모드', '클로드 메인'], ['듀엣 단독 비상 모드', '듀엣 비상'], ['피클 총괄 모드', '피클 총괄']]) {
+    await page.getByRole('radio', { name }).click()
+    await expect(page.locator('.mode-on')).toHaveText(name)
+    await expect(mark(page)).toContainText(short)
+    await expect(mark(page)).toBeInViewport({ ratio: 1 })
+    expect(await inside(page)).toBeLessThanOrEqual(0)
+  }
+  await page.getByRole('radio', { name: '듀엣 단독 비상 모드' }).click()
+  const box = (await page.locator('.modes label').first().boundingBox())!
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  await page.reload()
+  await expect(page.getByRole('radio', { name: '듀엣 단독 비상 모드' })).toBeChecked()
+  await expect(button(page, '클로드 듀엣 대행 넘기기')).toHaveClass('primary')
+  await go(page, 'charter')
+  await expect(mark(page)).toContainText('듀엣 비상')
+
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'JSON 내보내기').click()])
+  const path = await file.path()
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await expect(mark(page)).toContainText('피클 총괄')
+  await page.getByTestId('import').setInputFiles(path)
+  await button(page, '확인').click()
+  await expect(mark(page)).toContainText('듀엣 비상')
+})
+
+test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리핑과 비상 모드의 답을 보여 준다', async ({ page }) => {
+  const calls = await serve(page, (path) => ({
+    configured: true, ok: true, updatedAt: '2026-12-25T00:00:00.000Z', state: { updatedAt: '2026-12-25T00:00:00.000Z', mode: 'claude' },
+    ...(path !== '/api/state' && { assist: { ok: true, model: '@cf/test', text: '첫 줄 조언\n둘째 줄 조언' } }),
+  }))
+  await page.goto('/#/security')
+  const card = page.getByRole('region', { name: 'KV 직결 현황' })
+  await button(page, '연결 확인').click()
+  await expect(mark(page)).toContainText('클로드 메인')
+  await button(page, '현황 브리핑').click()
+  await expect(card).toContainText('둘째 줄 조언')
+  await expect(card).toContainText('Workers AI @cf/test')
+  expect(await inside(page)).toBeLessThanOrEqual(0)
+  await go(page, 'overview')
+  await page.getByRole('radio', { name: '듀엣 단독 비상 모드' }).click()
+  await expect.poll(() => calls.at(-1)?.body).toEqual({ action: 'mode', mode: 'duet' })
+  await button(page, '명령창 열기').click()
+  await input(page).fill('버그 고쳐줘')
+  await input(page).press('Enter')
+  await expect(panel(page).getByRole('status')).toContainText('첫 줄 조언')
+  expect(calls.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
+  expect(calls.map((c) => c.path)).toEqual(['/api/state', '/api/ask', '/api/command', '/api/command'])
+})
+
+test('KV가 없어도 현황 브리핑은 규칙 기반 요약을 보여 준다', async ({ page }) => {
+  await serve(page, () => ({ configured: false }))
+  await page.goto('/#/security')
+  await button(page, '현황 브리핑').click()
+  const card = page.getByRole('region', { name: 'KV 직결 현황' })
+  await expect(card).toContainText('규칙 기반 요약 · 이 브라우저의 현황 기준')
+  await expect(card).toContainText('먼저 할 일:')
+})
+
+test.describe('듀엣 인수인계', () => {
+  test.beforeEach(async ({ context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await context.route('https://claude.ai/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>duet</title>' })) // 실제 사이트로 나가지 않는다.
+  })
+  const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+  const link = (page: Page) => page.getByRole('link', { name: '듀엣 열기(새 탭)' })
+
+  test('한 번 누르면 인수인계문을 복사하고 새 탭을 연다', async ({ page, context }) => {
+    await page.goto('/')
+    const handOver = button(page, '클로드 듀엣 대행 넘기기')
+    expect((await handOver.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const [tab] = await Promise.all([context.waitForEvent('page'), handOver.click()])
+    await expect(tab).toHaveURL('https://claude.ai/duet')
+    expect(await tab.evaluate(() => window.opener)).toBeNull()
+    await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요. 듀엣에 붙여넣으세요')
+    const text = await copied(page)
+    expect(text.startsWith('# [피클 권한대행 인수인계]')).toBe(true)
+    for (const title of ['진행 중 프로젝트', '업무 지시 대기열(미완료)', '공모전 마감 임박순', '7본부 현황', '5대 절대 헌법']) expect(text).toContain(`## ${title}`)
+  })
+
+  test('팝업이 막혀도 복사와 알림은 되고, 링크로 열 수 있다', async ({ page, context }) => {
+    await page.addInitScript(() => (window.open = () => null))
+    await page.goto('/')
+    await button(page, '클로드 듀엣 대행 넘기기').click()
+    await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요')
+    expect(context.pages()).toHaveLength(1)
+    await expect(link(page)).toHaveAttribute('rel', 'noopener noreferrer')
+    const [tab] = await Promise.all([context.waitForEvent('page'), link(page).click()])
+    await expect(tab).toHaveURL('https://claude.ai/duet')
+  })
+
+  test('최신 클립보드 API가 막히면 예전 방식으로 복사하고, 그것도 안 되면 알린다', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.open = () => null
+      navigator.clipboard.writeText = async () => Promise.reject(new Error('denied'))
+    })
+    await page.goto('/')
+    await button(page, '클로드 듀엣 대행 넘기기').click()
+    await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요')
+    expect(await copied(page)).toContain('# [피클 권한대행 인수인계]')
+    await page.evaluate(() => (document.execCommand = () => false))
+    await button(page, '클로드 듀엣 대행 넘기기').click()
+    await expect(page.getByRole('alert')).toContainText('인수인계문을 복사하지 못했어요')
+    await expect(link(page)).toBeVisible()
+  })
+})

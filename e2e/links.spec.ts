@@ -61,7 +61,7 @@ test('본부 카드 일곱 개와 직속 보안센터는 저마다의 화면으�
 
 test('KPI와 본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열린다', async ({ page }) => {
   await page.goto('/')
-  const links = page.getByRole('main').getByRole('link')
+  const links = page.locator('main a.cover')
   await expect(links).toHaveCount(12)
   for (const box of await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON()))) {
     expect(box.height).toBeGreaterThanOrEqual(44)

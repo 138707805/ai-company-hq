@@ -1,5 +1,5 @@
 import type { Command } from './commands'
-import { CONTEST_TAGS, STAGES, STATUSES, UNITS, type Contest } from './data'
+import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 
 export const PREFIX = 'ai-company-hq:v1:'
@@ -16,6 +16,8 @@ export interface State {
   commands?: Command[]
   /** 권한대행 모드. 1.x에서 내보낸 파일에는 없고, 없으면 꺼진 것이다. */
   acting?: boolean
+  /** 총괄 비서실의 운영 모드. 고른 적이 없으면 없다. */
+  mode?: ModeId
 }
 export type Key = keyof State
 
@@ -28,6 +30,7 @@ export const DEFAULTS: State = {
   checklist: { date: '', done: [] },
   commands: undefined,
   acting: undefined,
+  mode: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
 const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
@@ -73,6 +76,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   checklist: (v) => isRecord(v) && typeof v.date === 'string' && isStrings(v.done),
   commands: (v) => v === undefined || (Array.isArray(v) && v.every(isCommand)),
   acting: (v) => v === undefined || typeof v === 'boolean',
+  mode: (v) => v === undefined || isMode(v),
 }
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
@@ -115,7 +119,7 @@ export function clearState(): boolean {
 export const exportJson = (data: State, now: number) =>
   JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data }, null, 2)
 
-/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands와 acting은 결과에도 없다. */
+/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands, acting, mode는 결과에도 없다. */
 export function parseImport(text: string): State {
   let file: unknown
   try {

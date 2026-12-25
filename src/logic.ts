@@ -86,6 +86,21 @@ export function snapshot(overlay: ProjectOverlay, contests: ContestState, tokens
   }
 }
 
+/**
+ * 규칙 기반 요약 세 줄. AI를 쓰지 못할 때 서버와 화면이 함께 쓴다.
+ * KV에서 읽은 현황도 받으므로 마감 형식을 다시 확인하고, 동기화한 뒤에 지난 마감은 뺀다.
+ */
+export function brief({ active, done, deadlines, tokens }: { active: { name?: string; status?: string }[]; done: unknown[]; deadlines: { name?: string; deadline?: string }[]; tokens: string }, now: number) {
+  if (!active.length && !done.length) return '아직 동기화한 현황이 없습니다. 보안센터에서 ‘지금 동기화’를 먼저 눌러 주세요.'
+  const waiting = active.filter((p) => p.status === 'review').map((p) => p.name)
+  const next = deadlines.flatMap(({ name, deadline }) => (isDeadline(deadline) && deadlineMs(deadline) >= now ? [{ name, deadline, ...dday(deadline, now) }] : [])).sort((a, b) => deadlineMs(a.deadline) - deadlineMs(b.deadline))
+  return [
+    `진행 중 ${active.length}건(검수·승인 대기 ${waiting.length}건), 완료 ${done.length}건입니다.${tokens && ` 토큰 잔여량: ${tokens}`}`,
+    next.length ? `가장 가까운 마감은 ${next[0].name} ${next[0].label}(${formatDeadline(next[0].deadline)})이고, 7일 안에 ${next.filter((d) => d.days <= 7).length}건입니다.` : '다가오는 마감이 없습니다.',
+    `먼저 할 일: ${waiting.length ? `${waiting.slice(0, 3).join(', ')} 결재` : next.length ? `${next[0].name} 마감 준비` : '진행 중인 일 이어 가기'}`,
+  ].join('\n')
+}
+
 export const clampProgress = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
 
 /** 첫 단계 0%, 마지막 `완료` 단계 100%. */

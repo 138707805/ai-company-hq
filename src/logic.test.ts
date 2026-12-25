@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTESTS, PROJECTS, type Contest } from './data'
 import {
-  checkedToday, clampProgress, countDueSoon, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
+  brief, checkedToday, clampProgress, countDueSoon, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
   mergeContests, mergeProjects, snapshot, sortContests, stageProgress, toggle,
 } from './logic'
 
@@ -83,6 +83,19 @@ describe('승인·보류와 현황 스냅샷', () => {
     expect(board.deadlines).toEqual([{ id: 'mine', name: 'mine', deadline: '2027-01-13T09:00' }, { id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59' }])
     expect(board.tokens).toBe('Claude 62%')
     expect(JSON.stringify(board)).not.toMatch(/비밀 메모|둥근 집/)
+  })
+
+  it('규칙 기반 요약은 세 줄로 결재, 마감, 먼저 할 일을 적고, 지난 마감과 깨진 마감은 뺀다', () => {
+    const now = kst('2027-01-12T09:00:00')
+    const board = snapshot({}, { items: [], done: [], removed: [] }, 'Claude 62%', now)
+    expect(brief(board, now)).toBe(
+      ['진행 중 7건(검수·승인 대기 3건), 완료 3건입니다. 토큰 잔여량: Claude 62%', '가장 가까운 마감은 상주시 대표축제 D-3(2027.01.15 (금) 18:00)이고, 7일 안에 2건입니다.', '먼저 할 일: Cell-Scientist, 대성 AI 광고 A·B, 상주시 대표축제 HWPX 결재'].join('\n'),
+    )
+    const active = [{ name: '알파', status: 'active' }]
+    const due = (...deadlines: string[]) => brief({ active, done: [], deadlines: deadlines.map((deadline) => ({ name: '베타', deadline })), tokens: '' }, now).split('\n')
+    expect(due('2027-01-11T09:00', '2027-02-31T09:00', 'x')).toEqual(['진행 중 1건(검수·승인 대기 0건), 완료 0건입니다.', '다가오는 마감이 없습니다.', '먼저 할 일: 진행 중인 일 이어 가기'])
+    expect(due('2027-01-12T18:00')[2]).toBe('먼저 할 일: 베타 마감 준비')
+    expect(brief({ active: [], done: [], deadlines: [], tokens: '' }, now)).toContain('아직 동기화한 현황이 없습니다')
   })
 
   it('1.1에서 고친 샘플에는 새 항목을 샘플 값으로 채우고, 비워서 저장한 값은 지킨다', () => {

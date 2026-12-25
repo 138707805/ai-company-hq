@@ -3,6 +3,7 @@ import type { ViewProps } from './App'
 import { addCommand, assign, assignee, copyText, divisionName, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { focusSoon } from './focus'
 import Icon from './Icon'
+import { assistOf, type Assist, type Reply } from './kv'
 import { kstMinute } from './logic'
 import Modal from './Modal'
 import { Chips } from './views/Projects'
@@ -40,15 +41,15 @@ interface Props {
   /** 프로젝트나 앱의 [지시]로 열었으면 그 대상 */
   target?: Target
   acting?: boolean
-  /** KV에 연결됐을 때만 있다. 실패하면 사유를 돌려준다. */
-  send?: (body: object) => Promise<string | null>
+  /** KV에 연결됐을 때만 있다. */
+  send?: (body: object) => Promise<Reply>
   onClose: () => void
 }
 
 export default function CommandPanel({ log, save, run, ask, target, acting, send, onClose }: Props) {
   const prefix = target ? `[${target.name}] ` : ''
   const [text, setText] = useState(prefix)
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
   const [scope, setScope] = useState<'open' | 'all'>('open')
   const input = useRef<HTMLInputElement>(null)
@@ -75,8 +76,8 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
     setText(prefix)
     setMessage({ text: result, error: !saved })
     if (!send) return
-    const failed = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })
-    setMessage({ text: `${result} · ${failed ? `KV에는 기록하지 못했어요. ${failed}` : 'KV에도 기록했어요'}`, error: !saved || failed !== null })
+    const { data, error } = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })
+    setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}`, error: !saved || Boolean(error), assist: assistOf(data) })
   }
 
   const onFinal = useEffectEvent((said: string) => {
@@ -186,6 +187,12 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
           </>
         ) : (
           message?.text
+        )}
+        {!listening && message?.assist && (
+          <span className="assist">
+            {message.assist.text}
+            <small>{message.assist.by}</small>
+          </span>
         )}
       </p>
 

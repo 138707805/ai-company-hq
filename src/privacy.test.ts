@@ -14,7 +14,7 @@ const RULES = {
 
 const files: Record<string, string> = {
   '/src/privacy.test.ts': self,
-  ...import.meta.glob<string>(['/src/**/*', '/functions/**/*', '/e2e/**/*', '/public/**/*', '/index.html', '/README.md', '/package.json'], { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>(['/src/**/*', '/functions/**/*', '/e2e/**/*', '/public/**/*', '/index.html', '/README.md', '/package.json', '/wrangler.toml'], { query: '?raw', import: 'default', eager: true }),
 }
 
 it('공개 파일에 개인정보와 금지 문구가 없다', () => {

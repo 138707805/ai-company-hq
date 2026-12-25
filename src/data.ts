@@ -40,6 +40,16 @@ export const ACTING = [
   { title: '절대 보류', note: '대표 승인 필수', items: ['돈 지출·결제', '모든 전화', '외부 메일·문자·게시물 발송', '계정·비밀번호 변경·삭제', '소속·기관 승인 필요 제출'] },
 ] as const
 
+/** 총괄 비서실의 운영 모드. 고른 적이 없으면 첫 번째다. short는 헤더 배지에 쓴다. */
+export const MODES = [
+  { id: 'lead', name: '피클 총괄 모드', short: '피클 총괄', desc: '피클이 배정·검수·일정·보고를 총괄합니다' },
+  { id: 'claude', name: '클로드 메인 · 피클 보조 모드', short: '클로드 메인', desc: '무거운 개발·실행은 클로드 코드와 듀엣이 맡고, 피클은 조율·마감·검수만 해 토큰을 아낍니다' },
+  { id: 'duet', name: '듀엣 단독 비상 모드', short: '듀엣 비상', desc: '피클 토큰이 0일 때 씁니다. KV에 연결하면 지시마다 무료 Workers AI가 답하고, 큰일은 클로드 듀엣에 넘깁니다' },
+] as const
+export type ModeId = (typeof MODES)[number]['id']
+export const isMode = (v: unknown): v is ModeId => MODES.some((m) => m.id === v)
+export const modeOf = (id?: ModeId) => MODES.find((m) => m.id === id) ?? MODES[0]
+
 export interface Project {
   id: string
   name: string
