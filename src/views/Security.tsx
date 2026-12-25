@@ -9,7 +9,7 @@ import Lab from './Lab'
 import { Bar, External } from './Projects'
 import { Facts, Orders, Report } from './Unit'
 
-const CHECK = { ok: ['done', '확인'], warn: ['wait', '점검 필요'], todo: ['', '점검 필요'], unknown: ['', '확인 불가'] } as const
+const CHECK = { ok: ['on', '확인'], warn: ['warn', '점검 필요'], todo: ['', '점검 필요'], unknown: ['', '확인 불가'] } as const
 
 function Checks({ app }: { app: HostedApp }) {
   const row = (label: string, [state, note]: HostedApp['headers']) => (

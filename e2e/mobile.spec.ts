@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TITLES, go, test, type Tab } from './fixtures'
+import { TITLES, go, openSettings, test, type Tab } from './fixtures'
 
 const navTop = (page: Page) => page.getByRole('navigation').evaluate((el) => el.getBoundingClientRect().top)
 
@@ -12,25 +12,26 @@ for (const inset of [0, 34])
       expect(await page.getByRole('navigation').evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBe(4 + inset)
     })
 
-    test('초점을 받은 요소와 페이지 끝이 헤더, 탭바, 명령 바에 가리지 않는다', async ({ page }) => {
+    test('초점을 받은 요소와 페이지 끝이 헤더와 탭바에 가리지 않는다', async ({ page }) => {
       for (const tab of Object.keys(TITLES) as Tab[]) {
         await go(page, tab)
         if (tab === 'projects') await page.locator('.card-actions details').last().locator('summary').click()
         if (tab === 'contests') await page.getByRole('button', { name: '새 항목 추가' }).click()
+        await openSettings(page)
         const hidden = await page.evaluate(() => {
           const top = document.querySelector('header')!.getBoundingClientRect().bottom
-          const bottom = document.querySelector('.command-open')!.getBoundingClientRect().top
+          const bottom = document.querySelector('nav')!.getBoundingClientRect().top
           const covered = (el: Element) => {
             const r = el.getBoundingClientRect()
             return r.top < top || r.bottom > bottom ? [`${el.outerHTML.slice(0, 80)} ${r.top}~${r.bottom} (${top}~${bottom})`] : []
           }
-          const all = [...document.querySelectorAll<HTMLElement>('main :is(a, button, input, select, textarea, summary), footer button')].filter((el) => el.checkVisibility() && !el.matches(':disabled'))
+          const all = [...document.querySelectorAll<HTMLElement>('main :is(a, button, input, select, textarea, summary), footer :is(summary, button)')].filter((el) => el.checkVisibility() && !el.matches(':disabled'))
           const result = all.flatMap((el) => {
             scrollTo(0, 0)
             el.focus()
             return covered(el)
           })
-          const last = document.querySelector('footer span')!
+          const last = document.querySelector('footer button:last-of-type')!
           for (const block of ['end', 'nearest'] as const) {
             scrollTo(0, 0)
             last.scrollIntoView({ block })
@@ -43,12 +44,14 @@ for (const inset of [0, 34])
       }
     })
 
-    test('명령 바는 탭바 위에 44px 이상으로 놓이고, 명령창은 탭바까지 내려오지 않는다', async ({ page }) => {
+    test('명령 버튼은 헤더 안에 44px 이상으로 놓이고, 명령창은 탭바까지 내려오지 않는다', async ({ page }) => {
       const open = page.getByRole('button', { name: '명령창 열기' })
       const bar = (await open.boundingBox())!
       expect(bar.height).toBeGreaterThanOrEqual(44)
-      expect(844 - bar.y - bar.height).toBe(76 + inset)
-      expect(bar.y + bar.height).toBeLessThanOrEqual(await navTop(page))
+      const header = (await page.getByRole('banner').boundingBox())!
+      expect(bar.y).toBeGreaterThanOrEqual(0)
+      expect(bar.y + bar.height).toBeLessThanOrEqual(header.y + header.height)
+      expect(header.height).toBeLessThanOrEqual(60) // 헤더는 한 줄이다.
       await open.tap()
       for (let i = 0; i < 8; i++) {
         await page.getByLabel('화면 명령 또는 업무 지시').fill(`제안서 ${i} 써줘`)
@@ -64,11 +67,12 @@ for (const inset of [0, 34])
     })
 
     test('알림과 확인창이 탭바에 가리지 않는다', async ({ page }) => {
+      await openSettings(page)
       await page.getByRole('button', { name: '전체 데이터 초기화' }).click()
       const dialog = await page.getByRole('dialog').boundingBox()
       expect(dialog!.y + dialog!.height).toBeLessThanOrEqual(await navTop(page))
       await page.getByRole('button', { name: '확인' }).click()
       const notice = await page.locator('.notice p').boundingBox()
-      expect(notice!.y + notice!.height).toBeLessThanOrEqual((await page.getByRole('button', { name: '명령창 열기' }).boundingBox())!.y)
+      expect(notice!.y + notice!.height).toBeLessThanOrEqual(await navTop(page))
     })
   })

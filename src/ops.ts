@@ -161,26 +161,13 @@ export interface CostCard {
   title: string
   sub?: string
   badge?: string
-  meters?: { label: string; value: number; text: string }[]
+  meters?: { label: string; value: number; text: string; /** 개요의 비용 카드에도 실을 때 쓰는 이름 */ brief?: string; /** text가 길 때 개요에 적을 값 */ short?: string }[]
   rows: { term: string; text: string; at?: string }[]
 }
 export const COST_CARDS: CostCard[] = [
   {
-    title: 'Claude Code 웹',
-    sub: 'Opus 5.6 엑스트라',
-    meters: [
-      { label: '5시간 사용률', value: claude.session, text: `${claude.session}%` },
-      { label: '주간 사용률', value: claude.week, text: `${claude.week}%` },
-    ],
-    rows: [
-      { term: '주간 리셋', text: '목 02:00 (2026-12-31 02:00 KST)', at: claude.weekReset },
-      { term: '전체 초기화', text: '무료 전체 초기화 1회 12-25 16:59 KST 만료', at: claude.freeReset },
-      { term: '프로모션', text: '2배 프로모션 2027-01-04 09:00 KST까지', at: claude.promo },
-    ],
-  },
-  {
     title: 'Claude Console API',
-    meters: [{ label: '이번 달 사용액', value: spentPercent, text: `$${api.spent} / $${api.limit} (${spentPercent}%)` }],
+    meters: [{ brief: 'Claude Console', label: '이번 달 사용액', value: spentPercent, text: `$${api.spent} / $${api.limit} (${spentPercent}%)` }],
     rows: [
       { term: '남은 한도', text: apiLeft },
       { term: '리셋', text: '2027-01-01 09:00 KST', at: api.reset },
@@ -189,8 +176,21 @@ export const COST_CARDS: CostCard[] = [
     ],
   },
   {
+    title: 'Claude Code 웹',
+    sub: 'Opus 5.6 엑스트라',
+    meters: [
+      { brief: 'Claude Code 5시간', label: '5시간 사용률', value: claude.session, text: `${claude.session}%` },
+      { brief: 'Claude Code 주간', label: '주간 사용률', value: claude.week, text: `${claude.week}%` },
+    ],
+    rows: [
+      { term: '주간 리셋', text: '목 02:00 (2026-12-31 02:00 KST)', at: claude.weekReset },
+      { term: '전체 초기화', text: '무료 전체 초기화 1회 12-25 16:59 KST 만료', at: claude.freeReset },
+      { term: '프로모션', text: '2배 프로모션 2027-01-04 09:00 KST까지', at: claude.promo },
+    ],
+  },
+  {
     title: 'GitHub Actions',
-    meters: [{ label: '무료 한도 사용률', value: percent(actions.used, actions.limit), text: `무료 ${count(actions.limit)}분 ${percent(actions.used, actions.limit)}% 소진 (추정 ${count(actions.used)}분)` }],
+    meters: [{ brief: 'GitHub Actions', short: `${percent(actions.used, actions.limit)}% 소진`, label: '무료 한도 사용률', value: percent(actions.used, actions.limit), text: `무료 ${count(actions.limit)}분 ${percent(actions.used, actions.limit)}% 소진 (추정 ${count(actions.used)}분)` }],
     rows: [
       { term: '리셋', text: '2027-01-01 09:00 KST', at: actions.reset },
       { term: '절약 PR', text: `${actions.savings.length}건 완료: ${actions.savings.map((s) => `${s.pr} → −${s.minutes}분`).join(', ')}` },
@@ -212,6 +212,7 @@ export const COST_CARDS: CostCard[] = [
   {
     title: 'Google Flow',
     badge: '매일 무료',
+    meters: [{ brief: 'Google Flow 오늘', label: '오늘 쓴 크레딧', value: percent(flow.daily - flow.left, flow.daily), text: `${flow.daily - flow.left} / ${flow.daily}` }],
     rows: [
       { term: '크레딧', text: `매일 무료 ${flow.daily}크레딧, 현재 ${flow.left}/${flow.daily}` },
       { term: '소모량', text: 'Veo 3.1 Lite 10크레딧/생성' },
@@ -219,6 +220,8 @@ export const COST_CARDS: CostCard[] = [
   },
   { title: 'Gemini / Workers AI', badge: '0원 사수', rows: [{ term: '요금', text: '무료 티어' }] },
 ]
+/** 개요의 비용 카드에 싣는 게이지. 첫 번째(Claude Console)를 크게 보여 준다. */
+export const LIMITS = COST_CARDS.flatMap((c) => c.meters ?? []).flatMap(({ brief, ...m }) => (brief ? [{ ...m, brief }] : []))
 export const COST_CHECKS: Order[] = [
   { name: '결제수단·유료 업그레이드 금지' },
   { name: 'Kk-api-key 비활성 유지' },

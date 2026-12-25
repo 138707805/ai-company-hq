@@ -32,6 +32,38 @@ export function Bar({ label, value }: { label: string; value: number }) {
   )
 }
 
+/** 한도 게이지. 95%부터 주홍이다. */
+export const Meter = ({ of = '', label, value, text }: { /** 막대의 접근성 이름에만 붙는 앞말 */ of?: string; label: string; value: number; text: string }) => (
+  <div className={value >= 95 ? 'meter hot' : 'meter'}>
+    <p>
+      {label} <b>{text}</b>
+    </p>
+    <Bar label={`${of} ${label}`.trim()} value={value} />
+  </div>
+)
+
+/** 프로젝트 상태의 구성비. 막대는 한 그림으로 읽히고, 아래 범례가 같은 값을 글로 적는다. */
+export function Mix({ projects }: { projects: Project[] }) {
+  const parts = STATUSES.map((id) => {
+    const count = projects.filter((p) => p.status === id).length
+    return { id, count, text: `${STATUS_LABEL[id]} ${count}개 ${Math.round((count / projects.length) * 100)}%` }
+  })
+  return (
+    <>
+      <div className="segments" role="img" aria-label={`프로젝트 ${projects.length}개: ${parts.map((p) => p.text).join(', ')}`}>
+        {parts.map((p) => p.count > 0 && <i key={p.id} className={p.id} style={{ flexGrow: p.count }} title={p.text} />)}
+      </div>
+      <ul className="key">
+        {parts.map(({ id, count }) => (
+          <li key={id} className={id}>
+            {STATUS_LABEL[id]} <b>{Math.round((count / projects.length) * 100)}%</b>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 /** 새 탭으로 여는 바깥 링크 */
 export const External = ({ href, label, children }: { href: string; label?: string; children: ReactNode }) => (
   <a className="live" href={href} target="_blank" rel="noopener noreferrer" aria-label={label && `${label}(새 탭)`}>

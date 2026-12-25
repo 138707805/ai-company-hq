@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.1.1')).toBeVisible()
+    expect(screen.getByText('v2.2.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -58,6 +58,59 @@ describe('헤더와 개요', () => {
     vi.unstubAllGlobals()
     expect(screen.getByRole('button', { name: '라이트 모드로 바꾸기' })).toBeVisible()
     expect(localStorage).toHaveLength(0)
+  })
+})
+
+describe('미니 시각화와 저장 안내·설정', () => {
+  const mix = () => screen.getByRole('img', { name: /^프로젝트 \d+개: / })
+  const meters = (scope: HTMLElement) => within(scope).getAllByRole('progressbar').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-valuenow'), Boolean(b.closest('.meter.hot'))])
+
+  it('구성비 막대는 상태별 비율로 나뉘고 범례가 같은 값을 적는다', () => {
+    open('overview')
+    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 4개 40%, 검수·승인 대기 3개 30%, 완료 3개 30%')
+    expect([...mix().children].map((i) => [i.className, (i as HTMLElement).style.flexGrow])).toEqual([['active', '4'], ['review', '3'], ['done', '3']])
+    expect(within(mix().nextElementSibling as HTMLElement).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['가동 중 40%', '검수·승인 대기 30%', '완료 30%'])
+  })
+
+  it('프로젝트 상태를 바꾸면 구성비도 따라가고, 0개인 상태는 막대에서 빠진다', () => {
+    localStorage.setItem(`${PREFIX}projects`, JSON.stringify(Object.fromEntries(PROJECTS.filter((p) => p.status === 'review').map((p) => [p.id, { status: 'active' }]))))
+    open('overview')
+    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 7개 70%, 검수·승인 대기 0개 0%, 완료 3개 30%')
+    expect([...mix().children].map((i) => i.className)).toEqual(['active', 'done'])
+  })
+
+  it('개요의 비용 카드는 다섯 한도를 게이지로 보이고 95%부터만 주홍으로 알린다', () => {
+    open('overview')
+    const card = screen.getByRole('region', { name: /^비용·한도/ })
+    expect(card).toHaveTextContent('$171.78 / $180')
+    expect(meters(card)).toEqual([
+      ['Claude Console 진행률', '95', true],
+      ['Claude Code 5시간 진행률', '32', false],
+      ['Claude Code 주간 진행률', '14', false],
+      ['GitHub Actions 진행률', '100', true],
+      ['Google Flow 오늘 진행률', '100', true],
+    ])
+  })
+
+  it('비용 화면의 게이지도 같은 값과 기준을 쓴다', () => {
+    open('costs')
+    const all = meters(screen.getByRole('main'))
+    expect(all).toHaveLength(7)
+    for (const [name, value, hot] of all) expect(hot, String(name)).toBe(Number(value) >= 95)
+    expect(all[0]).toEqual(['Claude Console API 이번 달 사용액 진행률', '95', true])
+  })
+
+  it('저장 안내·설정은 접혀 있다가 펴면 버튼 세 개를 보이고, 화면을 옮기면 다시 접힌다', async () => {
+    open('overview')
+    const settings = () => screen.getByText('저장 안내·설정').closest('details')!
+    expect(settings().open).toBe(false)
+    fireEvent.click(screen.getByText('저장 안내·설정'))
+    expect(settings().open).toBe(true)
+    expect(within(settings()).getAllByRole('button').map((b) => b.textContent)).toEqual(['JSON 내보내기', 'JSON 가져오기', '전체 데이터 초기화'])
+    expect(settings()).toHaveTextContent('변경 내용은 이 브라우저에 저장합니다.')
+    fireEvent.click(screen.getByRole('link', { name: '공모전' }))
+    await screen.findByRole('heading', { name: '공모전·전략본부' })
+    expect(settings().open).toBe(false)
   })
 })
 
@@ -708,6 +761,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
       ['D-7 이내 마감 3건, 일정 화면에서 보기', '#/schedule'],
       ['완료 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
+      ['비용·한도, 비용 화면에서 보기', '#/costs'],
       [null, '#/org'],
       ['보안센터, 화면 열기', '#/security'],
       ['개발본부, 화면 열기', '#/projects?division=dev'],

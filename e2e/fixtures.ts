@@ -40,6 +40,9 @@ export async function go(page: Page, tab: Tab) {
   await ((await inNav.isVisible()) ? inNav : page.getByRole('main').getByRole('link', { name: new RegExp(`^${TITLES[tab][1]}(,|$| 크게 보기$)`) })).click()
 }
 
+/** 화면 맨 아래의 저장 안내·설정을 편다. 화면을 옮기거나 새로고침하면 다시 접힌다. */
+export const openSettings = (page: Page) => page.getByText('저장 안내·설정').click()
+
 export async function expectTab(page: Page, tab: Tab, query = '') {
   await expect(page.locator('nav [aria-current="page"]')).toHaveAttribute('href', `#/${tab}`) // 좁은 화면에서는 숨은 탭도 있어 이름 대신 주소로 본다.
   await expect(page.locator('main h2').first()).toHaveText(query.includes('division=dev') ? '개발본부' : TITLES[tab][1])

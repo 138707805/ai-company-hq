@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TITLES, expectLayer, expectTab, go, test, type Tab } from './fixtures'
+import { TITLES, expectLayer, expectTab, go, openSettings, test, type Tab } from './fixtures'
 
 const length = 'history.length'
 
@@ -206,6 +206,7 @@ test('전체 초기화 확인창에서 뒤로가면 확인창만 닫고 데이�
   await go(page, 'projects')
   await page.getByRole('button', { name: '리스트' }).click()
   const reset = page.getByRole('button', { name: '전체 데이터 초기화' })
+  await openSettings(page)
   await reset.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('모든 변경 내용을 지울까요?')
@@ -225,6 +226,7 @@ test('확인창은 Escape, 취소, 확인, 브라우저의 닫기 요청 모두 
   await go(page, 'projects')
   await page.getByRole('button', { name: '리스트' }).click()
   const reset = page.getByRole('button', { name: '전체 데이터 초기화' })
+  await openSettings(page)
   const dialog = page.getByRole('dialog')
   const ways = [
     () => page.keyboard.press('Escape'),
@@ -265,6 +267,7 @@ test('프로젝트 초기화, 공모전 삭제, JSON 가져오기도 뒤로가�
 
   await page.evaluate(() => localStorage.setItem('ai-company-hq:v1:projects', '{"ironfront":{"progress":12}}'))
   await page.reload()
+  await openSettings(page)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'JSON 내보내기' }).click()
   const exported = await (await download).path()
