@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
+import type { PartOf } from '../data'
 import { OFFLINE, api, assistOf, type Assist } from '../kv'
 import { kstMinute } from '../logic'
 import { INTEL_NOTES, SUMMARY_REQUEST } from '../ops'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint, type Osint as Feed } from '../osint'
+import { FEEDS_OF } from '../parts'
 import { External } from './Projects'
-import { UnitHead } from './Unit'
+import { UnitHead, usePart } from './Unit'
 
 const time = (iso: string) => (Number.isNaN(Date.parse(iso)) ? null : `${kstMinute(Date.parse(iso))} KST`)
 
@@ -42,8 +44,8 @@ function Summary({ kv, setKv, link }: Pick<ViewProps, 'kv' | 'setKv' | 'link'>) 
   )
 }
 
-/** 공개 피드. 버튼을 눌렀을 때만 /api/osint를 부른다. */
-function Feeds() {
+/** 공개 피드. [피드 불러오기]나 실무 파트를 눌렀을 때만 /api/osint를 부른다. */
+function useFeeds() {
   const [feed, setFeed] = useState<Feed | null>(null)
   const [message, setMessage] = useState('')
 
@@ -55,16 +57,20 @@ function Feeds() {
     setMessage(next ? `모아 둔 피드를 불러왔습니다${time(next.updatedAt) ? ` · ${time(next.updatedAt)} 갱신` : ''}` : `${error ?? '아직 모아 둔 피드가 없습니다'}. 아래 공개 피드를 직접 여세요.`)
   }
 
+  return { feed, message, load }
+}
+
+function Feeds({ feed, message, load, groups }: ReturnType<typeof useFeeds> & { groups: (typeof OSINT_GROUPS)[number][] }) {
   return (
     <section className="osint" aria-labelledby="osint-title">
       <div className="head">
-        <h2 id="osint-title">공개 OSINT {OSINT_GROUPS.length}묶음</h2>
+        <h2 id="osint-title">공개 OSINT {groups.length}묶음</h2>
         <p>누구나 볼 수 있는 공개 자료만 다룹니다.</p>
         <button type="button" onClick={load}>피드 불러오기</button>
       </div>
       <p className="note" role="status">{message}</p>
       <ul className="feeds">
-        {OSINT_GROUPS.map((g) => (
+        {groups.map((g) => (
           <li key={g.id} className="card">
             <h3>{g.title}</h3>
             {feed && (
@@ -101,10 +107,22 @@ function Feeds() {
 }
 
 export default function Intel(props: ViewProps) {
+  const [part, setPart] = usePart<PartOf<'intel'>>()
+  const feeds = useFeeds()
   return (
     <>
-      <UnitHead id="intel" state={props.state} now={props.now} />
-      <Feeds />
+      <UnitHead
+        id="intel"
+        state={props.state}
+        now={props.now}
+        part={part}
+        onPart={(next) => {
+          setPart(next)
+          if (!feeds.message) feeds.load() // 아직 한 번도 부르지 않았을 때만
+        }}
+        panel
+      />
+      <Feeds {...feeds} groups={OSINT_GROUPS.filter((g) => !part || FEEDS_OF[part].includes(g.id))} />
       <Summary {...props} />
       <section aria-labelledby="notes-title">
         <div className="head">

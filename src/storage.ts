@@ -1,5 +1,6 @@
 import type { Command } from './commands'
 import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
+import { isQa, type QaState } from './qa'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 
 export const PREFIX = 'ai-company-hq:v1:'
@@ -20,6 +21,10 @@ export interface State {
   mode?: ModeId
   /** 완료로 표시한 일정 id. 공모전 마감은 contests.done을 함께 쓰므로 여기 없다. 2.0에서 내보낸 파일에는 없다. */
   schedule?: string[]
+  /** 검수팀의 추가 요청과 판정. 2.2에서 내보낸 파일에는 없다. */
+  qa?: QaState
+  /** 포트폴리오를 블라인드 PDF로 내기 전에 확인한 항목 id. 2.2에서 내보낸 파일에는 없다. */
+  blind?: string[]
 }
 export type Key = keyof State
 
@@ -34,6 +39,8 @@ export const DEFAULTS: State = {
   acting: undefined,
   mode: undefined,
   schedule: undefined,
+  qa: undefined,
+  blind: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
 const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
@@ -81,6 +88,8 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   acting: (v) => v === undefined || typeof v === 'boolean',
   mode: (v) => v === undefined || isMode(v),
   schedule: (v) => v === undefined || isStrings(v),
+  qa: (v) => v === undefined || isQa(v),
+  blind: (v) => v === undefined || isStrings(v),
 }
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
@@ -123,7 +132,7 @@ export function clearState(): boolean {
 export const exportJson = (data: State, now: number) =>
   JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data }, null, 2)
 
-/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 commands, acting, mode, schedule은 결과에도 없다. */
+/** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 선택 항목(commands부터 blind까지)은 결과에도 없다. */
 export function parseImport(text: string): State {
   let file: unknown
   try {

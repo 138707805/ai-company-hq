@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, hash, readMetadata } from './forensics'
+import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, findSecrets, hash, readMetadata } from './forensics'
 
 const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0))
 const utf8 = (text: string) => new TextEncoder().encode(text)
@@ -201,5 +201,24 @@ describe('디코더', () => {
     expect(() => decodeJwt('a.b', now)).toThrow('2부분')
     expect(() => decodeJwt(['YWJj', part({}), 'x'].join('.'), now)).toThrow('header가 JSON이 아닙니다')
     expect(() => decodeJwt([part({}), '', 'x'].join('.'), now)).toThrow('payload에 풀 내용이 없습니다')
+  })
+})
+
+describe('텍스트 시크릿 탐지', () => {
+  const fill = (n: number) => 'aB3'.repeat(n).slice(0, n)
+
+  it('알려진 꼴을 찾아 줄 번호와 앞 네 글자만 알리고, 값은 그대로 돌려주지 않는다', () => {
+    const token = `ghp_${fill(36)}`
+    const secret = fill(24)
+    const found = findSecrets(['안녕하세요', `Authorization: ${token}`, `API_KEY = "${secret}"`].join('\n'))
+    expect(found.map(([line]) => line)).toEqual(['2번째 줄', '3번째 줄'])
+    expect(found[0][1]).toMatch(/ · ghp_…\(40자\)$/)
+    expect(JSON.stringify(found)).not.toContain(token.slice(4))
+    expect(JSON.stringify(found)).not.toContain(secret)
+  })
+
+  it('평범한 글과 환경 변수 참조는 건드리지 않는다', () => {
+    expect(findSecrets('')).toEqual([])
+    expect(findSecrets('토큰 잔여량 62%\nconst key = process.env.API_KEY\ntoken: ${TOKEN}')).toEqual([])
   })
 })

@@ -103,16 +103,16 @@ test('첫 화면에서 겹치거나 잘리는 글이 없다', async ({ page }, i
   }
 })
 
-test('넓은 화면은 왼쪽 사이드바에 11개 화면이 다 보이고, 모바일은 탭바에 여섯 개만 둔다', async ({ page }, info) => {
+test('넓은 화면은 왼쪽 사이드바에 12개 화면이 다 보이고, 모바일은 탭바에 일곱 개만 둔다', async ({ page }, info) => {
   await page.goto('/')
   const links = page.getByRole('navigation').getByRole('link')
   const [nav, main] = [(await page.getByRole('navigation').boundingBox())!, (await page.getByRole('main').boundingBox())!]
   if (info.project.name === 'desktop') {
-    await expect(links).toHaveCount(11)
+    await expect(links).toHaveCount(12)
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
     expect(nav.x + nav.width).toBeLessThanOrEqual(main.x)
   } else {
-    await expect(links).toHaveCount(6)
+    await expect(links).toHaveCount(7)
     expect(nav.y + nav.height).toBe(844)
   }
 })

@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
+import { APPS, DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
-import type { Filter } from '../history'
+import { divisionRoute, type Filter } from '../history'
 import Icon from '../Icon'
 import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
-import { UnitHead } from './Unit'
+import { RELEASES } from '../parts'
+import { Facts, QaRequest, UnitHead, carryPart } from './Unit'
 
 /** 프로젝트를 맡은 본부. 나머지 본부는 자기 화면에서 일한다. */
 const OWNERS = DIVISIONS.filter((d) => PROJECTS.some((p) => p.division === d.id))
@@ -68,7 +69,7 @@ export function Mix({ projects }: { projects: Project[] }) {
 export const External = ({ href, label, children }: { href: string; label?: string; children: ReactNode }) => (
   <a className="live" href={href} target="_blank" rel="noopener noreferrer" aria-label={label && `${label}(새 탭)`}>
     {children}
-    <Icon d="M7 17L17 7M9 7h8v8" />
+    <Icon name="external" />
   </a>
 )
 
@@ -86,11 +87,55 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export default function Projects({ state, now, update, announce, ask, route, navigate, decide, instruct }: ViewProps) {
+/** 개발본부의 파트가 보는 태그. 나머지 한 파트는 전체의 배포 현황을 본다. */
+const TAG_OF: Partial<Record<string, Tag>> = { '앱/웹': '웹앱', '게임/3D': '게임' }
+const RELEASE = '테스트/PR/배포'
+
+export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
   const shown = filterProjects(mergeProjects(state.projects), status, tag, division)
+  const [release, setRelease] = useState(false)
+  const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (release && !tag ? RELEASE : null)) : null
+  function openPart(next: string | null) {
+    // 개발본부가 아니면 실무 패널은 그 본부의 화면에 있다.
+    if (division && division !== 'dev') {
+      carryPart(next)
+      return navigate(divisionRoute(division))
+    }
+    const opened = next === part ? null : next
+    setRelease(opened === RELEASE)
+    setFilter({ tag: opened ? TAG_OF[opened] : null })
+  }
+  const releases = (
+    <ul className="tools" aria-label="테스트·PR·배포 현황">
+      {RELEASES.map(({ projectId, tests, deploy }) => {
+        const p = shown.find((x) => x.id === projectId) // 보드의 필터를 함께 따른다.
+        const app = APPS.find((a) => a.projectId === projectId)!
+        return (
+          p && (
+            <li key={projectId} className="card stack">
+              <h3>
+                {p.name} {p.version && <small>{p.version}</small>}
+              </h3>
+              <Facts
+                rows={[
+                  ['상태', <span className={`badge ${p.status}`}>{STATUS_LABEL[p.status]}</span>],
+                  ['테스트', tests],
+                  ['배포', `${app.host} · ${deploy}`],
+                ]}
+              />
+              <div className="app-links">
+                <External href={`${app.repo}/pulls`} label={`${p.name} PR 목록`}>PR 목록</External>
+                <External href={app.live} label={`${p.name} 배포본`}>배포본</External>
+              </div>
+            </li>
+          )
+        )
+      })}
+    </ul>
+  )
 
   const edit = (p: Project, change: { status?: Status; progress?: number }) =>
     update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], ...change } })
@@ -145,6 +190,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
           라이브 열기
         </External>
       )}
+      <QaRequest item={{ id: p.id, name: p.name, division: p.division, note: p.desc, linkedProject: p.id }} state={state} link={link} requestQa={requestQa} />
     </div>
   )
 
@@ -159,7 +205,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   return (
     <>
       {division ? (
-        <UnitHead id={division} state={state} now={now} />
+        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={releases} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>

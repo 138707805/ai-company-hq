@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, hash, readMetadata, type Hashes, type Row } from '../lib/forensics'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { checkExtension, checkMailHeader, compareHash, decodeBase64, decodeHex, decodeJwt, detectType, findSecrets, hash, readMetadata, type Hashes, type Row } from '../lib/forensics'
 import { Chips } from './Projects'
 
 // shortcut: Web Crypto는 나눠서 해시할 수 없어 파일을 통째로 메모리에 올린다. 더 큰 파일이 필요하면 조각 해시를 직접 구현한다.
@@ -207,15 +207,31 @@ function DecodeTool({ now }: { now: number }) {
   )
 }
 
-export default function Lab({ now }: { now: number }) {
+function SecretTool() {
+  const [text, setText] = useState('')
+  const found = findSecrets(text)
   return (
-    <section aria-labelledby="lab-title">
+    <Tool title="텍스트 시크릿 탐지" note="올리거나 보내기 전에 글이나 코드에 키·토큰이 섞였는지 봅니다. 알려진 꼴만 찾으므로 0건이 안전을 보증하지는 않습니다.">
+      <label>
+        검사할 텍스트
+        <textarea className="code" rows={5} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
+      </label>
+      <p role="status">{text.trim() && <span className={found.length ? 'badge warn' : 'badge on'}>시크릿 의심 {found.length}건</span>}</p>
+      {found.length > 0 && <Rows rows={found} />}
+    </Tool>
+  )
+}
+
+export default function Lab({ now, panel }: { now: number; panel: ComponentProps<'section'> }) {
+  return (
+    <section {...panel} aria-labelledby="lab-title">
       <div className="head">
         <h2 id="lab-title">로컬 포렌식·암호학 분석실</h2>
         <p>이 브라우저 밖으로 아무것도 보내지 않습니다. 넣은 값은 저장하지 않고 화면을 떠나면 사라집니다.</p>
       </div>
       <div className="lab">
         <HashTool />
+        <SecretTool />
         <FileTool />
         <MailTool />
         <DecodeTool now={now} />

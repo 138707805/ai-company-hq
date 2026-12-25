@@ -1,7 +1,8 @@
 // 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
-import { MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type UnitId } from './data'
+import { MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type PartOf, type UnitId } from './data'
 import { dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
 import { OSINT_GROUPS } from './osint'
+import { isOpen, qaItems, qaWaiting } from './qa'
 import type { State } from './storage'
 
 const DAY = 86_400_000
@@ -159,6 +160,8 @@ const apiLeft = `$${(api.limit - api.spent).toFixed(2)}`
 
 export interface CostCard {
   title: string
+  /** 이 카드를 보는 실무 파트 */
+  part: PartOf<'cost'>
   sub?: string
   badge?: string
   meters?: { label: string; value: number; text: string; /** 개요의 비용 카드에도 실을 때 쓰는 이름 */ brief?: string; /** text가 길 때 개요에 적을 값 */ short?: string }[]
@@ -167,6 +170,7 @@ export interface CostCard {
 export const COST_CARDS: CostCard[] = [
   {
     title: 'Claude Console API',
+    part: 'Claude/API',
     meters: [{ brief: 'Claude Console', label: '이번 달 사용액', value: spentPercent, text: `$${api.spent} / $${api.limit} (${spentPercent}%)` }],
     rows: [
       { term: '남은 한도', text: apiLeft },
@@ -177,6 +181,7 @@ export const COST_CARDS: CostCard[] = [
   },
   {
     title: 'Claude Code 웹',
+    part: 'Claude/API',
     sub: 'Opus 5.6 엑스트라',
     meters: [
       { brief: 'Claude Code 5시간', label: '5시간 사용률', value: claude.session, text: `${claude.session}%` },
@@ -190,6 +195,7 @@ export const COST_CARDS: CostCard[] = [
   },
   {
     title: 'GitHub Actions',
+    part: 'GH Actions',
     meters: [{ brief: 'GitHub Actions', short: `${percent(actions.used, actions.limit)}% 소진`, label: '무료 한도 사용률', value: percent(actions.used, actions.limit), text: `무료 ${count(actions.limit)}분 ${percent(actions.used, actions.limit)}% 소진 (추정 ${count(actions.used)}분)` }],
     rows: [
       { term: '리셋', text: '2027-01-01 09:00 KST', at: actions.reset },
@@ -200,6 +206,7 @@ export const COST_CARDS: CostCard[] = [
   },
   {
     title: 'Cloudflare Workers',
+    part: 'CF/Flow',
     meters: [
       { label: 'KV 오늘 읽기', value: percent(kv.reads, kv.readLimit), text: `${kv.reads / 1000}k / ${kv.readLimit / 1000}k (${percent(kv.reads, kv.readLimit)}%)` },
       { label: 'KV 오늘 쓰기', value: percent(kv.writes, kv.writeLimit), text: `${kv.writes} / ${count(kv.writeLimit)} (${percent(kv.writes, kv.writeLimit)}%)` },
@@ -211,6 +218,7 @@ export const COST_CARDS: CostCard[] = [
   },
   {
     title: 'Google Flow',
+    part: 'CF/Flow',
     badge: '매일 무료',
     meters: [{ brief: 'Google Flow 오늘', label: '오늘 쓴 크레딧', value: percent(flow.used, flow.daily), text: `${flow.used} / ${flow.daily}` }],
     rows: [
@@ -218,17 +226,18 @@ export const COST_CARDS: CostCard[] = [
       { term: '소모량', text: 'Veo 3.1 Lite 10크레딧/생성' },
     ],
   },
-  { title: 'Gemini / Workers AI', badge: '0원 사수', rows: [{ term: '요금', text: '무료 티어' }] },
+  { title: 'Gemini / Workers AI', part: 'CF/Flow', badge: '0원 사수', rows: [{ term: '요금', text: '무료 티어' }] },
 ]
 /** 개요의 비용 카드에 싣는 게이지. 첫 번째(Claude Console)를 크게 보여 준다. */
 export const LIMITS = COST_CARDS.flatMap((c) => c.meters ?? []).flatMap(({ brief, ...m }) => (brief ? [{ ...m, brief }] : []))
-export const COST_CHECKS: Order[] = [
+/** part가 없으면 모든 파트가 함께 본다. */
+export const COST_CHECKS: (Order & { part?: PartOf<'cost'> })[] = [
   { name: '결제수단·유료 업그레이드 금지' },
-  { name: 'Kk-api-key 비활성 유지' },
-  { name: `${COST.key.name} 키 12/30 전 교체(승인 필요)`, at: COST.key.until },
-  { name: 'Actions 1/1 리셋 후 재소진 방지 PR 머지', at: actions.reset },
-  { name: 'Cloudflare 유료 업그레이드 불필요' },
-  { name: '프로모션 크레딧 1/4 만료 전 소진 계획', at: api.creditUntil },
+  { name: 'Kk-api-key 비활성 유지', part: 'Claude/API' },
+  { name: `${COST.key.name} 키 12/30 전 교체(승인 필요)`, at: COST.key.until, part: 'Claude/API' },
+  { name: 'Actions 1/1 리셋 후 재소진 방지 PR 머지', at: actions.reset, part: 'GH Actions' },
+  { name: 'Cloudflare 유료 업그레이드 불필요', part: 'CF/Flow' },
+  { name: '프로모션 크레딧 1/4 만료 전 소진 계획', at: api.creditUntil, part: 'Claude/API' },
 ]
 
 // 보안
@@ -319,20 +328,24 @@ export const JOBS: Order[] = [
 // 조직도
 
 /** 조직도 칸에 적는 핵심 수치 한 줄과, 대표의 결재를 기다리는 수 */
-export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule'>, now: number): Record<UnitId, { text: string; waiting: number }> {
+export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule' | 'qa'>, now: number): Record<UnitId, { text: string; waiting: number }> {
   const projects = mergeProjects(state.projects)
   const plans = upcoming(agenda(state, now))
-  const waiting = (id: UnitId) => projects.filter((p) => p.division === id && p.status === 'review').length
+  const passed = qaWaiting(state.qa, state.projects)
+  /** 연결된 프로젝트 없이 검수를 통과한 것도 그 본부의 결재 대기로 센다. */
+  const loose = (id: UnitId) => passed.filter((i) => i.division === id && !i.linkedProject).length
+  const waiting = (id: UnitId) => projects.filter((p) => p.division === id && p.status === 'review').length + loose(id)
   const films = ASSETS.filter((a) => a.projectId)
   return {
     dev: { text: `활성 ${projects.filter((p) => p.division === 'dev' && p.status !== 'done').length}`, waiting: waiting('dev') },
     contest: { text: `공모전 ${plans.filter((p) => p.contestId).length}건`, waiting: waiting('contest') },
-    media: { text: `완료 자산 ${films.length}편`, waiting: films.filter((a) => assetState(a, state.projects).waiting).length },
+    media: { text: `완료 자산 ${films.length}편`, waiting: films.filter((a) => assetState(a, state.projects).waiting).length + loose('media') },
     career: { text: `학습 앱 ${CAREER_APPS.length}·공고 ${JOBS.filter((j) => !isPast(j, now)).length}`, waiting: waiting('career') },
     intel: { text: `OSINT ${OSINT_GROUPS.length}묶음`, waiting: waiting('intel') },
     schedule: { text: plans.length ? `다음 일정 ${plans[0].left.label}` : '남은 일정 없음', waiting: waiting('schedule') },
     cost: { text: `$${api.spent}·−${savedMinutes}분`, waiting: waiting('cost') },
     security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
+    qa: { text: `검수 큐 ${qaItems(state.qa).filter(isOpen).length}건`, waiting: passed.length },
   }
 }
 
@@ -351,7 +364,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
 
 /** 본부장·센터장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
-export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode'>, now: number) {
+export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa'>, now: number) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const waiting = projects.filter((p) => p.status === 'review' && (id === 'secretary' || p.division === id)).map((p) => p.name)
@@ -386,11 +399,19 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const expired = key.tone === 'past'
   const audit: Record<string, string> = Object.fromEntries(SECURITY_AUDIT)
 
+  const checks = qaItems(state.qa)
+  const checking = checks.filter(isOpen)
+  const rejected = checks.filter((i) => i.verdict === 'reject')
+  const passed = qaWaiting(state.qa, state.projects)
+  const loose = passed.filter((i) => !i.linkedProject) // 연결된 프로젝트가 있으면 이미 waiting에 들어 있다.
+  const unsigned = checking.filter((i) => !i.gates.includes('ceo'))
+  const due = checking.flatMap(({ at, name }) => (at && !isPast({ name, at }, now) ? [{ at, name }] : [])).sort((a, b) => a.at.localeCompare(b.at)).at(0)
+
   const lines: Record<LeaderId, [now: string, risk: string, ask: string]> = {
     secretary: [
       join(`가동 중 ${count('active')}`, `검수·승인 대기 ${count('review')}`, `완료 ${count('done')} 프로젝트, D-7 이내 마감 ${countDueSoon(items)}건`, mode !== MODES[0] && `운영 모드 ${mode.short}`),
       join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, `${COST.key.name} 키 ${expired ? '만료됨' : key.label}`),
-      waiting.length ? `검수·승인 대기 ${waiting.length}건: ${list(waiting)}` : NONE,
+      join(waiting.length > 0 && `검수·승인 대기 ${waiting.length}건: ${list(waiting)}`, loose.length > 0 && `검수 통과 ${loose.length}건: ${list(loose.map(nameOf))}`),
     ],
     dev: [`활성 프로젝트 ${building.length}개${building.length ? `: ${list(building.map((p) => `${p.name}(${p.progress}%)`))}` : ''}`, held || '검수·승인 대기 0건', decision || NONE],
     contest: [
@@ -423,6 +444,15 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
       `조치 완료 ${SECURITY_DONE.length}건 · 감사 높음 ${audit['높음']}(보통 ${parseInt(audit['보통'])}·낮음 ${parseInt(audit['낮음'])})`,
       SECURITY_LEFT.length ? `남은 조치 ${SECURITY_LEFT.length}건: ${SECURITY_LEFT.map((o) => o.short ?? o.name).join(' · ')}` : NONE,
       join(...SECURITY_LEFT.map((o) => o.ask)),
+    ],
+    qa: [
+      `검수 큐 ${checks.length}건 · 검수 중 ${checking.length} · 통과 ${checks.length - checking.length - rejected.length} · 반려 ${rejected.length}`,
+      join(
+        unsigned.length > 0 && `CEO 선승인 대기 ${unsigned.length}건`,
+        due && `가장 가까운 마감 ${leftOf(due, now).left.label} ${nameOf(due)}`,
+        rejected.length > 0 && `반려 ${rejected.length}건(${list(rejected.map(nameOf))})`,
+      ),
+      passed.length ? `검수 통과 ${passed.length}건 승인 결재: ${list(passed.map(nameOf))}` : NONE,
     ],
   }
   return lines[id].map((text, i) => ({ label: REPORT_LABELS[i], text }))

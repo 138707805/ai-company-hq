@@ -23,16 +23,16 @@ for (const [tab, facts] of SCREENS)
     await expectTab(page, 'overview')
   })
 
-test('어느 화면에서든 일곱 본부와 보안센터로 바로 갈 수 있다', async ({ page }, info) => {
+test('어느 화면에서든 일곱 본부와 보안센터, 검수팀으로 바로 갈 수 있다', async ({ page }, info) => {
   await page.goto('/')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
-    if (tab === 'overview' || tab === 'org') continue // 조직도에는 여덟 칸이 이미 있다.
+    if (tab === 'overview' || tab === 'org') continue // 조직도에는 아홉 칸이 이미 있다.
     const wide = info.project.name === 'desktop'
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 11 : 6)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 12 : 7)
     const units = page.getByRole('list', { name: '본부 이동' })
     if (wide) await expect(units).toBeHidden()
-    else await expect(units.getByRole('link')).toHaveCount(8)
+    else await expect(units.getByRole('link')).toHaveCount(9)
   }
 })
 

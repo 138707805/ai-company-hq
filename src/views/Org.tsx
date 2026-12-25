@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIVISIONS, SECRETARIAT, SECURITY_DIRECT, UNITS, type UnitId } from '../data'
+import { DIRECTS, DIVISIONS, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
+import { rejection } from '../qa'
 import { ActingSwitch } from './Unit'
 
 /** 전사 조직도. 개요와 조직도 화면이 함께 쓰고, children은 총괄 비서실 칸에 더 넣을 것이다. */
@@ -12,11 +13,12 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
   const unit = (id: UnitId) => {
     const { name } = UNITS.find((u) => u.id === id)!
     const { text, waiting } = metrics[id]
+    const rejected = rejection(state.qa, id)
     return (
       <li key={id} className={waiting ? 'waiting' : undefined}>
         <div className="node">
           <b>{name}</b>
-          {id === 'security' && <span className="badge">직속</span>}
+          {DIRECTS.some((d) => d.id === id) && <span className="badge">직속</span>}
           <span>
             {text}{' '}
             {waiting > 0 && (
@@ -25,6 +27,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               </span>
             )}
           </span>
+          {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
         </div>
       </li>
@@ -43,7 +46,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               <b>{SECRETARIAT.name}</b>
               {children}
             </div>
-            <ul className="direct">{unit(SECURITY_DIRECT.id)}</ul>
+            <ul className="direct">{DIRECTS.map((d) => unit(d.id))}</ul>
             <ul className="branches">{DIVISIONS.map((d) => unit(d.id))}</ul>
           </li>
         </ul>

@@ -1,10 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag } from '../data'
+import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag, type PartOf } from '../data'
 import { focusSoon } from '../focus'
 import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
 import { useBackClose } from '../navigation'
-import { Report } from './Unit'
+import { leftOf, type Order } from '../ops'
+import { CANDIDATES, DOCS, ODDS } from '../parts'
+import { qaItems } from '../qa'
+import { Orders, QaRequest, Report, usePart } from './Unit'
 
 const NEW = 'new'
 
@@ -104,12 +107,57 @@ const Block = ({ title, rows }: { title: string; rows: [label: string, value: Re
   </div>
 )
 
-export default function Contests({ state, update, announce, ask, now }: ViewProps) {
+/** 문서마다 검수 상태를 보여 주고, 반려된 것은 다시 넘긴다. */
+function Docs({ state, link, requestQa }: Pick<ViewProps, 'state' | 'link' | 'requestQa'>) {
+  const queue = qaItems(state.qa)
+  return (
+    <ul className="orders" aria-label="문서 폴리싱 현황">
+      {DOCS.map(({ name, note, qa }) => {
+        const item = queue.find((i) => i.id === qa)!
+        return (
+          <li key={name}>
+            <div>
+              <b>{name}</b> <span className="badge done">폴리싱 완료</span> {item.verdict === 'reject' && <span className="badge reject">반려: {item.reason}</span>}
+              <small>{note}</small>
+            </div>
+            <QaRequest item={item} name={name} state={state} link={link} requestQa={requestQa} />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** 막대는 0~20% 눈금에서 추정 구간만 칠한다. */
+const Odds = () => (
+  <div className="card">
+    <p>자체 추정이며 공식 확률이 아닙니다. 주최 쪽이 낸 값이 아니므로 순서를 정할 때만 참고합니다.</p>
+    <ul className="odds" aria-label="자체 추정 입상 확률">
+      {ODDS.map(([name, low, high]) => (
+        <li key={name}>
+          <span>{name}</span>
+          <span className="bar" aria-hidden="true">
+            <i style={{ marginLeft: `${low * 5}%`, width: `${(high - low) * 5}%` }} />
+          </span>
+          <b>
+            {low}~{high}%
+          </b>
+        </li>
+      ))}
+    </ul>
+  </div>
+)
+
+export default function Contests(props: ViewProps) {
+  const { state, update, announce, ask, now, instruct } = props
+  const [part, setPart] = usePart<PartOf<'contest'>>()
   const [editing, setEditing] = useState<string | null>(null)
   const saved = state.contests
   const all = sortContests(mergeContests(saved), now)
   const open = all.filter((c) => !saved.done.includes(c.id))
   const done = all.filter((c) => saved.done.includes(c.id))
+  const targets: Order[] = [...open.map((c) => ({ name: c.name, at: c.deadline, note: [c.host, c.stage].filter(Boolean).join(' · ') })), ...CANDIDATES.filter((o) => !all.some((c) => c.name === o.name))]
+  const ranked = sortContests(targets.map((o) => ({ ...o, deadline: leftOf({ at: o.at! }, now).deadline })), now)
 
   function close(id: string) {
     setEditing(null)
@@ -198,24 +246,52 @@ export default function Contests({ state, update, announce, ask, now }: ViewProp
       <div className="head">
         <h2>공모전·전략본부</h2>
         <p>무료·온라인 공모전을 최대한 많이 출전합니다. 마감 D-day와 출전 전략을 한 화면에서 봅니다.</p>
-        <button type="button" id="edit-new" className="primary" onClick={() => setEditing(NEW)} disabled={editing === NEW}>
+        <button type="button" id="edit-new" className="primary"
+          onClick={() => {
+            setPart(null)
+            setEditing(NEW)
+          }}
+          disabled={editing === NEW}
+        >
           새 항목 추가
         </button>
       </div>
-      <Report id="contest" state={state} now={now} />
-      <ul className="legend" aria-label="배지 색 기준">
-        <li><span className="badge red">D-7 이내</span></li>
-        <li><span className="badge yellow">D-14 이내</span></li>
-        <li><span className="badge green">여유</span></li>
-        <li><span className="badge past">마감 지남</span></li>
-      </ul>
-      {editing === NEW && <ContestForm onSave={(v) => save(`user-${Date.now()}`, v)} onCancel={() => close(NEW)} />}
-      {open.length ? <ul className="contests">{open.map(item)}</ul> : <p className="empty">진행 중인 공모전이 없습니다. ‘새 항목 추가’로 마감을 등록하세요.</p>}
-      {done.length > 0 && (
-        <details className="done-list">
-          <summary>완료한 항목 {done.length}개</summary>
-          <ul className="contests">{done.map(item)}</ul>
-        </details>
+      <Report
+        id="contest"
+        state={state}
+        now={now}
+        part={part}
+        onPart={(next) => {
+          setEditing(null) // 파트를 고르면 아래 목록과 편집기가 함께 사라진다.
+          setPart(next)
+        }}
+        panel={
+          part === '리서치·스캔' ? (
+            <Orders label="출전 후보" items={ranked} now={now} onOrder={({ name }) => instruct({ name, division: 'contest' })} />
+          ) : part === '제안서·HWPX' ? (
+            <Docs {...props} />
+          ) : (
+            <Odds />
+          )
+        }
+      />
+      {!part && (
+        <>
+          <ul className="legend" aria-label="배지 색 기준">
+            <li><span className="badge red">D-7 이내</span></li>
+            <li><span className="badge yellow">D-14 이내</span></li>
+            <li><span className="badge green">여유</span></li>
+            <li><span className="badge past">마감 지남</span></li>
+          </ul>
+          {editing === NEW && <ContestForm onSave={(v) => save(`user-${Date.now()}`, v)} onCancel={() => close(NEW)} />}
+          {open.length ? <ul className="contests">{open.map(item)}</ul> : <p className="empty">진행 중인 공모전이 없습니다. ‘새 항목 추가’로 마감을 등록하세요.</p>}
+          {done.length > 0 && (
+            <details className="done-list">
+              <summary>완료한 항목 {done.length}개</summary>
+              <ul className="contests">{done.map(item)}</ul>
+            </details>
+          )}
+        </>
       )}
     </>
   )

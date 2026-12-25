@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
-import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp } from '../data'
+import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp, type PartOf } from '../data'
 import { divisionName } from '../commands'
 import { OFFLINE, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
@@ -35,7 +35,12 @@ function Checks({ app }: { app: HostedApp }) {
   )
 }
 
-function KvCard({ state, update, now, announce, kv, setKv }: ViewProps) {
+/** 실무 파트가 가리키는 구역. 누르면 그 구역으로 옮겨 가 초점을 두고 테두리로 짚는다. */
+type Panel = ReturnType<typeof panelOf>
+const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className: picked ? 'picked' : undefined })
+const PANELS: Record<PartOf<'security'>, string> = { '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv' }
+
+function KvCard({ state, update, now, announce, kv, setKv, panel }: ViewProps & { panel: Panel }) {
   const [tokens, setTokens] = useState('')
   const [result, setResult] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
 
@@ -70,7 +75,7 @@ function KvCard({ state, update, now, announce, kv, setKv }: ViewProps) {
   const briefing = () => run(api('ask', kv.token, {}), () => '현황을 브리핑했습니다', (data) => assistOf(data) ?? { text: brief(current, now), by: '규칙 기반 요약 · 이 브라우저의 현황 기준' })
 
   return (
-    <section aria-labelledby="kv-title">
+    <section {...panel} aria-labelledby="kv-title">
       <div className="head">
         <h2 id="kv-title">KV 직결 현황</h2>
         <p>버튼을 누를 때만 이 사이트의 서버에 연결합니다.</p>
@@ -112,6 +117,9 @@ function KvCard({ state, update, now, announce, kv, setKv }: ViewProps) {
 export default function Security(props: ViewProps) {
   const { state, instruct, now } = props
   const projects = mergeProjects(state.projects)
+  const [part, setPart] = useState<PartOf<'security'> | null>(null)
+  const panel = (name: PartOf<'security'>) => panelOf(PANELS[name], part === name)
+  const silent = APPS.filter((a) => a.dependabot[0] !== 'ok')
 
   return (
     <>
@@ -120,7 +128,20 @@ export default function Security(props: ViewProps) {
         <span className="badge">총괄 비서실 직속</span>
         <p>전 앱·저장소·계정을 방어하고, 분석은 브라우저 안에서만 합니다.</p>
       </div>
-      <Report id="security" state={state} now={now} />
+      <Report
+        id="security"
+        state={state}
+        now={now}
+        part={part}
+        onPart={(next: PartOf<'security'> | null) => {
+          setPart(next)
+          requestAnimationFrame(() => {
+            const target = document.getElementById(PANELS[next!])!
+            target.scrollIntoView?.() // 초점만 옮기면 긴 구역은 가운데가 보인다.
+            target.focus({ preventScroll: true })
+          })
+        }}
+      />
 
       <section aria-labelledby="defense-title">
         <div className="head">
@@ -149,7 +170,7 @@ export default function Security(props: ViewProps) {
         </div>
       </section>
 
-      <section aria-labelledby="apps-title">
+      <section {...panel('헤더·시크릿')} aria-labelledby="apps-title">
         <div className="head">
           <h2 id="apps-title">전 앱 관리 대시보드</h2>
           <p>
@@ -189,8 +210,31 @@ export default function Security(props: ViewProps) {
         </div>
       </section>
 
-      <KvCard {...props} />
-      <Lab now={now} />
+      <section {...panel('Dependabot/CVE')} aria-labelledby="dependabot-title">
+        <div className="head">
+          <h2 id="dependabot-title">Dependabot·CVE 현황</h2>
+          <p>알림이 켜지기 전에는 새 취약점을 자동으로 알 수 없습니다. 링크는 GitHub의 저장소별 Dependabot 화면입니다.</p>
+        </div>
+        <div className="card dependabot">
+          <Facts
+            rows={[
+              ['알림', <><span className={silent.length ? 'badge warn' : 'badge on'}>꺼짐 {silent.length}/{APPS.length}</span> <small>운영 중인 앱 기준</small></>],
+              ['감사 결과', SECURITY_AUDIT.slice(2).map(([level, count]) => `${level} ${count}`).join(' · ')],
+              ['패치', `${SECURITY_DONE[0].name}: ${SECURITY_DONE[0].note}`],
+            ]}
+          />
+          <ul aria-label="저장소별 Dependabot">
+            {APPS.map((a) => (
+              <li key={a.id}>
+                <External href={`${a.repo}/security/dependabot`} label={`${a.name} Dependabot`}>{a.name}</External> <span className={`badge ${CHECK[a.dependabot[0]][0]}`}>{a.dependabot[1]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <KvCard {...props} panel={panel('KV 검문')} />
+      <Lab now={now} panel={panel('로컬 포렌식')} />
     </>
   )
 }
