@@ -16,7 +16,7 @@ export default function Overview({ state, now }: ViewProps) {
     <>
       <div className="head">
         <h2>개요</h2>
-        <p>금색 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
+        <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
       </div>
       <dl className="kpis" aria-label="핵심 지표">
         {kpis.map((k) => (
@@ -34,21 +34,15 @@ export default function Overview({ state, now }: ViewProps) {
         <h3 id="org-title" className="sr">조직도</h3>
         <ul className="org">
           <li>
-            <div className="node ceo">
-              <span aria-hidden="true">👔</span>
-              <div>
-                <h4>CEO(대표)</h4>
-                <p>방향을 정하고 최종 승인합니다</p>
-              </div>
+            <div className="node">
+              <h4>CEO(대표)</h4>
+              <p>방향을 정하고 최종 승인합니다</p>
             </div>
             <ul>
               <li className="branch">
                 <div className="node">
-                  <span aria-hidden="true">🗂️</span>
-                  <div>
-                    <h4>총괄 비서실</h4>
-                    <p>검수·머지·배포와 브리핑을 맡습니다</p>
-                  </div>
+                  <h4>총괄 비서실</h4>
+                  <p>검수·머지·배포와 브리핑을 맡습니다</p>
                 </div>
                 <ul className="divisions">
                   {DIVISIONS.map((d) => {
@@ -57,22 +51,20 @@ export default function Overview({ state, now }: ViewProps) {
                     return (
                       <li key={d.id} className={waiting ? 'branch waiting' : 'branch'}>
                         <article className="node division">
-                          <h4>
-                            <span aria-hidden="true">{d.icon}</span> {d.name}
-                          </h4>
-                          {'lead' in d && <p className="lead">{d.lead}</p>}
+                          <h4>{d.name}</h4>
                           <p>{d.role}</p>
                           <ul className="tags" aria-label="담당 영역">
                             {d.areas.map((a) => (
                               <li key={a}>{a}</li>
                             ))}
                           </ul>
+                          {'lead' in d && <p className="lead">{d.lead}</p>}
                           <p className="counts">
                             <span>
                               활성 프로젝트 <b>{own.filter((p) => p.status !== 'done').length}</b>
                             </span>
                             {waiting > 0 && (
-                              <span className="wait">
+                              <span className="badge wait">
                                 승인 대기 <b>{waiting}</b>
                               </span>
                             )}

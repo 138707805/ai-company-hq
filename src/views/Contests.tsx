@@ -3,10 +3,12 @@ import type { ViewProps } from '../App'
 import { CONTEST_TAGS, type Contest, type ContestTag } from '../data'
 import { focusSoon } from '../focus'
 import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
+import { useBackClose } from '../navigation'
 
 const NEW = 'new'
 
 function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave: (c: Omit<Contest, 'id'>) => void; onCancel: () => void }) {
+  useBackClose(onCancel)
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -47,7 +49,7 @@ function ContestForm({ contest, onSave, onCancel }: { contest?: Contest; onSave:
   )
 }
 
-export default function Contests({ state, update, announce, now }: ViewProps) {
+export default function Contests({ state, update, announce, ask, now }: ViewProps) {
   const [editing, setEditing] = useState<string | null>(null)
   const saved = state.contests
   const all = sortContests(mergeContests(saved), now)
@@ -66,11 +68,12 @@ export default function Contests({ state, update, announce, now }: ViewProps) {
   }
 
   function remove(c: Contest) {
-    if (!confirm(`‘${c.name}’ 항목을 삭제할까요?`)) return
-    const without = (list: string[]) => list.filter((id) => id !== c.id)
-    update('contests', { items: saved.items.filter((x) => x.id !== c.id), done: without(saved.done), removed: [...without(saved.removed), c.id] })
-    focusSoon('edit-new')
-    announce(`‘${c.name}’ 항목을 삭제했습니다.`)
+    ask(`‘${c.name}’ 항목을 삭제할까요?`, () => {
+      const without = (list: string[]) => list.filter((id) => id !== c.id)
+      update('contests', { items: saved.items.filter((x) => x.id !== c.id), done: without(saved.done), removed: [...without(saved.removed), c.id] })
+      focusSoon('edit-new')
+      announce(`‘${c.name}’ 항목을 삭제했습니다.`)
+    })
   }
 
   function toggleDone(c: Contest) {

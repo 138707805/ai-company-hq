@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import { DIVISIONS, STATUSES, STATUS_LABEL, TAGS, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
 import { clampProgress, filterProjects, mergeProjects } from '../logic'
+import { useBackClose } from '../navigation'
 
 const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
 
@@ -26,7 +27,21 @@ export function Bar({ label, value }: { label: string; value: number }) {
   )
 }
 
-export default function Projects({ state, update, announce }: ViewProps) {
+function Editor({ id, children }: { id: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  useBackClose(() => {
+    setOpen(false)
+    focusSoon(id)
+  }, open)
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary id={id}>진행률·상태 수정</summary>
+      {children}
+    </details>
+  )
+}
+
+export default function Projects({ state, update, announce, ask }: ViewProps) {
   const [status, setStatus] = useState<Status | null>(null)
   const [tag, setTag] = useState<Tag | null>(null)
   const { view } = state
@@ -68,10 +83,7 @@ export default function Projects({ state, update, announce }: ViewProps) {
 
   const actions = (p: Project) => (
     <div className="card-actions">
-      <details>
-        <summary>진행률·상태 수정</summary>
-        {editors(p)}
-      </details>
+      <Editor id={`edit-${p.id}`}>{editors(p)}</Editor>
       {p.url && (
         <a className="live" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} 라이브 열기(새 탭)`}>
           라이브 열기 ↗
@@ -105,11 +117,12 @@ export default function Projects({ state, update, announce }: ViewProps) {
           <button
             type="button"
             disabled={!Object.keys(state.projects).length}
-            onClick={() => {
-              if (!confirm('프로젝트 진행률과 상태를 예시 값으로 되돌릴까요?')) return
-              update('projects', {})
-              announce('프로젝트 변경 내용을 초기화했습니다.')
-            }}
+            onClick={() =>
+              ask('프로젝트 진행률과 상태를 예시 값으로 되돌릴까요?', () => {
+                update('projects', {})
+                announce('프로젝트 변경 내용을 초기화했습니다.')
+              })
+            }
           >
             초기화
           </button>
@@ -137,9 +150,7 @@ export default function Projects({ state, update, announce }: ViewProps) {
                     </div>
                     <div className="meta">
                       {tags(p)}
-                      <span>
-                        <span aria-hidden="true">{divisionOf(p).icon}</span> {divisionOf(p).name}
-                      </span>
+                      <span>{divisionOf(p).name}</span>
                     </div>
                     {actions(p)}
                   </article>
