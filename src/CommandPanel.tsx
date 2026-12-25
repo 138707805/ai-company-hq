@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { AIS, aiName, type AiId } from './agents'
+import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
 import { addCommand, assign, assignee, copyText, divisionName, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { focusSoon } from './focus'
@@ -49,7 +49,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
-  const [ai, setAi] = useState<AiId[]>([])
+  const [ai, setAi] = useState<TaskAi[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
@@ -181,13 +181,13 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
       </p>
       <fieldset className="command-ai">
         <legend>맡길 AI</legend>
-        {AIS.map((a) => (
+        {TASK_AIS.map((a) => (
           <label key={a.id} className="check">
-            <input type="checkbox" checked={ai.includes(a.id)} onChange={() => setAi(toggle(ai, a.id) as AiId[])} />
+            <input type="checkbox" checked={ai.includes(a.id)} onChange={() => setAi(toggle(ai, a.id) as TaskAi[])} />
             <span>{a.name}</span>
           </label>
         ))}
-        <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요.</p>
+        <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요. Gemini는 공개 자료 조사만 맡고, 거기서 ‘Gemini에 보내기’를 눌러야 구글로 가요.</p>
       </fieldset>
       <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
         {listening ? (

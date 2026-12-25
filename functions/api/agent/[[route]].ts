@@ -3,10 +3,10 @@ import { AIS, headOf, isAi, owners, reportId, type AiId } from '../../../src/age
 import { isUrgent } from '../../../src/data'
 import { handover } from '../../../src/handover'
 import { merge, stable, type Change } from '../../../src/live'
-import { cleanText } from '../../../src/logic'
 import { DEFAULTS, type State } from '../../../src/storage'
-import { accept, bearer, json, limited, readBody, serve } from '../hq'
+import { accept, bearer, json, limited, lines, readBody, serveLater, type Later } from '../hq'
 import { run, type DB, type LiveEnv } from '../live'
+import { review } from '../review'
 
 const MAX_WORK = 50
 
@@ -47,14 +47,14 @@ async function work(request: Request, env: LiveEnv): Promise<Response> {
   })
 }
 
-async function report(request: Request, env: LiveEnv): Promise<Response> {
+async function report(request: Request, env: LiveEnv, later?: Later): Promise<Response> {
   const entered = await enter(request, env)
   if (entered instanceof Response) return entered
   const { db, me, code } = entered
   const body = await readBody(request, code)
   if (body instanceof Response) return body
   const { id, state } = body
-  const text = typeof body.text === 'string' ? body.text.split('\n').map((line) => cleanText(line, 2000)).join('\n').trim() : '' // 길이는 readBody가 본다.
+  const text = typeof body.text === 'string' ? lines(body.text) : '' // 길이는 readBody가 본다.
   if (typeof id !== 'string' || !(state === 'doing' || (state === 'done' && text))) return json({ error: 'invalid_report' }, 400)
   const { state: now, mine, reported } = await assigned(db, me)
   const command = mine.find((c) => c.id === id)
@@ -74,7 +74,9 @@ async function report(request: Request, env: LiveEnv): Promise<Response> {
       JSON.stringify(taken),
     ],
   )
-  return saved.length ? json({ ok: true }) : json({ error: 'already_taken' }, 409)
+  if (!saved.length) return json({ error: 'already_taken' }, 409)
+  if (state === 'done') later?.(review(env, db, id))
+  return json({ ok: true })
 }
 
 /** 대표가 AI의 연결 코드를 만들거나 끊는다. 코드는 이 응답에만 있고 DB에는 해시만 남는다. */
@@ -94,7 +96,7 @@ async function key(request: Request, env: LiveEnv): Promise<Response> {
   return json({ ok: true, code })
 }
 
-export const onRequest = serve([
+export const onRequest = serveLater([
   ['/api/agent/work', 'GET', work],
   ['/api/agent/report', 'POST', report],
   ['/api/agent/key', 'POST', key],

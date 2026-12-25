@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AIS, aiName, guide, headOf, owners, type AiId } from '../agents'
+import { AIS, aiName, guide, headOf, owners, taskReports, type AiId, type Report } from '../agents'
 import type { ViewProps } from '../App'
 import { divisionName } from '../commands'
 import { DIVISIONS } from '../data'
@@ -10,10 +10,13 @@ import { At } from './Live'
 import { QaRequest } from './Unit'
 
 const SHOWN = 10
+const STATES: Record<Report['state'], string> = { doing: '진행 중', done: '보고됨', failed: '실패' }
+const TIMES: Record<Report['state'], string> = { doing: '시작한 시각', done: '보고 받은 시각', failed: '실패한 시각' }
 
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
 export default function Agents({ state, live, ask, announce, link, requestQa }: ViewProps) {
   const [made, setMade] = useState<{ ai: AiId; code: string } | null>(null)
+  const [calling, setCalling] = useState('')
   const { commands = [], reports = [], mode } = state
   const board = commands
     .toReversed()
@@ -31,16 +34,23 @@ export default function Agents({ state, live, ask, announce, link, requestQa }: 
     setMade(null)
     announce(`${aiName(ai)} 연결을 끊었습니다. 그 코드로는 더 읽거나 보고할 수 없습니다.`)
   }
+  async function call(path: 'review' | 'research', body: { id: string; text?: string }) {
+    setCalling(body.id)
+    await live.call(path, body)
+    setCalling('')
+  }
   const copy = async (text: string, what: string) => ((await copyPlain(text)) ? announce(`${what} 복사했습니다.`) : announce('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요', true))
 
   return (
     <div className="tools">
       <article className="card stack" aria-label="AI 업무 게시판">
         <h3>AI 업무 게시판</h3>
+        <p className="note">보고가 오면 GPT가 자동으로 한 번 검수합니다. 의견일 뿐이라 통과와 반려는 대표가 정합니다.</p>
         {board.length ? (
           <ul className="jobs" aria-label="맡긴 지시">
             {board.map((c) => {
-              const done = reports.filter((r) => r.command === c.id && r.state === 'done')
+              const done = taskReports(c.id, reports).filter((r) => r.state === 'done')
+              const review = reports.find((r) => r.command === c.id && r.ai === 'gpt')
               const division = DIVISIONS.find((d) => d.id === c.division)?.id
               return (
                 <li key={c.id}>
@@ -52,13 +62,35 @@ export default function Agents({ state, live, ask, announce, link, requestQa }: 
                       const r = reports.find((x) => x.command === c.id && x.ai === ai)
                       return (
                         <li key={ai}>
-                          <b>{aiName(ai)}</b> <span className={r ? 'badge on' : 'badge'}>{r ? (r.state === 'done' ? '보고됨' : '진행 중') : '대기'}</span>
-                          {r && <small><At iso={r.at} label={r.state === 'done' ? '보고 받은 시각' : '시작한 시각'} /></small>}
+                          <b>{aiName(ai)}</b> <span className={r ? `badge ${r.state === 'failed' ? 'warn' : 'on'}` : 'badge'}>{r ? STATES[r.state] : '대기'}</span>
+                          {r && <small><At iso={r.at} label={TIMES[r.state]} /></small>}
                           {r?.text && <p>{r.text}</p>}
+                          {ai === 'gemini' && (!r || r.state === 'failed') && (
+                            <button
+                              type="button"
+                              disabled={calling === c.id}
+                              aria-label={`${c.text} Gemini에 보내기`}
+                              onClick={() => ask(`이 글을 조사 방법 안내와 함께 구글 Gemini에 보낼까요? ‘${c.text}’ 무료 키로 보낸 글은 구글이 서비스 개선에 쓰고 사람이 읽을 수도 있습니다. 개인정보나 공개하지 않은 내용이 있으면 취소하세요.`, () => void call('research', { id: c.id, text: c.text }))}
+                            >
+                              {r ? '다시 보내기' : 'Gemini에 보내기'}
+                            </button>
+                          )}
                         </li>
                       )
                     })}
+                    {review && (
+                      <li>
+                        <b>GPT 검수</b> <span className="badge">참고 의견</span>
+                        <small><At iso={review.at} label="검수한 시각" /></small>
+                        <p>{review.text}</p>
+                      </li>
+                    )}
                   </ul>
+                  {done.length > 0 && (
+                    <button type="button" disabled={calling === c.id} aria-label={`${c.text} GPT 검수 받기`} onClick={() => void call('review', { id: c.id })}>
+                      {calling === c.id ? 'GPT가 보는 중' : review ? 'GPT 다시 검수' : 'GPT 검수 받기'}
+                    </button>
+                  )}
                   {division && done.length > 0 && <QaRequest item={{ id: `command-${c.id}`, name: cleanText(c.text, 80), division, note: `${done.map((r) => aiName(r.ai)).join('·')} 보고` }} state={state} link={link} requestQa={requestQa} />}
                 </li>
               )

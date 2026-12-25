@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AiId } from './agents'
 import type { ViewProps } from './App'
-import { agentKey, compare, exchange, flatten, loadSync, merge, pending, portion, type Change, type Items, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
+import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, portion, type Change, type Items, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
 import { SYNC, loadState, type Key, type State } from './storage'
 
 const EVERY = 30_000
@@ -24,6 +24,8 @@ export interface LiveControl extends Live {
   settle: (side: 'server' | 'mine') => void
   /** AI의 연결 코드를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
   setAgent: (ai: AiId, on: boolean) => Promise<string | null>
+  /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
+  call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
 }
 const OFF: Live = { on: false, events: [], agents: [], checks: [] }
 
@@ -37,6 +39,7 @@ interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
 /** 연결한 동안 화면이 보일 때만 30초마다, 그리고 항목을 고칠 때마다 서버와 맞춘다. */
 export function useLive({ state, token, setToken, update, announce, backup }: Props): LiveControl {
   const [live, setLive] = useState(OFF)
+  const [called, setCalled] = useState(0)
   const busy = useRef(false)
   const choice = useRef<'server' | 'mine' | null>(null)
   const halt = (error: string) => {
@@ -102,7 +105,7 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       clearInterval(timer)
       document.removeEventListener('visibilitychange', run)
     }
-  }, [live.on])
+  }, [live.on, called])
 
   // 고친 것은 1초 뒤에 올린다. 한 번에 다 못 올렸거나 올리는 동안 또 고쳤으면 이어서 올린다.
   useEffect(() => {
@@ -130,6 +133,11 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       if (!data) return null
       setLive((l) => ({ ...l, agents: [...l.agents.filter((a) => a.id !== ai), ...(on ? [{ id: ai, seen: null }] : [])] }))
       return on ? String(data.code) : ''
+    },
+    call: async (path, body) => {
+      const { error } = await helper(token, path, body)
+      if (error) announce(error, true)
+      setCalled((n) => n + 1)
     },
   }
 }

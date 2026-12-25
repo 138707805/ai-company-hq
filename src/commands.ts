@@ -1,4 +1,4 @@
-import { aiName, type AiId } from './agents'
+import { aiName, type TaskAi } from './agents'
 import { UNITS, type UnitId } from './data'
 import { divisionRoute, sameRoute, type Route } from './history'
 import { kstMinute } from './logic'
@@ -11,7 +11,7 @@ export interface Command {
   at: string
   text: string
   /** 맡길 AI. 없으면 그때의 총괄 비서실이 맡는다. */
-  ai?: AiId[]
+  ai?: TaskAi[]
   division: UnitId | null
   done: boolean
   /** 배정한 도구. 1.1에서 남긴 지시에는 없다. */
@@ -109,7 +109,7 @@ export const toolOf = (id: UnitId | null): string | undefined => unit(id)?.tool
 /** 화면과 복사에 쓰는 ‘담당 · 도구 · 맡길 AI’. 도구가 없는 예전 지시는 배정표를 따른다. */
 export const assignee = ({ division, tool = toolOf(division), ai = [] }: Pick<Command, 'division' | 'tool' | 'ai'>) => [divisionName(division), tool, ...ai.map(aiName)].filter(Boolean).join(' · ')
 
-export const addCommand = (log: Command[], text: string, now: number, target?: Target, ai: AiId[] = []): Command[] => [
+export const addCommand = (log: Command[], text: string, now: number, target?: Target, ai: TaskAi[] = []): Command[] => [
   ...log,
   {
     id: `${now}-${log.length}`,

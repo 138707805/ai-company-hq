@@ -103,13 +103,24 @@ const board = ({ active, done, deadlines, tokens, mode }: Record<string, unknown
   ...(isMode(mode) && { mode }),
 })
 
-/** 모델마다 다른 응답 모양에서 글만 꺼내 세 줄까지 남긴다. */
-function answer(output: unknown) {
+/** 모델마다 다른 응답 모양에서 글만 꺼낸다. */
+export function said(output: unknown) {
   if (!isRecord(output)) return ''
   const choice: unknown = Array.isArray(output.choices) ? output.choices[0] : null
   const text = isRecord(choice) && isRecord(choice.message) ? choice.message.content : output.response
-  if (typeof text !== 'string') return ''
-  return text
+  return typeof text === 'string' ? text : ''
+}
+
+/** 줄은 그대로 두고 제어 문자만 없앤다. 넘치면 자르고, 잘랐다고 적는다. */
+export function lines(text: string, max = MAX_TEXT) {
+  const clean = text.split('\n').map((line) => cleanText(line, line.length)).join('\n').trim()
+  const cut = '\n(길어서 여기서 잘랐습니다)'
+  return clean.length > max ? clean.slice(0, max - cut.length) + cut : clean
+}
+
+/** 세 줄까지 남긴다. */
+function answer(output: unknown) {
+  return said(output)
     .replace(/\p{Emoji_Presentation}|\uFE0F/gu, '')
     .split('\n')
     .map((line) => cleanText(line, 300))
@@ -190,6 +201,12 @@ export async function readBody(request: Request, token: string): Promise<Respons
   if (typeof body.text === 'string' && body.text.length > MAX_TEXT) return json({ error: 'text_too_long' }, 400)
   return body
 }
+
+/** 응답을 보낸 뒤에도 일을 이어서 하게 맡긴다. Cloudflare는 30초까지 기다려 준다. */
+export type Later = (job: Promise<unknown>) => void
+/** serve와 같고, 응답 뒤에 이어서 할 일이 있는 주소에 쓴다. */
+export const serveLater = (routes: [path: string, method: string, handle: (request: Request, env: Env, later?: Later) => Promise<Response>][]) => (context: { request: Request; env: Env; waitUntil?: Later }) =>
+  serve(routes.map(([path, method, handle]): Route => [path, method, (request, env) => handle(request, env, context.waitUntil?.bind(context))]))(context)
 
 async function command(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
