@@ -422,6 +422,8 @@ section:focus:not(:focus-visible) { outline: none; }
 .modes > :has(:checked) { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .modes small { display: block; margin-top: 2px; }
 .handover { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 16px; }
+.handover > p { flex: 1 1 100%; font-size: 0.875rem; }
+.handover > div { display: flex; align-items: center; gap: 8px; }
 .handover .note { flex: 1 1 20em; }
 .handover.urgent { padding: 16px 18px; border-radius: var(--r); background: var(--fill); }
 
@@ -540,7 +542,18 @@ legend { padding: 0; font-weight: 600; }
 .findings b { margin-right: 4px; color: var(--ink); }
 .live-board { margin-bottom: 12px; }
 .live-board .tools { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
-.live-board > .form-actions { margin-top: 12px; }
+.live-board > :is(.form-actions, .tools + .tools) { margin-top: 12px; }
+.jobs > li + li { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.jobs { font-size: 0.875rem; overflow-wrap: anywhere; }
+.results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; margin-block: 8px; } /* 여러 AI의 결과를 나란히 */
+.results li { min-width: 0; padding: 10px 12px; border-radius: var(--r-s); background: var(--fill); }
+.results small { display: block; color: var(--label); }
+.results p { margin-top: 6px; white-space: pre-wrap; }
+.agent-code { display: grid; gap: 8px; }
+.agent-code label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
+.agent-code .form-actions { flex-wrap: wrap; }
+.command-ai { margin-top: 4px; }
+.command-ai .note { flex-basis: 100%; }
 .live-board .orders div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .live-board form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .live-board form label { flex: 1 1 14em; display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }

@@ -1,10 +1,11 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { AIS, aiName, type AiId } from './agents'
 import type { ViewProps } from './App'
 import { addCommand, assign, assignee, copyText, divisionName, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { focusSoon } from './focus'
 import Icon from './Icon'
 import { assistOf, type Assist, type Reply } from './kv'
-import { kstMinute } from './logic'
+import { kstMinute, toggle } from './logic'
 import Modal from './Modal'
 import { Chips } from './views/Projects'
 
@@ -48,6 +49,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
+  const [ai, setAi] = useState<AiId[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
@@ -66,7 +68,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
     if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
     const command = target ? null : screenCommand(said)
     if (command) return run(command)
-    const next = addCommand(log, said, Date.now(), target)
+    const next = addCommand(log, said, Date.now(), target, ai)
     const added = next.at(-1)!
     const saved = save(next)
     const result = saved ? `업무 지시로 저장했어요 · ${assignee(added)}` : '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.'
@@ -177,6 +179,16 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
       <p id="command-assign" className="assign">
         {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
       </p>
+      <fieldset className="command-ai">
+        <legend>맡길 AI</legend>
+        {AIS.map((a) => (
+          <label key={a.id} className="check">
+            <input type="checkbox" checked={ai.includes(a.id)} onChange={() => setAi(toggle(ai, a.id) as AiId[])} />
+            <span>{a.name}</span>
+          </label>
+        ))}
+        <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요.</p>
+      </fieldset>
       <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
         {listening ? (
           <>
@@ -212,6 +224,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
               <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
               <p>
                 <time dateTime={c.at}>{kstMinute(Date.parse(c.at))} KST</time> <span className="badge">{divisionName(c.division)}</span>{' '}
+                {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
                 {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
               </p>
             </li>

@@ -26,6 +26,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS items_rev ON items (rev)',
   'CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, at TEXT NOT NULL, repo TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, state TEXT NOT NULL, url TEXT NOT NULL) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS events_at ON events (at)',
+  'CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, hash TEXT NOT NULL, seen TEXT) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, status INTEGER NOT NULL, at TEXT NOT NULL) WITHOUT ROWID',
 ]
 /** 표가 없으면 만들고, 모두 한 트랜잭션으로 돌린다. */
@@ -53,12 +54,13 @@ async function live(request: Request, env: LiveEnv): Promise<Response> {
   const { since, changes } = accepted.body
   if (typeof since !== 'number' || !Number.isInteger(since) || since < 0 || !isChanges(changes)) return json({ error: 'invalid_changes' }, 400)
 
-  const [, items, [{ rev }], events, saved] = await run(
+  const [, items, [{ rev }], events, agents, saved] = await run(
     db,
     [SAVE, JSON.stringify(changes), since],
     ['SELECT key, value FROM items WHERE rev > ?1', since],
     ['SELECT COALESCE(MAX(rev), 0) AS rev FROM items'],
     ['SELECT id, at, repo, kind, title, state, url FROM events ORDER BY at DESC LIMIT ?1', MAX_EVENTS],
+    ['SELECT id, seen FROM agents'],
     ['SELECT id, status, at FROM checks'],
   )
   let checks = saved as unknown as LiveCheck[]
@@ -68,7 +70,7 @@ async function live(request: Request, env: LiveEnv): Promise<Response> {
     await run(db, ['INSERT OR REPLACE INTO checks (id, status, at) SELECT value ->> \'$.id\', value ->> \'$.status\', value ->> \'$.at\' FROM json_each(?1)', JSON.stringify(fresh)])
     checks = [...checks.filter((c) => !fresh.some((f) => f.id === c.id)), ...fresh]
   }
-  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, checks })
+  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks })
 }
 
 export const onRequest = serve([['/api/live', 'POST', live]])

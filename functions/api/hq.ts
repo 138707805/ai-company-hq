@@ -158,11 +158,22 @@ async function headlines(kv: KV) {
 export async function accept(request: Request, env: Env, now: number): Promise<Response | { kv: KV; body: Record<string, unknown> }> {
   const kv = env.HQ_KV
   if (!kv) return json({ configured: false })
-  const wait = overLimit(request.headers.get('CF-Connecting-IP') ?? 'unknown', now)
-  if (wait) return json({ error: 'rate_limited' }, 429, { 'Retry-After': String(wait) })
-  const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
+  const wait = limited(request, now)
+  if (wait) return wait
+  const token = bearer(request)
   if (!env.CEO_TOKEN || !token || !(await sameSecret(token, env.CEO_TOKEN))) return json({ error: 'unauthorized' }, 401)
+  const body = await readBody(request, token)
+  return body instanceof Response ? body : { kv, body }
+}
 
+export function limited(request: Request, now: number) {
+  const wait = overLimit(request.headers.get('CF-Connecting-IP') ?? 'unknown', now)
+  return wait ? json({ error: 'rate_limited' }, 429, { 'Retry-After': String(wait) }) : null
+}
+export const bearer = (request: Request) => /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
+
+/** 크기와 형식을 보고 본문을 돌려준다. 걸리면 그대로 돌려줄 응답을 준다. */
+export async function readBody(request: Request, token: string): Promise<Response | Record<string, unknown>> {
   if (Number(request.headers.get('Content-Length')) > MAX_BODY) return json({ error: 'body_too_large' }, 413)
   const raw = await request.arrayBuffer()
   if (raw.byteLength > MAX_BODY) return json({ error: 'body_too_large' }, 413)
@@ -177,7 +188,7 @@ export async function accept(request: Request, env: Env, now: number): Promise<R
   }
   if (!isRecord(body)) return json({ error: 'invalid_json' }, 400)
   if (typeof body.text === 'string' && body.text.length > MAX_TEXT) return json({ error: 'text_too_long' }, 400)
-  return { kv, body }
+  return body
 }
 
 async function command(request: Request, env: Env): Promise<Response> {

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { AiId } from './agents'
 import type { ViewProps } from './App'
-import { compare, exchange, flatten, loadSync, merge, pending, portion, type Change, type Items, type LiveCheck, type LiveEvent } from './live'
+import { agentKey, compare, exchange, flatten, loadSync, merge, pending, portion, type Change, type Items, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
 import { SYNC, loadState, type Key, type State } from './storage'
 
 const EVERY = 30_000
@@ -13,6 +14,7 @@ interface Live {
   /** 서버와 이 브라우저에서 서로 다르게 고친 항목 수. 대표가 고를 때까지 연결을 멈춘다. */
   clash?: number
   events: LiveEvent[]
+  agents: LiveAgent[]
   checks: LiveCheck[]
 }
 export interface LiveControl extends Live {
@@ -20,8 +22,10 @@ export interface LiveControl extends Live {
   stop: () => void
   /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
   settle: (side: 'server' | 'mine') => void
+  /** AI의 연결 코드를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
+  setAgent: (ai: AiId, on: boolean) => Promise<string | null>
 }
-const OFF: Live = { on: false, events: [], checks: [] }
+const OFF: Live = { on: false, events: [], agents: [], checks: [] }
 
 interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
   token: string
@@ -72,7 +76,7 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       return halt('브라우저에 저장하지 못해 실시간 연결을 멈췄습니다. 저장 공간이나 비공개 모드를 확인해 주세요')
     }
     if (!live.at) announce('실시간 연결을 켰습니다.')
-    setLive({ on: true, at: data.at, events: data.events, checks: data.checks })
+    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks })
   })
 
   const sync = useEffectEvent(async () => {
@@ -119,6 +123,13 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       if (side === 'server') backup()
       choice.current = side
       setLive((l) => ({ ...l, on: true, clash: undefined }))
+    },
+    setAgent: async (ai, on) => {
+      const { data, error } = await agentKey(token, ai, on)
+      if (error) announce(error, true)
+      if (!data) return null
+      setLive((l) => ({ ...l, agents: [...l.agents.filter((a) => a.id !== ai), ...(on ? [{ id: ai, seen: null }] : [])] }))
+      return on ? String(data.code) : ''
     },
   }
 }

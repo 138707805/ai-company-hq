@@ -3,7 +3,7 @@ import { version } from '../package.json'
 import CommandPanel from './CommandPanel'
 import { divisionName, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
-import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './data'
+import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
 import { api, OFFLINE, type Kv, type Reply } from './kv'
@@ -289,7 +289,7 @@ export default function App() {
           <h1>
             <span>범용 AI 컴퍼니</span> <span className="sr">—</span> <strong>CEO HQ</strong>
           </h1>
-          <p className={`badge mode-now ${state.mode === 'duet' ? 'warn' : ''}`}>
+          <p className={`badge mode-now ${isUrgent(state.mode) ? 'warn' : ''}`}>
             <span className="sr">운영 모드</span> {modeOf(state.mode).short}
           </p>
         </div>
@@ -373,7 +373,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정을 서버 DB에도 저장해 다른 기기와 맞춥니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정을 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>

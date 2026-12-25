@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { AIS, aiName, guide, headOf, owners, type AiId } from '../agents'
+import type { ViewProps } from '../App'
+import { divisionName } from '../commands'
+import { DIVISIONS } from '../data'
+import { focusSoon } from '../focus'
+import { copyPlain } from '../handover'
+import { cleanText } from '../logic'
+import { At } from './Live'
+import { QaRequest } from './Unit'
+
+const SHOWN = 10
+
+/** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
+export default function Agents({ state, live, ask, announce, link, requestQa }: ViewProps) {
+  const [made, setMade] = useState<{ ai: AiId; code: string } | null>(null)
+  const { commands = [], reports = [], mode } = state
+  const board = commands
+    .toReversed()
+    .filter((c) => !c.done || reports.some((r) => r.command === c.id))
+    .slice(0, SHOWN)
+
+  async function connect(ai: AiId) {
+    const code = await live.setAgent(ai, true)
+    if (!code) return
+    setMade({ ai, code })
+    focusSoon('agent-code')
+  }
+  async function cut(ai: AiId) {
+    if ((await live.setAgent(ai, false)) === null) return
+    setMade(null)
+    announce(`${aiName(ai)} 연결을 끊었습니다. 그 코드로는 더 읽거나 보고할 수 없습니다.`)
+  }
+  const copy = async (text: string, what: string) => ((await copyPlain(text)) ? announce(`${what} 복사했습니다.`) : announce('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요', true))
+
+  return (
+    <div className="tools">
+      <article className="card stack" aria-label="AI 업무 게시판">
+        <h3>AI 업무 게시판</h3>
+        {board.length ? (
+          <ul className="jobs" aria-label="맡긴 지시">
+            {board.map((c) => {
+              const done = reports.filter((r) => r.command === c.id && r.state === 'done')
+              const division = DIVISIONS.find((d) => d.id === c.division)?.id
+              return (
+                <li key={c.id}>
+                  <p>
+                    <b>{c.text}</b> <span className="badge">{divisionName(c.division)}</span>
+                  </p>
+                  <ul className="results" aria-label={`‘${c.text}’ 결과`}>
+                    {owners(c, reports, mode).map((ai) => {
+                      const r = reports.find((x) => x.command === c.id && x.ai === ai)
+                      return (
+                        <li key={ai}>
+                          <b>{aiName(ai)}</b> <span className={r ? 'badge on' : 'badge'}>{r ? (r.state === 'done' ? '보고됨' : '진행 중') : '대기'}</span>
+                          {r && <small><At iso={r.at} label={r.state === 'done' ? '보고 받은 시각' : '시작한 시각'} /></small>}
+                          {r?.text && <p>{r.text}</p>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  {division && done.length > 0 && <QaRequest item={{ id: `command-${c.id}`, name: cleanText(c.text, 80), division, note: `${done.map((r) => aiName(r.ai)).join('·')} 보고` }} state={state} link={link} requestQa={requestQa} />}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="empty">맡긴 지시가 없습니다. 명령창에서 업무 지시를 쓰고 맡길 AI를 고르세요.</p>
+        )}
+      </article>
+      <article className="card stack" aria-label="AI 연결">
+        <h3>AI 연결</h3>
+        <p className="note">위에서부터 권한대행 서열입니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과만 보고할 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
+        <ul className="orders" aria-label="연결할 AI">
+          {AIS.map(({ id, name }) => {
+            const agent = live.agents.find((a) => a.id === id)
+            return (
+              <li key={id}>
+                <div>
+                  <b>{name}</b> {id === headOf(mode) && <span className="badge">총괄 비서실</span>} <span className={agent?.seen ? 'badge on' : 'badge'}>{agent ? (agent.seen ? '다녀감' : '코드만 만듦') : '연결 전'}</span>
+                  {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /></small>}
+                </div>
+                <button type="button" aria-label={`${name} 연결 코드 ${agent ? '다시 ' : ''}만들기`} onClick={() => (agent ? ask(`${name}의 연결 코드를 다시 만들까요? 지금 쓰는 코드는 바로 막힙니다.`, () => void connect(id)) : void connect(id))}>
+                  {agent ? '새 코드' : '코드 만들기'}
+                </button>
+                {agent && <button type="button" aria-label={`${name} 연결 끊기`} onClick={() => ask(`${name} 연결을 끊을까요? 이미 받은 보고는 남습니다.`, () => void cut(id))}>끊기</button>}
+              </li>
+            )
+          })}
+        </ul>
+        {made && (
+          <div className="agent-code">
+            <label>
+              {aiName(made.ai)} 연결 코드
+              <input id="agent-code" readOnly value={made.code} onFocus={(e) => e.target.select()} />
+            </label>
+            <p className="note">지금 한 번만 보입니다. 안내문은 {aiName(made.ai)} 대화에 붙여넣고, 코드는 대화가 아니라 그 AI가 비밀값을 받는 칸에만 넣으세요.</p>
+            <div className="form-actions">
+              <button type="button" className="primary" onClick={() => copy(guide(location.origin), '안내문을')}>안내문 복사</button>
+              <button type="button" onClick={() => copy(made.code, '연결 코드를')}>코드 복사</button>
+              <button type="button" onClick={() => { setMade(null); focusSoon('live-title') }}>닫기</button>
+            </div>
+          </div>
+        )}
+      </article>
+    </div>
+  )
+}

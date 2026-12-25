@@ -475,7 +475,7 @@ describe('AI 배정 미리보기와 권한대행', () => {
     expect(preview('')).toBe('')
     preview('파일 포렌식 해줘')
     click('실행')
-    expect(screen.getByRole('checkbox').closest('li')).toHaveTextContent('보안센터 브라우저 100% 로컬 분석')
+    expect(screen.getByRole('checkbox', { name: /완료$/ }).closest('li')).toHaveTextContent('보안센터 브라우저 100% 로컬 분석')
   })
 
   it('권한대행은 꺼진 채로 시작하고, 켜면 개요와 명령창에 알리며 새로고침해도 남는다', () => {
@@ -500,7 +500,7 @@ describe('운영 모드와 듀엣 인수인계', () => {
   it('피클 총괄로 시작하고, 바꾸면 헤더와 개요의 배지가 따라가며 새로고침해도 남는다', () => {
     const { unmount } = open('overview')
     expect(badges()).toEqual(['운영 모드 피클 총괄', '피클 총괄 모드'])
-    expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(3)
+    expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(4)
     fireEvent.click(screen.getByRole('radio', { name: /클로드 메인 · 피클 보조 모드/ }))
     expect(badges()).toEqual(['운영 모드 클로드 메인', '클로드 메인 · 피클 보조 모드'])
     expect(screen.getByText('운영 모드를 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다.')).toBeVisible()
@@ -514,6 +514,39 @@ describe('운영 모드와 듀엣 인수인계', () => {
     expect(loadState().state.mode).toBe('duet')
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
     expect(badges()[0]).toBe('운영 모드 듀엣 비상')
+  })
+
+  it('뮤즈 비상 모드에서는 뮤즈가 총괄 비서실이 되고, 뮤즈에게 줄 인수인계문을 복사한다', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const tab = vi.spyOn(window, 'open').mockReturnValue(null)
+    open('overview')
+    const board = document.querySelector('.handover')!
+    expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈. 지금 총괄 비서실은 피클입니다.')
+    fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
+    expect(badges()).toEqual(['운영 모드 뮤즈 비상', '뮤즈 단독 비상 모드'])
+    expect(board).toHaveTextContent('지금 총괄 비서실은 뮤즈입니다.')
+    expect(screen.getByRole('button', { name: '뮤즈 대행 넘기기' })).toHaveClass('primary')
+    expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
+    click('뮤즈 대행 넘기기')
+    expect(tab).toHaveBeenCalledExactlyOnceWith('https://muse.ai/', '_blank', 'noopener,noreferrer')
+    expect(writeText.mock.calls[0][0]).toMatch(/^# \[피클 권한대행 인수인계\]\n[^]*받는 AI: 뮤즈\n- 권한대행 서열: 피클 → 클로드 듀엣 → 뮤즈\n[^]*## 5대 절대 헌법/)
+    expect(await screen.findByText('인수인계문을 클립보드에 복사했어요. 뮤즈에 붙여넣으세요')).toBeVisible()
+  })
+
+  it('지시마다 맡길 AI를 골라 저장하고, 고르지 않으면 남기지 않는다', () => {
+    open('overview')
+    click('명령창 열기')
+    const give = (text: string) => {
+      fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
+      click('실행')
+    }
+    give('버그 고쳐줘')
+    fireEvent.click(screen.getByRole('checkbox', { name: '클로드 듀엣' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '뮤즈' }))
+    give('시장 조사해줘')
+    expect(loadState().state.commands!.map((c) => c.ai)).toEqual([undefined, ['claude', 'muse']])
+    expect(screen.getByRole('checkbox', { name: '‘시장 조사해줘’ 완료' }).closest('li')).toHaveTextContent('클로드 듀엣 뮤즈')
   })
 
   it.each([
@@ -778,6 +811,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['일정관리본부, 화면 열기', '#/schedule'],
       ['토큰·API 비용관리본부, 화면 열기', '#/costs'],
       ['듀엣 열기(새 탭)', 'https://claude.ai/duet'],
+      ['뮤즈 열기(새 탭)', 'https://muse.ai/'],
     ])
     for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
   })

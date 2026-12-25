@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { onRequest as agent } from '../functions/api/agent/[[route]]'
 import { onRequest } from '../functions/api/live'
 import type { LiveEnv } from '../functions/api/live'
 import App from './App'
@@ -18,14 +19,17 @@ const full: State = {
   schedule: ['plan-1'],
   qa: { requests: [{ id: 'q', name: '큐', division: 'dev', note: '3D' }], marks: { q: { gates: ['rule'] } } },
   contests: { items: [contest], done: ['mine'], removed: ['old'] },
+  reports: [{ command: 'a', ai: 'muse', state: 'done', at: '2026-12-25T01:00:00.000Z', text: '결과' }],
+  acting: true,
+  mode: 'duet',
 }
 
 describe('항목 단위로 맞추기', () => {
   it('펼쳤다가 다시 넣어도 안쪽 칸까지 그대로다', () => {
-    const { commands, projects, schedule, qa, contests } = full
+    const { commands, reports, projects, schedule, qa, contests, acting, mode } = full
     const all = Object.entries(flatten(full))
-    expect(merge(full, all)).toEqual({ commands, projects, schedule, qa, contests })
-    expect(merge(DEFAULTS, all)).toEqual({ commands, projects, schedule, qa, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
+    expect(merge(full, all)).toEqual({ commands, reports, projects, schedule, qa, contests, acting, mode })
+    expect(merge(DEFAULTS, all)).toEqual({ commands, reports, projects, schedule, qa, acting, mode, contests: { ...contests, items: [{ ...contest, memo: '', idea: undefined }] } })
   })
 
   it('메모와 전략, 계정 점검표, 직접 추가한 앱, 화면 설정은 서버로 가지 않는다', () => {
@@ -89,9 +93,9 @@ describe('실시간 연결', () => {
     requests = []
     ip++
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-      if (url !== '/api/live') return new Response() // 앱 접속 확인
-      requests.push(JSON.parse(String(init!.body)))
-      return onRequest({ request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
+      if (!String(url).startsWith('/api/')) return new Response() // 앱 접속 확인
+      if (url === '/api/live') requests.push(JSON.parse(String(init!.body)))
+      return (url === '/api/live' ? onRequest : agent)({ request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
     })
   })
 
@@ -245,11 +249,62 @@ describe('실시간 연결', () => {
   it('받은 소식과 앱 접속을 받은 시각과 함께 보여 준다', async () => {
     const at = '2026-12-25T05:58:00.000Z'
     vi.mocked(fetch).mockImplementation(async () =>
-      Response.json({ rev: 1, at, items: [], events: [{ id: '1', at, repo: 'demo', kind: 'test', title: 'unit', state: 'failure', url: 'https://github.com/o/demo/runs/1' }], checks: [{ id: 'vivi', status: 200, at }, { id: 'judo-pulse', status: 0, at }, { id: 'gone', status: 200, at }] }),
+      Response.json({ rev: 1, at, items: [], events: [{ id: '1', at, repo: 'demo', kind: 'test', title: 'unit', state: 'failure', url: 'https://github.com/o/demo/runs/1' }], agents: [], checks: [{ id: 'vivi', status: 200, at }, { id: 'judo-pulse', status: 0, at }, { id: 'gone', status: 200, at }] }),
     )
     await connect()
     expect(panel().getByRole('list', { name: '받은 소식' })).toHaveTextContent(/unit 테스트 실패demo · 받은 시각 2026-12-25 14:58 KST/)
     const apps = within(panel().getByRole('list', { name: '앱 접속' })).getAllByRole('listitem')
     expect(apps.map((li) => li.textContent)).toEqual([expect.stringMatching(/비비의 찻잎 언덕 접속됨확인한 시각/), expect.stringMatching(/judo-pulse 응답 없음/)])
+  })
+  it('AI에 연결 코드를 만들어 주면, 그 AI의 시작과 결과가 업무 게시판에 나란히 들어온다', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void copied.push(text) } })
+    save({ commands: [{ ...order('job', '시장 조사'), division: 'intel', ai: ['claude', 'muse'] }] })
+    await connect()
+    const results = () => panel().getByRole('list', { name: '‘시장 조사’ 결과' })
+    expect(results()).toHaveTextContent(/^클로드 듀엣 대기뮤즈 대기$/)
+    fireEvent.click(panel().getByRole('button', { name: '뮤즈 연결 코드 만들기' }))
+    const code = (await panel().findByLabelText<HTMLInputElement>('뮤즈 연결 코드')).value
+    expect(JSON.stringify({ ...localStorage })).not.toContain(code)
+    fireEvent.click(panel().getByRole('button', { name: '안내문 복사' }))
+    await waitFor(() => expect(copied).toHaveLength(1))
+    expect(copied[0]).toContain('/api/agent/work')
+    expect(copied[0]).not.toContain(code)
+
+    const muse = (path: string, body?: object) =>
+      agent({ request: new Request(`https://hq.example/api/agent/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${code}`, 'CF-Connecting-IP': '192.0.2.7' }, body: body && JSON.stringify(body) }), env })
+    expect((await (await muse('work')).json()).work).toMatchObject([{ id: 'job', text: '시장 조사' }])
+    await muse('report', { id: 'job', state: 'doing' })
+    await wait(30_000)
+    await waitFor(() => expect(results()).toHaveTextContent(/클로드 듀엣 대기뮤즈 진행 중시작한 시각 2026-12-25 15:0\d KST/))
+    await muse('report', { id: 'job', state: 'done', text: '첫째 줄\n둘째 줄' })
+    await wait(30_000)
+    await waitFor(() => expect(results()).toHaveTextContent(/뮤즈 보고됨보고 받은 시각 .*첫째 줄/))
+    expect(panel().getByRole('list', { name: '연결할 AI' })).toHaveTextContent(/뮤즈 다녀감마지막 접속 2026/)
+    fireEvent.click(panel().getByRole('button', { name: '시장 조사 검수 요청' }))
+    expect(loadState().state.qa!.requests).toMatchObject([{ id: 'command-job', division: 'intel', note: '뮤즈 보고' }])
+
+    fireEvent.click(panel().getByRole('button', { name: '뮤즈 연결 끊기' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
+    await waitFor(() => expect(panel().queryByRole('button', { name: '뮤즈 연결 끊기' })).toBeNull())
+    expect((await muse('work')).status).toBe(401)
+  })
+
+  it('운영 모드를 다른 기기와 맞추고, 지시를 지우면 그 보고도 서버에서 지운다', async () => {
+    save(full)
+    await connect()
+    const first = leave()
+    await connect()
+    expect(document.querySelector('.mode-now')).toHaveTextContent('듀엣 비상')
+    expect(loadState().state).toMatchObject({ acting: true, reports: full.reports })
+    fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
+    act(() => save({ commands: [order('bb')] }))
+    act(() => void dispatchEvent(new StorageEvent('storage')))
+    await wait(1100)
+    await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['report:a/muse', null], ['mode:now', '{"id":"muse"}']])))
+    leave(first)
+    await connect()
+    expect(document.querySelector('.mode-now')).toHaveTextContent('뮤즈 비상')
+    expect(loadState().state.reports).toEqual([])
   })
 })
