@@ -3,6 +3,7 @@ import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeI
 import { isQa, type QaState } from './qa'
 import { isAis, isReports, type Report } from './agents'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
+import { isAccounts, isOwnApps, type Accounts, type OwnApp } from './accounts'
 
 export const PREFIX = 'ai-company-hq:v1:'
 
@@ -28,8 +29,14 @@ export interface State {
   qa?: QaState
   /** 포트폴리오를 블라인드 PDF로 내기 전에 확인한 항목 id. 2.2에서 내보낸 파일에는 없다. */
   blind?: string[]
+  /** 보안센터의 계정 점검표. LOCAL_ONLY */
+  accounts?: Accounts
+  /** 보안센터에 직접 추가한 앱. LOCAL_ONLY */
+  ownApps?: OwnApp[]
 }
 export type Key = keyof State
+/** 계정의 약점이나 비공개 앱 이름이 드러나므로 파일로 내보내지도, 파일에서 받지도 않는다. */
+export const LOCAL_ONLY: readonly Key[] = ['accounts', 'ownApps']
 
 export const DEFAULTS: State = {
   theme: null,
@@ -45,8 +52,11 @@ export const DEFAULTS: State = {
   schedule: undefined,
   qa: undefined,
   blind: undefined,
+  accounts: undefined,
+  ownApps: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
+const FILE_KEYS = KEYS.filter((key) => !LOCAL_ONLY.includes(key))
 const storageKey = (key: Key) => (key === 'commands' ? 'ceo-hq.commands.v1' : PREFIX + key)
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
@@ -96,6 +106,8 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   schedule: (v) => v === undefined || isStrings(v),
   qa: (v) => v === undefined || isQa(v),
   blind: (v) => v === undefined || isStrings(v),
+  accounts: (v) => v === undefined || isAccounts(v),
+  ownApps: (v) => v === undefined || isOwnApps(v),
 }
 
 export const isValid = (key: Key, value: unknown) => VALID[key](value)
@@ -149,7 +161,7 @@ export function clearState(): boolean {
 }
 
 export const exportJson = (data: State, now: number) =>
-  JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data }, null, 2)
+  JSON.stringify({ app: 'ai-company-hq', schemaVersion: 1, exportedAt: new Date(now).toISOString(), data: Object.fromEntries(FILE_KEYS.map((key) => [key, data[key]])) }, null, 2)
 
 /** 검증에 실패하면 사용자에게 보여 줄 문장으로 던진다. 파일에 없는 선택 항목(commands부터 blind까지)은 결과에도 없다. */
 export function parseImport(text: string): State {
@@ -162,7 +174,7 @@ export function parseImport(text: string): State {
   if (!isRecord(file) || file.app !== 'ai-company-hq' || !isRecord(file.data)) throw new Error('CEO HQ에서 내보낸 파일이 아닙니다.')
   if (file.schemaVersion !== 1) throw new Error('지원하지 않는 버전의 파일입니다. 버전 1 파일만 가져올 수 있습니다.')
   const { data } = file
-  const bad = KEYS.filter((key) => !VALID[key](data[key]))
+  const bad = FILE_KEYS.filter((key) => !VALID[key](data[key]))
   if (bad.length) throw new Error(`파일 내용이 올바르지 않습니다: ${bad.join(', ')}`)
-  return Object.fromEntries(KEYS.filter((key) => key in data).map((key) => [key, data[key]])) as unknown as State
+  return Object.fromEntries(FILE_KEYS.filter((key) => key in data).map((key) => [key, data[key]])) as unknown as State
 }

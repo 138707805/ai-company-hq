@@ -30,7 +30,7 @@ const PARTS: Record<UnitId, string[]> = {
   intel: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'],
   schedule: ['캘린더·교대', '마감 D-Day', '자동 알림'],
   cost: ['Claude/API', 'GH Actions', 'CF/Flow'],
-  security: ['헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'],
+  security: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'],
   qa: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인'],
 }
 

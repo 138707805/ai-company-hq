@@ -318,7 +318,7 @@ test('정보센터의 파트는 피드를 한 번만 불러와 묶음을 거르�
 
 test('보안센터의 파트는 그 구역을 화면 위로 올리고 초점을 둔다', async ({ page }) => {
   await page.goto('/#/security')
-  for (const [part, title] of [['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']]) {
+  for (const [part, title] of [['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']]) {
     await button(page, part).click()
     const target = page.getByRole('region', { name: title, exact: true })
     await expect(target).toBeFocused()
