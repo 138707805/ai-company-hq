@@ -94,6 +94,8 @@ export const qaItems = (qa?: QaState): QaEntry[] =>
     return { ...item, ...mark, judgedAt }
   })
 export const isOpen = (item: QaEntry) => !item.verdict
+/** 확인을 마친 게이트의 수 */
+export const gateCount = ({ gates }: Pick<QaMark, 'gates'>) => QA_GATES.filter((g) => gates.includes(g.id)).length
 export const isCleared = ({ gates }: Pick<QaMark, 'gates'>) => QA_GATES.every((g) => gates.includes(g.id))
 /** 통과했고 CEO의 결재가 남은 항목. 연결된 프로젝트가 있으면 그 결재를 따른다. */
 export function qaWaiting(qa: QaState | undefined, overlay: ProjectOverlay) {

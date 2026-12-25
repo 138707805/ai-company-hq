@@ -146,11 +146,11 @@ test('메일 헤더를 항목별로 판정하고, 디코더는 잘못된 입력�
   expect(await inside(page)).toBeLessThanOrEqual(0)
 })
 
-test('공모전 카드는 세 블록을 보여 주고, 비워 둔 항목은 미입력으로 적는다', async ({ page }) => {
+test('공모전 카드는 네 블록을 보여 주고, 비워 둔 항목은 미입력으로 적는다', async ({ page }) => {
   await page.goto('/#/contests')
   const cards = page.locator('.contest')
   await expect(cards).toHaveCount(4)
-  for (const card of await cards.all()) await expect(card.getByRole('heading', { level: 4 })).toHaveText(['진행상황', '공모전 정보', '출전 전략'])
+  for (const card of await cards.all()) await expect(card.getByRole('heading', { level: 4 })).toHaveText(['진행상황', '공모전 정보', '출전 전략', '수상 가능성'])
   await button(page, '새 항목 추가').click()
   await page.getByLabel('이름').fill('빈 공모전')
   await page.getByLabel(/마감일과 시간/).fill('2099-01-05T10:00')
@@ -161,6 +161,81 @@ test('공모전 카드는 세 블록을 보여 주고, 비워 둔 항목은 미�
   await page.reload()
   await expect(added).toContainText('초안 쓰기')
   expect(await inside(page)).toBeLessThanOrEqual(0)
+})
+
+test('공모전 화면은 포트폴리오 기대값을 먼저 보여 주고, 정렬 칩은 줄만 바꾸며, 검수 판정이 카드의 배지에 바로 이어진다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
+  await page.goto('/')
+  await go(page, 'contests')
+  const before = await page.evaluate(() => history.length)
+  const portfolio = page.getByRole('region', { name: '포트폴리오 수상 기대값' })
+  const rows = portfolio.getByRole('list', { name: '수상 가능성 목록' }).getByRole('listitem')
+  await expect(portfolio.getByText('8편 동시 제출 시 1편 이상 입상 추정 40~55%')).toBeVisible()
+  await expect(portfolio.getByText('자체 추정 · 공식 확률 아님')).toHaveCount(10) // 전체와 아홉 줄에 모두 적는다.
+  await expect(portfolio.getByRole('list', { name: 'Tier 분포' }).getByRole('listitem')).toHaveText(['Tier 1 5편(5~20%)', 'Tier 2 2편(2~8%)', 'Tier 3 2편(1~7%)'])
+  await expect(rows).toHaveCount(9)
+  await expect(rows.first()).toContainText('사랑의열매 A')
+  await button(page, '마감순').click()
+  await expect(rows.first()).toContainText('Cell-Scientist v3')
+  await expect(rows.last()).toContainText('SafeLease × 첫선')
+  await button(page, 'Tier순').click()
+  await expect(button(page, 'Tier순')).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows.locator('.award-line .badge')).toHaveText([...Array<string>(5).fill('Tier 1'), 'Tier 2', 'Tier 2', 'Tier 3', 'Tier 3'])
+  await button(page, '확률순').click()
+  await expect(rows.first()).toContainText('사랑의열매 A')
+  expect(await page.evaluate(() => history.length)).toBe(before)
+  await expectTab(page, 'contests')
+
+  const card = page.locator('.contest').filter({ has: page.getByRole('heading', { name: 'Cell-Scientist 사전제안서' }) })
+  for (const text of ['Tier 1', '입상 추정 8~15%', '자체 추정 · 공식 확률 아님', '검수 중(게이트 3/4)']) await expect(card.getByText(text, { exact: true })).toBeVisible()
+  await expect(card.getByRole('img', { name: 'Cell-Scientist 사전제안서 입상 추정 확률' })).toBeVisible()
+  await expect(page.locator('.contest').filter({ hasText: '대성 AI 광고' })).toContainText('본선 추정 18~28%')
+  await go(page, 'qa')
+  await button(page, 'Cell-Scientist v3 폴리싱 반려').click()
+  await button(page, '수치·근거 보완').click()
+  await expectLayer(page, 0)
+  await go(page, 'contests')
+  await expect(card.getByText('반려', { exact: true })).toBeVisible()
+  await page.goBack()
+  await expectTab(page, 'overview')
+})
+
+test('수상 가능성은 390·360·320px에서 넘치지 않고, 칩은 44px 이상이며, Tier 배지는 두 테마에서 4.5:1을 넘는다', async ({ page }) => {
+  await page.goto('/#/contests')
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    const found = await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('.portfolio, .portfolio *, .contest-blocks, .contest-blocks *')]
+      return {
+        over: document.documentElement.scrollWidth - innerWidth,
+        cut: all.filter((el) => el.getBoundingClientRect().right > innerWidth || (getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1)).map((el) => el.outerHTML.slice(0, 100)),
+        small: [...document.querySelectorAll('.portfolio button')].filter((el) => Math.min(el.getBoundingClientRect().height, el.getBoundingClientRect().width) < 44).length,
+      }
+    })
+    expect(found, String(width)).toEqual({ over: 0, cut: [], small: 0 })
+  }
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const ratios = await page.locator('.tiers .badge').evaluateAll((badges) => {
+      const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      /** 반투명한 배경은 아래에 깔린 카드 색과 섞어서 본다. */
+      const light = (...colors: string[]) => {
+        for (const color of colors) {
+          canvas.fillStyle = color
+          canvas.fillRect(0, 0, 1, 1)
+        }
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      return badges.map((el) => {
+        const [card, badge] = [getComputedStyle(el.closest('.card')!), getComputedStyle(el)]
+        const [low, high] = [light(badge.color), light(card.backgroundColor, badge.backgroundColor)].sort((a, b) => a - b)
+        return (high + 0.05) / (low + 0.05)
+      })
+    })
+    expect(ratios).toHaveLength(3)
+    for (const ratio of ratios) expect(ratio, colorScheme).toBeGreaterThanOrEqual(4.5)
+  }
 })
 
 test('권한대행 토글은 새로고침해도 남고, 명령창에 보류 범위를 알린다', async ({ page }) => {

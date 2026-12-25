@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.4'], ['CEO HQ', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.5'], ['CEO HQ', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.4.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.4'])
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.5'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.4']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.5']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', 'CEO HQ'])
@@ -90,7 +90,9 @@ describe('예하 파트', () => {
     expect(rows('문서 폴리싱 현황')).toHaveLength(5)
     press('모의심사')
     expect(screen.getByText(/자체 추정이며 공식 확률이 아닙니다/)).toBeVisible()
-    expect(rows('자체 추정 입상 확률')).toEqual(['사랑의열매 A10~20%', 'Cell-Scientist8~15%', 'Orbit-Scientist7~14%', '상주 삼백야5~12%', '대성3~8%', '《윤초》2~5%', 'GenRank1~3%'])
+    expect(rows('자체 추정 입상 확률')).toEqual([
+      '사랑의열매 A 「복지 누락 영수증」10~20%', '사랑의열매 B 「수면 부채 상환소」8~15%', 'Cell-Scientist v38~15%', 'Orbit-Scientist7~14%', '상주 삼백야(三白夜) v35~12%', '대성 AI 광고 3편 (C v1 · A v4 · B v3)4~8%', 'SafeLease × 첫선3~7%', '스토리리그 《윤초》 v22~5%', 'GenRank 「동네 호명부」1~3%',
+    ])
   })
 
   it('영상·미디어제작본부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
