@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react'
 import { version } from '../package.json'
 import CommandPanel from './CommandPanel'
-import { divisionName, type ScreenCommand, type Target } from './commands'
+import { RunContext } from './RunButton'
+import { divisionName, isRunLink, type Command, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
 import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
@@ -178,6 +179,21 @@ export default function App() {
     focusSoon(`project-${held.id}`)
   }
 
+  const latest = useRef(state)
+  useEffect(() => {
+    latest.current = state
+  })
+  /** 지시 한 건을 Claude 작업으로 시작하고, 받은 링크를 그 지시에 붙인다. */
+  async function start({ id, text, projectId }: Command): Promise<Reply> {
+    const reply = await api('run', kv.token, { id, text, projectId })
+    if (reply.error === OFFLINE) setKv({ connected: false })
+    if (reply.error) setNotice({ text: reply.error, error: true }) // 답을 기다리는 동안 명령창을 닫았어도 알린다.
+    const run = reply.data?.url
+    // 기다리는 동안 지시가 늘거나 지워질 수 있으므로 지금 목록에 붙인다.
+    if (isRunLink(run)) update('commands', (latest.current.commands ?? []).map((c) => (c.id === id ? { ...c, run } : c)))
+    return reply
+  }
+
   function runCommand(command: ScreenCommand) {
     setCommanding(null)
     if ('theme' in command) {
@@ -337,16 +353,18 @@ export default function App() {
       </div>
 
       {commanding && (
-        <CommandPanel
-          log={state.commands ?? []}
-          save={(log) => update('commands', log)}
-          run={runCommand}
-          ask={ask}
-          target={commanding.target}
-          acting={state.acting}
-          send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
-          onClose={() => setCommanding(null)}
-        />
+        <RunContext value={kv.connected && modeOf(state.mode).id !== 'lead' ? start : null}>
+          <CommandPanel
+            log={state.commands ?? []}
+            save={(log) => update('commands', log)}
+            run={runCommand}
+            ask={ask}
+            target={commanding.target}
+            acting={state.acting}
+            send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
+            onClose={() => setCommanding(null)}
+          />
+        </RunContext>
       )}
       {question && <ConfirmDialog text={question.text} onConfirm={question.action} onClose={() => setQuestion(null)} />}
     </>
