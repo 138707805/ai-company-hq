@@ -12,11 +12,11 @@ import Projects from './views/Projects'
 import Video from './views/Video'
 
 const TABS: { id: TabId; icon: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
-  { id: 'overview', icon: '🏢', label: '개요', View: Overview },
-  { id: 'projects', icon: '📋', label: '프로젝트', View: Projects },
-  { id: 'contests', icon: '🏆', label: '공모전', View: Contests },
-  { id: 'video', icon: '🎬', label: '영상제작', View: Video },
-  { id: 'charter', icon: '📜', label: '헌법·SOP', View: Charter },
+  { id: 'overview', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', label: '개요', View: Overview },
+  { id: 'projects', icon: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', label: '프로젝트', View: Projects },
+  { id: 'contests', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', label: '공모전', View: Contests },
+  { id: 'video', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z', label: '영상제작', View: Video },
+  { id: 'charter', icon: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7', label: '헌법·SOP', View: Charter },
 ]
 
 export interface ViewProps {
@@ -31,7 +31,7 @@ export interface ViewProps {
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
 const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={d} />
   </svg>
 )
@@ -150,7 +150,7 @@ export default function App() {
                 navigate(t.id)
               }}
             >
-              <span aria-hidden="true">{t.icon}</span>
+              <Icon d={t.icon} />
               {t.label}
             </a>
           ))}

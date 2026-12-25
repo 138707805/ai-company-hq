@@ -21,8 +21,18 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2')
     expect(kpi('완료')).toHaveTextContent('3')
-    for (const name of [/개발본부/, /공모전·전략본부/, /영상·미디어제작본부/, /커리어·학습본부/, 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
+    for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
     expect(screen.getByText('v1.0.1')).toBeVisible()
+  })
+
+  it('조직도는 다섯 본부를 보여 주고, 정보보안센터의 역할과 담당 영역을 적는다', () => {
+    open('overview')
+    const divisions = within(screen.getByRole('region', { name: '조직도' })).getAllByRole('article')
+    expect(divisions).toHaveLength(5)
+    const security = within(divisions[4])
+    expect(security.getByRole('heading')).toHaveTextContent('정보보안센터')
+    expect(security.getByText('공개 OSINT 수집과 본인 저장소·웹앱 방어 보안 점검')).toBeVisible()
+    expect(security.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['OSINT', '방어 보안', '취약점 점검'])
   })
 
   it('탭 링크로 화면을 바꾼다', async () => {

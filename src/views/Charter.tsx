@@ -34,7 +34,7 @@ export default function Charter({ state, update, now }: ViewProps) {
         {LAWS.map((law, i) => (
           <li key={law.title} className="card">
             <h3>
-              <span aria-hidden="true">{law.icon}</span> 제{i + 1}조 {law.title}
+              제{i + 1}조 {law.title}
             </h3>
             <p>{law.body}</p>
             {law.exception && (

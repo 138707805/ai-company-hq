@@ -150,9 +150,7 @@ export default function Projects({ state, update, announce, ask }: ViewProps) {
                     </div>
                     <div className="meta">
                       {tags(p)}
-                      <span>
-                        <span aria-hidden="true">{divisionOf(p).icon}</span> {divisionOf(p).name}
-                      </span>
+                      <span>{divisionOf(p).name}</span>
                     </div>
                     {actions(p)}
                   </article>

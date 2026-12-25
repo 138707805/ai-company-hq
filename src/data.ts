@@ -15,11 +15,12 @@ export const CONTEST_TAGS = ['0원', '승인 필요', '재제출 가능'] as con
 export type ContestTag = (typeof CONTEST_TAGS)[number]
 
 export const DIVISIONS = [
-  { id: 'dev', icon: '💻', name: '개발본부', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'] },
-  { id: 'contest', icon: '🏆', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'] },
-  { id: 'media', icon: '🎬', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'] },
-  { id: 'career', icon: '📚', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'] },
-] as const satisfies readonly { id: string; icon: string; name: string; lead?: string; role: string; areas: readonly string[] }[]
+  { id: 'dev', name: '개발본부', lead: 'Claude Code · Opus 5.6 엑스트라', role: '앱과 게임을 구현하고 테스트합니다', areas: ['게임', '웹앱', '자동화'] },
+  { id: 'contest', name: '공모전·전략본부', role: '공모전을 고르고 제안서를 만듭니다', areas: ['리서치', '제안서', '모의심사'] },
+  { id: 'media', name: '영상·미디어제작본부', role: '기획부터 렌더링까지 영상을 만듭니다', areas: ['콘티', '클립', '믹싱'] },
+  { id: 'career', name: '커리어·학습본부', role: '학습 도구와 교육 콘텐츠를 키웁니다', areas: ['어학', '교육', '포트폴리오'] },
+  { id: 'security', name: '정보보안센터', role: '공개 OSINT 수집과 본인 저장소·웹앱 방어 보안 점검', areas: ['OSINT', '방어 보안', '취약점 점검'] },
+] as const satisfies readonly { id: string; name: string; lead?: string; role: string; areas: readonly string[] }[]
 export type DivisionId = (typeof DIVISIONS)[number]['id']
 
 export interface Project {
@@ -104,11 +105,11 @@ export const TOOL_GROUPS = [
 ] as const
 
 export const LAWS = [
-  { icon: '🪙', title: '0원 모드', body: '유료 API·크레딧·에셋 없이 일합니다. 비용이 생길 일은 멈추고 승인부터 받습니다.' },
-  { icon: '💻', title: '클로드 코드 우선 원칙', body: '구현·테스트·디버깅은 Claude Code(Opus 5.6 엑스트라)에 맡깁니다. 비서실은 검수·머지·배포만 합니다.' },
-  { icon: '🛡️', title: '보안 & 겸직 게이트', body: '대외 산출물에 민감 분야, 소속, 개인정보를 0건으로 유지합니다. 내보내기 전에 반드시 검사합니다.' },
-  { icon: '✋', title: '승인 게이트', body: '돈, 전화, 외부 승인이 필요한 건은 먼저 승인받습니다.', exception: '무료·온라인이고 외부 승인이 필요 없는 공모전은 마감이 임박하면 알린 뒤 대리 제출합니다.' },
-  { icon: '📊', title: '냉정한 보고 원칙', body: '근거와 수치, 한계를 있는 그대로 보고합니다. 안 된 것은 안 됐다고 씁니다.' },
+  { title: '0원 모드', body: '유료 API·크레딧·에셋 없이 일합니다. 비용이 생길 일은 멈추고 승인부터 받습니다.' },
+  { title: '클로드 코드 우선 원칙', body: '구현·테스트·디버깅은 Claude Code(Opus 5.6 엑스트라)에 맡깁니다. 비서실은 검수·머지·배포만 합니다.' },
+  { title: '보안 & 겸직 게이트', body: '대외 산출물에 민감 분야, 소속, 개인정보를 0건으로 유지합니다. 내보내기 전에 반드시 검사합니다.' },
+  { title: '승인 게이트', body: '돈, 전화, 외부 승인이 필요한 건은 먼저 승인받습니다.', exception: '무료·온라인이고 외부 승인이 필요 없는 공모전은 마감이 임박하면 알린 뒤 대리 제출합니다.' },
+  { title: '냉정한 보고 원칙', body: '근거와 수치, 한계를 있는 그대로 보고합니다. 안 된 것은 안 됐다고 씁니다.' },
 ]
 
 export const DAILY = [
