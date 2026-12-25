@@ -115,7 +115,7 @@ export const isValid = (key: Key, value: unknown) => VALID[key](value)
 /** 서버와 마지막으로 맞춘 내용(live.ts). 화면의 상태가 아니라서 내보내거나 가져오지 않는다. */
 export const SYNC = `${PREFIX}sync`
 /** 서버 DB와 맞추는 키 */
-export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode'] as const satisfies Key[]
+export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode', 'ownApps'] as const satisfies Key[]
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
 export function loadState(): { state: State; corrupted: Key[] } {

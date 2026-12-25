@@ -22,9 +22,9 @@ async function enter(request: Request, { HQ_DB: db }: LiveEnv): Promise<Response
   return code && isAi(agent?.id) ? { db, me: agent.id, code } : json({ error: 'unauthorized' }, 401)
 }
 
-/** 서버에 있는 상태와, 그중 이 AI가 맡아 아직 보고하지 않은 지시 */
+/** 서버에 있는 상태와, 그중 이 AI가 맡아 아직 보고하지 않은 지시. 비공개 앱과 관리자 주소는 읽지도 않는다. */
 async function assigned(db: DB, me: AiId) {
-  const [rows] = await run(db, ['SELECT key, value FROM items WHERE value IS NOT NULL'])
+  const [rows] = await run(db, ['SELECT key, value FROM items WHERE value IS NOT NULL AND key NOT LIKE ?1', 'app:%'])
   const state: State = { ...DEFAULTS, ...merge(DEFAULTS, rows.map(({ key, value }) => [key, value] as Change)) }
   const mine = (state.commands ?? []).filter((c) => !c.done && owners(c, state.reports, state.mode).includes(me))
   return { state, mine, reported: (id: string, ai = me) => state.reports?.find((r) => r.command === id && r.ai === ai) }
