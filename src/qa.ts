@@ -1,5 +1,5 @@
 // 검수팀의 4대 게이트와 검수 큐, 판정. 화면, 요약 보고, 저장소 검사, functions/api/hq.ts가 함께 쓴다.
-import { DIVISIONS, STATUSES, type DivisionId, type Status, type UnitId } from './data'
+import { STATUSES, UNITS, type Status, type UnitId } from './data'
 import { cleanText, isRecord, kstMinute, mergeProjects, type ProjectOverlay } from './logic'
 
 /** 순서는 data.ts의 QA_DIRECT.parts와 같다. */
@@ -25,7 +25,7 @@ export type Proof = readonly [state: 'ok' | 'part' | 'wait', text: string]
 export interface QaItem {
   id: string
   name: string
-  division: DivisionId
+  division: UnitId
   /** 마감. `YYYY-MM-DD` 또는 `YYYY-MM-DDTHH:mm`(KST) */
   at?: string
   note: string
@@ -125,7 +125,7 @@ export const statusAfter = (verdict: Verdict, status: Status): Status => (verdic
 export interface QaLog {
   id: string
   name: string
-  division: DivisionId
+  division: UnitId
   verdict: Verdict
   /** 근거나 반려 사유 한 줄 */
   note: string
@@ -154,7 +154,7 @@ export const qaLog = (qa?: QaState): QaLog[] => [
 
 const isText = (v: unknown) => typeof v === 'string'
 const isItem = (v: unknown) =>
-  isRecord(v) && [v.id, v.name, v.note].every(isText) && DIVISIONS.some((d) => d.id === v.division) && v.at === undefined && v.proof === undefined && (v.linkedProject === undefined || isText(v.linkedProject))
+  isRecord(v) && [v.id, v.name, v.note].every(isText) && UNITS.some((u) => u.id === v.division) && v.at === undefined && v.proof === undefined && (v.linkedProject === undefined || isText(v.linkedProject))
 const isMark = (v: unknown) =>
   isRecord(v) &&
   Array.isArray(v.gates) &&

@@ -1,5 +1,6 @@
 // 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
-import { MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type PartOf, type UnitId } from './data'
+import { LEGAL_DIRECT, MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type PartOf, type UnitId } from './data'
+import { LEGAL_CHECKS, LEGAL_PANELS, doneIn } from './legal'
 import { dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
 import { OSINT_GROUPS } from './osint'
 import { isOpen, qaItems, qaWaiting } from './qa'
@@ -328,7 +329,7 @@ export const JOBS: Order[] = [
 // 조직도
 
 /** 조직도 칸에 적는 핵심 수치 한 줄과, 대표의 결재를 기다리는 수 */
-export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule' | 'qa'>, now: number): Record<UnitId, { text: string; waiting: number }> {
+export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule' | 'qa' | 'legal'>, now: number): Record<UnitId, { text: string; waiting: number }> {
   const projects = mergeProjects(state.projects)
   const plans = upcoming(agenda(state, now))
   const passed = qaWaiting(state.qa, state.projects)
@@ -346,6 +347,7 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
     cost: { text: `$${api.spent}·−${savedMinutes}분`, waiting: waiting('cost') },
     security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
     qa: { text: `검수 큐 ${qaItems(state.qa).filter(isOpen).length}건`, waiting: passed.length },
+    legal: { text: `점검 ${doneIn(LEGAL_CHECKS, state.legal)}/${LEGAL_CHECKS.length}`, waiting: 0 },
   }
 }
 
@@ -364,7 +366,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
 
 /** 본부장·센터장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
-export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa'>, now: number) {
+export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa' | 'legal'>, now: number) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const waiting = projects.filter((p) => p.status === 'review' && (id === 'secretary' || p.division === id)).map((p) => p.name)
@@ -405,6 +407,9 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const passed = qaWaiting(state.qa, state.projects)
   const unsigned = checking.filter((i) => !i.gates.includes('ceo'))
   const due = checking.flatMap(({ at, name }) => (at && !isPast({ name, at }, now) ? [{ at, name }] : [])).sort((a, b) => a.at.localeCompare(b.at)).at(0)
+
+  const legal = LEGAL_DIRECT.parts.map((part) => ({ part, left: LEGAL_PANELS[part].checks.length - doneIn(LEGAL_PANELS[part].checks, state.legal), all: LEGAL_PANELS[part].checks.length }))
+  const unseen = legal.reduce((sum, p) => sum + p.left, 0)
 
   const lines: Record<LeaderId, [now: string, risk: string, ask: string]> = {
     secretary: [
@@ -452,6 +457,11 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
         rejected.length > 0 && `반려 ${rejected.length}건(${list(rejected.map(nameOf))})`,
       ),
       passed.length ? `검수 통과 ${passed.length}건 승인 결재: ${list(passed.map(nameOf))}` : NONE,
+    ],
+    legal: [
+      `법무 점검 ${LEGAL_CHECKS.length - unseen}/${LEGAL_CHECKS.length} · ${legal.map((p) => `${p.part.split('·')[0]} ${p.all - p.left}/${p.all}`).join(' · ')}`,
+      unseen ? `확인 필요 ${unseen}건 · 초안은 변호사 확인 전 자료` : '점검 항목 모두 확인 · 초안은 변호사 확인 전 자료',
+      legal[0].left ? `복무·겸직 ${legal[0].left}건 소속기관 확인` : NONE,
     ],
   }
   return lines[id].map((text, i) => ({ label: REPORT_LABELS[i], text }))

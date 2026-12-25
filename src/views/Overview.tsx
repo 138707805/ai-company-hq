@@ -5,6 +5,7 @@ import { DEPUTIES, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
 import { mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
+import { ActingNow, ActingRules, PowerTable, dutyOf } from './Acting'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
 import { Bar, External, Meter, Mix } from './Projects'
@@ -14,10 +15,11 @@ const PLACE: Partial<Record<Route['tab'], string>> = { projects: '프로젝트 �
 const [CONSOLE, ...OTHERS] = LIMITS
 
 export default function Overview(props: ViewProps) {
-  const { state, update, announce, now, link, setMode } = props
+  const { state, update, announce, now, link, setMode, live } = props
   const acting = state.acting ?? false
   const mode = modeOf(state.mode)
   const urgent = isUrgent(mode.id)
+  const head = dutyOf(props).acting
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const kpis: { label: string; value: number; unit: string; tone: string; to: Route }[] = [
@@ -112,7 +114,7 @@ export default function Overview(props: ViewProps) {
         </div>
         <div className={urgent ? 'handover urgent' : 'handover'}>
           <p>
-            권한대행 서열 {AIS.map((a, i) => <span key={a.id}>{i > 0 && ' → '}{a.id === mode.head ? <b>{a.name}</b> : a.name}</span>)}. 지금 총괄 비서실은 {aiName(mode.head)}입니다. 토큰이 떨어진 것을 앱이 알 수는 없으니, 떨어지면 위에서 모드를 바꾸고 다음 순서에 넘겨 주세요.
+            권한대행 서열 {AIS.map((a, i) => <span key={a.id}>{i > 0 && ' → '}{a.id === head ? <b>{a.name}</b> : a.name}</span>)}. 지금 총괄 비서실은 {aiName(head)}입니다. {live.on ? '연결한 AI의 신호로 자동으로 정합니다.' : '실시간 연결을 켜면 연결한 AI의 신호로 자동으로 정합니다.'} 연결하지 않은 AI의 토큰이 떨어진 것은 앱이 알 수 없으니, 떨어지면 위에서 모드를 바꾸고 다음 순서에 넘겨 주세요.
           </p>
           {DEPUTIES.map((d) => (
             <div key={d.id}>
@@ -121,6 +123,12 @@ export default function Overview(props: ViewProps) {
             </div>
           ))}
           <p className="note">지금 현황을 인수인계문으로 복사하고 그 AI를 새 탭으로 엽니다. 새 탭이 열리지 않으면 옆의 ‘열기’를 누르세요. 업무 지시와 공모전 이름이 그대로 들어가니 붙여넣은 뒤 보내기 전에 확인하세요.</p>
+        </div>
+        <div className="card acting-board" role="group" aria-label="권한대행 서열과 자동 복귀">
+          <h3>권한대행 서열과 자동 복귀</h3>
+          <p><ActingNow state={state} live={live} now={now} /></p>
+          <ActingRules />
+          <PowerTable />
         </div>
         <table className="sheet-table bounds">
           <tbody>

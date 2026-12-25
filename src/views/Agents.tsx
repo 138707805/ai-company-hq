@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { AIS, aiName, guide, headOf, owners, taskReports, type AiId, type Report } from '../agents'
+import { signalLeft } from '../acting'
+import { AIS, MUSE_LIMIT, aiName, guide, owners, taskReports, type AiId, type Report } from '../agents'
 import type { ViewProps } from '../App'
 import { divisionName } from '../commands'
-import { DIVISIONS } from '../data'
 import { focusSoon } from '../focus'
 import { copyPlain } from '../handover'
-import { cleanText } from '../logic'
+import { qaItemOf } from '../relay'
+import { dutyOf } from './Acting'
 import { At } from './Live'
+import RelayBar from './Relay'
 import { QaRequest } from './Unit'
 
 const SHOWN = 10
@@ -14,10 +16,12 @@ const STATES: Record<Report['state'], string> = { doing: '진행 중', done: '�
 const TIMES: Record<Report['state'], string> = { doing: '시작한 시각', done: '보고 받은 시각', failed: '실패한 시각' }
 
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
-export default function Agents({ state, live, ask, announce, link, requestQa }: ViewProps) {
+export default function Agents(props: ViewProps) {
+  const { state, live, ask, announce, link, requestQa, now } = props
   const [made, setMade] = useState<{ ai: AiId; code: string } | null>(null)
   const [calling, setCalling] = useState('')
-  const { commands = [], reports = [], mode } = state
+  const { commands = [], reports = [] } = state
+  const { acting, queue } = dutyOf(props)
   const board = commands
     .toReversed()
     .filter((c) => !c.done || reports.some((r) => r.command === c.id))
@@ -51,14 +55,13 @@ export default function Agents({ state, live, ask, announce, link, requestQa }: 
             {board.map((c) => {
               const done = taskReports(c.id, reports).filter((r) => r.state === 'done')
               const review = reports.find((r) => r.command === c.id && r.ai === 'gpt')
-              const division = DIVISIONS.find((d) => d.id === c.division)?.id
               return (
                 <li key={c.id}>
                   <p>
                     <b>{c.text}</b> <span className="badge">{divisionName(c.division)}</span>
                   </p>
                   <ul className="results" aria-label={`‘${c.text}’ 결과`}>
-                    {owners(c, reports, mode).map((ai) => {
+                    {owners(c, reports, queue).map((ai) => {
                       const r = reports.find((x) => x.command === c.id && x.ai === ai)
                       return (
                         <li key={ai}>
@@ -91,7 +94,8 @@ export default function Agents({ state, live, ask, announce, link, requestQa }: 
                       {calling === c.id ? 'GPT가 보는 중' : review ? 'GPT 다시 검수' : 'GPT 검수 받기'}
                     </button>
                   )}
-                  {division && done.length > 0 && <QaRequest item={{ id: `command-${c.id}`, name: cleanText(c.text, 80), division, note: `${done.map((r) => aiName(r.ai)).join('·')} 보고` }} state={state} link={link} requestQa={requestQa} />}
+                  {done.length > 0 && <QaRequest item={qaItemOf(c, `${done.map((r) => aiName(r.ai)).join('·')} 보고`)} state={state} link={link} requestQa={requestQa} />}
+                  <RelayBar command={c} {...props} />
                 </li>
               )
             })}
@@ -102,15 +106,17 @@ export default function Agents({ state, live, ask, announce, link, requestQa }: 
       </article>
       <article className="card stack" aria-label="AI 연결">
         <h3>AI 연결</h3>
-        <p className="note">위에서부터 권한대행 서열입니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과만 보고할 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
+        <p className="note">위에서부터 권한대행 서열입니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과와 인수인계 메모만 남길 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
         <ul className="orders" aria-label="연결할 AI">
-          {AIS.map(({ id, name }) => {
+          {AIS.map(({ id, name, rank }) => {
             const agent = live.agents.find((a) => a.id === id)
+            const left = signalLeft(agent?.seen, now)
             return (
               <li key={id}>
                 <div>
-                  <b>{name}</b> {id === headOf(mode) && <span className="badge">총괄 비서실</span>} <span className={agent?.seen ? 'badge on' : 'badge'}>{agent ? (agent.seen ? '다녀감' : '코드만 만듦') : '연결 전'}</span>
-                  {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /></small>}
+                  <span className={id === acting ? 'badge on' : 'badge'}>{rank}순위{id === acting && ' · 지금 총괄'}</span> <b>{name}</b> <span className={agent?.seen ? 'badge on' : 'badge'}>{agent ? (agent.seen ? '다녀감' : '코드만 만듦') : '연결 전'}</span>
+                  {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /> · {left! >= 0 ? `신호 유효 ${Math.ceil(left! / 60_000)}분 남음` : '신호 끊김'}</small>}
+                  {id === 'muse' && <small>{MUSE_LIMIT}</small>}
                 </div>
                 <button type="button" aria-label={`${name} 연결 코드 ${agent ? '다시 ' : ''}만들기`} onClick={() => (agent ? ask(`${name}의 연결 코드를 다시 만들까요? 지금 쓰는 코드는 바로 막힙니다.`, () => void connect(id)) : void connect(id))}>
                   {agent ? '새 코드' : '코드 만들기'}

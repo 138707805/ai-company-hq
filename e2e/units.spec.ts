@@ -23,14 +23,14 @@ for (const [tab, facts] of SCREENS)
     await expectTab(page, 'overview')
   })
 
-test('어느 화면에서든 열두 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
+test('어느 화면에서든 열세 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
   const wide = info.project.name === 'desktop'
   await page.goto('/')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
     await expectTab(page, tab)
     await expect(page.getByRole('navigation')).toHaveCount(1)
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 12 : 4)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 13 : 4)
     await expect(moreButton(page)).toBeVisible({ visible: !wide })
     await expect(chips(page)).toBeVisible({ visible: !wide && tab in CHIPS })
     await expect(page.locator('.units')).toBeHidden()

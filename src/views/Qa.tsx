@@ -9,9 +9,11 @@ import { cleanText, kstMinute, mergeProjects, toggle } from '../logic'
 import { useBackClose } from '../navigation'
 import { MEASURED } from '../ops'
 import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
+import { RELAY, linkedQa, qaItemOf, relayOf } from '../relay'
 import { RangeBar, Tier } from './Award'
 import { Bar, Chips } from './Projects'
-import { Facts, Left, UnitHead, When, usePart } from './Unit'
+import RelayBar from './Relay'
+import { Facts, Left, QaRequest, UnitHead, When, usePart } from './Unit'
 
 /** 검수 큐의 필터. null은 전체다. */
 const FILTERS: [id: 'open' | Verdict | null, name: string][] = [['open', '대기'], ['pass', '통과'], ['reject', '반려'], [null, '전체']]
@@ -150,7 +152,8 @@ function QaReport({ item }: { item: QaEntry }) {
   )
 }
 
-export default function Qa({ state, update, now, link, judgeQa, requestQa }: ViewProps) {
+export default function Qa(props: ViewProps) {
+  const { state, update, now, link, judgeQa, requestQa } = props
   const [part, setPart] = usePart<PartOf<'qa'>>()
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('open')
@@ -159,6 +162,7 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
   const open = items.filter(isOpen)
   const waiting = qaWaiting(state.qa, state.projects)
   const projects = mergeProjects(state.projects)
+  const commands = (state.commands ?? []).toReversed()
   const listed = (id: typeof filter) => items.filter((i) => !id || (i.verdict ?? 'open') === id)
 
   const gateBox = (item: QaEntry, gate: (typeof QA_GATES)[number], label: string) => {
@@ -200,6 +204,7 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
     const pending = isOpen(item)
     const checked = gateCount(item)
     const reading = reports.includes(item.id)
+    const order = commands.find((c) => linkedQa(c, state.qa)?.id === item.id)
     return (
       <article key={item.id} id={`qa-${item.id}`} tabIndex={-1} className="card" aria-label={item.name}>
         <div className="qa-title">
@@ -209,6 +214,7 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
           {item.verdict === 'reject' && <span className="badge reject">반려</span>}
           {pending && !item.gates.includes('ceo') && <span className="badge wait">CEO 선승인 대기</span>}
           {waiting.some((i) => i.id === item.id) && <span className="badge wait">CEO 결재(승인 대기)</span>}
+          {order && <span className="badge">릴레이 {RELAY[relayOf(order, state).stage - 1]}</span>}
         </div>
         <AwardLine item={item} />
         <p>{item.note}</p>
@@ -294,6 +300,25 @@ export default function Qa({ state, update, now, link, judgeQa, requestQa }: Vie
               }}
             />
             {listed(filter).length ? <div className="queue">{listed(filter).map(card)}</div> : <p className="empty">여기에 해당하는 검수 항목이 없습니다.</p>}
+          </section>
+          <section aria-labelledby="relay-title">
+            <div className="head">
+              <h2 id="relay-title">자동 릴레이</h2>
+              <p>지시마다 다섯 단계를 한 번에 하나씩 넘깁니다. 검수 게이트 넷과 관련 법무 체크를 모두 확인하고 반려가 없어야 CEO 결재로 넘어갑니다.</p>
+            </div>
+            {commands.length ? (
+              <ul className="relays" aria-label="지시 릴레이">
+                {commands.map((c) => (
+                  <li key={c.id}>
+                    <b>{c.text}</b>
+                    <RelayBar command={c} {...props} />
+                    {!linkedQa(c, state.qa) && relayOf(c, state).stage < RELAY.length && <QaRequest item={qaItemOf(c, '자동 릴레이')} state={state} link={link} requestQa={requestQa} />}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty">맡긴 지시가 없습니다. 명령창에서 업무 지시를 쓰면 여기서 단계를 넘깁니다.</p>
+            )}
           </section>
           <section aria-labelledby="log-title">
             <div className="head">

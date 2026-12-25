@@ -1,6 +1,8 @@
+import { BRIDGE, SEALED } from '../agents'
 import type { ViewProps } from '../App'
 import { CHECKLIST, DAILY, LAWS, WEEKLY } from '../data'
 import { checkedToday, kstDate, toggle } from '../logic'
+import { ActingRules } from './Acting'
 
 const Routine = ({ title, rows }: { title: string; rows: typeof DAILY }) => (
   <section className="card routine" aria-label={title}>
@@ -45,6 +47,11 @@ export default function Charter({ state, update, now }: ViewProps) {
           </li>
         ))}
       </ol>
+      <section className="card acting-board" aria-labelledby="acting-rules-title">
+        <h3 id="acting-rules-title">권한대행 서열과 자동 복귀</h3>
+        <ActingRules />
+        <p><b>공통 브릿지</b> 연결한 AI 셋은 같은 통로에서 {BRIDGE.join(', ')}을 똑같이 할 수 있습니다. {SEALED.join(', ')}는 통로에 없습니다.</p>
+      </section>
 
       <div className="head">
         <h2>운영 루틴(SOP)</h2>
