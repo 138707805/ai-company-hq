@@ -3,7 +3,7 @@
 조직도, 프로젝트, 공모전 마감, 영상 제작 단계, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 서버 없이 브라우저에서만 동작합니다.
 
 - 버전: `1.0.0`
-- 라이브 URL: <https://ai-company-hq.pages.dev>
+- 라이브 URL: <https://ai-company-hq-3y8.pages.dev>
 
 ## 기능
 
