@@ -14,6 +14,7 @@ import { useRoute } from './navigation'
 import type { AgendaItem } from './ops'
 import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
+import { useLive, type LiveControl } from './useLive'
 import Career from './views/Career'
 import Charter from './views/Charter'
 import Contests from './views/Contests'
@@ -73,6 +74,7 @@ export interface ViewProps {
   setMode: (id: ModeId) => void
   kv: Kv
   setKv: (change: Partial<Kv>) => void
+  live: LiveControl
 }
 
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -161,6 +163,9 @@ export default function App() {
     record(body).then(({ error }) => error && setNotice({ ...notice, text: `${notice.text} · KV에는 기록하지 못했습니다. ${error}`, error: true }))
   }
 
+  const announce: ViewProps['announce'] = (text, error) => setNotice({ text, error })
+  const live = useLive({ state, token: kv.token, setToken: (token) => setKv({ token }), update, announce, backup: exportFile })
+
   function setStatus(p: Project, to: Status, action: Decision, notice: { text: string; held?: Project }) {
     if (update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], status: to } })) setNotice(notice)
     report({ action, projectId: p.id, name: p.name, division: p.division, from: p.status, to }, notice)
@@ -244,7 +249,7 @@ export default function App() {
     if (!file) return
     try {
       const next = parseImport(await file.text())
-      ask('지금 저장된 데이터를 파일 내용으로 모두 바꿀까요?', () => {
+      ask(`지금 저장된 데이터를 파일 내용으로 모두 바꿀까요?${live.on ? ' 실시간 연결 중이라 서버와 다른 기기의 지시·승인·검수·일정도 함께 바뀝니다.' : ''}`, () => {
         setState((s) => ({ ...s, ...next }))
         const saved = KEYS.filter((key) => key in next).map((key) => saveKey(key, next[key])).every(Boolean)
         setNotice(saved ? { text: 'JSON 파일을 가져왔습니다.' } : { text: '화면에는 반영했지만 브라우저에 저장하지 못했습니다.', error: true })
@@ -261,6 +266,7 @@ export default function App() {
       const cleared = clearState()
       setState(DEFAULTS)
       setKv({ connected: false, token: '' })
+      live.stop()
       setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
     })
   }
@@ -344,7 +350,7 @@ export default function App() {
           state={state}
           update={update}
           now={now}
-          announce={(text, error) => setNotice({ text, error })}
+          announce={announce}
           ask={ask}
           route={route}
           navigate={navigate}
@@ -357,6 +363,7 @@ export default function App() {
           setMode={setMode}
           kv={kv}
           setKv={setKv}
+          live={live}
         />
       </main>
 
@@ -366,7 +373,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정을 서버 DB에도 저장해 다른 기기와 맞춥니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>

@@ -1,6 +1,8 @@
 name = "ai-company-hq"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-25"
+# 같은 pages.dev에 있는 다른 앱의 접속도 바깥에서 여는 것처럼 확인한다.
+compatibility_flags = ["global_fetch_strictly_public"]
 [ai]
 binding = "AI"
 [[kv_namespaces]]

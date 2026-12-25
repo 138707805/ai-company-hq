@@ -1,0 +1,74 @@
+// 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
+import { WATCHED, isChanges, type Change, type LiveCheck } from '../../src/live'
+import { accept, json, serve, type Env } from './hq'
+
+interface Statement {
+  bind(...values: (string | number)[]): Statement
+}
+export interface DB {
+  prepare(sql: string): Statement
+  batch(list: Statement[]): Promise<{ results: Record<string, unknown>[] }[]>
+}
+/** HQ_DB는 wrangler.toml에, GITHUB_WEBHOOK_SECRET은 Pages secret에만 둔다. */
+export interface LiveEnv extends Env {
+  HQ_DB?: DB
+  GITHUB_WEBHOOK_SECRET?: string
+}
+
+/** 앱 접속을 다시 확인하는 간격. Pages에는 예약 실행이 없어, 화면이 연결된 동안에만 확인한다. */
+const CHECK_EVERY = 10 * 60_000
+/** 화면이 기다리는 시간(src/live.ts)보다 짧아야 한다. */
+const CHECK_TIMEOUT = 4000
+const MAX_EVENTS = 10
+
+const SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS items (key TEXT PRIMARY KEY, value TEXT, rev INTEGER NOT NULL) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS items_rev ON items (rev)',
+  'CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, at TEXT NOT NULL, repo TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, state TEXT NOT NULL, url TEXT NOT NULL) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS events_at ON events (at)',
+  'CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, status INTEGER NOT NULL, at TEXT NOT NULL) WITHOUT ROWID',
+]
+/** 표가 없으면 만들고, 모두 한 트랜잭션으로 돌린다. */
+export const run = async (db: DB, ...list: [sql: string, ...values: (string | number)[]][]) =>
+  (await db.batch([...SCHEMA.map((sql) => db.prepare(sql)), ...list.map(([sql, ...values]) => db.prepare(sql).bind(...values))])).slice(SCHEMA.length).map((r) => r.results)
+
+/** 화면이 마지막으로 본 뒤에 다른 기기가 바꾼 항목은 덮어쓰지 않는다. 화면이 답을 보고 대표에게 묻는다. */
+const SAVE = `INSERT INTO items (key, value, rev)
+  SELECT value ->> 0, value ->> 1, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) FROM json_each(?1) WHERE true
+  ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev WHERE items.rev <= ?2`
+
+/** pages.dev는 이름(User-Agent) 없는 요청을 막을 수 있다. */
+const probe = async ({ id, live }: { id: string; live: string }): Promise<LiveCheck> => ({
+  id,
+  status: await fetch(live, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': 'uptime-check/1.0' }, signal: AbortSignal.timeout(CHECK_TIMEOUT) }).then((r) => r.status, () => 0),
+  at: new Date().toISOString(),
+})
+
+async function live(request: Request, env: LiveEnv): Promise<Response> {
+  const now = Date.now()
+  const accepted = await accept(request, env, now)
+  if (accepted instanceof Response) return accepted
+  const { HQ_DB: db } = env
+  if (!db) return json({ error: 'db_missing' }, 501)
+  const { since, changes } = accepted.body
+  if (typeof since !== 'number' || !Number.isInteger(since) || since < 0 || !isChanges(changes)) return json({ error: 'invalid_changes' }, 400)
+
+  const [, items, [{ rev }], events, saved] = await run(
+    db,
+    [SAVE, JSON.stringify(changes), since],
+    ['SELECT key, value FROM items WHERE rev > ?1', since],
+    ['SELECT COALESCE(MAX(rev), 0) AS rev FROM items'],
+    ['SELECT id, at, repo, kind, title, state, url FROM events ORDER BY at DESC LIMIT ?1', MAX_EVENTS],
+    ['SELECT id, status, at FROM checks'],
+  )
+  let checks = saved as unknown as LiveCheck[]
+  const due = WATCHED.filter((a) => !checks.some((c) => c.id === a.id && now - Date.parse(c.at) < CHECK_EVERY))
+  if (due.length) {
+    const fresh = await Promise.all(due.map(probe))
+    await run(db, ['INSERT OR REPLACE INTO checks (id, status, at) SELECT value ->> \'$.id\', value ->> \'$.status\', value ->> \'$.at\' FROM json_each(?1)', JSON.stringify(fresh)])
+    checks = [...checks.filter((c) => !fresh.some((f) => f.id === c.id)), ...fresh]
+  }
+  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, checks })
+}
+
+export const onRequest = serve([['/api/live', 'POST', live]])

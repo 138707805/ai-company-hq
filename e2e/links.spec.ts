@@ -69,7 +69,7 @@ test('KPI와 비용·본부 카드는 44px 이상이고, Tab으로 닿아 Enter�
     expect(box.width).toBeGreaterThanOrEqual(44)
   }
   await page.locator('main').focus()
-  for (const link of await page.locator('main a:is(.cover, .org-open)').all()) {
+  for (const link of await page.locator('main :is(a.cover, a.org-open, .live-board input, .live-board button)').all()) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')

@@ -50,7 +50,7 @@ const FIELDS: Record<string, readonly string[]> = {
 }
 
 /** `_headers`는 Functions 응답에 붙지 않으므로 여기서 직접 붙인다. */
-const json = (body: object, status = 200, headers: Record<string, string> = {}) =>
+export const json = (body: object, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -155,7 +155,7 @@ async function headlines(kv: KV) {
 }
 
 /** KV 연결, 요청 한도, 토큰, 본문을 차례로 본다. 걸리면 그대로 돌려줄 응답을 준다. */
-async function accept(request: Request, env: Env, now: number): Promise<Response | { kv: KV; body: Record<string, unknown> }> {
+export async function accept(request: Request, env: Env, now: number): Promise<Response | { kv: KV; body: Record<string, unknown> }> {
   const kv = env.HQ_KV
   if (!kv) return json({ configured: false })
   const wait = overLimit(request.headers.get('CF-Connecting-IP') ?? 'unknown', now)
@@ -245,18 +245,20 @@ async function osint(_: Request, { HQ_KV }: Env) {
   })
 }
 
-const ROUTES: [path: string, method: string, handle: (request: Request, env: Env) => Promise<Response>][] = [
+type Route = [path: string, method: string, handle: (request: Request, env: Env) => Promise<Response>]
+const ROUTES: Route[] = [
   ['/api/command', 'POST', command],
   ['/api/ask', 'POST', ask],
   ['/api/state', 'GET', state],
   ['/api/osint', 'GET', osint],
 ]
 
-export async function onRequest({ request, env }: { request: Request; env: Env }): Promise<Response> {
+/** 오리진, 주소, 메서드를 차례로 보고 맞는 함수로 보낸다. */
+export const serve = (routes: Route[]) => async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
   const { origin, pathname } = new URL(request.url)
   const from = request.headers.get('Origin')
   if (from !== null && from !== origin) return json({ error: 'forbidden_origin' }, 403)
-  const route = ROUTES.find(([path]) => path === pathname)
+  const route = routes.find(([path]) => path === pathname)
   if (!route) return json({ error: 'not_found' }, 404)
   const [, method, handle] = route
   if (request.method !== method) return json({ error: 'method_not_allowed' }, 405, { Allow: method })
@@ -266,3 +268,5 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
     return json({ error: 'storage_failed' }, 503) // KV 장애나 무료 한도 초과. 자세한 내용은 응답과 로그에 남기지 않는다.
   }
 }
+
+export const onRequest = serve(ROUTES)
