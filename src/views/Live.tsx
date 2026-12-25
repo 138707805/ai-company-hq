@@ -3,13 +3,14 @@ import type { ViewProps } from '../App'
 import { focusSoon } from '../focus'
 import { WATCHED, type LiveCheck, type LiveEvent } from '../live'
 import { kstMinute } from '../logic'
+import Agents from './Agents'
 import { External } from './Projects'
 
 const KIND: Record<LiveEvent['kind'], string> = { pr: 'PR', merge: '머지', test: '테스트', deploy: '배포' }
 const RESULT: Record<string, string> = { open: '열림', closed: '닫힘', merged: '완료', success: '성공', failure: '실패', error: '실패', cancelled: '취소', timed_out: '시간 초과', action_required: '확인 필요' }
 const BAD = ['failure', 'error', 'timed_out', 'action_required']
 
-const At = ({ iso, label }: { iso: string; label: string }) => (
+export const At = ({ iso, label }: { iso: string; label: string }) => (
   <>
     {label} <time dateTime={iso}>{kstMinute(Date.parse(iso))} KST</time>
   </>
@@ -17,7 +18,8 @@ const At = ({ iso, label }: { iso: string; label: string }) => (
 const reach = ({ status }: LiveCheck) => (status >= 200 && status < 400 ? ['on', '접속됨'] : ['warn', status ? `응답 ${status}` : '응답 없음'])
 
 /** 서버에서 실제로 받은 값만 보여 주는 구역. 연결하기 전에는 토큰을 넣는 칸만 있다. */
-export default function LiveBoard({ kv, live }: Pick<ViewProps, 'kv' | 'live'>) {
+export default function LiveBoard(props: ViewProps) {
+  const { kv, live } = props
   const { on, at, error, clash, events, checks } = live
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,6 +62,7 @@ export default function LiveBoard({ kv, live }: Pick<ViewProps, 'kv' | 'live'>) 
       ) : (
         at && (
           <>
+            <Agents {...props} />
             <div className="tools">
               <article className="card stack" aria-label="GitHub 소식">
                 <h3>GitHub 소식</h3>

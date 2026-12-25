@@ -1,12 +1,20 @@
+import { ORDER, aiName, type AiId } from './agents'
 import { commandLines } from './commands'
 import { ACTING, DIVISIONS, LAWS, STATUS_LABEL, modeOf } from './data'
 import { cleanText, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
 import type { State } from './storage'
 
-export const DUET = 'https://claude.ai/duet'
+/** 피클의 일을 이어받는 AI. 서열 순서다. */
+export const DEPUTIES = [
+  { id: 'claude', name: '클로드 듀엣', short: '듀엣', url: 'https://claude.ai/duet' },
+  { id: 'muse', name: '뮤즈', short: '뮤즈', url: 'https://muse.ai/' },
+] as const
 
-/** 클로드 듀엣에 붙여넣을 인수인계문. 메모는 넣지 않고, 사용자가 쓴 글은 한 줄로 줄여 목록 모양을 지킨다. */
-export function handover(state: State, now: number): string {
+/**
+ * AI에 붙여넣거나 서버 통로로 줄 글. acting이면 총괄 비서실을 이어받는 인수인계문이고, 아니면 맡은 지시만 처리하라는 글이다.
+ * 메모는 넣지 않고, 사용자가 쓴 글은 한 줄로 줄여 목록 모양을 지킨다.
+ */
+export function handover(state: State, now: number, to: AiId = 'claude', acting = true): string {
   const projects = mergeProjects(state.projects)
   const active = projects.filter((p) => p.status !== 'done')
   const queue = (state.commands ?? []).filter((c) => !c.done).map((c) => ({ ...c, text: cleanText(c.text, 300) }))
@@ -16,12 +24,14 @@ export function handover(state: State, now: number): string {
   const line = (...parts: (string | false | undefined)[]) => `- ${parts.filter(Boolean).join(' · ')}`
 
   return [
-    '# [피클 권한대행 인수인계]',
+    acting ? '# [피클 권한대행 인수인계]' : '# [업무 지시]',
     '',
     `- 작성: ${kstMinute(now)} KST, CEO HQ`,
+    `- 받는 AI: ${aiName(to)}`,
+    `- 권한대행 서열: ${ORDER}`,
     `- 운영 모드: ${mode.name} (${mode.desc})`,
     `- 권한대행 모드: ${state.acting ? 'ON' : 'OFF'}`,
-    '- 요청: 총괄 비서실의 일을 이어받아 아래 현황을 확인하고, 헌법과 대행 경계 안에서 급한 것부터 제안해 주세요.',
+    acting ? '- 요청: 총괄 비서실의 일을 이어받아 아래 현황을 확인하고, 헌법과 대행 경계 안에서 급한 것부터 제안해 주세요.' : '- 요청: 아래 업무 지시를 헌법과 대행 경계 안에서 처리하고 결과를 보고해 주세요. 현황은 참고 자료입니다.',
     ...section(`진행 중 프로젝트 ${active.length}건`, active.map((p) => line(p.name + (p.version ? ` ${p.version}` : ''), DIVISIONS.find((d) => d.id === p.division)!.name, STATUS_LABEL[p.status], `${p.progress}%`))),
     ...section(`업무 지시 대기열(미완료) ${queue.length}건`, commandLines(queue)),
     ...section(

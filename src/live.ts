@@ -1,4 +1,5 @@
 // 지시·승인·검수·일정을 서버 DB와 항목 단위로 맞춘다. 화면(useLive.ts)과 functions/api/live.ts가 함께 쓴다.
+import { reportId, type AiId } from './agents'
 import { APPS } from './data'
 import { isRecord } from './logic'
 import { SYNC, isValid, type SYNCED, type State } from './storage'
@@ -6,6 +7,7 @@ import { SYNC, isValid, type SYNCED, type State } from './storage'
 /** 서버에 두는 항목의 갈래와, 그 항목이 들어 있는 저장 키. 여기 없는 것은 서버로 가지 않는다. */
 const KINDS = {
   command: 'commands',
+  report: 'reports',
   project: 'projects',
   request: 'qa',
   mark: 'qa',
@@ -13,6 +15,8 @@ const KINDS = {
   contest: 'contests',
   'contest-done': 'contests',
   'contest-removed': 'contests',
+  acting: 'acting',
+  mode: 'mode',
 } as const satisfies Record<string, (typeof SYNCED)[number]>
 type Kind = keyof typeof KINDS
 const kindOf = (key: string) => key.slice(0, key.indexOf(':')) as Kind
@@ -29,11 +33,12 @@ export const isChanges = (v: unknown): v is Change[] =>
   Array.isArray(v) && v.every((c) => Array.isArray(c) && c.length === 2 && typeof c[0] === 'string' && c[0].includes(':') && c[0].length <= 200 && Object.hasOwn(KINDS, kindOf(c[0])) && (c[1] === null || typeof c[1] === 'string'))
 
 /** 같은 내용이면 칸의 순서와 상관없이 같은 글이 되게 한다. 다르면 두 기기가 서로 되보내기를 되풀이한다. */
-const stable = (v: object | true) => JSON.stringify(v === true ? v : Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))))
+export const stable = (v: object | true) => JSON.stringify(v === true ? v : Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))))
 
-export function flatten({ commands = [], projects, qa, schedule = [], contests }: State): Items {
+export function flatten({ commands = [], reports = [], projects, qa, schedule = [], contests, acting, mode }: State): Items {
   const rows: (readonly [Kind, string, object | true])[] = [
     ...commands.map((c) => ['command', c.id, c] as const),
+    ...reports.filter((r) => commands.some((c) => c.id === r.command)).map((r) => ['report', reportId(r.command, r.ai), r] as const), // 지시를 지우면 보고도 함께 지운다.
     ...Object.entries(projects).map(([id, p]) => ['project', id, p] as const),
     ...(qa?.requests ?? []).map((r) => ['request', r.id, r] as const),
     ...Object.entries(qa?.marks ?? {}).map(([id, m]) => ['mark', id, m] as const),
@@ -41,6 +46,8 @@ export function flatten({ commands = [], projects, qa, schedule = [], contests }
     ...contests.items.map((c) => ['contest', c.id, Object.fromEntries(Object.entries(c).filter(([k]) => !PRIVATE.includes(k)))] as const),
     ...contests.done.map((id) => ['contest-done', id, true] as const),
     ...contests.removed.map((id) => ['contest-removed', id, true] as const),
+    ...(acting === undefined ? [] : [['acting', 'now', { on: acting }] as const]),
+    ...(mode ? [['mode', 'now', { id: mode }] as const] : []),
   ]
   return Object.fromEntries(rows.map(([kind, id, value]) => [`${kind}:${id}`, stable(value)]))
 }
@@ -81,10 +88,13 @@ export function merge(state: State, changes: Change[]): Partial<State> {
   const own = (id: string) => Object.entries(state.contests.items.find((c) => c.id === id) ?? {}).filter(([k]) => PRIVATE.includes(k))
   const next: Partial<State> = {
     commands: values('command').sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    reports: values('report'),
     projects: Object.fromEntries(of('project')),
     qa: { requests: values('request'), marks: Object.fromEntries(of('mark')) },
     schedule: ids('plan'),
     contests: { items: of('contest').map(([id, c]) => ({ memo: '', ...Object.fromEntries(own(id)), ...c })), done: ids('contest-done'), removed: ids('contest-removed') },
+    acting: values('acting')[0]?.on,
+    mode: values('mode')[0]?.id,
   }
   const keys = [...new Set(changes.map(([key]) => KINDS[kindOf(key)]))]
   if (!keys.every((key) => isValid(key, next[key]))) throw new Error('invalid')
@@ -118,11 +128,18 @@ export interface LiveCheck {
   status: number
   at: string
 }
+/** 연결 코드를 만든 AI */
+export interface LiveAgent {
+  id: AiId
+  /** 그 AI가 마지막으로 다녀간 시각(ISO). 아직 없으면 null */
+  seen: string | null
+}
 export interface LiveReply {
   rev: number
   at: string
   items: Change[]
   events: LiveEvent[]
+  agents: LiveAgent[]
   checks: LiveCheck[]
 }
 /** 접속을 확인하는 앱. 이 화면은 열렸으면 접속된 것이라 뺀다. */
@@ -134,23 +151,33 @@ const ERRORS: Record<string, string> = {
   secret_in_body: '보내는 내용에 CEO 토큰이 들어 있어 저장하지 않았습니다. 그 지시나 일정을 지워 주세요',
   db_missing: '서버 DB가 아직 없습니다. README의 ‘실시간 연결’ 순서를 따라 주세요',
 }
-/** 고친 항목을 올리고 그동안 바뀐 것을 받는다. */
-export async function exchange(token: string, since: number, changes: Change[]): Promise<{ data: LiveReply; error?: undefined; denied?: undefined } | { data?: undefined; error: string; denied?: boolean }> {
+/** 실패하면 화면에 보일 글을 준다. denied는 토큰이 틀린 것이다. */
+type Answer<T> = { data: T; error?: undefined; denied?: undefined } | { data?: undefined; error: string; denied?: boolean }
+async function post(path: string, token: string, body: object): Promise<Answer<Record<string, unknown>>> {
   try {
-    const response = await fetch('/api/live', {
+    const response = await fetch(`/api/${path}`, {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ since, changes }),
+      body: JSON.stringify(body),
     })
     const data: unknown = await response.json()
     if (isRecord(data)) {
-      if (Number.isInteger(data.rev) && isChanges(data.items) && Array.isArray(data.events) && Array.isArray(data.checks)) return { data: data as unknown as LiveReply }
       if (Object.hasOwn(ERRORS, String(data.error))) return { error: ERRORS[String(data.error)], denied: response.status === 401 }
       if (data.error) return { error: `서버가 요청을 받지 않았습니다(${response.status})` }
+      if (response.ok) return { data }
     }
   } catch {
     // 연결 실패, 시간 초과, JSON이 아닌 응답
   }
   return { error: '서버에 연결하지 못했습니다' }
 }
+/** 고친 항목을 올리고 그동안 바뀐 것을 받는다. */
+export async function exchange(token: string, since: number, changes: Change[]): Promise<Answer<LiveReply>> {
+  const reply = await post('live', token, { since, changes })
+  if (!reply.data) return reply
+  const { rev, items, events, agents, checks } = reply.data
+  return Number.isInteger(rev) && isChanges(items) && [events, agents, checks].every(Array.isArray) ? { data: reply.data as unknown as LiveReply } : { error: '서버에 연결하지 못했습니다' }
+}
+/** AI의 연결 코드를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
+export const agentKey = (token: string, ai: AiId, on: boolean) => post('agent/key', token, { ai, on })

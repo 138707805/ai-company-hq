@@ -1,6 +1,7 @@
 import type { Command } from './commands'
 import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
 import { isQa, type QaState } from './qa'
+import { isAis, isReports, type Report } from './agents'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 import { isAccounts, isOwnApps, type Accounts, type OwnApp } from './accounts'
 
@@ -16,6 +17,8 @@ export interface State {
   checklist: Checklist
   /** 업무 지시 기록. 1.0에서 내보낸 파일에는 없으므로 비어 있을 수 있다. */
   commands?: Command[]
+  /** AI가 서버로 올린 보고(실시간 연결). 여기서는 고치지 않는다. */
+  reports?: Report[]
   /** 권한대행 모드. 1.x에서 내보낸 파일에는 없고, 없으면 꺼진 것이다. */
   acting?: boolean
   /** 총괄 비서실의 운영 모드. 고른 적이 없으면 없다. */
@@ -43,6 +46,7 @@ export const DEFAULTS: State = {
   pipeline: {},
   checklist: { date: '', done: [] },
   commands: undefined,
+  reports: undefined,
   acting: undefined,
   mode: undefined,
   schedule: undefined,
@@ -74,6 +78,7 @@ const isCommand = (v: unknown): v is Command =>
   typeof v.at === 'string' &&
   !Number.isNaN(Date.parse(v.at)) &&
   typeof v.text === 'string' &&
+  isAis(v.ai) &&
   isIn([null, ...UNITS.map((u) => u.id)], v.division) &&
   typeof v.done === 'boolean' &&
   isText(v.tool) &&
@@ -95,6 +100,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   pipeline: (v) => isRecord(v) && Object.values(v).every((n) => Number.isInteger(n) && isIn([...STAGES.keys()], n)),
   checklist: (v) => isRecord(v) && typeof v.date === 'string' && isStrings(v.done),
   commands: (v) => v === undefined || (Array.isArray(v) && v.every(isCommand)),
+  reports: isReports,
   acting: (v) => v === undefined || typeof v === 'boolean',
   mode: (v) => v === undefined || isMode(v),
   schedule: (v) => v === undefined || isStrings(v),
@@ -109,7 +115,7 @@ export const isValid = (key: Key, value: unknown) => VALID[key](value)
 /** 서버와 마지막으로 맞춘 내용(live.ts). 화면의 상태가 아니라서 내보내거나 가져오지 않는다. */
 export const SYNC = `${PREFIX}sync`
 /** 서버 DB와 맞추는 키 */
-export const SYNCED = ['commands', 'projects', 'contests', 'schedule', 'qa'] as const satisfies Key[]
+export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode'] as const satisfies Key[]
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
 export function loadState(): { state: State; corrupted: Key[] } {

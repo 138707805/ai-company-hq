@@ -41,7 +41,7 @@ type Panel = ReturnType<typeof panelOf>
 const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className: picked ? 'picked' : undefined })
 const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv' }
 
-function KvCard({ state, update, now, announce, kv, setKv, panel }: ViewProps & { panel: Panel }) {
+function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewProps & { panel: Panel }) {
   const [tokens, setTokens] = useState('')
   const [result, setResult] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
 
@@ -68,8 +68,8 @@ function KvCard({ state, update, now, announce, kv, setKv, panel }: ViewProps & 
     run(api('state'), ({ state: saved }) => {
       const found = isRecord(saved) ? saved : {}
       const synced = at(found.updatedAt) ? `마지막 동기화 ${at(found.updatedAt)}` : '아직 동기화한 현황이 없습니다'
-      if (!isMode(found.mode) || found.mode === modeOf(state.mode).id) return synced
-      update('mode', found.mode) // 다른 기기에서 바꾼 운영 모드를 따른다.
+      if (live.on || !isMode(found.mode) || found.mode === modeOf(state.mode).id) return synced
+      update('mode', found.mode) // 다른 기기에서 바꾼 운영 모드를 따른다. 실시간 연결 중이면 서버 DB가 맞추므로 KV의 예전 값으로 되돌리지 않는다.
       return `${synced} · 운영 모드를 KV에 맞춰 ‘${modeOf(found.mode).name}’로 바꿨습니다`
     })
   const sync = () => run(api('command', kv.token, { action: 'sync', state: { ...current, mode: state.mode } }), ({ updatedAt }) => `현황을 동기화했습니다 ${at(updatedAt) ?? ''}`)
