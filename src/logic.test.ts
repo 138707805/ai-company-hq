@@ -80,7 +80,7 @@ describe('프로젝트', () => {
     expect(filterProjects(PROJECTS, null, null, 'career').map((p) => p.id)).toEqual(['speakflow', 'orbit'])
     expect(filterProjects(PROJECTS, 'active', null, 'dev').map((p) => p.id)).toEqual(['ironfront', 'ceo-hq'])
     expect(filterProjects(PROJECTS, null, '웹앱', 'career').map((p) => p.id)).toEqual(['speakflow'])
-    expect(filterProjects(PROJECTS, null, null, 'security')).toEqual([])
+    for (const id of ['intel', 'security'] as const) expect(filterProjects(PROJECTS, null, null, id)).toEqual([])
   })
 
   it('오버레이는 상태와 진행률만 바꾸고 원본과 링크는 건드리지 않는다', () => {

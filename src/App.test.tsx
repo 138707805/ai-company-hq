@@ -21,18 +21,23 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2')
     expect(kpi('완료')).toHaveTextContent('3')
-    for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
+    for (const name of ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '보안센터', 'CEO(대표)', '총괄 비서실']) expect(screen.getByRole('heading', { name })).toBeVisible()
     expect(screen.getByText('v1.1.0')).toBeVisible()
   })
 
-  it('조직도는 다섯 본부를 보여 주고, 정보보안센터의 역할과 담당 영역을 적는다', () => {
+  it('조직도는 여섯 본부를 보여 주고, 정보센터와 보안센터의 역할과 담당 영역을 적는다', () => {
     open('overview')
     const divisions = within(screen.getByRole('region', { name: '조직도' })).getAllByRole('article')
-    expect(divisions).toHaveLength(5)
-    const security = within(divisions[4])
-    expect(security.getByRole('heading')).toHaveTextContent('정보보안센터')
-    expect(security.getByText('공개 OSINT 수집과 본인 저장소·웹앱 방어 보안 점검')).toBeVisible()
-    expect(security.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['OSINT', '방어 보안', '취약점 점검'])
+    expect(divisions).toHaveLength(6)
+    for (const [i, name, role, areas] of [
+      [4, '정보센터', '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', ['공개 OSINT', 'AI·우주·국제안보', '정책·CVE']],
+      [5, '보안센터', '본인 계정·저장소·웹앱을 방어하고 보안 앱과 사업을 기획합니다', ['방어 보안', '취약점 탐지', '이상 접속 로그']],
+    ] as const) {
+      const card = within(divisions[i])
+      expect(card.getByRole('heading', { name })).toBeVisible()
+      expect(card.getByText(role)).toBeVisible()
+      expect(card.getAllByRole('listitem').map((li) => li.textContent)).toEqual(areas)
+    }
   })
 
   it('탭 링크로 화면을 바꾼다', async () => {
@@ -319,7 +324,8 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['공모전·전략본부, 공모전 D-day에서 보기', '#/contests'],
       ['영상·미디어제작본부, 영상 제작 파이프라인에서 보기', '#/video'],
       ['커리어·학습본부, 프로젝트 보드에서 보기', '#/projects?division=career'],
-      ['정보보안센터, 프로젝트 보드에서 보기', '#/projects?division=security'],
+      ['정보센터, 프로젝트 보드에서 보기', '#/projects?division=intel'],
+      ['보안센터, 프로젝트 보드에서 보기', '#/projects?division=security'],
     ])
     for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
   })

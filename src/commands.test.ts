@@ -14,6 +14,8 @@ describe('화면 명령', () => {
     ['영상 탭', '#/video'],
     ['헌법', '#/charter'],
     ['개요', '#/overview'],
+    ['정보센터', '#/projects?division=intel'],
+    ['보안센터', '#/projects?division=security'],
     ['정보보안센터', '#/projects?division=security'],
     ['개발본부', '#/projects?division=dev'],
     ['커리어·학습본부', '#/projects?division=career'],
@@ -38,6 +40,8 @@ describe('화면 명령', () => {
     ['공모전 마감 보여줘', '#/contests'],
     ['개요로 돌아가 줘', '#/overview'],
     ['헌법·SOP 페이지를 띄워 줘', '#/charter'],
+    ['정보 센터 화면 보여줘', '#/projects?division=intel'],
+    ['보안 센터로 이동해 주세요', '#/projects?division=security'],
     ['정보 보안 센터 열어봐', '#/projects?division=security'],
     ['검수·승인 대기 목록 보여줘', '#/projects?status=review'],
     ['가동 중인 프로젝트만 보여줘', '#/projects?status=active'],
@@ -50,7 +54,7 @@ describe('화면 명령', () => {
 
   it.each([
     '공모전 마감 좀 봐줘', '프로젝트 보고해줘', '프로젝트 정리해줘', '영상 만들어줘', '헌법 바꿔줘', '프로젝트 승인해줘', '마감 확인',
-    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '화면', '열어줘', '', '?!',
+    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보센터 보안센터 열어줘', '가동 중 완료', '화면', '열어줘', '', '?!',
   ])('“%s”은 화면 명령이 아니다', (text) => expect(run(text)).toBeNull())
 })
 
@@ -62,7 +66,17 @@ describe('본부 분류', () => {
     ['광고 영상 자막 넣어줘', 'media'],
     ['영어 공부 계획 세워줘', 'career'],
     ['웹앱 보안 점검해줘', 'security'],
-    ['CVE 새 소식 모아줘', 'security'],
+    ['저장소 취약점이랑 헤더 확인해줘', 'security'],
+    ['접속 로그 살펴봐', 'security'],
+    ['계정 방어 설정 정리해줘', 'security'],
+    ['CVE 새 소식 모아줘', 'intel'],
+    ['AI 뉴스 요약해줘', 'intel'],
+    ['보안 뉴스 모아줘', 'intel'],
+    ['OSINT 자료 정리해줘', 'intel'],
+    ['정책 바뀐 것 정리해줘', 'intel'],
+    ['정보센터에 자료 부탁해', 'intel'],
+    ['제안서 요약해줘', 'contest'],
+    ['로그인 정보 안내 문구 바꿔줘', null],
     ['점심 메뉴 골라줘', null],
   ])('“%s” → %s', (text, want) => expect(classify(text)).toBe(want))
 

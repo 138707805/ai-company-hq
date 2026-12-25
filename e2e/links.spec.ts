@@ -38,9 +38,10 @@ const DIVISIONS: [string, Tab, string][] = [
   ['공모전·전략본부', 'contests', ''],
   ['영상·미디어제작본부', 'video', ''],
   ['커리어·학습본부', 'projects', '?division=career'],
-  ['정보보안센터', 'projects', '?division=security'],
+  ['정보센터', 'projects', '?division=intel'],
+  ['보안센터', 'projects', '?division=security'],
 ]
-test('본부 카드 다섯 개는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
+test('본부 카드 여섯 개는 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
   await page.goto('/')
   const cards = page.getByRole('region', { name: '조직도' }).getByRole('link')
   await expect(cards).toHaveCount(DIVISIONS.length)
@@ -59,7 +60,7 @@ test('본부 카드 다섯 개는 저마다의 화면으로 가고 뒤로가기�
 test('KPI와 본부 카드는 44px 이상이고, Tab으로 닿아 Enter로 열린다', async ({ page }) => {
   await page.goto('/')
   const links = page.getByRole('main').getByRole('link')
-  await expect(links).toHaveCount(9)
+  await expect(links).toHaveCount(10)
   for (const box of await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON()))) {
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(box.width).toBeGreaterThanOrEqual(44)
@@ -91,7 +92,7 @@ test('필터 주소로 바로 열고 새로고침해도 유지하며, 잘못된 
   await expect(page.getByRole('article')).toHaveCount(2)
   await expectTab(page, 'projects', '?status=active&division=dev')
 
-  for (const [bad, clean] of [['?status=xxx', ''], ['?division=zzz&status=done', '?status=done'], ['?division=intel', '']]) {
+  for (const [bad, clean] of [['?status=xxx', ''], ['?division=zzz&status=done', '?status=done'], ['?division=zzz', '']]) {
     await page.goto('about:blank')
     await page.goto(`/#/projects${bad}`)
     await expectTab(page, 'projects', clean)

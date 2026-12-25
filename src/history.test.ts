@@ -24,7 +24,7 @@ describe('해시', () => {
     ['#/projects?tag=%EC%98%81%EC%83%81', { tag: '영상' }, '#/projects?tag=%EC%98%81%EC%83%81'],
     ['#/projects?status=xxx', {}, '#/projects'],
     ['#/projects?division=zzz&status=review', { status: 'review' }, '#/projects?status=review'],
-    ['#/projects?division=intel', {}, '#/projects'],
+    ['#/projects?division=intel', { division: 'intel' }, '#/projects?division=intel'],
     ['#/projects?status=toString&tag=', {}, '#/projects'],
     ['#/projects?status=review&x=1', { status: 'review' }, '#/projects?status=review'],
   ])('“%s”에서 아는 필터만 읽고 주소를 정리한다', (hash, filter, clean) => {
@@ -39,7 +39,7 @@ describe('해시', () => {
 
   it('본부마다 일을 볼 수 있는 화면으로 잇는다', () => {
     expect(DIVISIONS.map((d) => divisionRoute(d.id)).map((r) => hashOf(r.tab, r))).toEqual([
-      '#/projects?division=dev', '#/contests', '#/video', '#/projects?division=career', '#/projects?division=security',
+      '#/projects?division=dev', '#/contests', '#/video', '#/projects?division=career', '#/projects?division=intel', '#/projects?division=security',
     ])
   })
 })

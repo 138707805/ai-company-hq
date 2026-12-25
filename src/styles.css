@@ -407,29 +407,6 @@ legend { padding: 0; font-weight: 600; }
   .tools { grid-template-columns: repeat(3, 1fr); }
   .videos { grid-template-columns: repeat(2, 1fr); }
 
-  /* 조직도: 가운데에서 다섯 본부로 내려가는 결재선 */
-  .org { display: block; border: 0; border-radius: 0; background: none; overflow: visible; }
-  .org > li { padding: 0; background: none; }
-  .org > li, .org > li > ul > .branch { display: grid; justify-items: center; }
-  .org > li > ul { width: 100%; }
-  .org > li > .node, .org > li > ul > .branch > .node { width: 304px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); text-align: center; }
-  .org > li > .node { border-color: var(--ink); }
-  .branch { margin-left: 0; padding: 20px 0 0; }
-  .branch::before { left: calc(50% - 0.5px); width: 0; height: 20px; border-width: 0 0 0 1px; }
-  .divisions { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; margin-top: 20px; }
-  .divisions::before { content: ''; position: absolute; top: -20px; left: calc(50% - 0.5px); height: 20px; border-left: 1px solid var(--control); }
-  .divisions .branch { display: grid; }
-  .divisions .branch::after { right: 0; bottom: auto; display: block; border-width: 1px 0 0; }
-  .divisions .branch:first-child::after { left: 50%; }
-  .divisions .branch:last-child::after { right: 50%; }
-  .divisions .waiting::before { left: calc(50% - 1px); border-width: 0 0 0 2px; }
-  .division { padding: 14px 16px; border: 1px solid var(--line); border-left-width: 0; background: var(--surface); }
-  .branch:first-child > .division { border-left-width: 1px; border-radius: 8px 0 0 8px; }
-  .branch:last-child > .division { border-radius: 0 8px 8px 0; }
-  .division .cover { inset: -1px; border-radius: inherit; }
-  .waiting .cover { border-top-width: 0; } /* 주홍 윗선을 가리지 않는다 */
-  .waiting > .division { border-top: 2px solid var(--accent); padding-top: 13px; }
-
   .list { display: table; width: 100%; border-spacing: 0; border-collapse: separate; overflow: clip; }
   .list tbody { display: table-row-group; }
   .list thead { position: static; display: table-header-group; clip-path: none; }
@@ -447,6 +424,32 @@ legend { padding: 0; font-weight: 600; }
   nav { flex-basis: auto; order: 0; margin-inline: 12px auto; }
   nav a { align-content: center; }
   .brand { margin-right: 0; }
+}
+
+@media (min-width: 1200px) {
+  /* 조직도: 가운데에서 여섯 본부로 내려가는 결재선 */
+  .org { display: block; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .org > li { padding: 0; background: none; }
+  .org > li, .org > li > ul > .branch { display: grid; justify-items: center; }
+  .org > li > ul { width: 100%; }
+  .org > li > .node, .org > li > ul > .branch > .node { width: 304px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); text-align: center; }
+  .org > li > .node { border-color: var(--ink); }
+  .branch { margin-left: 0; padding: 20px 0 0; }
+  .branch::before { left: calc(50% - 0.5px); width: 0; height: 20px; border-width: 0 0 0 1px; }
+  .divisions { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; margin-top: 20px; }
+  .divisions::before { content: ''; position: absolute; top: -20px; left: calc(50% - 0.5px); height: 20px; border-left: 1px solid var(--control); }
+  .divisions .branch { display: grid; }
+  .divisions .branch::after { right: 0; bottom: auto; display: block; border-width: 1px 0 0; }
+  .divisions .branch:first-child::after { left: 50%; }
+  .divisions .branch:last-child::after { right: 50%; }
+  .divisions .waiting::before { left: calc(50% - 1px); border-width: 0 0 0 2px; }
+  .division { padding: 14px 16px; border: 1px solid var(--line); border-left-width: 0; background: var(--surface); }
+  .branch:first-child > .division { border-left-width: 1px; border-radius: 8px 0 0 8px; }
+  .branch:last-child > .division { border-radius: 0 8px 8px 0; }
+  .division .cover { inset: -1px; border-radius: inherit; }
+  .waiting .cover { border-top-width: 0; } /* 주홍 윗선을 가리지 않는다 */
+  .waiting > .division { border-top: 2px solid var(--accent); padding-top: 13px; }
+  .division .counts { flex-direction: column; align-items: flex-start; justify-content: flex-start; min-height: 54px; } /* 배지가 있든 없든 같은 높이에서 시작한다 */
 }
 
 @media (prefers-reduced-motion: reduce) {
