@@ -20,7 +20,7 @@ export function freshnessOf(date: string, now: number): Freshness {
   return { at, ageMs, stale, label: stale ? '갱신 필요' : '최신' }
 }
 
-/** 손으로 적은 값이 있는 화면과 그 값을 확인한 날. 보안센터는 앱을 점검한 날을 따른다. */
+/** 손으로 적은 값이 있는 화면과 그 값을 확인한 날. 보안실은 앱을 점검한 날을 따른다. */
 const SNAPSHOTS = { overview: MEASURED, schedule: MEASURED, cost: MEASURED, contest: MEASURED, security: APPS_CHECKED, intel: MEASURED, legal: MEASURED } as const
 type FreshId = keyof typeof SNAPSHOTS
 export const measuredOf = (id: string): string => SNAPSHOTS[id as FreshId] ?? MEASURED

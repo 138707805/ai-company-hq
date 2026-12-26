@@ -16,7 +16,7 @@ function Summary({ kv, setKv, link }: Pick<ViewProps, 'kv' | 'setKv' | 'link'>) 
   const [answer, setAnswer] = useState<Partial<Assist> & { error?: boolean }>({})
 
   async function ask() {
-    if (!kv.token) return setAnswer({ text: 'KV에 연결하지 않아 요약을 요청하지 않았습니다. 보안센터에서 CEO 토큰을 넣고 다시 눌러 주세요.' })
+    if (!kv.token) return setAnswer({ text: 'KV에 연결하지 않아 요약을 요청하지 않았습니다. 보안실에서 CEO 토큰을 넣고 다시 눌러 주세요.' })
     setAnswer({ text: '요약하는 중입니다' })
     const { data, error } = await api('ask', kv.token, { text: SUMMARY_REQUEST })
     if (data) setKv({ connected: true })
@@ -39,7 +39,7 @@ function Summary({ kv, setKv, link }: Pick<ViewProps, 'kv' | 'setKv' | 'link'>) 
           </p>
         )}
       </div>
-      {answer.text && !kv.token && <a className="live" {...link({ tab: 'security' })}>보안센터 열기</a>}
+      {answer.text && !kv.token && <a className="live" {...link({ tab: 'security' })}>보안실 열기</a>}
     </section>
   )
 }
@@ -124,7 +124,7 @@ export default function Intel(props: ViewProps) {
       />
       <section aria-labelledby="teams-title">
         <div className="head">
-          <h2 id="teams-title">예하 2팀</h2>
+          <h2 id="teams-title">예하 {INTEL_TEAMS.length}팀</h2>
           <p>{INTEL_BOUNDS}</p>
         </div>
         <div className="tools teams">
@@ -134,6 +134,15 @@ export default function Intel(props: ViewProps) {
               <p>{t.role}</p>
               <p>
                 <span className="badge">{t.output}</span> {t.collects}
+              </p>
+              <div className="sources" role="group" aria-label={`${t.name} 공식 출처`}>
+                <b>공식 출처</b>
+                {t.sources.map(([name, url]) => (
+                  <External key={url} href={url} label={`${t.name} ${name}`}>{name}</External>
+                ))}
+              </div>
+              <p>
+                <b>한계</b> {t.limit}
               </p>
             </article>
           ))}

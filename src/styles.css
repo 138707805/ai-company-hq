@@ -247,7 +247,8 @@ dialog > .form-actions button { flex: 1; }
 .command-log .badge { white-space: normal; }
 .command-log .remote { grid-column: 1 / -1; padding: 10px 0 10px 28px; }
 .command-log .remote-note { overflow: hidden; margin-top: 4px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.assign, .target, .acting-note { font-size: 0.8125rem; }
+.assign, .assign-basis, .target, .acting-note { font-size: 0.8125rem; }
+.assign-basis { color: var(--label); }
 .assign { min-height: 21px; margin-top: 6px; color: var(--muted); }
 .target { margin-bottom: 8px; }
 .acting-note { margin-bottom: 12px; padding: 10px 14px; border-radius: var(--r-s); background: var(--fill); font-weight: 500; }
@@ -323,6 +324,10 @@ dialog > .form-actions button { flex: 1; }
 .sheet-table th, .sheet-table td { display: block; padding: 0; text-align: left; vertical-align: top; }
 .sheet-table th { font-weight: 600; }
 .sheet-table td:last-child { color: var(--muted); }
+/* 업무 분배표는 좁은 화면에서 열 머리글이 보이지 않으므로 칸마다 열 이름을 붙인다. 화면 낭독기는 머리글을 읽으므로 빗금 뒤를 비운다. */
+.dispatch td { display: grid; grid-template-columns: 7.5em 1fr; gap: 0 12px; padding-top: 4px; }
+.dispatch td::before { content: attr(data-label) / ''; color: var(--label); font-size: 0.8125rem; line-height: 1.7; }
+.dispatch th span { margin-right: 4px; color: var(--label); font-weight: 500; }
 .bounds small { margin-left: 8px; }
 .bounds li { position: relative; padding: 3px 0 3px 14px; }
 .bounds li::before { content: ''; position: absolute; top: 13px; left: 0; width: 4px; height: 4px; border-radius: 2px; background: var(--idle); }
@@ -377,7 +382,7 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .live-board > .card:has(> .triage) { margin-bottom: 12px; }
 .diagnosis > .triage { padding-top: 12px; border-top: 1px solid var(--line); }
 
-/* 조직진단과 보안센터의 카드 묶음 */
+/* 조직진단과 보안실의 카드 묶음 */
 .diagnosis-kpi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 12px; }
 .diagnosis-kpi b { font-size: 1.25rem; letter-spacing: -0.02em; }
 .diagnoses > .card > .live { justify-self: start; }
@@ -440,7 +445,7 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .report + .tree .branches .node { background: var(--well); box-shadow: none; color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
 .report + .tree .branches .node:hover { background: var(--fill-2); }
 .report + .tree .branches [aria-pressed='true'] { background: var(--fill-2); box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-weight: 600; }
-/* 고른 파트의 실무 패널과, 보안센터에서 짚어 준 구역 */
+/* 고른 파트의 실무 패널과, 보안실에서 짚어 준 구역 */
 .panel { margin-bottom: 24px; }
 .panel > .head { margin-top: 0; }
 .panel > .head:only-child { margin-bottom: -36px; } /* 바로 아래 구역이 패널의 내용이다 */
@@ -551,7 +556,7 @@ legend { padding: 0; font-weight: 600; }
 .avoid .badge { background: none; color: var(--label); }
 .avoid .badge::before { background: var(--idle); }
 
-/* 보안센터 */
+/* 보안실 */
 .app { display: grid; gap: 6px; align-content: start; grid-template-rows: auto auto 1fr auto auto auto; }
 .app small { display: block; margin-top: 2px; }
 .app dl > div { grid-template-columns: 90px 1fr; column-gap: 8px; }
@@ -559,7 +564,9 @@ legend { padding: 0; font-weight: 600; }
 .app-progress { display: flex; align-items: center; gap: 12px; min-height: 36px; margin-top: 4px; }
 .app-progress .badge { line-height: 20px; }
 .app-progress .progress { flex: 1; }
-.app-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.app-links, .sources { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.sources { align-items: baseline; }
+.sources b { color: var(--muted); }
 .kv { display: grid; gap: 18px 24px; align-items: start; }
 .kv-mode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-height: 26px; }
 .kv-mode > [role='status'] { flex: 1 1 16em; }
@@ -637,7 +644,7 @@ legend { padding: 0; font-weight: 600; }
 .own-app small { color: var(--label); font-size: 0.8125rem; }
 .own-app button { justify-self: start; }
 
-/* 본부장·센터장 요약 보고. 대표의 결재가 필요할 때만 마지막 줄이 주홍이다 */
+/* 본부장·실장 요약 보고. 대표의 결재가 필요할 때만 마지막 줄이 주홍이다 */
 .report { margin-bottom: 12px; padding: 16px 18px; }
 .snapshot { white-space: nowrap; }
 .snapshot .badge { padding-inline: 8px; font-size: 0.6875rem; line-height: 18px; }
@@ -663,7 +670,7 @@ legend { padding: 0; font-weight: 600; }
 .urgent button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--label); }
 .urgent button svg { width: 16px; height: 16px; }
 
-/* 검수팀 */
+/* 검수실 */
 .queue { display: grid; gap: 12px; }
 :is(.queue, .panel, .legal-all) > .card { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
 .qa-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -759,7 +766,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .cost .meter b { font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.4; }
 .cost .facts > div { grid-template-columns: 5.5em 1fr; font-size: 0.8125rem; }
 
-/* 정보센터 */
+/* 정보본부 */
 .summary { max-width: 60em; font-size: 0.9375rem; white-space: pre-line; }
 .summary p { padding: 16px 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
 .summary small { display: block; margin-top: 4px; }
@@ -808,7 +815,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .power-table thead small { display: block; color: var(--label); font-weight: 500; }
 .power-table .sealed td { color: var(--accent); font-weight: 600; }
 
-/* 법무팀 */
+/* 법무실 */
 .head > .disclaimer:not(.badge) { margin-block: 6px; padding: 12px 14px; border-radius: var(--r-s); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--hot); color: var(--ink); font-weight: 600; }
 .legal-all { display: grid; gap: 12px; }
 .legal-checks > .note { margin-top: 8px; }
@@ -887,7 +894,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .plans > .plan { padding-block: 12px; }
   .optional { grid-template-columns: 1fr 1fr; }
   .apps, .feeds, .modes { grid-template-columns: repeat(2, 1fr); }
-  :is(.apps, .lab, .legal-all, .diagnoses) > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* 두 열에서 마지막 한 장이 홀로 남지 않게 */
+  :is(.apps, .lab, .legal-all, .diagnoses, .hub) > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* 두 열에서 마지막 한 장이 홀로 남지 않게 */
   .limits, .gates, .dependabot { grid-template-columns: 1fr 1fr; }
   .gates > :is(legend, .bar) { grid-column: 1 / -1; }
   .limits > :is(h3, .hero) { grid-column: 1 / -1; }
@@ -896,6 +903,9 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .sheet-table thead tr { padding-block: 10px; }
   .sheet-table thead th { font-weight: 500; }
   .sheet-table:not(.bounds) tr { grid-template-columns: 1fr 1fr 1.4fr; }
+  .sheet-table.dispatch tr { grid-template-columns: 1.1fr 1.2fr 1.6fr 1.4fr; }
+  .dispatch td { display: block; padding: 0; }
+  .dispatch td::before { content: none; }
   .bounds small { display: block; margin: 0; }
   .kv { grid-template-columns: 1fr 1fr; }
   .kv > :is(.kv-mode, .form-actions, .note) { grid-column: 1 / -1; }
@@ -916,7 +926,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .top { padding: 8px 24px 0; }
   kbd { display: inline; }
   nav { position: static; display: flex; flex: 1 0 100%; flex-wrap: wrap; margin-inline: -12px; padding: 0; border: 0; background: none; }
-  nav a { min-height: 44px; padding: 0 min(12px, 0.45vw); border-radius: 0; font-size: clamp(0.75rem, 1.55vw, 0.875rem); } /* 768px에서도 15개가 한 줄에 들어간다 */
+  nav a { min-height: 44px; padding: 0 min(12px, 0.35vw); border-radius: 0; font-size: clamp(0.75rem, 1.55vw, 0.875rem); } /* 768px에서도 15개가 한 줄에 들어간다 */
   nav a[aria-current] { box-shadow: inset 0 -2px var(--ink); font-weight: 600; }
   nav a svg, nav button { display: none; }
   nav .more { display: grid; }

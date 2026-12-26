@@ -36,17 +36,17 @@ for (const [name, tab, query, status] of KPIS)
 const DIVISIONS: [string, Tab, string][] = [
   ['개발본부', 'projects', '?division=dev'],
   ['공모전·전략본부', 'contests', ''],
-  ['영상·미디어제작본부', 'media', ''],
+  ['영상·미디어본부', 'media', ''],
   ['커리어·학습본부', 'career', ''],
-  ['정보센터', 'intel', ''],
+  ['정보본부', 'intel', ''],
   ['일정관리본부', 'schedule', ''],
-  ['토큰·API 비용관리본부', 'costs', ''],
+  ['비용관리본부', 'costs', ''],
   ['실익관리본부', 'benefits', ''],
-  ['보안센터', 'security', ''],
-  ['검수팀', 'qa', ''],
-  ['법무팀', 'legal', ''],
+  ['보안실', 'security', ''],
+  ['검수실', 'qa', ''],
+  ['법무실', 'legal', ''],
 ]
-test('본부 카드 여덟 개와 직속 보안센터·검수팀·법무팀은 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
+test('본부 카드 여덟 개와 직속 보안실·검수실·법무실은 저마다의 화면으로 가고 뒤로가기로 개요에 돌아온다', async ({ page }) => {
   await page.goto('/')
   const cards = page.getByRole('region', { name: '조직도' }).locator('a.cover')
   await expect(cards).toHaveCount(DIVISIONS.length)

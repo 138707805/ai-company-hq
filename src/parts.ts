@@ -9,10 +9,10 @@ const UNKNOWN = '미확인'
 
 /** 개발 프로젝트의 배포 현황. 버전과 상태는 프로젝트 보드를, 저장소와 라이브 주소는 APPS를 따른다. */
 export const RELEASES = [
-  { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
-  { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
-  { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.11.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
+  { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
+  { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.12.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 
 // 공모전·전략본부
@@ -34,7 +34,7 @@ export const DOCS = [
 /** 자체 추정 입상 확률을 높은 순서로. 주최 쪽이 낸 값이 아니다. */
 export const ODDS = sortAwards('odds')
 
-// 영상·미디어제작본부
+// 영상·미디어본부
 
 /** video는 제작 파이프라인(VIDEOS)의 id다. */
 export const SCRIPTS: { name: string; note: string; video?: string }[] = [
@@ -69,19 +69,51 @@ export const BLIND_CHECKS = [
   { id: 'pdf', name: '공개 페이지 주소 대신 블라인드 PDF로 제출한다' },
 ] as const
 
-// 정보센터
+// 정보본부
 
 /** 실무 파트가 보는 공개 피드 묶음(OSINT_GROUPS의 id) */
 export const FEEDS_OF: Record<PartOf<'intel'>, readonly string[]> = {
-  '공개 안보·방산 OSINT팀': ['world', 'space', 'ai'],
-  '사이버 방어·위협 브리프팀': ['cyber'],
+  OSINT팀: ['world', 'space', 'ai'],
+  'GEOINT·IMINT팀': ['space'],
+  재난정보팀: ['space'],
+  사이버방어팀: ['cyber'],
 }
-/** 예하 두 팀이 하는 일과 모으는 것 */
-export const INTEL_TEAMS: { name: PartOf<'intel'>; role: string; output: string; collects: string }[] = [
-  { name: '공개 안보·방산 OSINT팀', role: '외신·공개 보도자료·공개 우주/발사 동향·지정학·억지력 공개 리포트를 요약하고 정세 타임라인을 정리합니다.', output: '정세 타임라인', collects: '공개된 보도와 발표를 날짜순으로 모읍니다. 출처 이름과 날짜가 없는 소식은 넣지 않습니다.' },
-  { name: '사이버 방어·위협 브리프팀', role: '공개 CVE/NVD 취약점과 KISA/CISA·클라우드 보안 공지를 추적하고 방어 대응 체크리스트를 만듭니다.', output: '방어 대응 체크리스트', collects: '공지마다 우리가 쓰는 것인지, 패치가 있는지, 언제까지 막을지를 모읍니다.' },
+/** 예하 네 팀이 하는 일과 모으는 것, 공식 무료 공개 출처, 넘지 않는 선 */
+export const INTEL_TEAMS: { name: PartOf<'intel'>; role: string; output: string; collects: string; sources: [name: string, url: string][]; limit: string }[] = [
+  {
+    name: 'OSINT팀',
+    role: '공개 출처로 국제분쟁과 위기징후를 분석합니다. AI·우주/발사·외교/안보 공개 뉴스와 공개 지표를 함께 봅니다.',
+    output: '분쟁·위기징후 브리프',
+    collects: '외신, UN·공식 브리핑, 제재, 항공/해상 공개 공지, 에너지/원자재 지표를 날짜순으로 모읍니다. 출처 이름과 날짜가 없는 소식은 넣지 않습니다.',
+    sources: [['UN News', 'https://news.un.org/en/news/topic/peace-and-security'], ['IAEA', 'https://www.iaea.org/feeds/topnews'], ['CFR', 'https://www.cfr.org/'], ['BBC World', 'https://www.bbc.com/news/world']],
+    limit: '공개 보도·공식 발표만 다룹니다. 첩보·비공개 자료는 없고, 추측·선동은 배제합니다.',
+  },
+  {
+    name: 'GEOINT·IMINT팀',
+    role: '무료로 공개된 지구관측·지형 데이터를 분석해 요약합니다.',
+    output: '공개 지형·영상 브리프',
+    collects: 'Sentinel-2, Landsat 8/9, NASA Worldview, FIRMS, OSM의 공개 영상과 지형을 촬영일과 함께 모읍니다.',
+    sources: [['Copernicus Data Space', 'https://dataspace.copernicus.eu/'], ['USGS EarthExplorer', 'https://earthexplorer.usgs.gov/'], ['NASA Worldview', 'https://worldview.earthdata.nasa.gov/'], ['NASA FIRMS', 'https://firms.modaps.eosdis.nasa.gov/'], ['OpenStreetMap', 'https://www.openstreetmap.org/']],
+    limit: '무료 공개 자료만 다룹니다. 비공개·상업 정찰 영상, 실시간 추적·표적 식별은 절대 다루지 않습니다.',
+  },
+  {
+    name: '재난정보팀',
+    role: '공공 재난·안전 소식을 살피고 박달동/안양과 이동 경로의 안전을 요약합니다.',
+    output: '재난·안전 알림 요약',
+    collects: '기상특보, 지진(기상청/USGS), 호우/태풍/폭설/산불/미세먼지, 공공 재난 알림을 발표 시각과 함께 모읍니다.',
+    sources: [['기상청 날씨누리', 'https://www.weather.go.kr'], ['USGS Earthquakes', 'https://earthquake.usgs.gov/'], ['NOAA NWS', 'https://www.weather.gov/'], ['에어코리아', 'https://www.airkorea.or.kr/'], ['재난안전포털', 'https://www.safekorea.go.kr/']],
+    limit: '공식 발표만 정리하며 현장 확인은 아닙니다. 긴급 상황은 119·112 등 공식 기관에 연락합니다.',
+  },
+  {
+    name: '사이버방어팀',
+    role: '공개 위협을 브리프로 정리하고 방어 체크리스트를 만듭니다.',
+    output: '방어 대응 체크리스트',
+    collects: '공개 CVE/NVD, KISA/CISA, 클라우드 보안 공지마다 우리가 쓰는 것인지, 패치가 있는지, 언제까지 막을지를 모읍니다.',
+    sources: [['NVD', 'https://nvd.nist.gov/'], ['CISA KEV', 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog'], ['KISA 보호나라', 'https://www.boho.or.kr/main.do'], ['KISA 인터넷침해대응센터', 'https://www.krcert.or.kr']],
+    limit: '방어 목적만 다룹니다. 선제 공격·역공격·사이버전은 하지 않습니다.',
+  },
 ]
-export const INTEL_BOUNDS = '100% 공개 출처만 · 방어 한정 — 비공개·기밀 자료, 실제 작전·운용 실무 자료, 선제 공격·역공격·사이버전은 다루지 않습니다.'
+export const INTEL_BOUNDS = '100% 공개 출처만 · 방어 한정 — 비공개·기밀 자료, 실제 작전·운용 실무 자료, 비공개·상업 정찰 영상, 선제 공격·역공격·사이버전은 다루지 않습니다.'
 
 // 일정관리본부
 
@@ -96,7 +128,7 @@ export const AUTOMATIONS: Order[] = [
   { name: '모두의AI 답변 확인', note: '8시간마다' },
 ]
 
-// 토큰·API 비용관리본부
+// 비용관리본부
 
 /** 기한이 지나면 사라지거나 멈추는 것 */
 export const EXPIRIES: Order[] = [
@@ -127,5 +159,5 @@ export const PRIZES: Order[] = sortAwards('odds')
 /** 예하 마케팅팀이 지킬 선 */
 export const MARKETING_RULES = [
   { title: '재직 중(공무원 겸직 안전선)', body: '수익·영업·판매는 하지 않습니다. 시장조사, 타깃·가격 가설, 무료 콘텐츠 기획, 앱 소개·랜딩 카피 초안만 준비합니다.' },
-  { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어제작본부와 연계합니다.' },
+  { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어본부와 연계합니다.' },
 ] as const

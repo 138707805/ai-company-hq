@@ -18,7 +18,7 @@ test('구성비 막대는 개수만큼의 너비로 나뉘고, 게이지는 값�
   expect(widths[0]).toBeCloseTo(widths[1], 0)
   expect(widths[2] / widths[1]).toBeCloseTo(4 / 3, 1)
   const card = page.getByRole('region', { name: /^비용·한도/ })
-  for (const [name, value, fill] of [['Claude Console', 95, HOT], ['Claude Code 5시간', 32, OK], ['Claude Code 주간', 26, OK], ['GitHub Actions', 100, HOT], ['Google Flow 오늘', 0, OK]] as const) {
+  for (const [name, value, fill] of [['Claude Console', 95, HOT], ['Claude Code 5시간', 32, OK], ['Claude Code 주간', 27, OK], ['GitHub Actions', 100, HOT], ['Google Flow 오늘', 0, OK]] as const) {
     const bar = card.getByRole('progressbar', { name: `${name} 진행률` })
     expect(await color(bar.locator('i')), name).toBe(fill)
     await expect.poll(() => bar.evaluate((el) => Math.round((el.firstElementChild!.getBoundingClientRect().width / el.getBoundingClientRect().width) * 100)), name).toBe(value)

@@ -1,4 +1,4 @@
-// 검수팀의 4대 게이트와 검수 큐, 판정. 화면, 요약 보고, 저장소 검사, functions/api/hq.ts가 함께 쓴다.
+// 검수실의 4대 게이트와 검수 큐, 판정. 화면, 요약 보고, 저장소 검사, functions/api/hq.ts가 함께 쓴다.
 import { STATUSES, UNITS, type Status, type UnitId } from './data'
 import { cleanText, isRecord, kstMinute, mergeProjects, type ProjectOverlay } from './logic'
 
@@ -17,7 +17,7 @@ export const isVerdict = (v: unknown): v is Verdict => VERDICTS.some((x) => x ==
 export const MAX_REASON = 200
 /** 한 번 눌러 바로 반려하는 사유 */
 export const REJECT_PRESETS = ['디자인/여백 수정', '수치·근거 보완', '보안/규정 재확인']
-export const CHECKER = '검수팀(피클)'
+export const CHECKER = '검수실(피클)'
 export const UNMEASURED = '아직 실측 검수 전'
 
 /** 게이트의 실측 근거. ok는 확인을 마쳐 처음부터 체크해 두고, part는 일부만 확인했고, wait는 아직 남은 일이다. */
@@ -136,6 +136,7 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
+  { id: 'ceo-hq-v2.11.0', name: '범용 비서실 v2.11.0', division: 'dev', verdict: 'pass', note: '실익관리본부·4×2 대칭 조직도·정보본부 2팀·관리자 콘솔 허브·조직진단·서버 자동 대행 · PR #25 · main 1554103 배포', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25', by: CHECKER },
   { id: 'ceo-hq-v2.10.0', name: '범용 비서실 v2.10.0', division: 'dev', verdict: 'pass', note: '연결 확인 토큰 검증 · GET /api/state 인증 · 대칭 조직도 · PR #24 · main 677ba6c 배포', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21', by: CHECKER },
   { id: 'ceo-hq-v2.9.0', name: '범용 비서실 v2.9.0', division: 'dev', verdict: 'pass', note: '명령 조회·상태 API, 명령창 처리 상태, 범용 비서실·BY 로고 · PR #23 · main 7313b34 배포', tests: '단위 919/919 · E2E 279/279 · 라이브 9/9', at: '2026-12-26 17:42', by: CHECKER },
   { id: 'safelease-fix', name: 'SafeLease 수정본', division: 'dev', verdict: 'pass', note: 'main 8cd0c05 배포 · 라이브 3항목 검증 · Workers AI+규칙 엔진 3회 연속', tests: '단위 96/96', at: '2026-12-26 07:08', by: CHECKER },
@@ -150,7 +151,7 @@ export const qaLog = (qa?: QaState): QaLog[] => [
     .flatMap((i) => (i.verdict ? [{ ...i, verdict: i.verdict, ms: Date.parse(i.judgedAt!) }] : []))
     .sort((a, b) => b.ms - a.ms)
     .map(({ id, name, division, verdict, reason, note, proof, ms }) => ({
-      id, name, division, verdict, note: verdict === 'reject' ? `반려: ${reason}` : (proof?.rule[1] ?? note), tests: proof?.facts[1] ?? UNMEASURED, at: kstMinute(ms), by: proof ? CHECKER : '검수팀',
+      id, name, division, verdict, note: verdict === 'reject' ? `반려: ${reason}` : (proof?.rule[1] ?? note), tests: proof?.facts[1] ?? UNMEASURED, at: kstMinute(ms), by: proof ? CHECKER : '검수실',
     })),
   ...QA_HISTORY,
 ]

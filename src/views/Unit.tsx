@@ -26,7 +26,7 @@ interface Parts<P extends string> {
   panel?: ReactNode
 }
 
-/** 검수팀의 반려와 통과를 맡은 본부의 보고에 붙인다. */
+/** 검수실의 반려와 통과를 맡은 본부의 보고에 붙인다. */
 function Verdicts({ id, state }: { id: LeaderId } & Pick<ViewProps, 'state'>) {
   const waiting = qaWaiting(state.qa, state.projects).map((i) => i.id)
   const items = qaItems(state.qa).filter((i) => i.division === id && (i.verdict === 'reject' || waiting.includes(i.id)))
@@ -54,7 +54,7 @@ export function Snapshot({ date, now }: { date: string; now: number }) {
 /** 서버에서 실제로 받은 값이라는 표시. 손으로 적은 값(Snapshot)과 섞지 않는다. */
 export const Realtime = ({ live: { on, at, error } }: Pick<ViewProps, 'live'>) => (on && at && !error ? <span className="badge live-now">실시간</span> : null)
 
-/** 본부장이나 센터장이 화면 맨 위에서 올리는 세 줄 보고. 본부와 센터에서는 바로 아래에 안쪽 조직도가 붙고, 파트를 누르면 그 아래에 실무 패널이 열린다. */
+/** 본부장이나 실장이 화면 맨 위에서 올리는 세 줄 보고. 본부와 직속 실에서는 바로 아래에 안쪽 조직도가 붙고, 파트를 누르면 그 아래에 실무 패널이 열린다. */
 export function Report<P extends string>({ id, state, now, part, onPart, panel }: { id: LeaderId } & Partial<Parts<P>> & Pick<ViewProps, 'state' | 'now'>) {
   const lines = reportOf(id, state, now)
   const { leader } = LEADERS.find((l) => l.id === id)!
@@ -134,7 +134,7 @@ export function UnitHead<P extends string>({ id, children, ...props }: { id: Uni
   )
 }
 
-/** 결과물을 검수팀에 넘기는 버튼. 이미 큐에 있으면 다시 넣지 않고 검수팀으로 가는 링크가 되며, 반려된 것은 다시 넘길 수 있다. */
+/** 결과물을 검수실에 넘기는 버튼. 이미 큐에 있으면 다시 넣지 않고 검수실로 가는 링크가 되며, 반려된 것은 다시 넘길 수 있다. */
 export function QaRequest({ item, name = item.name, state, link, requestQa }: { item: QaItem; name?: string } & Pick<ViewProps, 'state' | 'link' | 'requestQa'>) {
   const id = useId()
   const queued = qaItems(state.qa).find((i) => i.id === item.id || (item.linkedProject && i.linkedProject === item.linkedProject))
@@ -154,7 +154,7 @@ export function QaRequest({ item, name = item.name, state, link, requestQa }: { 
     )
   const text = isOpen(queued) ? '검수 요청됨' : '검수 통과'
   return (
-    <a id={id} className="live qa-request" {...link({ tab: 'qa' })} aria-label={`${name} ${text}, 검수팀 열기`}>
+    <a id={id} className="live qa-request" {...link({ tab: 'qa' })} aria-label={`${name} ${text}, 검수실 열기`}>
       {text}
     </a>
   )
@@ -176,7 +176,7 @@ export function ActingSwitch({ state, update, announce }: Pick<ViewProps, 'state
   )
 }
 
-/** 본부·센터·팀 열한 곳으로 가는 ‘본부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
+/** 직속 실과 본부 열한 곳으로 가는 ‘본부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
 export const UnitNav = ({ route, link }: Pick<ViewProps, 'route' | 'link'>) => (
   <ul className="units" aria-label="본부 이동">
     {UNITS.map((u) => {

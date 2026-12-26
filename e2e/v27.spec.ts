@@ -27,13 +27,13 @@ async function order(page: Page, text: string) {
   await expect(panel).toBeHidden()
 }
 
-test('법무팀: 면책 고지와 3줄 요약 보고, 네 파트의 점검표를 보이고, 체크는 새로고침해도 남으며, 뒤로가기 한 번이면 개요다', async ({ page }) => {
+test('법무실: 면책 고지와 3줄 요약 보고, 네 파트의 점검표를 보이고, 체크는 새로고침해도 남으며, 뒤로가기 한 번이면 개요다', async ({ page }) => {
   await page.goto('/')
   await go(page, 'legal')
   await expectTab(page, 'legal')
   await expect(page.getByRole('note')).toHaveText(DISCLAIMER)
   await expect(page.getByRole('note')).toBeInViewport({ ratio: 1 })
-  const report = page.getByRole('region', { name: '법무팀장 (직속) 요약 보고' })
+  const report = page.getByRole('region', { name: '법무실장 (직속) 요약 보고' })
   await expect(report.locator('dt')).toHaveText(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
   await expect(report).toContainText('법무 점검 0/19')
 
@@ -58,7 +58,7 @@ test('법무팀: 면책 고지와 3줄 요약 보고, 네 파트의 점검표를
   await expect(report).toContainText('법무 점검 0/19')
 })
 
-test('법무팀: 초안 두 가지를 자리표시자와 면책 문구까지 그대로 복사하고, 제출하는 버튼은 없다', async ({ page }) => {
+test('법무실: 초안 두 가지를 자리표시자와 면책 문구까지 그대로 복사하고, 제출하는 버튼은 없다', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) } })
   })
@@ -76,11 +76,11 @@ test('법무팀: 초안 두 가지를 자리표시자와 면책 문구까지 그
   await expect(page.getByRole('main').getByRole('button', { name: /제출|전송|보내기/ })).toHaveCount(0)
 })
 
-test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이고, 법무팀 칸은 법무팀으로 간다', async ({ page }) => {
+test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이고, 법무실 칸은 법무실로 간다', async ({ page }) => {
   await page.goto('/')
   await go(page, 'org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
-  for (const name of ['보안센터', '검수팀', '법무팀']) await expect(tree.getByRole('link', { name: new RegExp(`^${name},`) })).toBeInViewport({ ratio: 1 })
+  for (const name of ['보안실', '검수실', '법무실']) await expect(tree.getByRole('link', { name: new RegExp(`^${name},`) })).toBeInViewport({ ratio: 1 })
   await expect(tree.getByText('직속', { exact: true })).toHaveCount(3)
   const line = tree.locator('.acting-line')
   await expect(line).toBeInViewport({ ratio: 1 })
@@ -88,7 +88,7 @@ test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이�
   await expect(line).toContainText('1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈')
   await expect(tree.locator('.node').last()).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate('scrollY')).toBe(0)
-  await tree.getByRole('link', { name: /^법무팀,/ }).click({ position: { x: 12, y: 12 } })
+  await tree.getByRole('link', { name: /^법무실,/ }).click({ position: { x: 12, y: 12 } })
   await expectTab(page, 'legal')
   await page.goBack()
   await expectTab(page, 'org')
@@ -128,7 +128,7 @@ test('자동 릴레이: 게이트·반려·법무가 남으면 결재로 넘어�
   await button(page, `${text} 반려`).click()
   await page.getByLabel(/^반려 사유/).fill('출처 누락')
   await button(page, '반려 확정').click()
-  await expect(why).toContainText('검수팀이 반려했습니다: 출처 누락')
+  await expect(why).toContainText('검수실이 반려했습니다: 출처 누락')
   await expect(next).toBeDisabled()
   await button(page, /^전체/).click()
   await button(page, `${text} 재검수`).click()
@@ -137,7 +137,7 @@ test('자동 릴레이: 게이트·반려·법무가 남으면 결재로 넘어�
   await expect(why.getByRole('listitem')).toHaveCount(1)
   expect(await page.evaluate('history.length')).toBeLessThanOrEqual((before as number) + 1) // 반려 양식의 엔트리 하나뿐이고, 단계는 쌓지 않는다.
 
-  await why.getByRole('link', { name: '법무팀 열기' }).click()
+  await why.getByRole('link', { name: '법무실 열기' }).click()
   await expectTab(page, 'legal')
   for (const name of ['공모전 출품의 소속기관 승인 확인', '상업 이용 약관 확인']) await page.getByRole('checkbox', { name }).check()
   await go(page, 'qa')

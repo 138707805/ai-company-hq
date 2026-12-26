@@ -28,7 +28,7 @@ export default function AutoTriage({ kv, setKv, announce }: Pick<ViewProps, 'kv'
         서버 자동 대행 1회 실행
       </button>
       <p id={hint} className="note">
-        {kv.token ? '대기 지시를 오래된 순으로 최대 5건 봅니다. 돈·전화·승인·삭제·제출·발송·개인정보는 막고, 조회·정리·초안·요약에는 초안 메모만 남깁니다.' : '보안센터에서 CEO 토큰을 넣고 연결하면 누를 수 있습니다.'}
+        {kv.token ? '대기 지시를 오래된 순으로 최대 5건 봅니다. 돈·전화·승인·삭제·제출·발송·개인정보는 막고, 조회·정리·초안·요약에는 초안 메모만 남깁니다.' : '보안실에서 CEO 토큰을 넣고 연결하면 누를 수 있습니다.'}
       </p>
     </div>
   )

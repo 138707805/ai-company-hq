@@ -35,11 +35,11 @@ test('모든 화면을 둘러봐도 /api를 저절로 부르지 않는다', asyn
   expect(calls).toEqual([])
 })
 
-test('보안센터는 앱 여덟 개를 보여 주고, 직접 지시로 명령창을 채워 연다', async ({ page }) => {
+test('보안실은 앱 여덟 개를 보여 주고, 직접 지시로 명령창을 채워 연다', async ({ page }) => {
   await page.goto('/#/security')
   const apps = page.getByRole('region', { name: '전 앱 관리 대시보드' })
   await expect(apps.getByRole('article')).toHaveCount(8)
-  await expect(apps).toContainText('2026-12-26 수동 점검 스냅샷, 실시간 아님')
+  await expect(apps).toContainText('2026-12-27 수동 점검 스냅샷, 실시간 아님')
   for (const a of await apps.getByRole('link').all()) {
     await expect(a).toHaveAttribute('rel', 'noopener noreferrer')
     await expect(a).toHaveAttribute('target', '_blank')
@@ -254,7 +254,7 @@ test('권한대행 토글은 새로고침해도 남고, 명령창에 보류 범�
   await button(page, '명령창 열기').click()
   await expect(panel(page)).toContainText('돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다')
   await input(page).fill('시크릿 점검해줘')
-  await expect(page.locator('#command-assign')).toHaveText('담당: 보안센터 · 도구: 브라우저 100% 로컬 분석')
+  await expect(page.locator('#command-assign')).toHaveText('담당: 보안실 · 도구: 브라우저 100% 로컬 분석')
   await page.keyboard.press('Escape')
   await toggle.click()
   await expect(page.locator('.acting-on')).toHaveCount(0)
@@ -303,7 +303,7 @@ for (const view of ['칸반', '리스트'])
     expect(await inside(page)).toBeLessThanOrEqual(0)
   })
 
-test('정보센터에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
+test('정보본부에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
   let osint: object | null = null
   const calls = await serve(page, () => ({ configured: true, osint }))
   await page.goto('/#/intel')

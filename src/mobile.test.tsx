@@ -43,7 +43,7 @@ describe('하단 탭바', () => {
 
   it('넓은 화면의 이름은 열다섯 개다', () => {
     open('overview')
-    const names = ['개요', '조직도', '프로젝트', '공모전', '일정', '비용', '정보센터', '영상·미디어', '커리어', '실익관리본부', '보안센터', '검수팀', '법무팀', '조직진단', '헌법·SOP']
+    const names = ['개요', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '헌법·SOP']
     for (const [i, link] of within(nav()).getAllByRole('link').entries()) expect(link).toHaveAccessibleName(names[i])
     expect(within(nav()).queryByRole('button')).toBeNull()
   })
@@ -93,7 +93,7 @@ describe('업무 칩', () => {
     open('projects')
     const push = vi.spyOn(history, 'pushState')
     const link = (name: string) => within(chips()!).getByText(name)
-    for (const [name, href, title] of [['공모전', '#/contests', '공모전·전략본부'], ['미디어', '#/media', '영상·미디어제작본부'], ['커리어', '#/career', '커리어·학습본부'], ['프로젝트', '#/projects', '실시간 프로젝트 보드']]) {
+    for (const [name, href, title] of [['공모전', '#/contests', '공모전·전략본부'], ['미디어', '#/media', '영상·미디어본부'], ['커리어', '#/career', '커리어·학습본부'], ['프로젝트', '#/projects', '실시간 프로젝트 보드']]) {
       fireEvent.click(link(name))
       expect(location.hash).toBe(href)
       expect([...chips()!.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['프로젝트', '#/projects'], ['공모전', '#/contests'], ['미디어', '#/media'], ['커리어', '#/career']])
@@ -117,10 +117,10 @@ describe('더보기 시트', () => {
     const view = await openSheet()
     expect(sheet()).toHaveAttribute('aria-modal', 'true')
     expect(more()).toHaveAttribute('aria-expanded', 'true')
-    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '보안센터', '법무팀', '정보센터', '비용', '실익관리본부', '헌법·SOP', '저장 안내·설정'])
+    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '보안실', '법무실', '정보본부', '비용', '실익관리본부', '헌법·SOP', '저장 안내·설정'])
     expect(view.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/org', '#/diagnosis', '#/security', '#/legal', '#/intel', '#/costs', '#/benefits', '#/charter'])
     expect(view.getAllByRole('listitem').filter((li) => li.textContent!.includes('현재'))).toEqual([view.getByRole('link', { current: 'page' }).parentElement])
-    expect(view.getByRole('link', { current: 'page' })).toHaveAccessibleName('보안센터')
+    expect(view.getByRole('link', { current: 'page' })).toHaveAccessibleName('보안실')
     for (const li of view.getAllByRole('listitem')) expect(li.querySelectorAll('svg')).toHaveLength(2)
   })
 
@@ -173,8 +173,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.11.0이다', () => {
+it('버전은 2.12.0이다', () => {
   open('overview')
-  expect(version).toBe('2.11.0')
-  expect(screen.getByText('v2.11.0')).toBeInTheDocument()
+  expect(version).toBe('2.12.0')
+  expect(screen.getByText('v2.12.0')).toBeInTheDocument()
 })

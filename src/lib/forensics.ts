@@ -1,4 +1,4 @@
-// 보안센터 분석실의 순수 함수. 네트워크를 쓰지 않고, 비밀번호를 추측하거나 해시를 되돌리는 기능은 두지 않는다.
+// 보안실 분석실의 순수 함수. 네트워크를 쓰지 않고, 비밀번호를 추측하거나 해시를 되돌리는 기능은 두지 않는다.
 import { kstMinute } from '../logic'
 
 export type Row = [label: string, value: string]

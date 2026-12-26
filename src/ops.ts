@@ -7,8 +7,14 @@ import { isOpen, qaItems, qaWaiting } from './qa'
 import type { State } from './storage'
 
 const DAY = 86_400_000
-/** 아래 현황을 마지막으로 맞춘 날. 실시간 값이 아니다. 비용은 이날 Claude Code 주간 사용률(23:28)만 다시 확인했고 나머지는 2026-12-25 실측이다. */
-export const MEASURED = '2026-12-26'
+/**
+ * 아래 현황을 마지막으로 맞춘 날. 실시간 값이 아니다.
+ * 2026-12-27 새벽 v2.11.0 실측과 Claude 주간 27%를 반영했고, 나머지 현황은 2026-12-26 실측이다.
+ * 그 가운데 Console·Actions·KV·Flow 사용량은 2026-12-25에 읽은 값 그대로다.
+ */
+export const MEASURED = '2026-12-27'
+/** 이번에 다시 보지 못해 그대로 이어 온 현황(보안 조치, 검수 큐의 근거 등)을 실측한 날 */
+export const CARRIED = '2026-12-26'
 
 /** 한 시점이거나, end까지 이어지는 기간. `YYYY-MM-DD` 또는 `YYYY-MM-DDTHH:mm`로 적는다. */
 export interface Span {
@@ -140,7 +146,8 @@ const isPast = ({ at, end }: Order, now: number) => at !== undefined && leftOf({
 // 비용
 
 export const COST = {
-  claude: { session: 32, week: 26, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00', fable: '2027-03-09T16:59' },
+  // week는 2026-12-27 04:07 claude.ai 사이드바 확인. 목 02:00에 초기화된다.
+  claude: { session: 32, week: 27, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00', fable: '2027-03-09T16:59' },
   console: { spent: 171.78, limit: 180, reset: '2027-01-01T09:00', credit: 19.84, creditUntil: '2027-01-04T19:36' },
   key: { name: 'firelee-interview', until: '2026-12-30' },
   actions: {
@@ -246,7 +253,7 @@ export const COST_CHECKS: (Order & { part?: PartOf<'cost'> })[] = [
 export const PERKS: Order[] = [
   { name: `Anthropic Console 프로모션 크레딧 $${api.credit}`, short: 'Console 크레딧', note: '2027-01-04 19:36 KST 만료 · 유료 전환 없이 소진 계획 · Console 월 한도와 별개', at: api.creditUntil },
   { name: 'Claude Code ‘Fable 초기화’ 1개', short: 'Fable 초기화', note: '2027-03-09 16:59 KST 만료 · 5시간 한도와 Fable 사용분 복구', at: claude.fable },
-  { name: `Claude Code 주간 사용률 ${claude.week}%`, note: '2026-12-26 23:28 claude.ai 사이드바 확인 · 목 02:00 초기화 · 2배 프로모션 2027-01-04 09:00까지' },
+  { name: `Claude Code 주간 사용률 ${claude.week}%`, note: '2026-12-27 04:07 claude.ai 사이드바 확인 · 목 02:00 초기화 · 2배 프로모션 2027-01-04 09:00까지' },
   { name: `Google Flow 매일 무료 ${flow.daily}크레딧`, note: '매일 갱신(12-26 17:14 갱신 확인) · Veo 3.1 Lite 10크레딧/생성 · 워터마크 필수' },
   { name: 'Cloudflare Workers AI·KV 무료 한도', note: 'Workers AI 하루 10,000뉴런 · KV 하루 1,000쓰기' },
   { name: 'Gemini API 무료 티어', note: '서버에 GEMINI_API_KEY 있음' },
@@ -266,7 +273,7 @@ const expiring = (now: number) => PERKS.filter((p) => p.at && !isPast(p, now))
 
 // 보안
 
-/** 관리자 콘솔 바로가기. 주소와 손으로 적은 상태만 둔다. 비밀번호, 토큰, 자동 로그인은 넣지 않는다. */
+/** 관리자 콘솔 바로가기. 주소와 손으로 적은 상태만 둔다. 비밀번호, PIN, 토큰, 자동 로그인은 넣지 않는다. */
 export const CONSOLES: { name: string; status: string; check: string; links: [label: string, url: string][] }[] = [
   { name: 'GitHub 보안·웹훅·Dependabot', status: '웹훅 등록 완료 · Dependabot 확인 필요', check: '31개 저장소의 Dependabot 알림이 꺼져 있습니다', links: [['웹훅 설정', 'https://github.com/138707805/ai-company-hq/settings/hooks'], ['계정 보안', 'https://github.com/settings/security']] },
   { name: 'Cloudflare 대시보드', status: 'Workers Free · Pages/D1/KV 정상', check: '무료 플랜 유지와 KV 쓰기 한도를 봅니다', links: [['대시보드', 'https://dash.cloudflare.com/']] },
@@ -274,12 +281,13 @@ export const CONSOLES: { name: string; status: string; check: string; links: [la
   { name: 'Anthropic/Claude 콘솔', status: `크레딧 $${api.credit} (1/4 만료)`, check: '키 만료일과 월 한도를 봅니다', links: [['콘솔', 'https://console.anthropic.com/']] },
   { name: 'Render 대시보드', status: 'stock-ai 오류 로그 확인', check: 'stock-ai의 오류 로그를 봅니다', links: [['대시보드', 'https://dashboard.render.com/']] },
   { name: 'Naver Cloud / No-IP', status: 'STS 임시 키 공지 확인 · No-IP 0원 방치', check: '쓰고 있는 STS 임시 키가 있는지 봅니다', links: [['Naver Cloud', 'https://console.ncloud.com/'], ['No-IP', 'https://my.noip.com/']] },
+  { name: 'Chrome 원격 데스크톱', status: '온라인', check: 'DESKTOP-0TP4KPU · 본인 Google 계정으로 직접 인증', links: [['원격 데스크톱', 'https://remotedesktop.google.com/access']] },
 ]
 /** 침해가 의심될 때 할 일. 방어와 신고 준비만 적는다. */
 export const INCIDENT_STEPS = [
   { title: '① 증거 로그 보존', body: '접속·관리 로그와 변경 전 원본, 시각·해시 기록을 남깁니다. 원본은 삭제하거나 덮어쓰기 전에 개인 기기나 브라우저 로컬에 보존합니다.' },
   { title: '② 차단·키 교체', body: '노출된 키·토큰·비밀번호를 바로 교체하고, 모든 세션을 종료하고, 접근을 차단합니다.' },
-  { title: '③ 정식 신고용 타임라인 초안', body: 'KISA 인터넷침해대응센터 118, 경찰청 사이버수사대 182 신고에 필요한 발생 시각·증상·조치 내역의 초안을 법무팀과 함께 정리합니다.' },
+  { title: '③ 정식 신고용 타임라인 초안', body: 'KISA 인터넷침해대응센터 118, 경찰청 사이버수사대 182 신고에 필요한 발생 시각·증상·조치 내역의 초안을 법무실과 함께 정리합니다.' },
 ] as const
 export const INCIDENT_BANS = [
   '민간은 선제 공격·역공격·해킹 피해 복수를 할 수 없습니다',
@@ -312,12 +320,12 @@ export const SECURITY_LEFT: Order[] = [
 ]
 export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿', '저장소·라이브 번들 0건'], ['높음', '0건'], ['보통', '4건'], ['낮음', '5건']] as const
 
-// 정보센터
+// 정보본부
 
 export const INTEL_NOTES = [
   { title: 'OPCT OS', source: 'CONNECT AI LAB, 2026-12-10 공개', body: '여러 AI·브라우저·PC를 묶는 데스크톱 앱입니다. 단계 쪼개기 철학은 참고하되, 미검증 실행파일에 세션·키를 넘겨야 하고 토큰·전기세 부담이 본인 몫입니다.', verdict: '0원·보안 중시 상황에선 설치 비추천' },
-  { title: '1365 봉사', source: `${MEASURED} 결정`, body: '더 이상 하지 않기로 했습니다. 겸직 기준은 참고로만 남깁니다. 무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상입니다.', verdict: '제외 확정' },
-  { title: '1차 방어 보안 감사', source: `2026-12-25 감사 · ${MEASURED} 조치`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안센터 참고' },
+  { title: '1365 봉사', source: `${CARRIED} 결정`, body: '더 이상 하지 않기로 했습니다. 겸직 기준은 참고로만 남깁니다. 무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상입니다.', verdict: '제외 확정' },
+  { title: '1차 방어 보안 감사', source: `2026-12-25 감사 · ${CARRIED} 조치`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안실 참고' },
 ]
 export const SUMMARY_REQUEST = '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.'
 
@@ -423,7 +431,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 /** 챙길 시각을 `2026.12.26 18:00`로 적는다. 시각이 없는 날짜는 날짜만 적는다. */
 const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
 
-/** 본부장·센터장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
+/** 본부장·실장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
 export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa' | 'legal'>, now: number) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length

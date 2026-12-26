@@ -1,4 +1,4 @@
-// 법무팀의 면책 고지, 점검 항목, 초안 템플릿. 모두 이 브라우저 안에서만 쓰고, 제출하거나 보내는 기능은 없다.
+// 법무실의 면책 고지, 점검 항목, 초안 템플릿. 모두 이 브라우저 안에서만 쓰고, 제출하거나 보내는 기능은 없다.
 import type { Command } from './commands'
 import { LEGAL_DIRECT, type PartOf, type UnitId } from './data'
 
@@ -74,7 +74,7 @@ export const LEGAL_PANELS: Record<PartOf<'legal'>, LegalPanel> = {
 export const LEGAL_CHECKS = LEGAL_DIRECT.parts.flatMap((part) => LEGAL_PANELS[part].checks)
 export const doneIn = (checks: LegalCheck[], done: string[] = []) => checks.filter((c) => done.includes(c.id)).length
 
-/** 그 지시를 결재하기 전에 확인할 항목. 낱말이나 담당 본부로 고르고, 법무팀이 맡았는데 고른 것이 없으면 모두 본다. */
+/** 그 지시를 결재하기 전에 확인할 항목. 낱말이나 담당 본부로 고르고, 법무실이 맡았는데 고른 것이 없으면 모두 본다. */
 export function relatedChecks({ text, division }: Pick<Command, 'text' | 'division'>): LegalCheck[] {
   const words = text.normalize('NFC').toLowerCase()
   const found = LEGAL_CHECKS.filter((c) => c.words.test(words) || c.units?.some((id) => id === division))

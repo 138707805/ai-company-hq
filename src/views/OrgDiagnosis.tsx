@@ -14,7 +14,8 @@ export default function OrgDiagnosis({ link, now }: ViewProps) {
       <div className="head">
         <h2>조직진단</h2>
         <Snapshot date={DIAGNOSED} now={now} />
-        <p>직속 3팀과 8개 본부, 모두 {ORGS.length}개 조직을 {PERIOD} 실적으로 봅니다. 점수는 아래 자체 기준으로 계산했고 확인하지 못한 것은 미확인으로 적었습니다.</p>
+        <a className="live org-open" {...link({ tab: 'org' })}>업무 분배표 보기</a>
+        <p>직속 3실과 8개 본부, 모두 {ORGS.length}개 조직을 {PERIOD} 실적으로 봅니다. 점수는 아래 자체 기준으로 계산했고 확인하지 못한 것은 미확인으로 적었습니다.</p>
       </div>
       <p className="card plate diagnosis-kpi">
         <b>{kpiText(kpiOf(ORGS))}</b>

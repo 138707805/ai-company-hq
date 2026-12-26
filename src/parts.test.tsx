@@ -22,7 +22,7 @@ beforeEach(() => {
 })
 
 describe('파트 자료', () => {
-  it('문서와 편집본은 검수 큐의 항목을, 정보센터 파트는 있는 피드 묶음을 가리킨다', () => {
+  it('문서와 편집본은 검수 큐의 항목을, 정보본부 파트는 있는 피드 묶음을 가리킨다', () => {
     const ids = QA_QUEUE.map((i) => i.id)
     for (const { qa } of [...DOCS, ...CUTS]) expect(ids).toContain(qa)
     expect(RELEASES.map((r) => r.projectId)).toEqual(['ironfront', 'today-space', 'vivi', 'ceo-hq'])
@@ -39,7 +39,7 @@ describe('예하 파트', () => {
     expect(tree.queryAllByRole('button', { pressed: true })).toHaveLength(0)
     press(part)
     expect(tree.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([part])
-    if (hash === '#/security') return // 보안센터는 패널을 열지 않고 해당 구역으로 옮겨 간다.
+    if (hash === '#/security') return // 보안실은 패널을 열지 않고 해당 구역으로 옮겨 간다.
     expect(screen.getByRole('region', { name: `${part} 실무 패널` })).toBeVisible()
     press('전체 보기')
     expect(tree.queryAllByRole('button', { pressed: true })).toHaveLength(0)
@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.11'], ['범용 비서실', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.12'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.5.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.11'])
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.12'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.11']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.12']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
@@ -95,7 +95,7 @@ describe('예하 파트', () => {
     ])
   })
 
-  it('영상·미디어제작본부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
+  it('영상·미디어본부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
     open('media')
     press('콘티·대본')
     expect(rows('콘티·대본')).toHaveLength(5)
@@ -143,7 +143,7 @@ describe('예하 파트', () => {
     ])
   })
 
-  it('토큰·API 비용관리본부: 파트마다 맡은 카드만 남긴다', () => {
+  it('비용관리본부: 파트마다 맡은 카드만 남긴다', () => {
     open('costs')
     press('Claude/API')
     expect(names('article')).toEqual(['Claude Console API', 'Claude Code 웹'])
@@ -156,7 +156,7 @@ describe('예하 파트', () => {
     expect(screen.getByRole('article', { name: 'Cloudflare Workers' })).toHaveTextContent('version d74f9fae')
   })
 
-  it.each([['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']])('보안센터: ‘%s’은 ‘%s’ 구역으로 초점을 옮기고 그곳만 짚는다', async (part, title) => {
+  it.each([['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황'], ['원격·인프라', '관리자 콘솔 직행 허브']])('보안실: ‘%s’은 ‘%s’ 구역으로 초점을 옮기고 그곳만 짚는다', async (part, title) => {
     open('security')
     press(part)
     const target = screen.getByRole('region', { name: title })
@@ -164,7 +164,7 @@ describe('예하 파트', () => {
     expect([...document.querySelectorAll('.picked')]).toEqual([target])
   })
 
-  it('보안센터의 시크릿 탐지는 브라우저 안에서만 찾고, 찾은 값은 가려서 보여 준다', () => {
+  it('보안실의 시크릿 탐지는 브라우저 안에서만 찾고, 찾은 값은 가려서 보여 준다', () => {
     const fetched = vi.spyOn(globalThis, 'fetch')
     open('security')
     const card = within(screen.getByRole('article', { name: '텍스트 시크릿 탐지' }))
@@ -178,7 +178,7 @@ describe('예하 파트', () => {
   })
 })
 
-describe('정보센터 파트', () => {
+describe('정보본부 파트', () => {
   const titles = () => within(screen.getByRole('region', { name: /^공개 OSINT/ })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   const osint = () => {
     const item = (id: string) => ({ title: `${id} 소식`, url: `https://example.com/${id}`, source: '출처', publishedAt: '2026-12-25T00:00:00Z', summary: '요약' })
@@ -189,7 +189,7 @@ describe('정보센터 파트', () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => osint())
     open('intel')
     expect(fetched).not.toHaveBeenCalled()
-    press('사이버 방어·위협 브리프팀')
+    press('사이버방어팀')
     expect(await screen.findByRole('link', { name: 'cyber 소식(새 탭)' })).toBeVisible()
     expect(fetched.mock.calls.map((c) => c[0])).toEqual(['/api/osint'])
     expect(titles()).toEqual(['보안·CVE'])
@@ -208,12 +208,12 @@ describe('정보센터 파트', () => {
   it('불러오지 못하면 사유와 그 묶음의 공개 피드 링크를 보여 주고, 파트를 바꿔도 다시 부르지 않는다', async () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { throw new TypeError('failed') })
     open('intel')
-    press('공개 안보·방산 OSINT팀')
+    press('OSINT팀')
     expect(screen.getByText('불러오는 중입니다')).toBeVisible()
     expect(await screen.findByText('KV가 연결되지 않아 로컬 모드로 동작합니다. 아래 공개 피드를 직접 여세요.')).toBeVisible()
     const group = OSINT_GROUPS.find((g) => g.id === 'world')!
     expect(within(screen.getByRole('list', { name: `${group.title} 공개 피드` })).getAllByRole('link')).toHaveLength(group.feeds.length)
-    press('사이버 방어·위협 브리프팀')
+    press('사이버방어팀')
     expect(titles()).toHaveLength(1)
     expect(fetched).toHaveBeenCalledTimes(1)
   })
@@ -245,7 +245,7 @@ describe('아이콘과 로고', () => {
   })
 })
 
-it('여덟 본부와 세 직속은 모두 실무 파트를 셋 이상 두고, 정보센터만 예하 두 팀을 둔다', () => {
+it('여덟 본부와 세 직속은 모두 실무 파트를 셋 이상 두고, 정보본부는 예하 네 팀을 둔다', () => {
   expect(UNITS).toHaveLength(DIVISIONS.length + 3)
-  for (const u of UNITS) expect(u.parts.length).toBeGreaterThanOrEqual(u.id === 'intel' ? 2 : 3)
+  for (const u of UNITS) expect(u.parts.length).toBeGreaterThanOrEqual(3)
 })

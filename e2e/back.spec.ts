@@ -7,7 +7,7 @@ const length = 'history.length'
 const openDev = (page: Page) => page.getByRole('main').getByRole('link', { name: /^개발본부(,|$)/ }).click()
 const historyLength = (page: Page) => page.evaluate<number>(length)
 
-test('개요 → 개발본부 → 공모전 → 보안센터 → 비용본부에서 뒤로가기 한 번이면 개요, 한 번 더면 사이트를 벗어난다', async ({ page }, info) => {
+test('개요 → 개발본부 → 공모전 → 보안실 → 비용본부에서 뒤로가기 한 번이면 개요, 한 번 더면 사이트를 벗어난다', async ({ page }, info) => {
   await page.goto('about:blank')
   await page.goto('/')
   await expectTab(page, 'overview')
@@ -83,7 +83,7 @@ test('바로 접속한 본부에서 개요나 조직도로 가도 지나온 본�
 test('개요의 명령창으로 본부를 옮겨 다녀도 엔트리는 하나다', async ({ page }) => {
   await page.goto('about:blank')
   await page.goto('/')
-  for (const [text, tab] of [['공모전', 'contests'], ['비용', 'costs'], ['보안센터', 'security']] as const) {
+  for (const [text, tab] of [['공모전', 'contests'], ['비용', 'costs'], ['보안실', 'security']] as const) {
     await page.getByRole('button', { name: '명령창 열기' }).click()
     await expectLayer(page, 1)
     await page.getByLabel('화면 명령 또는 업무 지시').fill(text)

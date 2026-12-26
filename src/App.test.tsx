@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByText('v2.11.0')).toBeVisible()
+    expect(screen.getByText('v2.12.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -30,8 +30,8 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 6 ', '검수팀직속검수 큐 6건 ', '법무팀직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어제작본부완료 자산 4편 승인 대기 4',
-      '커리어·학습본부학습 앱 2·공고 5 ', '정보센터OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '토큰·API 비용관리본부$171.78 · −725분 ',
+      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 ', '법무실직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
+      '커리어·학습본부학습 앱 2·공고 5 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '비용관리본부$171.78 · −725분 ',
       '실익관리본부만료 혜택 3·지원금 5 예하 마케팅팀 (예비 · 휴면)',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
@@ -87,7 +87,7 @@ describe('미니 시각화와 저장 안내·설정', () => {
     expect(meters(card)).toEqual([
       ['Claude Console 진행률', '95', true],
       ['Claude Code 5시간 진행률', '32', false],
-      ['Claude Code 주간 진행률', '26', false],
+      ['Claude Code 주간 진행률', '27', false],
       ['GitHub Actions 진행률', '100', true],
       ['Google Flow 오늘 진행률', '0', false],
     ])
@@ -295,7 +295,7 @@ describe('뒤로가기', () => {
     const push = vi.spyOn(history, 'pushState')
     go('개요')
     expect(push).not.toHaveBeenCalled()
-    for (const name of ['프로젝트', '공모전', '보안센터', '비용']) go(name)
+    for (const name of ['프로젝트', '공모전', '보안실', '비용']) go(name)
     expect(push).toHaveBeenCalledTimes(1)
     expect(history.state).toEqual({ layer: 0, base: ['overview'] })
     document.documentElement.scrollTop = 500
@@ -370,7 +370,7 @@ describe('뒤로가기', () => {
     go('공모전')
     click('새 항목 추가')
     await layer(1)
-    go('영상·미디어')
+    go('영상·미디어본부')
     expect(screen.queryByRole('form')).toBeNull()
     await vi.waitFor(() => expect(location.hash).toBe('#/media'))
     await layer(0)
@@ -470,13 +470,13 @@ describe('AI 배정 미리보기와 권한대행', () => {
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       return document.getElementById('command-assign')!.textContent
     }
-    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어제작본부 · 도구: Google Flow Veo 3.1 Lite')
+    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어본부 · 도구: Google Flow Veo 3.1 Lite')
     expect(preview('점심 메뉴 골라줘')).toBe('담당: 미분류 · 도구: 비서실이 정합니다')
     expect(preview('다크모드')).toBe('화면 명령입니다. 바로 실행합니다')
     expect(preview('')).toBe('')
     preview('파일 포렌식 해줘')
     click('실행')
-    expect(screen.getByRole('checkbox', { name: /완료$/ }).closest('li')).toHaveTextContent('보안센터 브라우저 100% 로컬 분석')
+    expect(screen.getByRole('checkbox', { name: /완료$/ }).closest('li')).toHaveTextContent('보안실 브라우저 100% 로컬 분석')
   })
 
   it('권한대행은 꺼진 채로 시작하고, 켜면 개요와 명령창에 알리며 새로고침해도 남는다', () => {
@@ -569,7 +569,7 @@ describe('운영 모드와 듀엣 인수인계', () => {
   })
 })
 
-describe('보안센터와 KV', () => {
+describe('보안실과 KV', () => {
   const SECRET = 'test-only-value'
   const reply = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
   const mode = () => document.querySelector('.kv-mode')!
@@ -588,8 +588,8 @@ describe('보안센터와 KV', () => {
   it('앱 여덟 개의 점검 배지와 바로가기, 직접 지시를 보여 주고, 확인하지 못한 것은 그대로 적는다', () => {
     const fetched = mockFetch()
     open('security')
-    expect(screen.getByRole('heading', { level: 2, name: '보안센터' })).toBeVisible()
-    expect(screen.getByText(/수동 점검 스냅샷, 실시간 아님/)).toHaveTextContent('2026-12-26')
+    expect(screen.getByRole('heading', { level: 2, name: '보안실' })).toBeVisible()
+    expect(screen.getByText(/수동 점검 스냅샷, 실시간 아님/)).toHaveTextContent('2026-12-27')
     for (const app of APPS) {
       const card = within(screen.getByRole('article', { name: app.name }))
       expect(card.getAllByRole('term').map((t) => t.textContent)).toEqual(['보안 헤더', 'Dependabot', '공개 여부', '민감정보 점검'])
@@ -662,7 +662,7 @@ describe('보안센터와 KV', () => {
       expect(fetched.mock.calls).toEqual([['/api/state', { signal: expect.any(AbortSignal), ...(token && { headers: { Authorization: `Bearer ${token}` } }) }]])
     }
     for (const wrong of ['test-webhook-value', '']) {
-      await check(wrong, 'CEO 토큰이 맞지 않습니다. 보안센터의 KV 카드에서 다시 입력해 주세요')
+      await check(wrong, 'CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요')
       expect(mode()).toHaveTextContent('KV 미연결 · 로컬 모드')
       expect(mode()).not.toHaveTextContent(/KV 연결됨|동기화/)
       await check(SECRET, '아직 동기화한 현황이 없습니다')
@@ -767,7 +767,7 @@ describe('보안센터와 KV', () => {
   })
 })
 
-describe('정보센터', () => {
+describe('정보본부', () => {
   it('공개 피드는 버튼을 눌러야 부르고, 미연결이면 공개 링크와 샘플을 보여 준다', async () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }))
     open('intel')
@@ -796,17 +796,17 @@ describe('정보센터', () => {
     click('즉시 요약 요청')
     const view = within(screen.getByRole('region', { name: '즉시 요약' }))
     expect(view.getByRole('status')).toHaveTextContent('KV에 연결하지 않아')
-    fireEvent.click(view.getByRole('link', { name: '보안센터 열기' }))
+    fireEvent.click(view.getByRole('link', { name: '보안실 열기' }))
     expect(location.hash).toBe('#/security')
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('보안센터에서 넣은 토큰으로 정한 문장을 보내고, AI의 답과 대신한 요약을 그대로 보여 준다', async () => {
+  it('보안실에서 넣은 토큰으로 정한 문장을 보내고, AI의 답과 대신한 요약을 그대로 보여 준다', async () => {
     const answers = [{ ok: true, model: 'test', text: '첫 줄\n둘째 줄' }, { ok: false, fallback: true, text: '진행 중 2건입니다' }]
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ configured: true, assist: answers.shift() }))
     open('security')
     fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: 'test-only-value' } })
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보센터' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보본부' }))
     expect(fetched).not.toHaveBeenCalled()
     const status = within(screen.getByRole('region', { name: '즉시 요약' })).getByRole('status')
     click('즉시 요약 요청')
@@ -835,16 +835,16 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['비용·한도, 비용 화면에서 보기', '#/costs'],
       [null, '#/org'],
       [null, '#/diagnosis'],
-      ['보안센터, 화면 열기', '#/security'],
-      ['검수팀, 화면 열기', '#/qa'],
-      ['법무팀, 화면 열기', '#/legal'],
+      ['보안실, 화면 열기', '#/security'],
+      ['검수실, 화면 열기', '#/qa'],
+      ['법무실, 화면 열기', '#/legal'],
       ['개발본부, 화면 열기', '#/projects?division=dev'],
       ['공모전·전략본부, 화면 열기', '#/contests'],
-      ['영상·미디어제작본부, 화면 열기', '#/media'],
+      ['영상·미디어본부, 화면 열기', '#/media'],
       ['커리어·학습본부, 화면 열기', '#/career'],
-      ['정보센터, 화면 열기', '#/intel'],
+      ['정보본부, 화면 열기', '#/intel'],
       ['일정관리본부, 화면 열기', '#/schedule'],
-      ['토큰·API 비용관리본부, 화면 열기', '#/costs'],
+      ['비용관리본부, 화면 열기', '#/costs'],
       ['실익관리본부, 화면 열기', '#/benefits'],
       ['듀엣 열기(새 탭)', 'https://claude.ai/duet'],
       ['뮤즈 열기(새 탭)', 'https://muse.ai/'],
@@ -880,9 +880,9 @@ describe('개요 링크와 프로젝트 필터', () => {
 describe('본부 화면', () => {
   it.each([
     ['schedule', '일정관리본부', '일정과 교대근무 충돌을 살피고 마감을 알립니다'],
-    ['costs', '토큰·API 비용관리본부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
-    ['intel', '정보센터', '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다'],
-    ['media', '영상·미디어제작본부', '기획부터 렌더링까지 영상을 만듭니다'],
+    ['costs', '비용관리본부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
+    ['intel', '정보본부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
+    ['media', '영상·미디어본부', '기획부터 렌더링까지 영상을 만듭니다'],
     ['career', '커리어·학습본부', '학습 도구와 교육 콘텐츠를 키웁니다'],
     ['projects?division=dev', '개발본부', '앱과 게임을 구현하고 테스트합니다'],
     ['benefits', '실익관리본부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
@@ -933,8 +933,8 @@ describe('본부 화면', () => {
 
   it.each([
     ['schedule', '대학원 원본서류 마감 일정 지시', '2026-12-30 대학원 원본서류 마감 준비 ', '일정관리본부'],
-    ['costs', 'Kk-api-key 비활성 유지 지시', 'Kk-api-key 비활성 유지', '토큰·API 비용관리본부'],
-    ['security', '31개 저장소 Dependabot 알림 활성화 지시', '31개 저장소 Dependabot 알림 활성화', '보안센터'],
+    ['costs', 'Kk-api-key 비활성 유지 지시', 'Kk-api-key 비활성 유지', '비용관리본부'],
+    ['security', '31개 저장소 Dependabot 알림 활성화 지시', '31개 저장소 Dependabot 알림 활성화', '보안실'],
   ])('#/%s의 [%s]는 글과 담당을 채운 명령창을 열고, 그대로 보낼 수 있다', (tab, button, text, division) => {
     open(tab)
     click(button)

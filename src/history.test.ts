@@ -116,7 +116,7 @@ describe('다음 히스토리 동작', () => {
     }
   }
 
-  it('개요 → 개발본부 → 공모전 → 보안센터 → 비용본부는 개요 위에 엔트리 하나로 남는다', () => {
+  it('개요 → 개발본부 → 공모전 → 보안실 → 비용본부는 개요 위에 엔트리 하나로 남는다', () => {
     const { show, stack } = browser({ tab: 'overview' })
     for (const id of ['dev', 'contest', 'security', 'cost'] as const) show(divisionRoute(id))
     expect(stack()).toEqual(['overview', 'costs'])

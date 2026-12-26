@@ -1,9 +1,10 @@
 import type { FormEvent } from 'react'
 import type { ViewProps } from '../App'
 import { ACCOUNTS, isDate, ownApp, parseApps, type AccountCheck, type AccountId } from '../accounts'
-import { APPS_CHECKED, MORE_APPS } from '../data'
+import { MORE_APPS } from '../data'
 import { focusSoon } from '../focus'
 import { kstDate } from '../logic'
+import { CARRIED } from '../ops'
 import { External } from './Projects'
 import { Left } from './Unit'
 
@@ -74,7 +75,7 @@ export function MoreApps({ state, update, ask, announce, instruct, now }: Pick<V
       <div className="head">
         <h2 id="more-apps-title">관리자 앱 목록</h2>
         <p>
-          아래 대시보드에 없는 앱과 관리자 사이트입니다. <time dateTime={APPS_CHECKED}>{APPS_CHECKED}</time>에 공개인 저장소만 미리 적었습니다. 비공개 앱과 관리자 주소는 이 화면의 코드가 공개라 적어 두지 않으니 직접 추가합니다.
+          아래 대시보드에 없는 앱과 관리자 사이트입니다. <time dateTime={CARRIED}>{CARRIED}</time>에 공개인 저장소만 미리 적었습니다. 비공개 앱과 관리자 주소는 이 화면의 코드가 공개라 적어 두지 않으니 직접 추가합니다.
         </p>
       </div>
       <ul className="orders more-apps" aria-label="관리자 앱">

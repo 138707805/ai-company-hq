@@ -1,4 +1,4 @@
-// 보안센터의 계정 점검표와 직접 추가한 앱. storage.ts의 LOCAL_ONLY라서 파일로 내보내지 않는다. 직접 추가한 앱은 실시간 연결을 켠 동안 서버 DB와도 맞춘다.
+// 보안실의 계정 점검표와 직접 추가한 앱. storage.ts의 LOCAL_ONLY라서 파일로 내보내지 않는다. 직접 추가한 앱은 실시간 연결을 켠 동안 서버 DB와도 맞춘다.
 import { cleanText, isDeadline, isRecord } from './logic'
 
 export const ACCOUNTS = [

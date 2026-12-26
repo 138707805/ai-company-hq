@@ -376,10 +376,10 @@ describe('GET /api/state', () => {
       vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now))
       return (await (await state()).json()) as { updatedAt: string; freshness: Record<string, object> }
     }
-    const fresh = await at('2026-12-26T23:59:59+09:00')
+    const fresh = await at('2026-12-27T23:59:59+09:00')
     expect(Object.keys(fresh.freshness)).toEqual(['overview', 'schedule', 'cost', 'contest', 'security', 'intel', 'legal'])
-    expect(fresh.freshness.cost).toEqual({ measured: '2026-12-26', updatedAt: '2026-12-25T10:00:00.000Z', stale: false })
-    const stale = await at('2026-12-27T00:00:00+09:00')
+    expect(fresh.freshness.cost).toEqual({ measured: '2026-12-27', updatedAt: '2026-12-25T10:00:00.000Z', stale: false })
+    const stale = await at('2026-12-28T00:00:00+09:00')
     expect(stale.updatedAt).toBe('2026-12-25T10:00:00.000Z')
     for (const unit of Object.values(stale.freshness)) expect(unit).toMatchObject({ stale: true, updatedAt: stale.updatedAt }) // 동기화해도 손으로 적은 값은 새로워지지 않는다.
   })

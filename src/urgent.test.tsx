@@ -18,7 +18,7 @@ const pass = { gates: ['rule', 'facts', 'look', 'ceo'], verdict: 'pass', at: '20
 describe('긴급 결재의 세 수', () => {
   const none = count({})
 
-  it('마감은 일정에서, 승인 대기는 검수팀에서 센 것과 같다', () => {
+  it('마감은 일정에서, 승인 대기는 검수실에서 센 것과 같다', () => {
     expect(none).toEqual({ due: countDueSoon(agenda(DEFAULTS, now)), approval: qaWaiting(undefined, {}).length, fix: 0 })
     expect(none.due).toBeGreaterThan(0)
     const done = agenda(DEFAULTS, now)
@@ -62,8 +62,8 @@ describe('개요의 긴급 결재 배너', () => {
     const links = within(banner()!).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       [expect.stringMatching(/^긴급: D-7 이내 마감 \d+건, 일정 화면 열기$/), '#/schedule'],
-      ['긴급: 승인 대기 1건, 검수팀 화면 열기', '#/qa'],
-      ['긴급: GPT 보완 필요 1건, 검수팀 화면 열기', '#/qa'],
+      ['긴급: 승인 대기 1건, 검수실 화면 열기', '#/qa'],
+      ['긴급: GPT 보완 필요 1건, 검수실 화면 열기', '#/qa'],
     ])
     fireEvent.click(links[1])
     expect(location.hash).toBe('#/qa')

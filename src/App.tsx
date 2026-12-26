@@ -41,13 +41,13 @@ const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) =
   { id: 'contests', label: '공모전', View: Contests },
   { id: 'schedule', bar: '일정', label: '일정', View: Schedule },
   { id: 'costs', label: '비용', View: Costs },
-  { id: 'intel', label: '정보센터', View: Intel },
-  { id: 'media', label: '영상·미디어', View: Media },
+  { id: 'intel', label: '정보본부', View: Intel },
+  { id: 'media', label: '영상·미디어본부', View: Media },
   { id: 'career', label: '커리어', View: Career },
   { id: 'benefits', label: '실익관리본부', View: Benefits },
-  { id: 'security', label: '보안센터', View: Security },
-  { id: 'qa', bar: '검수', label: '검수팀', View: Qa },
-  { id: 'legal', label: '법무팀', View: Legal },
+  { id: 'security', label: '보안실', View: Security },
+  { id: 'qa', bar: '검수', label: '검수실', View: Qa },
+  { id: 'legal', label: '법무실', View: Legal },
   { id: 'diagnosis', label: '조직진단', View: OrgDiagnosis },
   { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
@@ -71,7 +71,7 @@ export interface ViewProps {
   decide: (project: Project, action: Decision) => void
   /** 일정의 완료 표시를 뒤집고, 완료했고 KV에 연결돼 있으면 거기에도 남긴다. */
   check: (item: AgendaItem) => void
-  /** 검수팀 큐에 넣는다. 이미 있으면 판정을 지우고 처음부터 다시 검수한다. */
+  /** 검수실 큐에 넣는다. 이미 있으면 판정을 지우고 처음부터 다시 검수한다. */
   requestQa: (item: QaItem) => void
   /** 검수를 통과시키거나 반려하고, 연결된 프로젝트의 상태를 맞춘다. */
   judgeQa: (item: QaEntry, verdict: Verdict, reason?: string) => void
@@ -204,7 +204,7 @@ export default function App() {
     const { id: itemId, name, division } = item
     const last = qaItems(state.qa).find((i) => i.id === itemId)
     const project = last?.from && mergeProjects(state.projects).find((p) => p.id === last.linkedProject)
-    const notice = { text: last ? `‘${name}’ 항목을 처음부터 다시 검수합니다.` : `‘${name}’ 검수를 요청했습니다. 검수팀 큐에 더했습니다.` }
+    const notice = { text: last ? `‘${name}’ 항목을 처음부터 다시 검수합니다.` : `‘${name}’ 검수를 요청했습니다. 검수실 큐에 더했습니다.` }
     if (update('qa', requested(state.qa, item))) setNotice(notice)
     // 판정한 뒤에 대표가 따로 바꾼 상태는 건드리지 않는다.
     if (project && project.status === statusAfter(last.verdict!, last.from!)) moveProject(project.id, last.from!)
@@ -386,7 +386,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안센터에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안실에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>
@@ -423,6 +423,7 @@ export default function App() {
           acting={state.acting}
           send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
           load={kv.connected && kv.token ? () => api('commands?limit=100', kv.token) : undefined}
+          link={link}
           onClose={() => setCommanding(null)}
         />
       )}

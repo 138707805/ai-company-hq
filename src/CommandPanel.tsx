@@ -7,6 +7,7 @@ import { focusSoon } from './focus'
 import Icon from './Icon'
 import { assistOf, type Assist, type Reply } from './kv'
 import { kstMinute, toggle } from './logic'
+import { DISPATCH_TITLE } from './dispatch'
 import Modal from './Modal'
 import { loadState } from './storage'
 import { Chips } from './views/Projects'
@@ -45,6 +46,7 @@ interface Props {
   send?: (body: object) => Promise<Reply>
   /** 서버의 명령 기록을 읽는다. 토큰을 넣고 KV에 연결했을 때만 있다. */
   load?: () => Promise<Reply>
+  link: ViewProps['link']
   onClose: () => void
 }
 
@@ -53,7 +55,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`badge ${tone}`} role="img" aria-label={`처리 상태: ${label}`}>{label}</span>
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, send, load, onClose }: Props) {
+export default function CommandPanel({ log, save, run, ask, target, acting, send, load, link, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
@@ -66,6 +68,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
   const Speech = SpeechRecognition ?? webkitSpeechRecognition
+  const table = link({ tab: 'org' })
   const chosen = scope === 'all' ? log : log.filter((c) => !c.done)
 
   const command = target ? null : screenCommand(text) // 대상을 정하고 연 창에서는 모두 업무 지시로 본다.
@@ -208,6 +211,19 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
       </form>
       <p id="command-assign" className="assign">
         {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
+      </p>
+      <p className="assign-basis">
+        분류 기준:{' '}
+        <a
+          className="live"
+          href={table.href}
+          onClick={(e) => {
+            table.onClick(e)
+            onClose()
+          }}
+        >
+          {DISPATCH_TITLE}
+        </a>
       </p>
       <fieldset className="command-ai">
         <legend>맡길 AI</legend>

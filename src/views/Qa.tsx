@@ -7,7 +7,7 @@ import { focusSoon } from '../focus'
 import { divisionRoute } from '../history'
 import { cleanText, kstMinute, mergeProjects, toggle } from '../logic'
 import { useBackClose } from '../navigation'
-import { MEASURED } from '../ops'
+import { CARRIED } from '../ops'
 import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
 import { RELAY, linkedQa, qaItemOf, relayOf } from '../relay'
 import { RangeBar, Tier } from './Award'
@@ -142,7 +142,7 @@ function QaReport({ item }: { item: QaEntry }) {
       ]
     : [['실측 검수', UNMEASURED]]
   rows.push(['남은 필수 확인', lines(!proof && left.length === QA_GATES.length ? ['4대 게이트 전체'] : todo)])
-  if (proof) rows.push(['검수 시각', `${MEASURED} 실측`], ['검수자', CHECKER])
+  if (proof) rows.push(['검수 시각', `${CARRIED} 실측`], ['검수자', CHECKER])
   if (item.verdict) rows.push(['판정', `${verdictOf(item)} · ${judgedKst(item)}`])
   return (
     <section className="qa-report" aria-label={`${item.name} 검수 보고서`}>

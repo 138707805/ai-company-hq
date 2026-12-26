@@ -5,7 +5,7 @@ import { divisionName } from '../commands'
 import { copyPlain } from '../handover'
 import { OFFLINE, UNAUTHORIZED, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
-import { CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
+import { CARRIED, CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
@@ -40,7 +40,7 @@ function Checks({ app }: { app: HostedApp }) {
 /** 실무 파트가 가리키는 구역. 누르면 그 구역으로 옮겨 가 초점을 두고 테두리로 짚는다. */
 type Panel = ReturnType<typeof panelOf>
 const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className: picked ? 'picked' : undefined })
-const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv' }
+const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv', '원격·인프라': 'hub' }
 
 function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewProps & { panel: Panel }) {
   const [tokens, setTokens] = useState('')
@@ -115,11 +115,14 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
 }
 
 /** 관리자 화면은 각 서비스에서 본인이 직접 로그인한다. 여기에는 공식 주소의 링크만 둔다. */
-const ConsoleHub = () => (
-  <section aria-labelledby="hub-title">
+const ConsoleHub = ({ panel }: { panel: Panel }) => (
+  <section {...panel} aria-labelledby="hub-title">
     <div className="head">
       <h2 id="hub-title">관리자 콘솔 직행 허브</h2>
       <p>보안상 관리자 계정은 각 서비스 공식 페이지에서 직접 본인 인증으로 제어합니다. 조회·점검·PR/패치 실행은 명령창으로 피클에 맡기세요.</p>
+      <p>
+        산하 원격·인프라팀: Chrome 원격 데스크톱(DESKTOP-0TP4KPU)과 GitHub·Cloudflare·Google·Anthropic·Render·Naver Cloud/No-IP 관리자 콘솔 {CONSOLES.length}곳 직행 허브를 관리합니다. 비밀번호·PIN·관리자 키는 웹앱에 저장하지 않으며 각 공식 페이지에서 본인 인증으로 직접 접속합니다.
+      </p>
     </div>
     <div className="tools hub">
       {CONSOLES.map((c) => (
@@ -137,7 +140,7 @@ const ConsoleHub = () => (
         </article>
       ))}
     </div>
-    <p className="note">상태는 {MEASURED}에 손으로 적은 값입니다. 이 앱은 관리자 비밀번호나 토큰을 저장하지 않고 대신 로그인하지 않습니다.</p>
+    <p className="note">상태는 {MEASURED} 기준으로 손으로 적은 값이고 실시간이 아닙니다. 이 앱은 관리자 비밀번호나 토큰을 저장하지 않고 대신 로그인하지 않습니다.</p>
   </section>
 )
 
@@ -161,7 +164,7 @@ function Incident({ link, announce }: Pick<ViewProps, 'link' | 'announce'>) {
             {i === INCIDENT_STEPS.length - 1 && (
               <div className="card-actions">
                 <button type="button" onClick={copy}>타임라인 초안 복사</button>
-                <a className="live" {...link({ tab: 'legal' })}>법무팀 화면 열기</a>
+                <a className="live" {...link({ tab: 'legal' })}>법무실 화면 열기</a>
               </div>
             )}
           </article>
@@ -189,7 +192,7 @@ export default function Security(props: ViewProps) {
   return (
     <>
       <div className="head">
-        <h2>보안센터</h2>
+        <h2>보안실</h2>
         <span className="badge">총괄 비서실 직속</span>
         <p>전 앱·저장소·계정을 방어하고, 분석은 브라우저 안에서만 합니다.</p>
       </div>
@@ -208,13 +211,13 @@ export default function Security(props: ViewProps) {
         }}
       />
 
-      <ConsoleHub />
+      <ConsoleHub panel={panel('원격·인프라')} />
 
       <section aria-labelledby="defense-title">
         <div className="head">
           <h2 id="defense-title">1차 방어 조치 현황</h2>
           <p>
-            <time dateTime={MEASURED}>{MEASURED}</time> 감사·조치 기준, 실시간 아님.
+            <time dateTime={CARRIED}>{CARRIED}</time> 감사·조치 기준, 실시간 아님.
           </p>
         </div>
         <div className="tools defense">
@@ -292,7 +295,7 @@ export default function Security(props: ViewProps) {
         <div className="card dependabot">
           <Facts
             rows={[
-              ['알림', <><span className={silent.length ? 'badge warn' : 'badge on'}>꺼짐 {silent.length}/{APPS.length}</span> <small>운영 중인 앱 기준</small></>],
+              ['알림', <><span className={silent.length ? 'badge warn' : 'badge on'}>꺼짐 {silent.length}/{APPS.length}</span> <small>운영 중인 앱 기준 · {CARRIED} 확인값, {APPS_CHECKED}에는 재확인 불가(403)</small></>],
               ['감사 결과', SECURITY_AUDIT.slice(2).map(([level, count]) => `${level} ${count}`).join(' · ')],
               ['패치', `${SECURITY_DONE[0].name}: ${SECURITY_DONE[0].note}`],
             ]}

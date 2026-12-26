@@ -44,7 +44,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
           </article>
         ))}
       </div>
-      <p className="note cost-note">2026-12-26에 새로 확인한 값은 Claude Code 주간 사용률이고, 나머지 비용은 2026-12-25 실측값입니다.</p>
+      <p className="note cost-note">2026-12-27 04:07에 새로 확인한 값은 Claude Code 주간 사용률이고, 나머지 비용은 다시 확인하지 못한 2026-12-25 실측값입니다.</p>
 
       <section aria-labelledby="checks-title">
         <div className="head">

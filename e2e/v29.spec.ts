@@ -4,7 +4,7 @@ import { expectLayer, expectTab, go, test } from './fixtures'
 const TOKEN = 'e2e-only-value'
 const now = Date.parse('2026-12-26T15:00:00+09:00')
 const iso = (minutes: number) => new Date(now + minutes * 60_000).toISOString()
-const LONG = '공개 자료를 모두 읽고 근거마다 링크를 붙인 다음 검수팀에 넘기려고 표를 정리하는 중입니다. '.repeat(3).trim()
+const LONG = '공개 자료를 모두 읽고 근거마다 링크를 붙인 다음 검수실에 넘기려고 표를 정리하는 중입니다. '.repeat(3).trim()
 
 const saved = [['1', '보고서 초안 써 줘'], ['2', '발표 순서 정리해 줘'], ['3', '자막 고쳐 줘'], ['4', '접수처에 확인해 줘']].map(([id, text], i) => ({ id, at: iso(i - 60), text, division: 'dev', done: false, ...(i && { remoteId: `r${id}` }) }))
 const server = () => [

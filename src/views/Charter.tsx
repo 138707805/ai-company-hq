@@ -1,8 +1,9 @@
 import { BRIDGE, SEALED } from '../agents'
 import type { ViewProps } from '../App'
-import { CHECKLIST, DAILY, LAWS, WEEKLY } from '../data'
+import { CHECKLIST, DAILY, LAWS, RULES, WEEKLY } from '../data'
 import { checkedToday, kstDate, toggle } from '../logic'
 import { ActingRules } from './Acting'
+import DispatchTable from './Dispatch'
 
 const Routine = ({ title, rows }: { title: string; rows: typeof DAILY }) => (
   <section className="card routine" aria-label={title}>
@@ -20,6 +21,9 @@ const Routine = ({ title, rows }: { title: string; rows: typeof DAILY }) => (
     </dl>
   </section>
 )
+
+/** 1~5조는 LAWS, 6조는 권한대행 서열이다. */
+const RULES_FROM = 7
 
 export default function Charter({ state, update, now }: ViewProps) {
   const today = kstDate(now)
@@ -49,9 +53,21 @@ export default function Charter({ state, update, now }: ViewProps) {
       </ol>
       <section className="card acting-board" aria-labelledby="acting-rules-title">
         <h3 id="acting-rules-title">권한대행 서열과 자동 복귀</h3>
+        <p><span className="badge">제6조</span> 총괄 비서실을 맡는 순서입니다.</p>
         <ActingRules />
         <p><b>공통 브릿지</b> 연결한 AI 셋은 같은 통로에서 {BRIDGE.join(', ')}을 똑같이 할 수 있습니다. {SEALED.join(', ')}는 통로에 없습니다.</p>
       </section>
+      <ol className="laws" start={RULES_FROM}>
+        {RULES.map((rule, i) => (
+          <li key={rule.title} className="card">
+            <h3>
+              제{RULES_FROM + i}조 {rule.title}
+            </h3>
+            <p>{rule.body}</p>
+          </li>
+        ))}
+      </ol>
+      <DispatchTable title="업무 분배 매트릭스" />
 
       <div className="head">
         <h2>운영 루틴(SOP)</h2>

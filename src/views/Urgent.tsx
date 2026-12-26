@@ -10,8 +10,8 @@ export default function Urgent({ state, update, now, link }: Pick<ViewProps, 'st
   /** 좁은 화면에서는 before와 after를 뺀 text만 보인다. */
   const items: { count: number; before?: string; text: string; after?: string; tab: TabId; place: string }[] = [
     { count: urgent.due, before: 'D-7 이내 ', text: '마감', tab: 'schedule', place: '일정' },
-    { count: urgent.approval, text: '승인 대기', tab: 'qa', place: '검수팀' },
-    { count: urgent.fix, text: 'GPT 보완', after: ' 필요', tab: 'qa', place: '검수팀' },
+    { count: urgent.approval, text: '승인 대기', tab: 'qa', place: '검수실' },
+    { count: urgent.fix, text: 'GPT 보완', after: ' 필요', tab: 'qa', place: '검수실' },
   ]
   const shown = items.filter((i) => i.count)
   if (!shown.length || state.urgentDismissed === signatureOf(urgent)) return null

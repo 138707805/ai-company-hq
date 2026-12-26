@@ -1,5 +1,6 @@
 import { aiName, type TaskAi } from './agents'
 import { UNITS, type UnitId } from './data'
+import { DISPATCH } from './dispatch'
 import { divisionRoute, sameRoute, type Route } from './history'
 import { kstMinute } from './logic'
 
@@ -33,9 +34,11 @@ export interface Target {
 /** 띄어쓰기와 문장부호를 없애 `커리어·학습 본부`와 `커리어학습본부`를 같게 본다. */
 const clean = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '')
 
+/** ‘센터’와 ‘팀’으로 부르던 2.11까지의 이름도 같은 화면으로 잇는다. */
 const SCREENS: [RegExp, Route][] = [
   [/개요/, { tab: 'overview' }],
   [/조직도(크게)?/, { tab: 'org' }],
+  [/(전부서)?업무분배(표|매트릭스)?/, { tab: 'org' }],
   [/프로젝트/, { tab: 'projects' }],
   [/공모전(전략본부)?/, { tab: 'contests' }],
   [/(d7이내)?마감(임박)?/, { tab: 'contests' }],
@@ -43,10 +46,10 @@ const SCREENS: [RegExp, Route][] = [
   [/헌법(sop)?|sop/, { tab: 'charter' }],
   [/개발본부/, divisionRoute('dev')],
   [/커리어(학습)?(본부)?|학습본부/, divisionRoute('career')],
-  [/정보센터/, divisionRoute('intel')],
-  [/(정보)?보안(센터)?/, divisionRoute('security')], // ‘정보보안센터’는 보안센터의 예전 이름이다.
-  [/검수팀(직속)?/, divisionRoute('qa')],
-  [/법무(팀)?(직속)?/, divisionRoute('legal')],
+  [/정보(본부|센터)/, divisionRoute('intel')],
+  [/(정보)?보안(실|센터)?/, divisionRoute('security')], // 더 예전 이름인 ‘정보보안센터’도 받는다.
+  [/검수[실팀](직속)?/, divisionRoute('qa')],
+  [/법무[실팀]?(직속)?/, divisionRoute('legal')],
   [/일정(관리)?(본부)?/, divisionRoute('schedule')],
   [/(토큰api)?비용(관리)?(본부)?/, divisionRoute('cost')],
   [/실익(관리)?(본부)?/, divisionRoute('benefits')],
@@ -77,7 +80,7 @@ export function screenCommand(input: string): ScreenCommand | null {
   if (themes.length === 1) return { theme: themes[0] }
   const routes = pick(text, SCREENS, SCREEN_WORDS)
   const go: Route = Object.assign({}, ...routes)
-  // ‘가동 중 프로젝트’는 합치고, ‘정보센터 보안센터’처럼 한 화면으로 모이지 않으면 화면 명령으로 보지 않는다.
+  // ‘가동 중 프로젝트’는 합치고, ‘정보본부 보안실’처럼 한 화면으로 모이지 않으면 화면 명령으로 보지 않는다.
   return routes.length && routes.every((r) => sameRoute({ ...go, ...r }, go)) ? { go } : null
 }
 
@@ -86,8 +89,8 @@ const KEYWORDS: [UnitId, RegExp][] = [
   // ‘0원 방어’의 방어나 ‘마감 알림’의 마감이 다른 곳으로 새지 않도록 뜻이 분명한 말만 맨 앞에서 본다.
   ['cost', /비용 ?관리|0원 ?(방어|사수|유지)|(토큰|api) ?(한도|비용|요금|사용량|잔여)/],
   ['schedule', /일정 ?관리|교대 ?근무|근무 ?충돌|마감 ?알림/],
-  ['qa', /검수팀|독립 ?검수/],
-  ['intel', /정보센터|뉴스|동향|osint/],
+  ['qa', /검수[실팀]|독립 ?검수|테스트 ?게이트/],
+  ['intel', /정보(본부|센터)|뉴스|동향|osint|지구관측|사이버 ?(방어|위협)/],
   ['security', /보안|취약점|방어|계정|헤더|(접근|접속) ?로그|해킹|유출|시크릿|피싱|의존성|csp|포렌식|암호학/],
   // ‘광고소재’와 ‘광고발행’을 고소·고발로 읽지 않는다.
   ['legal', /법무|저작권|초상권|겸직|공직|개인정보|라이선스|내용증명|약관|(?<![가-힣])고[소발]|형사 ?고[소발]/],
@@ -95,16 +98,23 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['media', /영상|비디오|콘티|키프레임|클립|편집|자막|렌더링|믹싱|내레이션|썸네일|광고|촬영|숏폼/],
   ['career', /커리어|학습|공부|영어|어학|교육|강의|자격증|포트폴리오|이력서|면접|채용/],
   ['intel', /cve|정책|국제안보|소식|요약/],
+  // ‘저작권 침해’는 위의 법무가 먼저 맡고, ‘웹훅’은 아래 개발의 ‘웹’보다 앞서야 한다.
+  ['security', /원격|웹훅|침해/],
   ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|\bpr\b/],
   // 2.0부터 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
-  ['intel', /우주/],
+  ['intel', /우주|재난|기상|지진|태풍|호우|폭설|산불|미세먼지|지형|분쟁|징후|드론/],
   ['schedule', /일정|캘린더|스케줄|알림/],
   ['cost', /토큰|한도|비용|요금|0원/],
-  ['qa', /검수|반려|게이트/],
+  ['qa', /검수|반려|게이트|품질|금지어|워터마크/],
   ['benefits', /할인|쿠폰|적립|포인트|멤버십|혜택|지원금|학비|감면|상금|만료|초기화권|복지포인트/],
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
-export const classify = (text: string): UnitId | null => KEYWORDS.find(([, words]) => words.test(text.normalize('NFC').toLowerCase()))?.[0] ?? null
+export function classify(input: string): UnitId | null {
+  const text = input.normalize('NFC').toLowerCase()
+  const found = KEYWORDS.find(([, words]) => words.test(text))?.[0]
+  // 위의 낱말에 걸리지 않으면 업무 분배표에 적힌 낱말을 그대로 따른다.
+  return found ?? DISPATCH.find((d) => d.keywords.some((k) => text.includes(k.toLowerCase())))?.unit ?? null
+}
 const unit = (id: UnitId | null) => UNITS.find((u) => u.id === id)
 export const divisionName = (id: UnitId | null) => unit(id)?.name ?? '미분류'
 
