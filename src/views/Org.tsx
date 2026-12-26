@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { DIRECTS, DIVISIONS, SECRETARIAT, UNITS, type UnitId } from '../data'
+import { DIRECTS, DIVISIONS, MARKETING, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
 import { rejection } from '../qa'
@@ -28,6 +28,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               </span>
             )}
           </span>
+          {id === 'benefits' && <small>예하 {MARKETING.name} ({MARKETING.state})</small>}
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
         </div>
@@ -61,6 +62,7 @@ export default function Org({ state, update, announce, now, link, live }: ViewPr
     <>
       <div className="head">
         <h2>조직도</h2>
+        <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
         <p>칸을 누르면 그 본부 화면으로 갑니다.</p>
       </div>
       <OrgTree state={state} now={now} link={link}>

@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.10'], ['범용 비서실', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.11'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.5.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.10'])
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.11'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.10']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.11']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
@@ -189,11 +189,11 @@ describe('정보센터 파트', () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => osint())
     open('intel')
     expect(fetched).not.toHaveBeenCalled()
-    press('보안·CVE')
+    press('사이버 방어·위협 브리프팀')
     expect(await screen.findByRole('link', { name: 'cyber 소식(새 탭)' })).toBeVisible()
     expect(fetched.mock.calls.map((c) => c[0])).toEqual(['/api/osint'])
     expect(titles()).toEqual(['보안·CVE'])
-    for (const [part, ids] of Object.entries(FEEDS_OF).slice(1)) {
+    for (const [part, ids] of Object.entries(FEEDS_OF).toReversed().slice(1)) {
       press(part)
       expect(titles()).toEqual(OSINT_GROUPS.filter((g) => ids.includes(g.id)).map((g) => g.title))
       for (const id of ids) expect(screen.getByRole('link', { name: `${id} 소식(새 탭)` })).toBeVisible()
@@ -208,13 +208,13 @@ describe('정보센터 파트', () => {
   it('불러오지 못하면 사유와 그 묶음의 공개 피드 링크를 보여 주고, 파트를 바꿔도 다시 부르지 않는다', async () => {
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { throw new TypeError('failed') })
     open('intel')
-    press('국제안보·방산')
+    press('공개 안보·방산 OSINT팀')
     expect(screen.getByText('불러오는 중입니다')).toBeVisible()
     expect(await screen.findByText('KV가 연결되지 않아 로컬 모드로 동작합니다. 아래 공개 피드를 직접 여세요.')).toBeVisible()
     const group = OSINT_GROUPS.find((g) => g.id === 'world')!
     expect(within(screen.getByRole('list', { name: `${group.title} 공개 피드` })).getAllByRole('link')).toHaveLength(group.feeds.length)
-    press('AI·우주')
-    expect(titles()).toHaveLength(2)
+    press('사이버 방어·위협 브리프팀')
+    expect(titles()).toHaveLength(1)
     expect(fetched).toHaveBeenCalledTimes(1)
   })
 })
@@ -240,12 +240,12 @@ describe('아이콘과 로고', () => {
     expect(document.querySelector('header .logo')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/범용 비서실/)
     const nav = within(screen.getByRole('navigation')).getAllByRole('link')
-    expect(nav).toHaveLength(13)
+    expect(nav).toHaveLength(15)
     for (const link of nav) expect(link.querySelectorAll('svg')).toHaveLength(1)
   })
 })
 
-it('일곱 본부와 세 직속은 모두 실무 파트를 셋 이상 둔다', () => {
+it('여덟 본부와 세 직속은 모두 실무 파트를 셋 이상 두고, 정보센터만 예하 두 팀을 둔다', () => {
   expect(UNITS).toHaveLength(DIVISIONS.length + 3)
-  for (const u of UNITS) expect(u.parts.length).toBeGreaterThanOrEqual(3)
+  for (const u of UNITS) expect(u.parts.length).toBeGreaterThanOrEqual(u.id === 'intel' ? 2 : 3)
 })

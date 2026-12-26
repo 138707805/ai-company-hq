@@ -13,9 +13,10 @@ const NODES: [name: string, tab: Tab, query: string, leader: string, parts: stri
   ['공모전·전략본부', 'contests', '', '공모전·전략본부장', ['리서치·스캔', '제안서·HWPX', '모의심사']],
   ['영상·미디어제작본부', 'media', '', '영상·미디어제작본부장', ['콘티·대본', 'Google Flow', '편집·믹싱']],
   ['커리어·학습본부', 'career', '', '커리어·학습본부장', ['SpeakFlow', '포트폴리오·이직', '시험·자격']],
-  ['정보센터', 'intel', '', '정보센터장', ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상']],
+  ['정보센터', 'intel', '', '정보센터장', ['공개 안보·방산 OSINT팀', '사이버 방어·위협 브리프팀']],
   ['일정관리본부', 'schedule', '', '일정관리본부장', ['캘린더·교대', '마감 D-Day', '자동 알림']],
   ['토큰·API 비용관리본부', 'costs', '', '토큰·API 비용관리본부장', ['Claude/API', 'GH Actions', 'CF/Flow']],
+  ['실익관리본부', 'benefits', '', '실익관리본부장', ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)']],
 ]
 const node = (page: Page, name: string) => page.getByRole('list', { name: '전사 조직도' }).getByRole('link', { name: new RegExp(`^${name},`) })
 const report = (page: Page) => page.getByRole('region', { name: /요약 보고$/ })
@@ -69,6 +70,8 @@ test('조직도의 칸은 저마다의 화면으로 가고, 요약 보고와 안
 test('조직도의 칸은 Tab으로 닿아 Enter로 열린다', async ({ page }) => {
   await page.goto('/#/org')
   await page.locator('main').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: '조직진단 보기' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: /^총괄 비서실,/ })).toBeFocused()
   await page.keyboard.press('Tab')

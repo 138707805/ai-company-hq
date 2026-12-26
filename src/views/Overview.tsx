@@ -1,5 +1,6 @@
 import type { ViewProps } from '../App'
 import { AIS, aiName } from '../agents'
+import AutoTriage from '../AutoTriage'
 import { ACTING, DIRECTS, MODES, STATUS_LABEL, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
@@ -93,13 +94,14 @@ export default function Overview(props: ViewProps) {
           <h2 id="org-title">조직도</h2>
           <p>붉은 선은 대표의 검수·승인을 기다리는 본부로 이어집니다.</p>
           <a className="live org-open" {...link({ tab: 'org' })}>조직도 크게 보기</a>
+          <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
         </div>
         <OrgTree state={state} now={now} link={link} />
       </section>
 
       <section aria-labelledby="acting-title">
         <div className="head">
-          <h2 id="acting-title">권한대행 보드</h2>
+          <h2 id="acting-title">권한대행 설정</h2>
           <p>대표가 자리를 비운 동안 총괄 비서실이 지킬 경계입니다. 화면 표시와 안내만 바뀌고, 이 앱이 대신 실행하는 일은 없습니다.</p>
           <ActingSwitch state={state} update={update} announce={announce} />
         </div>
@@ -125,6 +127,9 @@ export default function Overview(props: ViewProps) {
             </div>
           ))}
           <p className="note">지금 현황을 인수인계문으로 복사하고 그 AI를 새 탭으로 엽니다. 새 탭이 열리지 않으면 옆의 ‘열기’를 누르세요. 업무 지시와 공모전 이름이 그대로 들어가니 붙여넣은 뒤 보내기 전에 확인하세요.</p>
+        </div>
+        <div className="card plate">
+          <AutoTriage {...props} />
         </div>
         <div className="card acting-board" role="group" aria-label="권한대행 서열과 자동 복귀">
           <h3>권한대행 서열과 자동 복귀</h3>

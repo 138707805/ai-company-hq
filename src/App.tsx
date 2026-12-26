@@ -16,6 +16,7 @@ import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaI
 import { autoAdvanced } from './relay'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import { useLive, type LiveControl } from './useLive'
+import Benefits from './views/Benefits'
 import Career from './views/Career'
 import Charter from './views/Charter'
 import Contests from './views/Contests'
@@ -24,6 +25,7 @@ import Intel from './views/Intel'
 import Legal from './views/Legal'
 import Media from './views/Media'
 import Org from './views/Org'
+import OrgDiagnosis from './views/OrgDiagnosis'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
 import Qa from './views/Qa'
@@ -42,14 +44,16 @@ const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) =
   { id: 'intel', label: '정보센터', View: Intel },
   { id: 'media', label: '영상·미디어', View: Media },
   { id: 'career', label: '커리어', View: Career },
+  { id: 'benefits', label: '실익관리본부', View: Benefits },
   { id: 'security', label: '보안센터', View: Security },
   { id: 'qa', bar: '검수', label: '검수팀', View: Qa },
   { id: 'legal', label: '법무팀', View: Legal },
+  { id: 'diagnosis', label: '조직진단', View: OrgDiagnosis },
   { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
 const labelOf = (id: TabId) => TABS.find((t) => t.id === id)!.label
 const WORK: TabId[] = ['projects', 'contests', 'media', 'career']
-const MORE: TabId[] = ['org', 'security', 'legal', 'intel', 'costs', 'charter']
+const MORE: TabId[] = ['org', 'diagnosis', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter']
 
 export interface ViewProps {
   state: State

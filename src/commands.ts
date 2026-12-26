@@ -49,6 +49,8 @@ const SCREENS: [RegExp, Route][] = [
   [/법무(팀)?(직속)?/, divisionRoute('legal')],
   [/일정(관리)?(본부)?/, divisionRoute('schedule')],
   [/(토큰api)?비용(관리)?(본부)?/, divisionRoute('cost')],
+  [/실익(관리)?(본부)?/, divisionRoute('benefits')],
+  [/조직진단|진단/, { tab: 'diagnosis' }],
   [/가동중/, { tab: 'projects', status: 'active' }],
   [/(검수)?승인대기(중)?/, { tab: 'projects', status: 'review' }],
   [/완료/, { tab: 'projects', status: 'done' }],
@@ -99,6 +101,7 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['schedule', /일정|캘린더|스케줄|알림/],
   ['cost', /토큰|한도|비용|요금|0원/],
   ['qa', /검수|반려|게이트/],
+  ['benefits', /할인|쿠폰|적립|포인트|멤버십|혜택|지원금|학비|감면|상금|만료|초기화권|복지포인트/],
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
 export const classify = (text: string): UnitId | null => KEYWORDS.find(([, words]) => words.test(text.normalize('NFC').toLowerCase()))?.[0] ?? null

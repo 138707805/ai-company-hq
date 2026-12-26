@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AIS } from '../agents'
 import type { ViewProps } from '../App'
+import AutoTriage from '../AutoTriage'
 import { NO_EVENT, WEBHOOK_URL, setupOf, signalOf, storeLabel } from '../diagnose'
 import { copyPlain } from '../handover'
 import { At } from './Live'
@@ -10,7 +11,7 @@ const NEEDED = '연결 필요'
 const Mark = ({ text, ok }: { text: string; ok: boolean }) => <span className={ok ? 'badge on' : text === NEEDED ? 'badge' : 'badge warn'}>{text}</span>
 
 /** 서버, 저장소, 웹훅, AI 신호를 한눈에 보고 한 번 눌러 다시 확인하는 카드. 연결하기 전에는 서버를 부르지 않는다. */
-export default function Diagnosis({ live, now, announce }: Pick<ViewProps, 'live' | 'now' | 'announce'>) {
+export default function Diagnosis({ live, now, announce, kv: token, setKv }: Pick<ViewProps, 'live' | 'now' | 'announce' | 'kv' | 'setKv'>) {
   const { on, at, events, agents, probes } = live
   const [running, setRunning] = useState(false)
   const connected = on && Boolean(at)
@@ -100,6 +101,7 @@ export default function Diagnosis({ live, now, announce }: Pick<ViewProps, 'live
         {running ? '진단하는 중' : '진단 다시 돌리기'}
       </button>
       <p id="diagnose-note" className="note">{connected ? '서버를 한 번 더 읽기만 하고, 지시나 일정은 쓰지 않습니다.' : 'CEO 토큰으로 연결한 뒤에 돌릴 수 있습니다.'}</p>
+      <AutoTriage kv={token} setKv={setKv} announce={announce} />
     </article>
   )
 }

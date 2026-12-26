@@ -55,7 +55,7 @@ for (const inset of [0, 34])
       await open.tap()
       for (let i = 0; i < 8; i++) {
         await page.getByLabel('화면 명령 또는 업무 지시').fill(`제안서 ${i} 써줘`)
-        await page.getByRole('button', { name: '실행' }).tap()
+        await page.getByRole('button', { name: '실행', exact: true }).tap()
       }
       const panel = (await page.getByRole('dialog').boundingBox())!
       expect(panel.y + panel.height).toBeLessThanOrEqual(await navTop(page))
@@ -108,7 +108,7 @@ test.describe('하단 탭바와 더보기', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     const strong = () => nav(page).locator('a:visible, button:visible').evaluateAll((all) => all.flatMap((el, i) => (getComputedStyle(el).fontWeight === '700' && getComputedStyle(el).color === 'rgb(24, 24, 27)' ? [i] : [])))
-    const HOME: Record<string, number> = { overview: 0, schedule: 2, qa: 3, org: 4, security: 4, legal: 4, intel: 4, costs: 4, charter: 4 }
+    const HOME: Record<string, number> = { overview: 0, schedule: 2, qa: 3, org: 4, diagnosis: 4, security: 4, legal: 4, intel: 4, costs: 4, benefits: 4, charter: 4 }
     for (const tab of Object.keys(TITLES) as Tab[]) {
       await go(page, tab)
       await expect.poll(strong, tab).toEqual([HOME[tab] ?? 1])
@@ -163,9 +163,9 @@ test.describe('하단 탭바와 더보기', () => {
     }
   })
 
-  test('더보기 시트의 여섯 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
+  test('더보기 시트의 여덟 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
     await page.goto('/')
-    for (const [tab, name] of [['org', '조직도'], ['security', '보안센터'], ['legal', '법무팀'], ['intel', '정보센터'], ['costs', '비용'], ['charter', '헌법·SOP']] as const) {
+    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['security', '보안센터'], ['legal', '법무팀'], ['intel', '정보센터'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
       await moreButton(page).tap()
       await expectLayer(page, 1)
       const row = sheet(page).getByRole('link', { name, exact: true })
@@ -197,7 +197,7 @@ test.describe('하단 탭바와 더보기', () => {
       expect(await sheet(page).evaluate((el) => el.contains(document.activeElement))).toBe(true)
       await expect(moreButton(page)).toHaveAttribute('aria-expanded', 'true')
       const rows = sheet(page).getByRole('listitem').locator('a, button')
-      await expect(rows).toHaveCount(7)
+      await expect(rows).toHaveCount(9)
       for (const row of await rows.all()) {
         await row.scrollIntoViewIfNeeded()
         await row.click({ trial: true })

@@ -1,6 +1,6 @@
 // 본부 안 실무 파트의 패널에 채우는 자료. ops.ts와 같은 날(MEASURED) 맞췄고, 확인하지 못한 값은 ‘미확인’으로 적는다.
-import { sortAwards } from './award'
-import type { PartOf } from './data'
+import { rangeText, sortAwards } from './award'
+import { CONTESTS, type PartOf } from './data'
 import { COST, type Order } from './ops'
 
 const UNKNOWN = '미확인'
@@ -12,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 확인(2026-12-25)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.10.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.11.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 
 // 공모전·전략본부
@@ -73,11 +73,15 @@ export const BLIND_CHECKS = [
 
 /** 실무 파트가 보는 공개 피드 묶음(OSINT_GROUPS의 id) */
 export const FEEDS_OF: Record<PartOf<'intel'>, readonly string[]> = {
-  '보안·CVE': ['cyber'],
-  '국제안보·방산': ['world'],
-  'AI·우주': ['ai', 'space'],
-  '공개 우주영상': ['space'],
+  '공개 안보·방산 OSINT팀': ['world', 'space', 'ai'],
+  '사이버 방어·위협 브리프팀': ['cyber'],
 }
+/** 예하 두 팀이 하는 일과 모으는 것 */
+export const INTEL_TEAMS: { name: PartOf<'intel'>; role: string; output: string; collects: string }[] = [
+  { name: '공개 안보·방산 OSINT팀', role: '외신·공개 보도자료·공개 우주/발사 동향·지정학·억지력 공개 리포트를 요약하고 정세 타임라인을 정리합니다.', output: '정세 타임라인', collects: '공개된 보도와 발표를 날짜순으로 모읍니다. 출처 이름과 날짜가 없는 소식은 넣지 않습니다.' },
+  { name: '사이버 방어·위협 브리프팀', role: '공개 CVE/NVD 취약점과 KISA/CISA·클라우드 보안 공지를 추적하고 방어 대응 체크리스트를 만듭니다.', output: '방어 대응 체크리스트', collects: '공지마다 우리가 쓰는 것인지, 패치가 있는지, 언제까지 막을지를 모읍니다.' },
+]
+export const INTEL_BOUNDS = '100% 공개 출처만 · 방어 한정 — 비공개·기밀 자료, 실제 작전·운용 실무 자료, 선제 공격·역공격·사이버전은 다루지 않습니다.'
 
 // 일정관리본부
 
@@ -98,5 +102,30 @@ export const AUTOMATIONS: Order[] = [
 export const EXPIRIES: Order[] = [
   { name: `${COST.key.name} 키`, note: '교체 시 대표 승인 필요', at: COST.key.until },
   { name: `프로모션 크레딧 $${COST.console.credit}`, note: '만료 전 소진 계획 필요', at: COST.console.creditUntil },
-  { name: 'Fable 초기화권', note: '2027-03-09 만료', at: '2027-03-09' },
+  { name: 'Fable 초기화권', note: '2027-03-09 만료', at: COST.claude.fable },
 ]
+
+// 실익관리본부
+
+/** 아직 실측하지 못한 혜택. 대표가 확인한 값만 채운다. */
+export const UNCHECKED: { part: PartOf<'benefits'>; name: string; note: string }[] = [
+  { part: '할인·쿠폰·적립', name: '카드 포인트·적립금', note: `잔액·만료일 ${UNKNOWN}` },
+  { part: '할인·쿠폰·적립', name: '할인·쿠폰', note: `가진 쿠폰과 사용 기한 ${UNKNOWN}` },
+  { part: '멤버십 혜택', name: '통신사 멤버십', note: `등급·포인트 만료일 ${UNKNOWN}` },
+  { part: '멤버십 혜택', name: '구독·제휴 멤버십', note: `혜택과 만료일 ${UNKNOWN}` },
+]
+/** 상금을 확인한 공모전(CONTESTS의 id). 나머지는 금액을 적지 않는다. */
+const PRIZE_CHECKED = ['sangju', 'genrank']
+/** 입상 추정이 높은 순서의 상금 비교. 이미 심사를 기다리는 SafeLease는 뺀다. */
+export const PRIZES: Order[] = sortAwards('odds')
+  .filter((a) => a.id !== 'safelease')
+  .map(({ name, contestId = '', odds, score, submitted, at }) => ({
+    name,
+    note: [`상금 ${PRIZE_CHECKED.includes(contestId) ? CONTESTS.find((c) => c.id === contestId)!.prize : '확인 필요'}`, `입상 ${rangeText(odds)}`, score, submitted].filter(Boolean).join(' · '),
+    at,
+  }))
+/** 예하 마케팅팀이 지킬 선 */
+export const MARKETING_RULES = [
+  { title: '재직 중(공무원 겸직 안전선)', body: '수익·영업·판매는 하지 않습니다. 시장조사, 타깃·가격 가설, 무료 콘텐츠 기획, 앱 소개·랜딩 카피 초안만 준비합니다.' },
+  { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어제작본부와 연계합니다.' },
+] as const

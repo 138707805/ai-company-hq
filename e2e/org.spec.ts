@@ -6,10 +6,10 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30
 /** 전사 조직도의 칸과 거기 적힌 글 */
 const NODES = [
   ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 6'], ['검수팀', '직속', '검수 큐 6건'], ['법무팀', '직속', '점검 0/19'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 3건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 4편', '승인 대기 4'],
-  ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78 · −725분'],
+  ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78 · −725분'], ['실익관리본부', '만료 혜택 2·지원금 5', '예하 마케팅팀 (예비 · 휴면)'],
 ]
 for (const tab of ['overview', 'org'] as const)
-  test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 일곱 본부가 한 줄, 모바일이면 두 줄로 놓인다`, async ({ page }, info) => {
+  test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 여덟 본부가 4열 2행, 모바일이면 2열 4행으로 놓인다`, async ({ page }, info) => {
     await page.goto(`/#/${tab}`)
     const nodes = page.getByRole('list', { name: '전사 조직도' }).locator('.node')
     await expect(nodes).toHaveCount(NODES.length)
@@ -50,7 +50,8 @@ for (const tab of ['overview', 'org'] as const)
     expect(Math.abs(middle(qa) - middle(secretariat))).toBeLessThan(1)
     expect(security.top).toBeGreaterThan(secretariat.bottom)
     expect(Math.min(...divisions.map((box) => box.top))).toBeGreaterThan(security.bottom)
-    expect(new Set(divisions.map((box) => Math.round(box.left))).size).toBe(wide ? 7 : 2)
+    expect(new Set(divisions.map((box) => Math.round(box.left))).size).toBe(wide ? 4 : 2)
+    expect(new Set(divisions.map((box) => Math.round(box.top))).size).toBe(wide ? 2 : 4)
     await expect(page.locator('.tree .waiting')).toHaveCount(2)
   })
 

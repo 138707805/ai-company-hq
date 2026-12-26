@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react'
+import type { ViewProps } from '../App'
+import { ESTIMATE, OVERALL, rangeText } from '../award'
+import { MARKETING, type PartOf } from '../data'
+import { GRANTS, MEASURED, PERKS, type Order } from '../ops'
+import { MARKETING_RULES, PRIZES, UNCHECKED } from '../parts'
+import { Orders, UnitHead, usePart } from './Unit'
+
+export default function Benefits({ state, now, instruct }: ViewProps) {
+  const [part, setPart] = usePart<PartOf<'benefits'>>()
+  const order = ({ name }: Order) => instruct({ name, division: 'benefits' })
+  /** 파트를 고르면 그 구역만 남긴다. */
+  const section = (name: PartOf<'benefits'>, title: string, intro: string, body: ReactNode) =>
+    (!part || part === name) && (
+      <section aria-label={title}>
+        <div className="head">
+          <h2>{title}</h2>
+          <p>{intro}</p>
+        </div>
+        {body}
+      </section>
+    )
+  const unchecked = (name: PartOf<'benefits'>) => (
+    <Orders label={`${name} 점검 필요`} items={UNCHECKED.filter((u) => u.part === name)} now={now} onOrder={order} />
+  )
+
+  return (
+    <>
+      <UnitHead id="benefits" state={state} now={now} part={part} onPart={setPart} panel>
+        <span className="badge">{MEASURED} 기준</span>
+      </UnitHead>
+      {section(
+        '만료 임박 무료 혜택',
+        '만료 임박 무료 혜택·초기화권·크레딧',
+        '제7조와 연동: 만료가 임박한 무료 혜택은 만료 전날 또는 당일 04:10 자동 실행 대상입니다(돈·전화·소속기관 승인·삭제는 제외).',
+        <Orders label="만료 임박 무료 혜택" items={PERKS} now={now} onOrder={order} />,
+      )}
+      {section(
+        '지원금·학비감면',
+        '지원금·학비감면',
+        '보증금 1,000만 원대 월세방은 대출이자 지원보다 월세 지원이 유리합니다. 공고 전이라 조건은 바뀔 수 있습니다.',
+        <Orders label="지원금·학비감면" items={GRANTS} now={now} onOrder={order} />,
+      )}
+      {section('할인·쿠폰·적립', '할인·쿠폰·적립/포인트', '점검 필요 · 실측한 자료가 아직 없습니다. 대표가 확인하면 채웁니다.', unchecked('할인·쿠폰·적립'))}
+      {section('멤버십 혜택', '멤버십 혜택', '점검 필요 · 실측한 자료가 아직 없습니다. 대표가 확인하면 채웁니다.', unchecked('멤버십 혜택'))}
+      {section(
+        '공모전 상금 비교',
+        '무료 공모전 상금·수상 기대값 비교',
+        `출품 예정 ${OVERALL.entries}편 가운데 하나라도 입상할 추정 ${rangeText(OVERALL.odds)} · ${ESTIMATE}. 상금을 확인하지 못한 대회는 ‘확인 필요’로 적습니다.`,
+        <Orders label="공모전 상금 비교" items={PRIZES} now={now} />,
+      )}
+      {section(
+        '마케팅팀 (예비)',
+        `예하 ${MARKETING.name}`,
+        `지금은 쉬는 팀입니다. 사유: ${MARKETING.reason}. 조직도의 칸과 조직 수에는 넣지 않습니다.`,
+        <article className="card plate stack" aria-label={MARKETING.name}>
+          <h3>
+            {MARKETING.name} <span className="badge">{MARKETING.state}</span>
+          </h3>
+          {MARKETING_RULES.map((r) => (
+            <p key={r.title}>
+              <b>{r.title}</b> {r.body}
+            </p>
+          ))}
+        </article>,
+      )}
+    </>
+  )
+}

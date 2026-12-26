@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T15:30
 
 const SCREENS: [Tab, string[]][] = [
   ['schedule', ['팀 모임', '강추위 주의', 'D-5', '전날 야간근무 주의', '대학원 등록 기간', '야간근무 겹침', '승인 필요', '정보처리기사 필기 원서접수', 'D-24', '종이 원본 보유 · 12/28(월) 오전 익일특급 권장', '28일 교대근무']],
-  ['costs', ['2026-12-26 기준', '2026-12-25 실측', '32%', '25%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
+  ['costs', ['2026-12-26 기준', '2026-12-25 실측', '32%', '26%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
   ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '더 이상 하지 않기로 했습니다', '조치 완료 6건']],
   ['media', ['《원이 온다, D-ON!》', '31.875초(956f)', '22.59MB', '−14.6 LUFS', '《물의 전쟁》', '33.000초(990f)', '《둥근 집》', '34.200초(1026f)', '《불을 끄고, 공기를 켜다》', '50.09MB', '최종 QA FAIL 0건', '검수·제출 승인 대기', 'Veo 3.1 Lite', '제작 파이프라인', 'AI 도구 레지스트리']],
   ['career', ['SpeakFlow v11.0', '585/585', 'Orbit Operations Academy', '221/221', '블라인드 점검 경고', '오픽 IH 독학', '아이옵스', '나라스페이스', '한화시스템/ICT AI 인재Pool', 'D-6', '루미르', 'AP Satellite', 'D-35']],
@@ -23,14 +23,14 @@ for (const [tab, facts] of SCREENS)
     await expectTab(page, 'overview')
   })
 
-test('어느 화면에서든 열세 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
+test('어느 화면에서든 열다섯 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
   const wide = info.project.name === 'desktop'
   await page.goto('/')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
     await expectTab(page, tab)
     await expect(page.getByRole('navigation')).toHaveCount(1)
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 13 : 4)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(wide ? 15 : 4)
     await expect(moreButton(page)).toBeVisible({ visible: !wide })
     await expect(chips(page)).toBeVisible({ visible: !wide && tab in CHIPS })
     await expect(page.locator('.units')).toBeHidden()

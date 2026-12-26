@@ -5,7 +5,7 @@ import { OFFLINE, api, assistOf, type Assist } from '../kv'
 import { kstMinute } from '../logic'
 import { INTEL_NOTES, SUMMARY_REQUEST } from '../ops'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint, type Osint as Feed } from '../osint'
-import { FEEDS_OF } from '../parts'
+import { FEEDS_OF, INTEL_BOUNDS, INTEL_TEAMS } from '../parts'
 import { External } from './Projects'
 import { UnitHead, usePart } from './Unit'
 
@@ -122,6 +122,23 @@ export default function Intel(props: ViewProps) {
         }}
         panel
       />
+      <section aria-labelledby="teams-title">
+        <div className="head">
+          <h2 id="teams-title">예하 2팀</h2>
+          <p>{INTEL_BOUNDS}</p>
+        </div>
+        <div className="tools teams">
+          {INTEL_TEAMS.filter((t) => !part || t.name === part).map((t) => (
+            <article key={t.name} className="card stack" aria-label={t.name}>
+              <h3>{t.name}</h3>
+              <p>{t.role}</p>
+              <p>
+                <span className="badge">{t.output}</span> {t.collects}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
       <Feeds {...feeds} groups={OSINT_GROUPS.filter((g) => !part || FEEDS_OF[part].includes(g.id))} />
       <Summary {...props} />
       <section aria-labelledby="notes-title">

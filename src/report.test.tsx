@@ -18,6 +18,7 @@ const TITLES: Record<LeaderId, string> = {
   intel: '정보센터장',
   schedule: '일정관리본부장',
   cost: '토큰·API 비용관리본부장',
+  benefits: '실익관리본부장',
   security: '보안센터장 (직속)',
   qa: '검수팀장 (직속)',
   legal: '법무팀장 (직속)',
@@ -28,22 +29,23 @@ const PARTS: Record<UnitId, string[]> = {
   contest: ['리서치·스캔', '제안서·HWPX', '모의심사'],
   media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
   career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],
-  intel: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'],
+  intel: ['공개 안보·방산 OSINT팀', '사이버 방어·위협 브리프팀'],
   schedule: ['캘린더·교대', '마감 D-Day', '자동 알림'],
   cost: ['Claude/API', 'GH Actions', 'CF/Flow'],
+  benefits: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'],
   security: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문'],
   qa: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', 'CEO 선승인'],
   legal: ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'],
 }
 
 describe('조직과 책임자', () => {
-  it('비서실, 일곱 본부, 직속 보안센터·검수팀·법무팀의 순서와 책임자 이름을 한 곳에서 정한다', () => {
+  it('비서실, 여덟 본부, 직속 보안센터·검수팀·법무팀의 순서와 책임자 이름을 한 곳에서 정한다', () => {
     expect(LEADERS.map((l) => [l.id, l.leader])).toEqual(Object.entries(TITLES))
-    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부'])
+    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부', '실익관리본부'])
     expect(SECURITY_DIRECT.leader).toBe('보안센터장 (직속)')
   })
 
-  it('열 본부·센터·팀의 실무 파트를 정한다', () => {
+  it('열한 본부·센터·팀의 실무 파트를 정한다', () => {
     expect(Object.fromEntries(UNITS.map((u) => [u.id, u.parts]))).toEqual(PARTS)
   })
 })
@@ -57,7 +59,8 @@ describe('요약 보고', () => {
     ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '정보처리기사 필기 접수 D-24 · 이직 공고 5곳(한화시스템/ICT AI 인재Pool ~12/31) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 출신대학·메일 처리 결정'],
     ['intel', '공개 OSINT 4묶음 · 공개 피드 21개', 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', '없음'],
     ['schedule', '남은 일정 8건 · 다음 D-1 팀 모임(2026.12.26 18:00)', '야간근무 겹침 4건: 대학원 원본서류 마감·대학원 등록 기간·Cell-Scientist·안양역 입주', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
-    ['cost', 'Claude 5h 32%·주간 25% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
+    ['cost', 'Claude 5h 32%·주간 26% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
+    ['benefits', '만료가 정해진 무료 혜택 2건(Console 크레딧 D-10·Fable 초기화 D-74) · 지원금·학비감면 5건', '소속기관 복지포인트 올해 미청구(연말 소멸 여부 미확인) · 할인·쿠폰·멤버십은 실측 전', '복지포인트 청구 여부와 카드·통신·멤버십 포인트 만료일 확인'],
     ['security', '조치 완료 6건 · 감사 높음 0건(보통 4·낮음 5)', '남은 조치 2건: 31개 저장소 Dependabot 알림 꺼짐 · NCP STS 임시 키 확인', 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업) · 네이버 클라우드 콘솔에서 쓰는 STS 임시 키가 있는지 확인(대표 계정 작업)'],
     ['qa', '검수 큐 6건 · 검수 중 6 · 통과 0 · 반려 0', 'CEO 선승인 대기 6건 · 가장 가까운 마감 D-13 Cell-Scientist v3 폴리싱', '없음'],
     ['legal', '법무 점검 0/19 · 공무원 복무 0/4 · AI 약관 0/6 · 개인정보 0/4 · 분쟁 0/5', '확인 필요 19건 · 초안은 변호사 확인 전 자료', '복무·겸직 4건 소속기관 확인'],
@@ -132,7 +135,7 @@ describe('화면', () => {
   })
 
   it.each<[string, LeaderId]>([
-    ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['security', 'security'], ['qa', 'qa'], ['legal', 'legal'],
+    ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['benefits', 'benefits'], ['security', 'security'], ['qa', 'qa'], ['legal', 'legal'],
   ])('#/%s의 제목 바로 아래 첫 카드는 %s의 요약 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
     open(path)
     const card = screen.getByRole('region', { name: `${TITLES[id]} 요약 보고` })
@@ -145,7 +148,7 @@ describe('화면', () => {
     expect([...team!.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([TITLES[id], ...PARTS[id]])
   })
 
-  it.each(['projects', 'charter', 'org'])('본부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
+  it.each(['projects', 'charter', 'org', 'diagnosis'])('본부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
     open(path)
     expect(screen.queryByRole('region', { name: /요약 보고$/ })).toBeNull()
   })
@@ -156,13 +159,13 @@ describe('화면', () => {
     expect(screen.getByRole('region', { name: `${TITLES.dev} 요약 보고` })).toHaveTextContent('CEO 결재 요청IRONFRONT 승인·보류 결재')
   })
 
-  it('조직도는 CEO, 총괄 비서실, 직속 보안센터·검수팀·법무팀, 일곱 본부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
+  it('조직도는 CEO, 총괄 비서실, 직속 보안센터·검수팀·법무팀, 여덟 본부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
     open('org')
     expect(screen.queryByRole('list', { name: '본부 이동' })).toBeNull()
     const tree = screen.getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node > b')].map((b) => b.textContent)).toEqual(['CEO (범용)', '총괄 비서실', '보안센터', '검수팀', '법무팀', ...DIVISIONS.map((d) => d.name)])
     expect([...tree.querySelectorAll('.waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부', '영상·미디어제작본부'])
-    expect(within(tree).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/qa', '#/legal', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs'])
+    expect(within(tree).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/qa', '#/legal', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/benefits'])
   })
 
   it('결재가 끝나면 조직도의 승인 대기 배지와 붉은 선이 사라진다', () => {

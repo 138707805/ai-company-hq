@@ -12,12 +12,12 @@ describe('듀엣 인수인계문', () => {
   it('정한 제목으로 시작하고 필수 섹션을 모두 담는다', () => {
     const doc = text()
     expect(doc.startsWith('# [피클 권한대행 인수인계]\n')).toBe(true)
-    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 6건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 7본부 현황', '## 5대 절대 헌법', '## 대행 경계'])
+    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 6건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 8본부 현황', '## 5대 절대 헌법', '## 대행 경계'])
     expect(doc).toContain('- 작성: 2027-01-12 09:00 KST')
     expect(doc).toContain('- 운영 모드: 피클 총괄 모드')
     expect(doc).toContain('- 권한대행 모드: OFF')
     expect(section(doc, '업무 지시')).toEqual(['- 없음'])
-    expect(section(doc, '7본부').map((l) => l.slice(2).split(':')[0])).toEqual(DIVISIONS.map((d) => d.name))
+    expect(section(doc, '8본부').map((l) => l.slice(2).split(':')[0])).toEqual(DIVISIONS.map((d) => d.name))
     expect(section(doc, '5대').map((l) => l.replace(/^\d\. ([^:]+):.*/, '$1'))).toEqual(LAWS.map((l) => l.title))
     for (const item of ACTING.flatMap((a) => a.items)) expect(doc).toContain(item)
   })
@@ -39,7 +39,7 @@ describe('듀엣 인수인계문', () => {
     const [first, second] = section(doc, '공모전')
     expect(first).toBe('- D-1 · 내 공모전 · 2027.01.13 (수) 09:00 · 승인 필요 · 작성 · 다음: 초안 쓰기')
     expect(second).toContain('- D-5 · 대성 AI 광고')
-    expect(section(doc, '7본부')[0]).toBe('- 개발본부: 가동 중 1, 검수·승인 대기 0, 완료 3')
+    expect(section(doc, '8본부')[0]).toBe('- 개발본부: 가동 중 1, 검수·승인 대기 0, 완료 3')
     expect(doc).not.toMatch(/비밀 메모|끝난 일|상주시 대표축제 ·/)
   })
 

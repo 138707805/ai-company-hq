@@ -65,7 +65,8 @@ for (const tab of ['overview', 'org'] as const)
     const phone = info.project.name === 'android'
     await page.goto(`/#/${tab}`)
     const tree = page.getByRole('list', { name: '전사 조직도' })
-    await expect(tree.locator('.node').last()).toContainText('$171.78 · −725분')
+    await expect(tree.locator('.node').last()).toContainText('만료 혜택 2·지원금 5')
+    await expect(tree).toContainText('$171.78 · −725분')
     await expect(tree).toContainText('완료 자산 4편')
     for (const width of widths(info.project.name)) {
       await page.setViewportSize({ width, height: height(width) })
@@ -99,8 +100,9 @@ for (const tab of ['overview', 'org'] as const)
       expect(Math.min(...divisions.map((box) => box.top)), String(width)).toBeGreaterThan(direct[0].bottom)
       expect(spread(divisions.map((box) => box.height)), String(width)).toBeLessThan(1)
       expect(spread(divisions.map((box) => box.width)), String(width)).toBeLessThan(1)
-      if (phone || width < 1000) expect(new Set(divisions.map((box) => Math.round(box.left))).size, String(width)).toBe(2)
-      else expect(Math.abs(middle(divisions[3]) - middle(secretariat)), String(width)).toBeLessThan(1)
+      const columns = phone || width < 1000 ? 2 : 4
+      expect(new Set(divisions.map((box) => Math.round(box.left))).size, String(width)).toBe(columns)
+      expect(Math.abs(middle(divisions[0]) + middle(divisions[columns - 1]) - 2 * middle(secretariat)), String(width)).toBeLessThan(1)
     }
   })
 
