@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import { LEADERS, UNITS, type LeaderId, type UnitId } from '../data'
 import { focusSoon } from '../focus'
+import { freshnessOf, measuredOf } from '../freshness'
 import { divisionRoute, sameRoute } from '../history'
 import { kstMinute } from '../logic'
-import { MEASURED, NONE, formatAt, leftOf, reportOf, type Order, type Span } from '../ops'
+import { NONE, formatAt, leftOf, reportOf, type Order, type Span } from '../ops'
 import { isOpen, qaItems, qaWaiting, type QaItem } from '../qa'
 
 /** 프로젝트 보드의 조직도에서 누른 파트. 그 본부의 화면이 열리면서 이어받는다. */
@@ -41,6 +42,18 @@ function Verdicts({ id, state }: { id: LeaderId } & Pick<ViewProps, 'state'>) {
   )
 }
 
+/** 손으로 적은 값의 기준 날짜. 하루가 지나면 갱신이 필요하다고 알린다. */
+export function Snapshot({ date, now }: { date: string; now: number }) {
+  const { stale, label, ageMs } = freshnessOf(date, now)
+  return (
+    <span className="snapshot" role="group" aria-label={`데이터 기준 ${date}, 손으로 적은 값${stale ? `, ${Math.floor(ageMs / 86_400_000)}일 지나 ${label}` : ''}`}>
+      <span className="badge">데이터 기준 <time dateTime={date}>{date}</time></span> {stale && <span className="badge wait">{label}</span>}
+    </span>
+  )
+}
+/** 서버에서 실제로 받은 값이라는 표시. 손으로 적은 값(Snapshot)과 섞지 않는다. */
+export const Realtime = ({ live: { on, at, error } }: Pick<ViewProps, 'live'>) => (on && at && !error ? <span className="badge live-now">실시간</span> : null)
+
 /** 본부장이나 센터장이 화면 맨 위에서 올리는 세 줄 보고. 본부와 센터에서는 바로 아래에 안쪽 조직도가 붙고, 파트를 누르면 그 아래에 실무 패널이 열린다. */
 export function Report<P extends string>({ id, state, now, part, onPart, panel }: { id: LeaderId } & Partial<Parts<P>> & Pick<ViewProps, 'state' | 'now'>) {
   const lines = reportOf(id, state, now)
@@ -64,7 +77,7 @@ export function Report<P extends string>({ id, state, now, part, onPart, panel }
         </dl>
         <Verdicts id={id} state={state} />
         <small>
-          기준 시각 {kstMinute(now)} KST · 현황과 실측 자료에서 자동 계산(실측 {MEASURED})
+          기준 시각 {kstMinute(now)} KST · 현황과 실측 자료에서 자동 계산 <Snapshot date={measuredOf(id)} now={now} />
         </small>
       </section>
       {unit && (

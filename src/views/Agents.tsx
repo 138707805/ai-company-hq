@@ -8,8 +8,8 @@ import { copyPlain } from '../handover'
 import { qaItemOf } from '../relay'
 import { dutyOf } from './Acting'
 import { At } from './Live'
-import RelayBar from './Relay'
-import { QaRequest } from './Unit'
+import RelayBar, { AutoRelaySwitch } from './Relay'
+import { QaRequest, Realtime } from './Unit'
 
 const SHOWN = 10
 const STATES: Record<Report['state'], string> = { doing: '진행 중', done: '보고됨', failed: '실패' }
@@ -49,7 +49,8 @@ export default function Agents(props: ViewProps) {
     <div className="tools">
       <article className="card stack" aria-label="AI 업무 게시판">
         <h3>AI 업무 게시판</h3>
-        <p className="note">보고가 오면 GPT가 자동으로 한 번 검수합니다. 의견일 뿐이라 통과와 반려는 대표가 정합니다.</p>
+        <p className="note">보고가 오면 GPT가 자동으로 한 번 검수합니다. ‘보완 필요’나 ‘확인 필요’면 CEO 결재 앞에서 막히고, 다시 검수받거나 대표가 사유를 적어 예외로 넘깁니다.</p>
+        <AutoRelaySwitch {...props} />
         {board.length ? (
           <ul className="jobs" aria-label="맡긴 지시">
             {board.map((c) => {
@@ -105,7 +106,7 @@ export default function Agents(props: ViewProps) {
         )}
       </article>
       <article className="card stack" aria-label="AI 연결">
-        <h3>AI 연결</h3>
+        <h3>AI 연결 <Realtime live={live} /></h3>
         <p className="note">위에서부터 권한대행 서열입니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과와 인수인계 메모만 남길 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
         <ul className="orders" aria-label="연결할 AI">
           {AIS.map(({ id, name, rank }) => {

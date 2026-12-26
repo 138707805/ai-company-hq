@@ -2,8 +2,9 @@
 import { actingOf, reasonOf, type Duty, type Heartbeat, type Transition } from '../../src/acting'
 import { headOf, type AiId } from '../../src/agents'
 import type { ModeId } from '../../src/data'
+import { unitFreshness } from '../../src/freshness'
 import { WATCHED, isChanges, type Change, type LiveActing, type LiveCheck } from '../../src/live'
-import { accept, json, serveLater, type Env, type Later } from './hq'
+import { accept, json, serveLater, synced, type Env, type Later } from './hq'
 import { collect, type Run } from './research'
 
 interface Statement {
@@ -104,8 +105,11 @@ async function live(request: Request, env: LiveEnv, later?: Later): Promise<Resp
     await run(db, ['INSERT OR REPLACE INTO checks (id, status, at) SELECT value ->> \'$.id\', value ->> \'$.status\', value ->> \'$.at\' FROM json_each(?1)', JSON.stringify(fresh)])
     checks = [...checks.filter((c) => !fresh.some((f) => f.id === c.id)), ...fresh]
   }
-  const { acting, auto, transitions } = await settle(db, now) // 신호가 끊긴 것은 AI가 아니라 화면이 읽을 때 알게 된다.
-  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks, acting, auto, transitions })
+  const [{ acting, auto, transitions }, updatedAt] = await Promise.all([
+    settle(db, now), // 신호가 끊긴 것은 AI가 아니라 화면이 읽을 때 알게 된다.
+    synced(accepted.kv).then(([, at]) => at, () => null), // KV가 잠시 안 돼도 D1에서 읽은 것은 준다.
+  ])
+  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks, acting, auto, transitions, updatedAt, freshness: unitFreshness(now, updatedAt) })
 }
 
 export const onRequest = serveLater([['/api/live', 'POST', live]])

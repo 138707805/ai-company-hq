@@ -5,8 +5,9 @@ import type { Command } from './commands'
 import type { UnitId } from './data'
 import { relatedChecks } from './legal'
 import { QA_GATES, checkGate, judged, qaItems, requested, type QaState } from './qa'
-import { CHECKPOINT, RELAY, advanced, canAdvance, isRelay, linkedQa, qaItemOf, relayOf } from './relay'
-import { DEFAULTS, loadState, saveKey, type State } from './storage'
+import { flatten, merge } from './live'
+import { CHECKPOINT, RELAY, advanced, autoAdvanced, canAdvance, forced, isRelay, linkedQa, qaItemOf, reasonOf, relayOf } from './relay'
+import { DEFAULTS, exportJson, loadState, parseImport, saveKey, type State } from './storage'
 
 const now = Date.parse('2026-12-25T08:00:00Z')
 const order = (division: UnitId | null = 'schedule', more: Partial<Command> = {}): Command => ({ id: 'job', at: '2026-12-25T00:00:00.000Z', text: '다음 주 일정 정리', division, done: false, ...more })
@@ -95,16 +96,103 @@ describe('GPT 검수와 이어지기', () => {
     expect(view(command, { reports: gpt(text) })).toMatchObject({ opinion, warned })
   })
 
-  it('통과 가능이어도 게이트가 모자라면 막고, 보완 필요는 경고만 한다', () => {
-    expect(view(command, { reports: gpt('통과 가능'), relay: at(4) }).blocked).toBe(true)
-    const warned = view(command, { reports: gpt('보완 필요'), relay: at(4), qa: checked(command) })
-    expect([warned.warned, warned.blocked, canAdvance(warned)]).toEqual([true, false, true])
+  it('통과 가능이어도 게이트가 모자라면 막는다', () => {
+    expect(view(command, { reports: gpt('통과 가능'), relay: at(4) })).toMatchObject({ blocked: true, ready: false })
   })
+
+  it.each(['보완 필요', '확인 필요'])('%s면 게이트와 법무를 마쳤어도 막고 까닭을 적는다', (opinion) => {
+    const state: State = { ...DEFAULTS, reports: gpt(`${opinion}\n- 근거`), relay: at(4), qa: checked(command) }
+    const held = relayOf(command, state)
+    expect(held).toMatchObject({ warned: true, blocked: true, ready: false, reasons: [{ from: 'gpt', text: `GPT 검수: ${opinion} — 보완 후 다시 받거나 사유를 적고 예외 통과하세요` }] })
+    expect(canAdvance(held)).toBe(false)
+    expect(advanced(command, state, now)).toEqual(at(4))
+    expect(view(command, { ...state, relay: at(3) })).toMatchObject({ warned: true, blocked: false }) // 검문에 오기 전에는 주의만 한다.
+  })
+
+  it('통과 가능이고 게이트와 법무를 마치면 준비됨이고 넘어간다. 검수를 받지 않았으면 넘길 수는 있어도 준비됨은 아니다', () => {
+    const contest = order('contest')
+    const state: State = { ...DEFAULTS, reports: gpt('통과 가능'), relay: at(4), qa: checked(contest), legal: legalOf(contest) }
+    expect(relayOf(contest, state)).toMatchObject({ reasons: [], blocked: false, ready: true })
+    expect(advanced(contest, state, now).job).toEqual({ stage: 5, at: '2026-12-25T08:00:00.000Z' })
+    const unseen = relayOf(contest, { ...state, reports: undefined })
+    expect([unseen.ready, canAdvance(unseen)]).toEqual([false, true])
+  })
+})
+
+describe('강제 예외 통과', () => {
+  const command = order('contest')
+  const reports = [{ command: 'job', ai: 'gpt' as const, state: 'done' as const, at: '2026-12-25T01:00:00.000Z', text: '보완 필요' }]
+  const state: State = { ...DEFAULTS, reports, relay: at(4) }
+
+  it.each(['', '  ', '가', ' 가 ', '\n\t가'])('사유 “%s”로는 넘기지 못한다', (reason) => {
+    expect(reasonOf(reason)).toBeNull()
+    expect(forced(command, state, reason, now)).toEqual(at(4))
+  })
+
+  it('사유를 적으면 ⑤로 가고, 언제 무엇을 넘겼는지 남긴다', () => {
+    const relay = forced(command, state, ' 마감이 오늘이라\n먼저 냅니다 ', now)
+    const when = '2026-12-25T08:00:00.000Z'
+    expect(relay.job).toEqual({ stage: 5, at: when, override: { reason: '마감이 오늘이라 먼저 냅니다', at: when, by: 'ceo', overridden: ['gpt', 'qa', 'legal'] } })
+    expect(relayOf(command, { ...state, relay })).toMatchObject({ stage: 5, blocked: false, override: relay.job.override })
+    expect(isRelay(relay)).toBe(true)
+  })
+
+  it('반려도 넘길 수 있고, 넘긴 것만 적으며, 사유는 200자까지 담는다', () => {
+    const cleared = checked(command)
+    const qa = judged(cleared, linkedQa(command, cleared)!, 'reject', now, '출처 누락')
+    const { override } = forced(command, { ...state, reports: undefined, legal: legalOf(command), qa }, '가'.repeat(300), now).job
+    expect(override).toMatchObject({ overridden: ['qa'], reason: '가'.repeat(200) })
+  })
+
+  it('막히지 않았거나 검문에 있지 않으면 예외 기록을 남기지 않는다', () => {
+    const open: State = { ...DEFAULTS, relay: at(4), qa: checked(command), legal: legalOf(command) }
+    expect(forced(command, open, '급합니다', now)).toEqual(at(4))
+    for (const stage of [1, 3, 5]) expect(forced(command, { ...state, relay: at(stage) }, '급합니다', now)).toEqual(at(stage))
+  })
+
+  it('기록은 서버로 그대로 오가고, 저장했다 열어도 남는다', () => {
+    const saved: State = { ...DEFAULTS, commands: [command], relay: forced(command, state, '급합니다', now) }
+    expect(merge(DEFAULTS, Object.entries(flatten(saved))).relay).toEqual(saved.relay)
+    saveKey('relay', saved.relay)
+    expect(loadState()).toMatchObject({ state: { relay: saved.relay }, corrupted: [] })
+    expect(parseImport(exportJson(saved, now)).relay).toEqual(saved.relay)
+  })
+})
+
+describe('자동 전이', () => {
+  const command = order()
+  const reports = (text: string) => [{ command: 'job', ai: 'gpt' as const, state: 'done' as const, at: '2026-12-25T01:00:00.000Z', text }]
+  const ready: State = { ...DEFAULTS, autoRelay: true, commands: [command, order('contest', { id: 'other' })], reports: reports('통과 가능'), relay: { ...at(4), other: { stage: 4 } }, qa: checked(command) }
+
+  it('켰고 준비된 지시만 ⑤로 넘기고, 다른 지시는 그대로 둔다', () => {
+    const relay = autoAdvanced(ready)
+    expect(relay).toEqual({ job: { stage: 5 }, other: { stage: 4 } })
+    expect(isRelay(relay)).toBe(true)
+    expect(autoAdvanced({ ...ready, relay: relay! })).toBeNull()
+  })
+
+  it.each<[string, Partial<State>]>([
+    ['꺼져 있음', { autoRelay: false }],
+    ['고른 적 없음', { autoRelay: undefined }],
+    ['GPT 보완 필요', { reports: reports('보완 필요') }],
+    ['GPT 검수를 받지 않음', { reports: [] }],
+    ['게이트가 모자람', { qa: checked(command, 3) }],
+    ['아직 ③', { relay: at(3) }],
+  ])('%s이면 넘기지 않는다', (_, change) => expect(autoAdvanced({ ...ready, ...change })).toBeNull())
 })
 
 it('저장된 단계의 형식을 검사한다', () => {
   expect(isRelay({ a: { stage: 1 }, b: { stage: 5, at: '2026-12-25T00:00:00.000Z' } })).toBe(true)
   for (const bad of [[], { a: { stage: 0 } }, { a: { stage: 6 } }, { a: { stage: 1.5 } }, { a: { stage: '2' } }, { a: { stage: 2, at: '어제' } }]) expect(isRelay(bad)).toBe(false)
+})
+
+it('예외 통과 기록이 손상되면 받아들이지 않는다', () => {
+  const override = { reason: '급합니다', at: '2026-12-25T00:00:00.000Z', by: 'ceo', overridden: ['gpt'] }
+  const mark = (change: object, stage = 5) => ({ a: { stage, override: { ...override, ...change } } })
+  expect(isRelay(mark({}))).toBe(true)
+  for (const bad of [mark({}, 4), { a: { stage: 5, override: null } }, ...[{ reason: ' 가 ' }, { reason: '가'.repeat(201) }, { reason: 1 }, { at: '어제' }, { at: undefined }, { by: 'pickle' }, { overridden: [] }, { overridden: ['dev'] }, { overridden: [['gpt']] }, { overridden: 'gpt' }].map((c) => mark(c))]) expect(isRelay(bad), JSON.stringify(bad)).toBe(false)
+  localStorage.setItem('ai-company-hq:v1:relay', JSON.stringify(mark({ by: 'pickle' })))
+  expect(loadState()).toMatchObject({ corrupted: ['relay'], state: { relay: undefined } })
 })
 
 describe('#/qa의 자동 릴레이', () => {
@@ -154,5 +242,70 @@ describe('#/qa의 자동 릴레이', () => {
     expect(next()).toBeNull()
     expect(loadState().state.relay?.job.stage).toBe(5)
     expect(push).not.toHaveBeenCalled()
+  })
+
+  const reports = (text: string) => [{ command: 'job', ai: 'gpt' as const, state: 'done' as const, at: '2026-12-25T01:00:00.000Z', text }]
+
+  it('GPT가 보완 필요라 하면 사유를 적어야만 예외로 넘기고, 사유와 넘긴 검문을 보여 준다', () => {
+    saveKey('commands', [command])
+    saveKey('relay', at(4))
+    saveKey('reports', reports('보완 필요'))
+    const push = vi.spyOn(history, 'pushState')
+    render(<App />)
+    expect(next()).toBeDisabled()
+    expect(next()).toHaveAccessibleDescription(/^GPT 검수: 보완 필요 — .*연결된 검수 항목이 없습니다.*법무 체크 0\/2/)
+    expect(bar().getByRole('link', { name: '개요 열기' })).toHaveAttribute('href', '#/overview')
+    const force = bar().getByRole('button', { name: '‘공모전 제안서’ 사유 입력 후 강제 예외 통과' })
+    const reason = bar().getByRole('textbox', { name: /^예외 통과 사유/ })
+    for (const text of ['', ' 가 ']) {
+      fireEvent.change(reason, { target: { value: text } })
+      expect(force).toBeDisabled()
+    }
+    fireEvent.change(reason, { target: { value: '마감이 오늘입니다' } })
+    fireEvent.click(force)
+    expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
+    expect(bar().getByText('CEO 결재까지 끝났습니다')).toBeVisible()
+    expect(bar().getByText(/^예외 통과: 마감이 오늘입니다 ·/)).toHaveTextContent(/KST$/)
+    expect(bar().getByText(/예외로 넘긴 것: GPT 검수·검수팀·법무팀$/)).toHaveTextContent('GPT 검수: 보완 필요')
+    expect(loadState().state.relay?.job.override).toMatchObject({ reason: '마감이 오늘입니다', overridden: ['gpt', 'qa', 'legal'] })
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('준비되면 강조하고, 자동 전이를 켜면 바로 넘기며, 설정은 새로 열어도 남는다', () => {
+    saveKey('commands', [command])
+    saveKey('relay', at(4))
+    saveKey('reports', reports('통과 가능'))
+    saveKey('qa', checked(command))
+    saveKey('legal', legalOf(command))
+    const push = vi.spyOn(history, 'pushState')
+    const { unmount } = render(<App />)
+    const auto = () => screen.getByRole('switch', { name: /^릴레이 자동 전이/ })
+    expect(bar().getByText('CEO 결재로 넘길 준비됨')).toBeVisible()
+    expect(next()).toHaveClass('ready')
+    expect(auto()).not.toBeChecked()
+    expect(current()).toHaveTextContent('④')
+    fireEvent.click(auto())
+    expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
+    expect(bar().getByText(/예외 통과 없음$/)).toBeVisible()
+    expect(loadState().state).toMatchObject({ autoRelay: true, relay: { job: { stage: 5 } } })
+    unmount()
+    render(<App />)
+    expect(auto()).toBeChecked()
+    fireEvent.click(auto())
+    expect(loadState().state.autoRelay).toBe(false)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('자동 전이를 켜 두어도 막는 것이 있으면 멈추고, 마지막 게이트를 채우는 순간 넘어간다', () => {
+    saveKey('commands', [command])
+    saveKey('relay', at(4))
+    saveKey('reports', reports('통과 가능'))
+    saveKey('qa', checked(command, 3))
+    saveKey('legal', legalOf(command))
+    saveKey('autoRelay', true)
+    render(<App />)
+    expect(current()).toHaveTextContent('④ 검수·법무 검문 막힘')
+    fireEvent.click(within(screen.getByRole('article', { name: '공모전 제안서' })).getByRole('checkbox', { name: `공모전 제안서 ${QA_GATES[3].name}` }))
+    expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
   })
 })

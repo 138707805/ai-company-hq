@@ -70,7 +70,8 @@ test('KPI와 비용·본부 카드는 44px 이상이고, Tab으로 닿아 Enter�
     expect(box.width).toBeGreaterThanOrEqual(44)
   }
   await page.locator('main').focus()
-  for (const link of await page.locator('main :is(a.cover, a.org-open, .live-board input, .live-board button)').all()) {
+  // KPI보다 앞에 긴급 결재 배너가 있고, 연결하기 전에는 진단 버튼을 누를 수 없다.
+  for (const link of await page.locator('main :is(.urgent a, .urgent button, a.cover, a.org-open, .live-board input, .live-board button:enabled)').all()) {
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
@@ -79,7 +80,7 @@ test('KPI와 비용·본부 카드는 44px 이상이고, Tab으로 닿아 Enter�
   await expectTab(page, 'costs')
   await page.goBack()
   await page.locator('main').focus()
-  await page.keyboard.press('Tab')
+  for (const _ of [...(await page.locator('.urgent :is(a, button)').all()), 'KPI']) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expectTab(page, 'projects', '?status=active')
 })

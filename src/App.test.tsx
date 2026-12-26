@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.7.0')).toBeVisible()
+    expect(screen.getByText('v2.8.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -797,6 +797,7 @@ describe('개요 링크와 프로젝트 필터', () => {
     open('overview')
     const links = within(screen.getByRole('main')).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['긴급: D-7 이내 마감 3건, 일정 화면 열기', '#/schedule'],
       ['가동 중 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
       ['D-7 이내 마감 3건, 일정 화면에서 보기', '#/schedule'],

@@ -1,5 +1,6 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV와 AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
 import { MODES, isMode } from '../../src/data'
+import { unitFreshness } from '../../src/freshness'
 import { brief, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
 import { isVerdict } from '../../src/qa'
@@ -69,6 +70,12 @@ async function read(kv: KV, key: string): Promise<unknown> {
     if (error instanceof SyntaxError) return null // 깨진 값은 없는 것으로 본다.
     throw error
   }
+}
+
+/** 동기화한 현황과 그때의 시각. 동기화한 적이 없으면 시각은 null이다. */
+export async function synced(kv: KV): Promise<[saved: unknown, updatedAt: string | null]> {
+  const saved = await read(kv, STATE)
+  return [saved, isRecord(saved) && typeof saved.updatedAt === 'string' ? saved.updatedAt : null]
 }
 
 /** 두 해시의 모든 바이트를 견줘, 어디까지 맞았는지가 걸린 시간으로 새지 않게 한다. */
@@ -257,7 +264,8 @@ async function ask(request: Request, env: Env): Promise<Response> {
 
 async function state(_: Request, { HQ_KV }: Env) {
   if (!HQ_KV) return json({ configured: false })
-  return json({ configured: true, state: await read(HQ_KV, STATE) })
+  const [saved, updatedAt] = await synced(HQ_KV)
+  return json({ configured: true, state: saved, updatedAt, freshness: unitFreshness(Date.now(), updatedAt) })
 }
 
 async function osint(_: Request, { HQ_KV }: Env) {
