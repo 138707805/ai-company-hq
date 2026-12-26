@@ -35,12 +35,11 @@ const Icon = ({ name }: { name: IconName }) => (
 )
 export default Icon
 
-/** 브랜드 마크. 육각형의 양옆 변과 가로획이 H가 되고, 가운데 점이 본부다. 바탕과 획은 테마를 따라 뒤집힌다. public의 아이콘도 같은 모양이다. */
+/** 브랜드 마크. 글꼴에 기대지 않게 경로로 그린 BY 모노그램이다. 바탕과 글자는 테마를 따라 뒤집힌다. public의 아이콘도 같은 모양이다. */
 export const Logo = () => (
-  <svg className="logo" viewBox="0 0 32 32" width="36" height="36" fill="none" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg className="logo" viewBox="0 0 32 32" width="36" height="36" fillRule="evenodd" aria-hidden="true">
     <rect width="32" height="32" rx="9" />
-    <path className="shell" d="M7.7 11.2L16 6.4l8.3 4.8M7.7 20.8l8.3 4.8 8.3-4.8" />
-    <path d="M7.7 11.2v9.6M24.3 11.2v9.6M7.7 16h4.6M19.7 16h4.6" />
-    <circle cx="16" cy="16" r="2.3" />
+    <path d="M5.6 10h5.5a3.25 3.25 0 0 1 2.2 5.65A3.4 3.4 0 0 1 11.6 22H5.6zM8.3 12.3v2.5h2.6a1.25 1.25 0 0 0 0-2.5zM8.3 17.1v2.6h3.1a1.3 1.3 0 0 0 0-2.6z" />
+    <path d="M15.4 10h3.1l2.6 4.7 2.6-4.7h3.1l-4.35 7.4V22h-2.7v-4.6z" />
   </svg>
 )

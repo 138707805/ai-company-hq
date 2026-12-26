@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
-import { addCommand, assign, assignee, copyText, divisionName, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
+import { addCommand, assign, assignee, copyText, divisionName, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
+import { isRemoteId, matchCommands, remoteCommands, statusOf } from './commandStatus'
 import { focusSoon } from './focus'
 import Icon from './Icon'
 import { assistOf, type Assist, type Reply } from './kv'
 import { kstMinute, toggle } from './logic'
 import Modal from './Modal'
+import { loadState } from './storage'
 import { Chips } from './views/Projects'
 
 // TypeScript의 DOM 타입에는 생성자가 없어 쓰는 만큼만 적는다.
@@ -41,16 +43,25 @@ interface Props {
   acting?: boolean
   /** KV에 연결됐을 때만 있다. */
   send?: (body: object) => Promise<Reply>
+  /** 서버의 명령 기록을 읽는다. 토큰을 넣고 KV에 연결했을 때만 있다. */
+  load?: () => Promise<Reply>
   onClose: () => void
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, send, onClose }: Props) {
+function StatusBadge({ status }: { status: string }) {
+  const { label, tone } = statusOf(status)
+  return <span className={`badge ${tone}`} role="img" aria-label={`처리 상태: ${label}`}>{label}</span>
+}
+
+export default function CommandPanel({ log, save, run, ask, target, acting, send, load, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
   const [ai, setAi] = useState<TaskAi[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
+  const [remote, setRemote] = useState(() => remoteCommands([]))
+  const turn = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
   const Speech = SpeechRecognition ?? webkitSpeechRecognition
@@ -58,11 +69,23 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
 
   const command = target ? null : screenCommand(text) // 대상을 정하고 연 창에서는 모두 업무 지시로 본다.
   const { division, tool } = assign(text)
+  const { matched, rest } = matchCommands(log, load ? remote : remoteCommands([]))
+  const rows = [...log.map((c) => ({ at: c.at, c, r: matched.get(c.id) })), ...rest.map((r) => ({ at: r.at, c: undefined, r }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).toReversed()
 
   useLayoutEffect(() => {
     input.current!.focus()
     input.current!.setSelectionRange(prefix.length, prefix.length)
   }, [])
+
+  /** 서버의 처리 상태를 다시 읽는다. 실패하면 보던 상태를 그대로 두고, 늦게 온 예전 답은 버린다. */
+  async function refresh() {
+    if (!load) return
+    const mine = ++turn.current
+    const { data } = await load()
+    if (Array.isArray(data?.commands) && mine === turn.current) setRemote(remoteCommands(data.commands))
+  }
+  const onOpen = useEffectEvent(refresh)
+  useEffect(() => void onOpen(), [])
 
   async function execute(said: string) {
     if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
@@ -77,6 +100,12 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
     if (!send) return
     const { data, error } = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })
     setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}`, error: !saved || Boolean(error), assist: assistOf(data) })
+    if (!data) return
+    if (saved && data.id && isRemoteId(data.id)) {
+      const { commands = [] } = loadState().state // 기다리는 동안 지우거나 다른 기기에서 받은 지시를 되돌리지 않게 저장된 것을 다시 읽는다.
+      if (commands.some((c) => c.id === added.id)) save(linkCommand(commands, added.id, data.id))
+    }
+    refresh()
   }
 
   const onFinal = useEffectEvent((said: string) => {
@@ -207,30 +236,45 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
 
       <section aria-labelledby="command-log">
         <h3 id="command-log" tabIndex={-1}>
-          업무 지시 <span>{log.length}</span>
+          업무 지시 <span>{rows.length}</span>
         </h3>
-        <p className="note">{send ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. ' : ''}정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요</p>
+        <p className="note">{send ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. ' : ''}{load ? '15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요'}</p>
         <div className="copy">
           <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
           <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
+          {load && <button type="button" onClick={refresh}>상태 새로고침</button>}
         </div>
         <ul className="command-log">
-          {log.toReversed().map((c) => (
-            <li key={c.id}>
-              <label className="check">
-                <input type="checkbox" checked={c.done} aria-label={`‘${c.text}’ 완료`} onChange={() => save(toggleCommand(log, c.id))} />
-                <span>{c.text}</span>
-              </label>
-              <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
+          {rows.map(({ at, c, r }) => (
+            <li key={c?.id ?? r?.id}>
+              {c ? (
+                <>
+                  <label className="check">
+                    <input type="checkbox" checked={c.done} aria-label={`‘${c.text}’ 완료`} onChange={() => save(toggleCommand(log, c.id))} />
+                    <span>{c.text}</span>
+                  </label>
+                  <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
+                </>
+              ) : (
+                <span className="remote">{r.text}</span>
+              )}
               <p>
-                <time dateTime={c.at}>{kstMinute(Date.parse(c.at))} KST</time> <span className="badge">{divisionName(c.division)}</span>{' '}
-                {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
-                {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
+                <time dateTime={at}>{kstMinute(Date.parse(at))} KST</time> {r && <StatusBadge status={r.status} />}{' '}
+                {c ? (
+                  <>
+                    <span className="badge">{divisionName(c.division)}</span>{' '}
+                    {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
+                    {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
+                  </>
+                ) : (
+                  <span className="badge">서버 기록</span>
+                )}
               </p>
+              {r?.note && <p className="remote-note" title={r.note}>{r.note}</p>}
             </li>
           ))}
         </ul>
-        {!log.length && <p className="empty">아직 남긴 업무 지시가 없어요.</p>}
+        {!rows.length && <p className="empty">아직 남긴 업무 지시가 없어요.</p>}
       </section>
     </Modal>
   )

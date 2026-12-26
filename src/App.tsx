@@ -296,7 +296,7 @@ export default function App() {
         <div className="brand">
           <Logo />
           <h1>
-            <span>범용 AI 컴퍼니</span> <span className="sr">—</span> <strong>CEO HQ</strong>
+            <strong>범용 비서실</strong>
           </h1>
           <p className={`badge mode-now ${isUrgent(state.mode) ? 'warn' : ''}`}>
             <span className="sr">운영 모드</span> {modeOf(state.mode).short}
@@ -418,6 +418,7 @@ export default function App() {
           target={commanding.target}
           acting={state.acting}
           send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
+          load={kv.connected && kv.token ? () => api('commands?limit=100', kv.token) : undefined}
           onClose={() => setCommanding(null)}
         />
       )}

@@ -22,7 +22,7 @@ describe('법무팀 자료', () => {
 
   it('요청한 점검 주제와 기관을 모두 안내한다', () => {
     const text = JSON.stringify(LEGAL_PANELS)
-    for (const word of ['1365', '공직자윤리법', '사전 승인과 보안 검토', '사례금', '대성 4편(A·B·C·D)', 'Veo 3.1 Lite', '모사 0건', '워터마크 0건', '상업 이용 약관', '음원·폰트', 'SafeLease', '오늘우주', 'CEO HQ', 'privacy.test.ts', 'Workers AI·Gemini', '타임스탬프', '접속 기록', '시효', '대한법률구조공단 132', '국민신문고', '경찰민원']) expect(text).toContain(word)
+    for (const word of ['1365', '공직자윤리법', '사전 승인과 보안 검토', '사례금', '대성 4편(A·B·C·D)', 'Veo 3.1 Lite', '모사 0건', '워터마크 0건', '상업 이용 약관', '음원·폰트', 'SafeLease', '오늘우주', '범용 비서실', 'privacy.test.ts', 'Workers AI·Gemini', '타임스탬프', '접속 기록', '시효', '대한법률구조공단 132', '국민신문고', '경찰민원']) expect(text).toContain(word)
   })
 
   it('없어진 항목의 체크는 세지 않는다', () => {

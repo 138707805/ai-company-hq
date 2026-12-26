@@ -136,7 +136,7 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
-  { id: 'ceo-hq-v2.3.1', name: 'CEO HQ v2.3.1', division: 'dev', verdict: 'pass', note: '모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포', tests: '단위 604/604 · E2E 220/220 · 라이브 29/29', at: '2026-12-25 20:42', by: CHECKER },
+  { id: 'ceo-hq-v2.3.1', name: '범용 비서실 v2.3.1', division: 'dev', verdict: 'pass', note: '모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포', tests: '단위 604/604 · E2E 220/220 · 라이브 29/29', at: '2026-12-25 20:42', by: CHECKER },
   { id: 'today-space-pr5', name: '오늘우주 PR #5', division: 'dev', verdict: 'pass', note: '필터 모순 0 · 390×844 라이브 검증 · Vercel 반영', tests: '단위 184/184 · E2E 190/190', at: '2026-12-25 16:58', by: CHECKER },
   { id: 'ironfront-pr6', name: 'IRONFRONT v0.4.0+PR #6', division: 'dev', verdict: 'pass', note: '그래픽 후처리·질감 · Cloudflare Pages 배포', tests: '단위 200/200', at: '2026-12-25 16:47', by: CHECKER },
   { id: 'speakflow-v11', name: 'SpeakFlow v11', division: 'career', verdict: 'pass', note: '실시간 단어 초록 점등 · 라이브 반영', tests: '단위 585/585 · E2E 418/418', at: '2026-12-25 16:17', by: CHECKER },

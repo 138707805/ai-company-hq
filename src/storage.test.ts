@@ -136,8 +136,8 @@ describe('JSON 가져오기', () => {
 
   it.each([
     ['깨진 JSON', '{', 'JSON 형식이 아닙니다'],
-    ['다른 앱 파일', '{"app":"other","data":{}}', 'CEO HQ에서 내보낸 파일이 아닙니다'],
-    ['배열', '[]', 'CEO HQ에서 내보낸 파일이 아닙니다'],
+    ['다른 앱 파일', '{"app":"other","data":{}}', '범용 비서실에서 내보낸 파일이 아닙니다'],
+    ['배열', '[]', '범용 비서실에서 내보낸 파일이 아닙니다'],
     ['다음 버전', exported({ schemaVersion: 2 }), '지원하지 않는 버전'],
     ['범위를 벗어난 진행률', exported({}, { projects: { ironfront: { progress: 101 } } }), 'projects'],
     ['없는 상태값', exported({}, { projects: { ironfront: { status: 'paused' } } }), 'projects'],

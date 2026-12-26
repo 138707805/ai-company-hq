@@ -55,20 +55,20 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', 'CEO HQ v2.8'], ['CEO HQ', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.9'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.4.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', 'CEO HQ v2.8'])
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.9'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', 'CEO HQ v2.8']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.4.0', '범용 비서실 v2.9']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
-    expect(names('article')).toEqual(['IRONFRONT', 'CEO HQ'])
+    expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
   })
 
   it('다른 본부를 고른 보드에는 개발본부의 패널이 열리지 않고, 파트를 누르면 그 본부의 화면이 이어받는다', () => {
@@ -138,7 +138,7 @@ describe('예하 파트', () => {
     expect(screen.queryByRole('checkbox', { name: '팀 모임 완료 체크' })).toBeNull()
     press('자동 알림')
     expect(rows('자동 예약').map((r) => r!.replace(/지시$/, ''))).toEqual([
-      '아침 브리핑 매일 08:30', '주간 CEO 보고 매주 일 20:00', 'GenRank 6차 재제출 D-12026-12-26 00:05, 1회', '새벽 4시 대기 작업 자동 재개 매일 04:05', 'CEO HQ 명령큐·PR 자동 감지 15분마다', '지메일 스팸함 감시 8시간마다', '모두의AI 답변 확인 8시간마다',
+      '아침 브리핑 매일 08:30', '주간 CEO 보고 매주 일 20:00', 'GenRank 6차 재제출 D-12026-12-26 00:05, 1회', '새벽 4시 대기 작업 자동 재개 매일 04:05', '범용 비서실 명령큐·PR 자동 감지 15분마다', '지메일 스팸함 감시 8시간마다', '모두의AI 답변 확인 8시간마다',
     ])
   })
 
@@ -237,7 +237,7 @@ describe('아이콘과 로고', () => {
     for (const path of container.querySelectorAll('path')) expect(favicon).toContain(path.getAttribute('d'))
     open('overview')
     expect(document.querySelector('header .logo')).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/CEO HQ/)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/범용 비서실/)
     const nav = within(screen.getByRole('navigation')).getAllByRole('link')
     expect(nav).toHaveLength(13)
     for (const link of nav) expect(link.querySelectorAll('svg')).toHaveLength(1)

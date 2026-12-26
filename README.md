@@ -1,9 +1,17 @@
-# 범용 AI 컴퍼니 — CEO HQ
+# 범용 비서실
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.8.0`
+- 버전: `2.9.0`
 - 라이브 URL: <https://ai-company-hq-3y8.pages.dev>
+
+## 2.9에서 바뀐 것
+
+- **이름과 로고**: 앱 이름을 `범용 비서실`로 바꾸고, 로고·파비콘·설치용 아이콘을 [BY 모노그램](#로고와-아이콘)으로 새로 그렸습니다. 저장소 이름, 주소, 브라우저 저장 키, 내보낸 파일의 형식은 그대로라 쓰던 데이터가 이어집니다.
+- **명령 조회 API**: `GET /api/commands`로 서버에 쌓인 명령을 최신순으로 읽습니다. 15분마다 도는 감시기는 `?pending=1&limit=50` 한 번으로 수거할 지시를 고릅니다.
+- **명령 상태 갱신 API**: `POST /api/command/status`로 지시 하나를 대기·진행 중·완료·보류로 바꾸고 메모를 남깁니다. [두 주소의 규칙](#kv와-workers-ai-연결선택)은 아래 표에 있습니다.
+- **지시는 항상 대기로 시작**: `POST /api/command`의 `instruct`는 비상 모드가 아니어도 `status: "queued"`로 저장합니다.
+- **명령창의 처리 상태**: 토큰으로 연결하면 업무 지시마다 [처리 상태와 메모](#처리-상태)를 보여 주고, 다른 기기에서 보낸 지시도 함께 봅니다.
 
 ## 2.8에서 바뀐 것
 
@@ -300,7 +308,7 @@ KV에 연결된 동안 바꾼 모드는 서버에도 남습니다. 다른 기기
 | --- | --- |
 | 공무원 복무·겸직 | 1365 봉사활동, 퇴직 후 앱 판매 사업, 공모전 출품, 외부 강의·자문 |
 | AI 약관·저작권·초상권 | 대성 4편의 원본 기록, Google Flow와 무료 생성의 약관, 실존 인물·아이돌 모사, 워터마크, 상업 이용, 음원·폰트 |
-| 개인정보·라이선스 | SafeLease·오늘우주·CEO HQ의 수집 항목, 공개 저장소의 비밀값, 오픈소스 라이선스, 외부 처리 고지 |
+| 개인정보·라이선스 | SafeLease·오늘우주·범용 비서실의 수집 항목, 공개 저장소의 비밀값, 오픈소스 라이선스, 외부 처리 고지 |
 | 분쟁·고소·고발 초안 | 원본 보존, 타임스탬프가 있는 화면 캡처, 접속 기록, 시효, 기관 상담(대한법률구조공단 132, 국민신문고, 경찰민원) |
 
 - 체크는 이 브라우저에 저장하고, 실시간 연결을 켜면 다른 기기와 맞춥니다.
@@ -370,7 +378,7 @@ KV에 연결된 동안 바꾼 모드는 서버에도 남습니다. 다른 기기
 
 ### 로고와 아이콘
 
-- 로고는 육각형의 양옆 변과 가로획이 H가 되고 가운데 점이 본부인 한 획 마크입니다. 주홍은 그 점 하나에만 쓰고, 바탕과 획은 테마를 따라 뒤집힙니다. 파비콘은 시스템 테마를 따릅니다.
+- 로고는 글꼴에 기대지 않게 경로로 그린 BY 모노그램입니다. 바탕과 글자는 테마를 따라 뒤집힙니다. 파비콘은 시스템 테마를 따르고, 설치용 PNG는 짙은 바탕에 밝은 글자 하나입니다.
 - 화면의 로고와 아이콘은 `src/Icon.tsx`에, 파비콘은 `public/favicon.svg`에, 설치용 PNG는 `public/icons/`에 있습니다. 마크를 고치면 셋을 함께 바꿉니다.
 - 아이콘은 24×24에 1.6 굵기의 둥근 획이고, 지금 보는 화면만 1.9로 굵어집니다. 새 아이콘은 `ICONS`에 경로를 더해 씁니다.
 
@@ -504,7 +512,16 @@ KV에 연결된 동안 바꾼 모드는 서버에도 남습니다. 다른 기기
 
 프로젝트나 앱, 본부 화면의 `지시`로 연 명령창에서는 낱말과 상관없이 그 담당으로 남깁니다. 일정, 비용, 보안센터의 지시는 할 일까지 채워져 있어 그대로 보낼 수 있습니다.
 
-이 앱은 정적 웹앱이라 업무 지시를 직접 실행하지 못합니다. KV에 연결해도 명령 기록에 남을 뿐입니다. `비서 채팅용 복사`로 미완료 또는 전체 지시를 복사해 비서 채팅에 붙여넣어야 실행됩니다.
+이 앱은 업무 지시를 직접 실행하지 못합니다. KV에 연결하지 않았으면 `비서 채팅용 복사`로 미완료 또는 전체 지시를 복사해 비서 채팅에 붙여넣어야 실행됩니다. KV에 연결했으면 서버의 명령 기록에 남고, 이 저장소 밖에서 15분마다 도는 감시기가 거둬 갑니다. 감시기가 멈춰 있으면 `대기`에 머뭅니다.
+
+### 처리 상태
+
+보안센터에서 토큰으로 KV에 연결하면, 명령창을 열 때와 지시를 보낸 직후에 `GET /api/commands?limit=100`을 한 번씩 읽습니다. 스스로 되풀이해 읽지 않으므로 그 사이의 변화는 `상태 새로고침`으로 봅니다.
+
+- 업무 지시마다 `대기`, `진행 중`, `완료`, `보류` 배지와 메모 한 줄을 붙입니다. 화면의 완료 체크와는 따로입니다.
+- 보낸 지시에는 서버가 준 id(`remoteId`)를 함께 저장해 짝을 찾습니다. 2.8까지 보낸 지시는 같은 글이고 시각이 60초 안에 있으면 잇습니다.
+- 다른 기기에서 보낸 지시는 `서버 기록`이라고 적어 읽기만 하는 줄로 보여 줍니다. **이 기기에서 지시를 지워도 서버의 기록은 지워지지 않아** 같은 줄로 남습니다.
+- 읽지 못하면 보던 상태를 그대로 둡니다. 짝을 찾는 규칙은 `src/commandStatus.ts`에 있습니다.
 
 ### 음성인식과 한계
 
@@ -634,21 +651,31 @@ KV에 연결된 동안 바꾼 모드는 서버에도 남습니다. 다른 기기
 
 | 주소 | 하는 일 | 응답 |
 | --- | --- | --- |
-| `POST /api/command` | `Authorization: Bearer` 토큰이 필요합니다. `approve`, `hold`, `instruct`, `check`(일정 완료, `itemId`와 `name`), `qa`(검수 판정, `itemId`·`name`·`division`·`verdict`·`reason`), `qa_request`(검수 요청, `itemId`·`name`·`division`)는 `hq:commands`에 최신 200건까지, `mode`는 두 곳 모두에, `sync`는 `hq:state`에 저장합니다. `mode: "assist"`를 붙인 지시는 `status: "queued"`로 저장한 뒤 `assist`에 조언을 담아 줍니다 | 200, 400(형식·2,000자 초과, `verdict`가 `pass`·`reject`가 아니거나 반려에 사유가 없을 때), 401, 403(다른 오리진), 413(32KB 초과), 429(IP마다 1분 30회 초과) |
+| `POST /api/command` | `Authorization: Bearer` 토큰이 필요합니다. `approve`, `hold`, `instruct`, `check`(일정 완료, `itemId`와 `name`), `qa`(검수 판정, `itemId`·`name`·`division`·`verdict`·`reason`), `qa_request`(검수 요청, `itemId`·`name`·`division`)는 `hq:commands`에 최신 200건까지, `mode`는 두 곳 모두에, `sync`는 `hq:state`에 저장합니다. `instruct`는 항상 `status: "queued"`로 저장하고, `mode: "assist"`를 붙이면 `assist`에 조언도 담아 줍니다 | 200, 400(형식·2,000자 초과, `verdict`가 `pass`·`reject`가 아니거나 반려에 사유가 없을 때), 401, 403(다른 오리진), 413(32KB 초과), 429(IP마다 1분 30회 초과) |
+| `GET /api/commands` | `Authorization: Bearer` 토큰이 필요합니다. `hq:commands`를 최신순으로 돌려줍니다. `?status=queued`처럼 한 상태만, `?pending=1`로 `done`·`cancelled`·`rejected`를 뺀 것만 고르고, 함께 쓸 수 있습니다. `?limit=N`은 기본 50, 최대 200입니다. `status`가 없는 예전 항목은 `queued`로 봅니다. 아무것도 쓰지 않습니다 | `{ configured, commands }`, 400(`invalid_status`), 401, 429 |
+| `POST /api/command/status` | 같은 토큰과 제한을 씁니다. `{ id, status, note? }`로 그 항목의 `status`(`queued`·`running`·`done`·`blocked`), `note`(300자까지), `updatedAt`만 바꿉니다. `note`를 빼면 예전 메모를 둡니다 | `{ configured, ok, command }`, 400(`missing_field`·`invalid_status`·`invalid_note`), 401, 404(`not_found`), 413, 429 |
 | `POST /api/ask` | 같은 토큰과 제한을 씁니다. 저장된 현황과 `text`로 1~3줄 답을 만들고, 아무것도 저장하지 않습니다. `text`가 있으면 `hq:osint`의 제목도 묶음마다 5건까지 함께 봅니다. 없으면 현황만 브리핑합니다 | `{ configured, assist: { ok, model, text } }`, AI를 쓰지 못하면 `{ ok: false, fallback: true, text }` |
 | `GET /api/state` | 마지막으로 동기화한 현황과 운영 모드, 그 시각과 본부별 신선도 | `{ configured, state, updatedAt, freshness }` |
 | `GET /api/osint` | `hq:osint`에 모아 둔 피드. 없으면 안내, 공개 피드 링크, 샘플 | `{ configured, osint, message, feeds, sample }` |
 
-KV 바인딩이 없으면 `command`, `ask`, `state`는 200 `{ "configured": false }`를 돌려줍니다.
+KV 바인딩이 없으면 `command`, `command/status`, `commands`, `ask`, `state`는 200 `{ "configured": false }`를 돌려줍니다.
 
 `updatedAt`은 마지막 동기화의 ISO 시각이고 없으면 `null`입니다. `freshness`는 `overview`, `schedule`, `cost`, `contest`, `security`, `intel`, `legal`마다 `{ measured: "YYYY-MM-DD", updatedAt, stale }`입니다. `measured`는 손으로 확인한 날이고, 24시간이 지나면 `stale`이 `true`입니다. 동기화해도 `stale`은 바뀌지 않습니다.
+
+감시기는 `GET /api/commands?pending=1&limit=50`을 부른 뒤 **`action`이 `instruct`인 것만** 수거해야 합니다. 승인이나 일정 완료 같은 다른 명령도 `status`가 없어 `queued`로 함께 나옵니다. 처리를 시작하면 `running`, 끝나면 `done`, 대표의 결정이 필요하면 `blocked`로 바꿉니다.
+
+```bash
+curl -s -H "Authorization: Bearer $CEO_TOKEN" "https://ai-company-hq-3y8.pages.dev/api/commands?pending=1&limit=50"
+curl -s -X POST -H "Authorization: Bearer $CEO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"id":"지시 id","status":"running","note":"시작했습니다"}' "https://ai-company-hq-3y8.pages.dev/api/command/status"
+```
 
 - **AI 모델**: `@cf/google/gemma-4-26b-a4b-it`에 묻고, 실패하면 `@cf/meta/llama-3.3-70b-instruct-fp8-fast`에 한 번 더 묻습니다. 합쳐서 8초를 넘기거나 둘 다 실패하면 규칙 기반 요약을 줍니다. 모델이 카탈로그에서 없어지면 `functions/api/hq.ts`의 `MODELS`를 바꿉니다.
 - **AI 비용**: Workers AI는 하루 10,000뉴런까지 무료입니다. Workers Free 요금제에서는 넘으면 오류가 나서 규칙 기반 요약으로 바뀌지만, **Workers Paid 요금제를 쓰는 계정이면 넘은 만큼 요금이 붙습니다.**
 - AI에는 동기화한 현황, 질문, 모아 둔 공개 피드의 제목만 보냅니다. 본문에 CEO 토큰이 들어 있으면 저장하지도 보내지도 않고 거절합니다. AI의 답은 참고용 글로만 보여 주고, 그 답으로 실행하는 일은 없습니다.
 - **`GET /api/state`에는 인증이 없습니다.** 동기화한 프로젝트 이름·상태·진행률, 공모전 이름·마감, 토큰 잔여량, 운영 모드를 주소를 아는 사람이 읽을 수 있습니다. 메모, 출전 전략, 공모전이 아닌 일정은 보내지 않습니다. 감추려면 Cloudflare Access로 `/api/*`를 막으세요.
 - 요청 횟수는 서버 인스턴스의 메모리에서 셉니다. 요청이 여러 인스턴스로 나뉘면 한도보다 더 통과할 수 있습니다.
-- KV는 읽고 고쳐 쓰는 방식이라 거의 동시에 보낸 지시 가운데 하나가 빠질 수 있습니다. 원본은 브라우저에 있습니다.
+- KV는 읽고 고쳐 쓰는 방식이라 거의 동시에 보낸 지시 가운데 하나가 빠질 수 있습니다. 다른 지역에서 쓴 값은 1분쯤 늦게 보이기도 해서, 감시기가 상태를 바꾸는 순간에 막 보낸 지시도 빠질 수 있습니다. 원본은 브라우저에 있고, 서버에서 빠진 지시에는 처리 상태가 나오지 않습니다.
 - 피드를 모아 `hq:osint`에 저장하는 Workers는 이 저장소에 없습니다. 저장할 모양은 정보센터 화면의 샘플 스키마에 있습니다. 2.1에서 묶음 id가 `cyber`, `ai`, `space`, `world`로 바뀌어, 2.0의 `industry`로 저장한 소식은 나오지 않습니다.
 
 ## 기술 스택

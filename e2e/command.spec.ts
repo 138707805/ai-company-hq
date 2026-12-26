@@ -68,7 +68,7 @@ test('업무 지시를 저장하고, 완료하고, 복사하고, 지운다', asy
     await expect(panel(page).getByRole('status')).toContainText('복사됨')
     return page.evaluate(() => navigator.clipboard.readText())
   }
-  expect(await copied()).toMatch(/^\[CEO HQ 업무 지시 1건\]\n1\. \[공모전·전략본부 · Claude Code Opus 5\.6 엑스트라\] 공모전 마감 좀 봐줘 \(.+ KST\)$/)
+  expect(await copied()).toMatch(/^\[범용 비서실 업무 지시 1건\]\n1\. \[공모전·전략본부 · Claude Code Opus 5\.6 엑스트라\] 공모전 마감 좀 봐줘 \(.+ KST\)$/)
   await page.getByRole('group', { name: '복사 범위' }).getByRole('button', { name: '전체' }).click()
   expect(await copied()).toContain('2. [완료] [미분류] 점심 메뉴 골라줘')
 

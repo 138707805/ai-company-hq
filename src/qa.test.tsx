@@ -79,7 +79,7 @@ describe('검수 규칙', () => {
   it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 네 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
-      ['CEO HQ v2.3.1', 'dev', 'pass', '2026-12-25 20:42'],
+      ['범용 비서실 v2.3.1', 'dev', 'pass', '2026-12-25 20:42'],
       ['오늘우주 PR #5', 'dev', 'pass', '2026-12-25 16:58'],
       ['IRONFRONT v0.4.0+PR #6', 'dev', 'pass', '2026-12-25 16:47'],
       ['SpeakFlow v11', 'career', 'pass', '2026-12-25 16:17'],
@@ -292,7 +292,7 @@ describe('검수팀 화면', () => {
   it('이력은 끝난 네 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과CEO HQ v2.3.1모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포단위 604/604 · E2E 220/220 · 라이브 29/29개발본부 · 2026-12-25 20:42 KST · 검수팀(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.3.1모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포단위 604/604 · E2E 220/220 · 라이브 29/29개발본부 · 2026-12-25 20:42 KST · 검수팀(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())
