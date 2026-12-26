@@ -39,7 +39,7 @@ export function handover(state: State, now: number, to: AiId = 'claude', acting 
       contests.map((c) => line(dday(c.deadline, now).label, cleanText(c.name, 200), formatDeadline(c.deadline), c.tags.join(', '), c.status && cleanText(c.status, 200), c.nextStep && `다음: ${cleanText(c.nextStep, 300)}`)),
     ),
     ...section(
-      '7본부 현황',
+      '8본부 현황',
       DIVISIONS.map((d) => {
         const count = (status: string) => projects.filter((p) => p.division === d.id && p.status === status).length
         return `- ${d.name}: 가동 중 ${count('active')}, 검수·승인 대기 ${count('review')}, 완료 ${count('done')}`

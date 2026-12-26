@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByText('v2.10.0')).toBeVisible()
+    expect(screen.getByText('v2.11.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -32,6 +32,7 @@ describe('헤더와 개요', () => {
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
       'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 6 ', '검수팀직속검수 큐 6건 ', '법무팀직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어제작본부완료 자산 4편 승인 대기 4',
       '커리어·학습본부학습 앱 2·공고 5 ', '정보센터OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '토큰·API 비용관리본부$171.78 · −725분 ',
+      '실익관리본부만료 혜택 3·지원금 5 예하 마케팅팀 (예비 · 휴면)',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
   })
@@ -86,7 +87,7 @@ describe('미니 시각화와 저장 안내·설정', () => {
     expect(meters(card)).toEqual([
       ['Claude Console 진행률', '95', true],
       ['Claude Code 5시간 진행률', '32', false],
-      ['Claude Code 주간 진행률', '25', false],
+      ['Claude Code 주간 진행률', '26', false],
       ['GitHub Actions 진행률', '100', true],
       ['Google Flow 오늘 진행률', '0', false],
     ])
@@ -833,6 +834,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['완료 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
       ['비용·한도, 비용 화면에서 보기', '#/costs'],
       [null, '#/org'],
+      [null, '#/diagnosis'],
       ['보안센터, 화면 열기', '#/security'],
       ['검수팀, 화면 열기', '#/qa'],
       ['법무팀, 화면 열기', '#/legal'],
@@ -843,6 +845,7 @@ describe('개요 링크와 프로젝트 필터', () => {
       ['정보센터, 화면 열기', '#/intel'],
       ['일정관리본부, 화면 열기', '#/schedule'],
       ['토큰·API 비용관리본부, 화면 열기', '#/costs'],
+      ['실익관리본부, 화면 열기', '#/benefits'],
       ['듀엣 열기(새 탭)', 'https://claude.ai/duet'],
       ['뮤즈 열기(새 탭)', 'https://muse.ai/'],
     ])
@@ -882,12 +885,13 @@ describe('본부 화면', () => {
     ['media', '영상·미디어제작본부', '기획부터 렌더링까지 영상을 만듭니다'],
     ['career', '커리어·학습본부', '학습 도구와 교육 콘텐츠를 키웁니다'],
     ['projects?division=dev', '개발본부', '앱과 게임을 구현하고 테스트합니다'],
-  ])('#/%s는 %s의 이름과 미션을 먼저 적고, 열 화면으로 가는 링크를 둔다', (path, name, mission) => {
+    ['benefits', '실익관리본부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
+  ])('#/%s는 %s의 이름과 미션을 먼저 적고, 열한 화면으로 가는 링크를 둔다', (path, name, mission) => {
     open(path)
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(name)
     expect(screen.getByText(mission)).toBeVisible()
     const links = within(screen.getByRole('list', { name: '본부 이동' })).getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/security', '#/qa', '#/legal'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/benefits', '#/security', '#/qa', '#/legal'])
     expect(links.filter((a) => a.hasAttribute('aria-current')).map((a) => a.getAttribute('aria-label'))).toEqual([name])
   })
 

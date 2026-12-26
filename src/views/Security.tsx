@@ -2,9 +2,10 @@ import { useState } from 'react'
 import type { ViewProps } from '../App'
 import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp, type PartOf } from '../data'
 import { divisionName } from '../commands'
+import { copyPlain } from '../handover'
 import { OFFLINE, UNAUTHORIZED, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
-import { MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
+import { CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
@@ -113,6 +114,71 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
   )
 }
 
+/** 관리자 화면은 각 서비스에서 본인이 직접 로그인한다. 여기에는 공식 주소의 링크만 둔다. */
+const ConsoleHub = () => (
+  <section aria-labelledby="hub-title">
+    <div className="head">
+      <h2 id="hub-title">관리자 콘솔 직행 허브</h2>
+      <p>보안상 관리자 계정은 각 서비스 공식 페이지에서 직접 본인 인증으로 제어합니다. 조회·점검·PR/패치 실행은 명령창으로 피클에 맡기세요.</p>
+    </div>
+    <div className="tools hub">
+      {CONSOLES.map((c) => (
+        <article key={c.name} className="card stack" aria-label={c.name}>
+          <h3>{c.name}</h3>
+          <p>
+            <span className="badge">{c.status}</span>
+          </p>
+          <p>확인 필요: {c.check}</p>
+          <div className="app-links">
+            {c.links.map(([label, url]) => (
+              <External key={url} href={url} label={`${c.name} ${label}`}>{label}</External>
+            ))}
+          </div>
+        </article>
+      ))}
+    </div>
+    <p className="note">상태는 {MEASURED}에 손으로 적은 값입니다. 이 앱은 관리자 비밀번호나 토큰을 저장하지 않고 대신 로그인하지 않습니다.</p>
+  </section>
+)
+
+/** 침해가 의심될 때의 순서. 방어와 신고 준비만 돕는다. */
+function Incident({ link, announce }: Pick<ViewProps, 'link' | 'announce'>) {
+  async function copy() {
+    if (await copyPlain(INCIDENT_DRAFT)) announce('타임라인 초안을 복사했습니다. 빈칸을 채워 신고할 때 쓰세요.')
+    else announce('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요', true)
+  }
+  return (
+    <section aria-labelledby="incident-title">
+      <div className="head">
+        <h2 id="incident-title">침해 징후 대응 보조</h2>
+        <p>의심되면 ①부터 차례로 합니다. 이 앱은 신고하거나 보내지 않습니다.</p>
+      </div>
+      <div className="tools incident">
+        {INCIDENT_STEPS.map((s, i) => (
+          <article key={s.title} className="card stack" aria-label={s.title}>
+            <h3>{s.title}</h3>
+            <p>{s.body}</p>
+            {i === INCIDENT_STEPS.length - 1 && (
+              <div className="card-actions">
+                <button type="button" onClick={copy}>타임라인 초안 복사</button>
+                <a className="live" {...link({ tab: 'legal' })}>법무팀 화면 열기</a>
+              </div>
+            )}
+          </article>
+        ))}
+        <article className="card stack" aria-label="하지 않을 일">
+          <h3>하지 않을 일</h3>
+          <ul className="bans">
+            {INCIDENT_BANS.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </article>
+      </div>
+    </section>
+  )
+}
+
 export default function Security(props: ViewProps) {
   const { state, instruct, now } = props
   const projects = mergeProjects(state.projects)
@@ -142,6 +208,8 @@ export default function Security(props: ViewProps) {
         }}
       />
 
+      <ConsoleHub />
+
       <section aria-labelledby="defense-title">
         <div className="head">
           <h2 id="defense-title">1차 방어 조치 현황</h2>
@@ -168,6 +236,8 @@ export default function Security(props: ViewProps) {
           </article>
         </div>
       </section>
+
+      <Incident {...props} />
 
       <section {...panel('계정 점검')} aria-labelledby="accounts-title">
         <AccountChecks {...props} />

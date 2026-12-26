@@ -406,7 +406,7 @@ test.describe('듀엣 인수인계', () => {
     await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요. 듀엣에 붙여넣으세요')
     const text = await copied(page)
     expect(text.startsWith('# [피클 권한대행 인수인계]')).toBe(true)
-    for (const title of ['진행 중 프로젝트', '업무 지시 대기열(미완료)', '공모전 마감 임박순', '7본부 현황', '5대 절대 헌법']) expect(text).toContain(`## ${title}`)
+    for (const title of ['진행 중 프로젝트', '업무 지시 대기열(미완료)', '공모전 마감 임박순', '8본부 현황', '5대 절대 헌법']) expect(text).toContain(`## ${title}`)
   })
 
   test('팝업이 막혀도 복사와 알림은 되고, 링크로 열 수 있다', async ({ page, context }) => {

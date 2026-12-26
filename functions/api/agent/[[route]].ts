@@ -11,6 +11,7 @@ import { DEFAULTS, type State } from '../../../src/storage'
 import { accept, bearer, json, limited, lines, readBody, serveLater, type Later } from '../hq'
 import { run, settle, type DB, type LiveEnv } from '../live'
 import { review } from '../review'
+import { autoTriage } from '../triage'
 
 const MAX_WORK = 50
 const MAX_SHARED = 10
@@ -158,4 +159,5 @@ export const onRequest = serveLater([
   ['/api/agent/note', 'POST', note],
   ['/api/agent/acting', 'POST', pin],
   ['/api/agent/key', 'POST', key],
+  ['/api/agent/auto-triage', 'POST', autoTriage], // 여기만 연결 코드가 아니라 CEO 토큰을 받는다.
 ])

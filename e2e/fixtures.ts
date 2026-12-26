@@ -28,9 +28,11 @@ export const TITLES = {
   intel: ['정보센터', '정보센터'],
   media: ['영상·미디어', '영상·미디어제작본부'],
   career: ['커리어', '커리어·학습본부'],
+  benefits: ['실익관리본부', '실익관리본부'],
   security: ['보안센터', '보안센터'],
   qa: ['검수팀', '검수팀'],
   legal: ['법무팀', '법무팀'],
+  diagnosis: ['조직진단', '조직진단'],
   charter: ['헌법·SOP', '5대 절대 헌법'],
 } as const
 export type Tab = keyof typeof TITLES

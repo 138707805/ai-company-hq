@@ -136,6 +136,7 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
+  { id: 'ceo-hq-v2.10.0', name: '범용 비서실 v2.10.0', division: 'dev', verdict: 'pass', note: '연결 확인 토큰 검증 · GET /api/state 인증 · 대칭 조직도 · PR #24 · main 677ba6c 배포', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21', by: CHECKER },
   { id: 'ceo-hq-v2.9.0', name: '범용 비서실 v2.9.0', division: 'dev', verdict: 'pass', note: '명령 조회·상태 API, 명령창 처리 상태, 범용 비서실·BY 로고 · PR #23 · main 7313b34 배포', tests: '단위 919/919 · E2E 279/279 · 라이브 9/9', at: '2026-12-26 17:42', by: CHECKER },
   { id: 'safelease-fix', name: 'SafeLease 수정본', division: 'dev', verdict: 'pass', note: 'main 8cd0c05 배포 · 라이브 3항목 검증 · Workers AI+규칙 엔진 3회 연속', tests: '단위 96/96', at: '2026-12-26 07:08', by: CHECKER },
   { id: 'ceo-hq-v2.3.1', name: '범용 비서실 v2.3.1', division: 'dev', verdict: 'pass', note: '모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포', tests: '단위 604/604 · E2E 220/220 · 라이브 29/29', at: '2026-12-25 20:42', by: CHECKER },

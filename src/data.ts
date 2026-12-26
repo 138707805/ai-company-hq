@@ -14,15 +14,16 @@ export type Tag = (typeof TAGS)[number]
 export const CONTEST_TAGS = ['0원', '승인 필요', '재제출 가능'] as const
 export type ContestTag = (typeof CONTEST_TAGS)[number]
 
-/** 실무 본부 7개. work와 tool은 총괄 비서실의 배정표다. */
+/** 실무 본부 8개. work와 tool은 총괄 비서실의 배정표다. */
 export const DIVISIONS = [
   { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현하고 테스트합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포'], work: '개발·웹앱·게임·PR·리팩터링', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'contest', name: '공모전·전략본부', leader: '공모전·전략본부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'media', name: '영상·미디어제작본부', leader: '영상·미디어제작본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
   { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'intel', name: '정보센터', leader: '정보센터장', short: '정보', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', parts: ['보안·CVE', '국제안보·방산', 'AI·우주', '공개 우주영상'], work: '공개 OSINT·국제안보·CVE·우주', tool: 'RSS + Cloudflare Workers AI·Gemini' },
+  { id: 'intel', name: '정보센터', leader: '정보센터장', short: '정보', role: '공개 뉴스와 정책·CVE 소식을 자동으로 모아 요약합니다', parts: ['공개 안보·방산 OSINT팀', '사이버 방어·위협 브리프팀'], work: '공개 OSINT·국제안보·CVE·우주', tool: 'RSS + Cloudflare Workers AI·Gemini' },
   { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: '일정과 교대근무 충돌을 살피고 마감을 알립니다', parts: ['캘린더·교대', '마감 D-Day', '자동 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER 캘린더 + 스케줄 자동화' },
   { id: 'cost', name: '토큰·API 비용관리본부', leader: '토큰·API 비용관리본부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
+  { id: 'benefits', name: '실익관리본부', leader: '실익관리본부장', short: '실익', role: '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다', parts: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'], work: '할인·포인트·지원금·무료 혜택·상금 비교', tool: 'Workers AI·캘린더·구독 혜택 추적' },
 ] as const satisfies readonly Unit[]
 /** 본부가 아니라 총괄 비서실 직속이다. */
 export const SECURITY_DIRECT = {
@@ -40,13 +41,15 @@ export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT, LEGAL_DIRECT] as const
 /** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
 interface Unit { id: string; name: string; leader: string; short: string; role: string; parts: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
-/** 일을 맡는 곳: 본부 7개와 직속 보안센터·검수팀·법무팀 */
+/** 일을 맡는 곳: 본부 8개와 직속 보안센터·검수팀·법무팀 */
 export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
 /** 그 본부나 센터의 실무 파트 이름 */
 export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
-/** 요약 보고를 올리는 열한 자리 */
+/** 실익관리본부 예하의 휴면 팀. 조직 수와 조직도의 칸에는 넣지 않는다. */
+export const MARKETING = { name: '마케팅팀', state: '예비 · 휴면', reason: '공무원 겸직 안전선' } as const
+/** 요약 보고를 올리는 열두 자리 */
 export const LEADERS = [SECRETARIAT, ...UNITS]
 export type LeaderId = (typeof LEADERS)[number]['id']
 
@@ -91,7 +94,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 4편', version: 'D v2', desc: 'AI로 만든 광고 영상 4편(D v2 · C v1 · A v4 · B v3) · 최종 QA FAIL 0건', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 6차 제출 완료 · Tier 3 종료', tags: ['공모전'], division: 'contest', status: 'done', progress: 100 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.10', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.11', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

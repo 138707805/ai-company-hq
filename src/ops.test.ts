@@ -100,7 +100,7 @@ describe('일정', () => {
 describe('실측 데이터', () => {
   it('2026-12-26에 맞춘 값이다', () => {
     expect([MEASURED, APPS_CHECKED]).toEqual(['2026-12-26', '2026-12-26'])
-    expect(COST.claude).toMatchObject({ session: 32, week: 25, weekReset: '2026-12-31T02:00' })
+    expect(COST.claude).toMatchObject({ session: 32, week: 26, weekReset: '2026-12-31T02:00' })
     expect(SECURITY_DONE.slice(-2).map((o) => [o.name, o.note])).toEqual([['GET /api/state CEO_TOKEN 인증 적용', '무인증·오토큰 401 차단 검증'], ['GitHub 웹훅 등록', '/api/github · Pull requests']])
     expect(SECURITY_LEFT.map((o) => o.name)).toEqual(['31개 저장소 Dependabot 알림 활성화', 'NCP STS 임시 키 확인'])
     expect(ASSETS.filter((a) => a.projectId).map((a) => a.name)).toEqual(['대성 D v2 《원이 온다, D-ON!》', '대성 C v1 《물의 전쟁》', '대성 A v4 《둥근 집》', '대성 B v3 《불을 끄고, 공기를 켜다》'])
@@ -139,7 +139,7 @@ describe('실측 데이터', () => {
 describe('조직도 지표', () => {
   const lines = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...DEFAULTS, ...change }, at)).map(([id, m]) => [id, m.waiting ? `${m.text} | 승인 ${m.waiting}` : m.text]))
 
-  it('기준일의 열 칸을 자료에서 한 줄로 계산한다', () => {
+  it('기준일의 열한 칸을 자료에서 한 줄로 계산한다', () => {
     expect(lines(now)).toEqual({
       dev: '활성 2',
       contest: '공모전 3건 | 승인 2',
@@ -148,6 +148,7 @@ describe('조직도 지표', () => {
       intel: 'OSINT 4묶음',
       schedule: '다음 일정 D-1',
       cost: '$171.78 · −725분',
+      benefits: '만료 혜택 3·지원금 5',
       security: '조치 완료 6',
       qa: '검수 큐 6건',
       legal: '점검 0/19',

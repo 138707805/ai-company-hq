@@ -14,10 +14,10 @@ export type Reply = { data: Record<string, unknown>; error?: undefined } | { dat
  * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다. body가 있으면 POST, 없으면 GET이다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
  */
-export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=100' | 'ask', token?: string, body?: object): Promise<Reply> {
+export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=100' | 'ask' | 'agent/auto-triage', token?: string, body?: object): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : 10_000), // 자동 대행은 서버가 무료 AI 둘을 8초씩 기다릴 수 있다.
       ...(token && { headers: { Authorization: `Bearer ${token}` } }),
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }),
     })

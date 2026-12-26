@@ -7,7 +7,7 @@ import { isOpen, qaItems, qaWaiting } from './qa'
 import type { State } from './storage'
 
 const DAY = 86_400_000
-/** 아래 현황을 마지막으로 맞춘 날. 실시간 값이 아니다. 비용은 이날 Claude Code 주간 사용률만 다시 확인했고 나머지는 2026-12-25 실측이다. */
+/** 아래 현황을 마지막으로 맞춘 날. 실시간 값이 아니다. 비용은 이날 Claude Code 주간 사용률(23:28)만 다시 확인했고 나머지는 2026-12-25 실측이다. */
 export const MEASURED = '2026-12-26'
 
 /** 한 시점이거나, end까지 이어지는 기간. `YYYY-MM-DD` 또는 `YYYY-MM-DDTHH:mm`로 적는다. */
@@ -140,7 +140,7 @@ const isPast = ({ at, end }: Order, now: number) => at !== undefined && leftOf({
 // 비용
 
 export const COST = {
-  claude: { session: 32, week: 25, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00' },
+  claude: { session: 32, week: 26, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00', fable: '2027-03-09T16:59' },
   console: { spent: 171.78, limit: 180, reset: '2027-01-01T09:00', credit: 19.84, creditUntil: '2027-01-04T19:36' },
   key: { name: 'firelee-interview', until: '2026-12-30' },
   actions: {
@@ -240,7 +240,63 @@ export const COST_CHECKS: (Order & { part?: PartOf<'cost'> })[] = [
   { name: '프로모션 크레딧 1/4 만료 전 소진 계획', at: api.creditUntil, part: 'Claude/API' },
 ]
 
+// 실익관리
+
+/** 무료 혜택과 만료. 만료가 정해진 것만 at이 있다. */
+export const PERKS: Order[] = [
+  { name: `Anthropic Console 프로모션 크레딧 $${api.credit}`, short: 'Console 크레딧', note: '2027-01-04 19:36 KST 만료 · 유료 전환 없이 소진 계획 · Console 월 한도와 별개', at: api.creditUntil },
+  { name: 'Claude Code ‘Fable 초기화’ 1개', short: 'Fable 초기화', note: '2027-03-09 16:59 KST 만료 · 5시간 한도와 Fable 사용분 복구', at: claude.fable },
+  { name: `Claude Code 주간 사용률 ${claude.week}%`, note: '2026-12-26 23:28 claude.ai 사이드바 확인 · 목 02:00 초기화 · 2배 프로모션 2027-01-04 09:00까지' },
+  { name: `Google Flow 매일 무료 ${flow.daily}크레딧`, note: '매일 갱신(12-26 17:14 갱신 확인) · Veo 3.1 Lite 10크레딧/생성 · 워터마크 필수' },
+  { name: 'Cloudflare Workers AI·KV 무료 한도', note: 'Workers AI 하루 10,000뉴런 · KV 하루 1,000쓰기' },
+  { name: 'Gemini API 무료 티어', note: '서버에 GEMINI_API_KEY 있음' },
+  { name: '소속기관 맞춤형 복지포인트', note: '팔로 범계점 학원수강비 청구 가능 · 올해 아직 미청구 · 연말 소멸 여부 미확인, 대표 확인 필요' },
+  { name: '무료 전체 초기화권 1회', note: '12-25 16:59 만료로 이미 소멸 · 재발 방지 기록', at: claude.freeReset },
+]
+const register = plan('grad-register')
+export const GRANTS: Order[] = [
+  { name: '안양시 청년 월세 지원', note: '월 10만 원×10개월=총 100만 원 · 1인 가구 중위소득 120% 이하 · 2027년 3월경 공고 예상' },
+  { name: '안양시 전·월세보증금 대출이자 지원', note: '잔액 연 1% 이내 최대 100만 원 · 중위소득 180% 이하 · 2027년 6~7월경 공고 예상 · 월세 지원과 3년 내 중복 불가' },
+  { name: '청년전용 버팀목전세자금대출', note: '연 2.2~2.9%' },
+  { name: '주거안정 월세대출', note: '우대형 1.3% · 일반형 1.8% · 월 최대 60만 원, 총 1,440만 원' },
+  { name: '취학추천 학비감면', note: '아주대 정보통신대학원 신입학 때만 신청(입학 후 소급 불가) · 원본서류 12-30, 등록 2027-01-04~06 · 등록금 확인 후 판단 · 공직 취학추천 여부 미확인', at: register.at, end: register.end },
+]
+/** 만료가 정해져 있고 아직 남은 무료 혜택 */
+const expiring = (now: number) => PERKS.filter((p) => p.at && !isPast(p, now))
+
 // 보안
+
+/** 관리자 콘솔 바로가기. 주소와 손으로 적은 상태만 둔다. 비밀번호, 토큰, 자동 로그인은 넣지 않는다. */
+export const CONSOLES: { name: string; status: string; check: string; links: [label: string, url: string][] }[] = [
+  { name: 'GitHub 보안·웹훅·Dependabot', status: '웹훅 등록 완료 · Dependabot 확인 필요', check: '31개 저장소의 Dependabot 알림이 꺼져 있습니다', links: [['웹훅 설정', 'https://github.com/138707805/ai-company-hq/settings/hooks'], ['계정 보안', 'https://github.com/settings/security']] },
+  { name: 'Cloudflare 대시보드', status: 'Workers Free · Pages/D1/KV 정상', check: '무료 플랜 유지와 KV 쓰기 한도를 봅니다', links: [['대시보드', 'https://dash.cloudflare.com/']] },
+  { name: 'Google 보안 활동', status: '점검 권장', check: '최근 보안 활동과 연결된 앱을 봅니다', links: [['보안 활동', 'https://myaccount.google.com/security']] },
+  { name: 'Anthropic/Claude 콘솔', status: `크레딧 $${api.credit} (1/4 만료)`, check: '키 만료일과 월 한도를 봅니다', links: [['콘솔', 'https://console.anthropic.com/']] },
+  { name: 'Render 대시보드', status: 'stock-ai 오류 로그 확인', check: 'stock-ai의 오류 로그를 봅니다', links: [['대시보드', 'https://dashboard.render.com/']] },
+  { name: 'Naver Cloud / No-IP', status: 'STS 임시 키 공지 확인 · No-IP 0원 방치', check: '쓰고 있는 STS 임시 키가 있는지 봅니다', links: [['Naver Cloud', 'https://console.ncloud.com/'], ['No-IP', 'https://my.noip.com/']] },
+]
+/** 침해가 의심될 때 할 일. 방어와 신고 준비만 적는다. */
+export const INCIDENT_STEPS = [
+  { title: '① 증거 로그 보존', body: '접속·관리 로그와 변경 전 원본, 시각·해시 기록을 남깁니다. 원본은 삭제하거나 덮어쓰기 전에 개인 기기나 브라우저 로컬에 보존합니다.' },
+  { title: '② 차단·키 교체', body: '노출된 키·토큰·비밀번호를 바로 교체하고, 모든 세션을 종료하고, 접근을 차단합니다.' },
+  { title: '③ 정식 신고용 타임라인 초안', body: 'KISA 인터넷침해대응센터 118, 경찰청 사이버수사대 182 신고에 필요한 발생 시각·증상·조치 내역의 초안을 법무팀과 함께 정리합니다.' },
+] as const
+export const INCIDENT_BANS = [
+  '민간은 선제 공격·역공격·해킹 피해 복수를 할 수 없습니다',
+  '공격·침해 자료를 공개 채널에 올리지 않습니다',
+  '유출이 의심되는 개인정보를 퍼뜨리지 않습니다',
+  '공식 기관(118·182)에 정식으로 신고하고 상담만 합니다',
+] as const
+export const INCIDENT_DRAFT = [
+  '[침해 징후 타임라인 초안]',
+  '1. 처음 알아챈 시각(KST): ',
+  '2. 증상: ',
+  '3. 영향을 받은 계정·서비스: ',
+  '4. 보존한 증거(로그·원본·해시): ',
+  '5. 조치 내역과 시각(차단·키 교체·세션 종료): ',
+  '6. 아직 모르는 것: ',
+  '신고·상담: KISA 인터넷침해대응센터 118 · 경찰청 사이버수사대 182',
+].join('\n')
 
 export const SECURITY_DONE: Order[] = [
   { name: 'earth-watch-ai 보안 PR 4건 머지·CI 통과', note: '#74 GHSA 8건 보안 패치 · #71 torch · #72 tailwind · #69 Actions' },
@@ -346,6 +402,7 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
     intel: { text: `OSINT ${OSINT_GROUPS.length}묶음`, waiting: waiting('intel') },
     schedule: { text: plans.length ? `다음 일정 ${plans[0].left.label}` : '남은 일정 없음', waiting: waiting('schedule') },
     cost: { text: `$${api.spent} · −${savedMinutes}분`, waiting: waiting('cost') },
+    benefits: { text: `만료 혜택 ${expiring(now).length}·지원금 ${GRANTS.length}`, waiting: waiting('benefits') },
     security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
     qa: { text: `검수 큐 ${qaItems(state.qa).filter(isOpen).length}건`, waiting: passed.length },
     legal: { text: `점검 ${doneIn(LEGAL_CHECKS, state.legal)}/${LEGAL_CHECKS.length}`, waiting: 0 },
@@ -397,6 +454,7 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
 
   const key = remaining(COST.key.until, now)
   const expired = key.tone === 'past'
+  const perks = expiring(now)
   const audit: Record<string, string> = Object.fromEntries(SECURITY_AUDIT)
 
   const checks = qaItems(state.qa)
@@ -441,6 +499,11 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
       `Claude 5h ${claude.session}%·주간 ${claude.week}% · Console $${api.spent}/$${api.limit}(${spentPercent}%) · Actions ${percent(actions.used, actions.limit)}% 소진`,
       `${COST.key.name} 키 ${expired ? '만료됨' : `${key.label} 만료`} · 남은 Console 한도 ${apiLeft}`,
       `${COST.key.name} 키 교체 승인(${expired ? '만료됨' : `${COST.key.until.slice(5).replace('-', '/')} 전`})`,
+    ],
+    benefits: [
+      `만료가 정해진 무료 혜택 ${perks.length}건${perks.length ? `(${list(perks.map((p) => `${nameOf(p)} ${leftOf({ at: p.at! }, now).left.label}`))})` : ''} · 지원금·학비감면 ${GRANTS.length}건`,
+      '소속기관 복지포인트 올해 미청구(연말 소멸 여부 미확인) · 할인·쿠폰·멤버십은 실측 전',
+      '복지포인트 청구 여부와 카드·통신·멤버십 포인트 만료일 확인',
     ],
     security: [
       `조치 완료 ${SECURITY_DONE.length}건 · 감사 높음 ${audit['높음']}(보통 ${parseInt(audit['보통'])}·낮음 ${parseInt(audit['낮음'])})`,

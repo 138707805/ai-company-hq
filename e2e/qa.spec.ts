@@ -42,7 +42,7 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
     const nav = document.querySelector('nav')!.getBoundingClientRect()
     return { over: document.documentElement.scrollWidth - innerWidth, cells: nodes.length, last: Math.max(...nodes.map((r) => r.bottom)), right: Math.max(...nodes.map((r) => r.right)), floor: nav.top > innerHeight / 2 ? nav.top : innerHeight, width: innerWidth }
   })
-  expect(found).toMatchObject({ over: 0, cells: 12 })
+  expect(found).toMatchObject({ over: 0, cells: 13 })
   expect(found.last).toBeLessThanOrEqual(found.floor)
   expect(found.right).toBeLessThanOrEqual(found.width)
 
@@ -110,14 +110,14 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await expect(cell).toContainText('pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01')
   await expect(cell).toContainText('대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요')
   await expect(badge(page)).toHaveText('6 대기 6건')
-  await expect(log(page)).toHaveCount(6)
+  await expect(log(page)).toHaveCount(7)
   const pass = button(page, `${CELL} 검수 통과`)
   await expect(pass).toBeDisabled()
   await page.getByRole('checkbox', { name: `${CELL} ${GATES[3]}` }).check()
   await pass.click()
 
   await expect(cell).toHaveCount(0)
-  await expect(log(page)).toHaveCount(7)
+  await expect(log(page)).toHaveCount(8)
   await expect(log(page).first()).toBeFocused()
   await expect(log(page).first()).toBeInViewport()
   await expect(log(page).first()).toContainText(CELL)
@@ -307,7 +307,7 @@ test('정보센터의 파트는 피드를 한 번만 불러와 묶음을 거르�
   const groups = page.getByRole('region', { name: /^공개 OSINT/ }).getByRole('heading', { level: 3 })
   await expect(groups).toHaveCount(4)
   expect(calls).toBe(0)
-  for (const [part, titles] of [['보안·CVE', ['보안·CVE']], ['국제안보·방산', ['국제안보·외교 보도']], ['AI·우주', ['AI·빅테크·오픈소스', '공개 우주·항공·기상']], ['공개 우주영상', ['공개 우주·항공·기상']]] as const) {
+  for (const [part, titles] of [['사이버 방어·위협 브리프팀', ['보안·CVE']], ['공개 안보·방산 OSINT팀', ['AI·빅테크·오픈소스', '공개 우주·항공·기상', '국제안보·외교 보도']]] as const) {
     await button(page, part).click()
     await expect(groups).toHaveText([...titles])
     await expect(page.getByText(/로컬 모드로 동작합니다\. 아래 공개 피드를 직접 여세요/)).toBeVisible()
