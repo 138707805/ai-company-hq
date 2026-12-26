@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByText('v2.12.0')).toBeVisible()
+    expect(screen.getByText('v2.13.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -30,7 +30,7 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 ', '법무실직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
+      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 ', '법무실직속점검 0/19 ', '개발본부활성 2 예하 유지보수팀', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
       '커리어·학습본부학습 앱 2·공고 5 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '비용관리본부$171.78 · −725분 ',
       '실익관리본부만료 혜택 3·지원금 5 예하 마케팅팀 (예비 · 휴면)',
     ])
@@ -629,7 +629,7 @@ describe('보안실과 KV', () => {
     const { url, auth, body } = sent(fetched.mock.calls[0])
     expect([url, auth]).toEqual(['/api/command', { 'Content-Type': 'application/json', Authorization: `Bearer ${SECRET}` }])
     expect(body).toMatchObject({ action: 'sync', state: { active: expect.any(Array), done: expect.any(Array), deadlines: expect.any(Array), tokens: 'Claude 62%' } })
-    const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, exportJson(loadState().state, 0), document.documentElement.outerHTML.replace(/value="[^"]*"/g, '')])
+    const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, exportJson(loadState().state, 0), document.documentElement.outerHTML])
     expect(stored).not.toContain(SECRET)
     unmount()
     render(<App />)
@@ -884,7 +884,7 @@ describe('본부 화면', () => {
     ['intel', '정보본부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
     ['media', '영상·미디어본부', '기획부터 렌더링까지 영상을 만듭니다'],
     ['career', '커리어·학습본부', '학습 도구와 교육 콘텐츠를 키웁니다'],
-    ['projects?division=dev', '개발본부', '앱과 게임을 구현하고 테스트합니다'],
+    ['projects?division=dev', '개발본부', '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다'],
     ['benefits', '실익관리본부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
   ])('#/%s는 %s의 이름과 미션을 먼저 적고, 열한 화면으로 가는 링크를 둔다', (path, name, mission) => {
     open(path)

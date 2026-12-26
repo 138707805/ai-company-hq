@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { APPS, DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
+import { APPS, APPS_CHECKED, DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
 import { divisionRoute, type Filter } from '../history'
 import Icon from '../Icon'
 import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
-import { RELEASES } from '../parts'
+import { MAINTENANCE, RELEASES, STATUS_PAGES } from '../parts'
+import { At, reach } from './Live'
 import { Facts, QaRequest, UnitHead, carryPart } from './Unit'
 
 /** 프로젝트를 맡은 본부. 나머지 본부는 자기 화면에서 일한다. */
@@ -87,17 +88,60 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-/** 개발본부의 파트가 보는 태그. 나머지 한 파트는 전체의 배포 현황을 본다. */
+/** 개발본부의 파트가 보는 태그. 테스트/PR/배포는 전체의 배포 현황을, 유지보수팀은 제 패널을 본다. */
 const TAG_OF: Partial<Record<string, Tag>> = { '앱/웹': '웹앱', '게임/3D': '게임' }
-const RELEASE = '테스트/PR/배포'
 
-export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct }: ViewProps) {
+/** 유지보수팀의 실무 패널. 실시간 연결로 받은 접속 결과가 없으면 손으로 확인한 날짜를 적고, 지금 상태로 꾸미지 않는다. */
+const Maintenance = ({ checks }: Pick<ViewProps['live'], 'checks'>) => (
+  <div className="maintenance">
+    <ul className="tools" aria-label={`${MAINTENANCE.name} 역할`}>
+      {MAINTENANCE.roles.map(({ title, body }) => (
+        <li key={title} className="card stack">
+          <h3>{title}</h3>
+          <p>{body}</p>
+        </li>
+      ))}
+    </ul>
+    <section className="card stack" aria-labelledby="split-title">
+      <h3 id="split-title">보안실 원격·인프라팀과의 분리</h3>
+      <p>{MAINTENANCE.split}</p>
+    </section>
+    <section className="card stack" aria-labelledby="health-title">
+      <h3 id="health-title">배포 앱 {APPS.length}곳 헬스 점검</h3>
+      <p className="note">실시간 상태는 개요에서 실시간 연결을 켰을 때 받은 것만 적습니다. 나머지는 {APPS_CHECKED}에 손으로 확인한 값이라 지금과 다를 수 있습니다.</p>
+      <ul className="orders" aria-label="배포 앱 헬스">
+        {APPS.map((app) => {
+          const check = checks.find((c) => c.id === app.id)
+          const [tone, text] = check ? reach(check) : ['', `응답 200 · ${APPS_CHECKED}`]
+          return (
+            <li key={app.id}>
+              <div>
+                <b>{app.name}</b> <span className={`badge ${tone}`}>{text}</span>
+                <small>
+                  {check ? <At iso={check.at} label="실시간으로 확인한 시각" /> : '실시간 미확인'} · {app.host} · 보안 헤더: {app.headers[1]}
+                </small>
+              </div>
+              <External href={app.live} label={`${app.name} 열기`}>열기</External>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="app-links" role="group" aria-label="공식 상태 페이지">
+        {STATUS_PAGES.map(([name, url]) => (
+          <External key={name} href={url} label={`${name} 공식 상태 페이지`}>{name} 상태</External>
+        ))}
+      </div>
+    </section>
+  </div>
+)
+
+export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct, live }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
   const shown = filterProjects(mergeProjects(state.projects), status, tag, division)
-  const [release, setRelease] = useState(false)
-  const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (release && !tag ? RELEASE : null)) : null
+  const [untagged, setUntagged] = useState<string | null>(null) // 태그로 거르지 않는 파트
+  const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (tag ? null : untagged)) : null
   function openPart(next: string | null) {
     // 개발본부가 아니면 실무 패널은 그 본부의 화면에 있다.
     if (division && division !== 'dev') {
@@ -105,7 +149,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
       return navigate(divisionRoute(division))
     }
     const opened = next === part ? null : next
-    setRelease(opened === RELEASE)
+    setUntagged(opened && !TAG_OF[opened] ? opened : null)
     setFilter({ tag: opened ? TAG_OF[opened] : null })
   }
   const releases = (
@@ -205,7 +249,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   return (
     <>
       {division ? (
-        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={releases} />
+        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={part === MAINTENANCE.name ? <Maintenance checks={live.checks} /> : releases} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>

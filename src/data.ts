@@ -16,7 +16,7 @@ export type ContestTag = (typeof CONTEST_TAGS)[number]
 
 /** 실무 본부 8개. 이름은 직속이 ~실, 실무가 ~본부, 그 산하가 ~팀이다. work와 tool은 총괄 비서실의 배정표다. */
 export const DIVISIONS = [
-  { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현하고 테스트합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포'], work: '개발·웹앱·게임·PR·리팩터링', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'], work: '개발·웹앱·게임·PR·유지보수·장애 대응', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'contest', name: '공모전·전략본부', leader: '공모전·전략본부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'media', name: '영상·미디어본부', leader: '영상·미디어본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
   { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
@@ -94,7 +94,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 4편', version: 'D v2', desc: 'AI로 만든 광고 영상 4편(D v2 · C v1 · A v4 · B v3) · 최종 QA FAIL 0건', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 6차 제출 완료 · Tier 3 종료', tags: ['공모전'], division: 'contest', status: 'done', progress: 100 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.12', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.13', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { DIVISIONS, UNITS } from './data'
+import { APPS, DIVISIONS, UNITS } from './data'
 import { TAB_IDS, divisionRoute, hashOf } from './history'
 import Icon, { Logo, type IconName } from './Icon'
 import { OSINT_GROUPS } from './osint'
-import { CUTS, DOCS, FEEDS_OF, RELEASES } from './parts'
+import { CUTS, DOCS, FEEDS_OF, MAINTENANCE, RELEASES, STATUS_PAGES } from './parts'
 import { QA_QUEUE } from './qa'
 import { loadState } from './storage'
 
@@ -55,20 +55,44 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.12'], ['범용 비서실', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.13'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.5.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.12'])
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.13'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.12']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.13']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
+  })
+
+  it('개발본부: 유지보수팀은 역할 네 가지와 보안실과의 분리, 앱 여덟 곳의 상태를 서버를 부르지 않고 보여 준다', () => {
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    open('projects?division=dev&tag=게임')
+    press('유지보수팀')
+    expect(location.hash).toBe('#/projects?division=dev') // 앞서 고른 태그를 풀어 보드를 거르지 않는다.
+    const panel = within(screen.getByRole('region', { name: '유지보수팀 실무 패널' }))
+    expect(within(panel.getByRole('list', { name: '유지보수팀 역할' })).getAllByRole('heading').map((h) => h.textContent)).toEqual(['라이브 상태·헬스 점검', '서버·CI 장애 대응', '라이브러리·패치 업데이트', '깨진 링크·회귀 버그 수정'])
+    for (const { body } of MAINTENANCE.roles) expect(panel.getByText(body)).toBeVisible()
+    expect(panel.getByRole('region', { name: '보안실 원격·인프라팀과의 분리' })).toHaveTextContent('PC·계정·콘솔의 접근 권한은 보안실 원격·인프라팀이 관리합니다')
+    const health = rows('배포 앱 헬스')
+    expect(health).toHaveLength(8)
+    // 실시간으로 받은 것이 없으면 손으로 확인한 날짜를 적고, 지금 접속된다고 하지 않는다.
+    for (const [i, app] of APPS.entries()) expect(health[i]).toContain(`${app.name} 응답 200 · 2026-12-27실시간 미확인 · ${app.host} · 보안 헤더: ${app.headers[1]}`)
+    for (const [name, url] of STATUS_PAGES) {
+      const link = panel.getByRole('link', { name: `${name} 공식 상태 페이지(새 탭)` })
+      expect(['href', 'target', 'rel'].map((a) => link.getAttribute(a))).toEqual([url, '_blank', 'noopener noreferrer'])
+      expect(new URL(url).protocol).toBe('https:')
+    }
+    expect(screen.queryByRole('list', { name: '테스트·PR·배포 현황' })).toBeNull()
+    press('테스트/PR/배포')
+    expect(screen.getByRole('list', { name: '테스트·PR·배포 현황' })).toBeVisible()
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   it('다른 본부를 고른 보드에는 개발본부의 패널이 열리지 않고, 파트를 누르면 그 본부의 화면이 이어받는다', () => {

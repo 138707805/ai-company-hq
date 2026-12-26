@@ -25,7 +25,7 @@ const TITLES: Record<LeaderId, string> = {
 }
 
 const PARTS: Record<UnitId, string[]> = {
-  dev: ['앱/웹', '게임/3D', '테스트/PR/배포'],
+  dev: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'],
   contest: ['리서치·스캔', '제안서·HWPX', '모의심사'],
   media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
   career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],

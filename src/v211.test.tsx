@@ -33,7 +33,7 @@ describe('2.11의 자료', () => {
 
   it('실측값과 검수 이력은 새로 잰 날을 기준으로 하고, 남은 조치는 그대로다', () => {
     expect([MEASURED, APPS_CHECKED, COST.claude.week]).toEqual(['2026-12-27', '2026-12-27', 27])
-    expect(QA_HISTORY[1]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
+    expect(QA_HISTORY[2]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
     expect([SECURITY_DONE.length, SECURITY_LEFT.length]).toEqual([6, 2])
   })
 

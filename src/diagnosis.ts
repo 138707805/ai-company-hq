@@ -41,7 +41,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
   },
   qa: {
     automations: ['4대 게이트', 'Workers AI 보조'],
-    outputs: ['범용 비서실 v2.11.0(단위 993/993·E2E 309/309·라이브 17/17)', '대성 4편 최종 QA FAIL 0건', 'SafeLease 96/96', '오늘우주 184/184', 'SpeakFlow 585/585'],
+    outputs: ['범용 비서실 v2.12.0(단위 1042/1042·E2E 325/325·라이브 18/18)', '대성 4편 최종 QA FAIL 0건', 'SafeLease 96/96', '오늘우주 184/184', 'SpeakFlow 585/585'],
     verified: 20,
     fresh: 10,
     minus: [`검수 큐 ${QA_QUEUE.length}건 대기`],
@@ -57,7 +57,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
   },
   dev: {
     automations: ['클로드 코드 Opus 5.6 엑스트라', 'GitHub PR', 'Cloudflare Pages'],
-    outputs: ['범용 비서실 v2.1→v2.11', '오늘우주 PR #5(184/184·190/190)', 'SpeakFlow PR #11(585/585·418/418)', 'IRONFRONT v0.4.0·v0.5.0(200/200·드로우콜 75~81)', 'SafeLease 8cd0c05(96/96)', '비비 v6'],
+    outputs: ['범용 비서실 v2.1→v2.12', '오늘우주 PR #5(184/184·190/190)', 'SpeakFlow PR #11(585/585·418/418)', 'IRONFRONT v0.4.0·v0.5.0(200/200·드로우콜 75~81)', 'SafeLease 8cd0c05(96/96)', '비비 v6', '산하 유지보수팀 신설(12-27)'],
     verified: 20,
     fresh: 10,
     minus: ['비비 v6 테스트 수치 미확인'],

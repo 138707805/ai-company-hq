@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react'
 import { version } from '../package.json'
-import CommandPanel from './CommandPanel'
+import CommandPanel, { type Posts } from './CommandPanel'
 import { divisionName, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
 import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
-import { api, OFFLINE, type Kv, type Reply } from './kv'
+import { api, OFFLINE, UNAUTHORIZED, type Kv, type Reply } from './kv'
 import { decided, kstDate, mergeProjects, toggle, toggleContest, type Decision } from './logic'
 import Icon, { Logo } from './Icon'
 import MoreSheet from './MoreSheet'
@@ -100,6 +100,7 @@ export default function App() {
   const [commanding, setCommanding] = useState<{ target?: Target } | null>(null)
   const [more, setMore] = useState(false)
   const [kv, setKvState] = useState<Kv>({ connected: false, token: '' })
+  const [posts, setPosts] = useState<Posts>({}) // 명령창을 닫았다 열어도 보내는 중인 지시를 또 보내지 않게 여기에 둔다.
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
   const settings = useRef<HTMLDetailsElement>(null)
@@ -166,9 +167,19 @@ export default function App() {
 
   const setKv: ViewProps['setKv'] = (change) => setKvState((k) => ({ ...k, ...change }))
   async function record(body: object): Promise<Reply> {
-    const reply = await api('command', kv.token, body)
-    if (reply.error === OFFLINE) setKv({ connected: false })
+    const { token } = kv
+    const reply = await api('command', token, body)
+    const connected = reply.data ? true : reply.error === OFFLINE || reply.error === UNAUTHORIZED ? false : undefined
+    // 기다리는 동안 토큰을 바꿨으면 예전 토큰의 결과로 연결 상태를 바꾸지 않는다.
+    if (connected !== undefined) setKvState((k) => (k.token === token ? { ...k, connected } : k))
     return reply
+  }
+  /** 명령창에서 넣은 토큰을 서버에서 확인해, 맞을 때만 메모리에 두고 연결로 친다. 비웠으면 메모리에 남은 토큰을 다시 확인한다. */
+  async function connect(typed: string) {
+    const token = typed || kv.token
+    const { error } = await api('state', token)
+    if (!error) setKv({ connected: true, token })
+    return error
   }
   /** 화면에서 이미 바꾼 일을 KV에도 남긴다. 실패했을 때만 알린다. */
   function report(body: object, notice: { text: string; held?: Project }) {
@@ -386,7 +397,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안실에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안실이나 명령창에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>
@@ -421,7 +432,11 @@ export default function App() {
           ask={ask}
           target={commanding.target}
           acting={state.acting}
-          send={kv.connected ? (body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body) : undefined}
+          kv={kv}
+          connect={connect}
+          posts={posts}
+          setPosts={setPosts}
+          send={(body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body)}
           load={kv.connected && kv.token ? () => api('commands?limit=100', kv.token) : undefined}
           link={link}
           onClose={() => setCommanding(null)}

@@ -16,7 +16,7 @@ export interface Dispatch {
 }
 export const DISPATCH_TITLE = '전 부서 업무 분배표'
 export const DISPATCH: readonly Dispatch[] = [
-  { no: 1, unit: 'dev', keywords: ['개발', '게임', 'PR', '테스트'], owner: '개발본부 · 개발본부장(Claude Code)', automation: 'claude.ai/code Opus 5.6 엑스트라 · PR → GitHub 웹훅·15분 감시 → 검수실 4대 게이트 → 머지·배포(총괄 비서실)', gate: '검수실 통과 후 머지·배포' },
+  { no: 1, unit: 'dev', keywords: ['개발', '게임', 'PR', '테스트', '유지보수', '장애', '버그', '패치', '에러', 'Render'], owner: '개발본부 · 개발본부장(Claude Code) · 유지보수팀', automation: 'claude.ai/code Opus 5.6 엑스트라 · PR → GitHub 웹훅·15분 감시 → 검수실 4대 게이트 → 머지·배포(총괄 비서실)', gate: '검수실 통과 후 머지·배포' },
   { no: 2, unit: 'contest', keywords: ['공모전', '마감', '기대값'], owner: '공모전·전략본부', automation: 'Claude Code · 15분 감시 · 마감 D-Day', gate: '소속기관 승인·최종 제출은 대표 승인(무료·온라인 마감 임박은 알림 후 폴백)' },
   { no: 3, unit: 'media', keywords: ['영상', '광고', 'TTS', '자막'], owner: '영상·미디어본부', automation: 'Google Flow 무료 50크레딧 · 내장 0원 생성 · ffmpeg', gate: '워터마크·약관 확인, 최종 제출은 대표 승인' },
   { no: 4, unit: 'career', keywords: ['대학원', '이직', '자격증', 'SpeakFlow'], owner: '커리어·학습본부', automation: 'Claude Code · 08:30 아침 브리핑', gate: '지원서·원본서류 제출은 대표 확인' },

@@ -224,8 +224,19 @@ dialog > .form-actions button { flex: 1; }
 .sheet li svg { flex: none; color: var(--label); }
 .sheet li svg:first-child { width: 22px; height: 22px; color: var(--ink); }
 
-/* 명령창: 화면 키보드에 입력칸이 가리지 않게 위쪽에 두고, 모바일 탭바까지 내려오지 않는다 */
-.command { width: min(600px, 100% - 32px); max-height: calc(100dvh - 100px - env(safe-area-inset-bottom)); margin-top: 16px; padding-top: 20px; }
+/* 명령창: 화면 키보드에 입력칸이 가리지 않게 위쪽에 두고, 모바일 탭바까지 내려오지 않는다.
+   dialog는 스크롤하지 않고 본문만 스크롤한다. dialog가 스크롤하면 경계에서 글자가 잘리고, 폰의 스크롤 캡처가 그 조각을 겹쳐 이어 붙인다. */
+.command { --side: 20px; width: min(600px, 100% - 32px); max-height: calc(100dvh - 100px - env(safe-area-inset-bottom)); margin-top: 16px; padding: 12px 0 0; }
+.command[open] { display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; }
+.command > .command-head { flex: none; margin: 0 calc(var(--side) - 8px) 0 var(--side); }
+.command-body { flex: 1 1 auto; min-height: 0; padding: 4px var(--side) calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+.command-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; }
+.command-link > .note { flex-basis: 100%; }
+.command-link > form { display: grid; flex-basis: 100%; grid-template-columns: 1fr auto; gap: 6px 8px; }
+.command-link > form > :not(input, button) { grid-column: 1 / -1; }
+.command-link :is(label, .error) { font-size: 0.875rem; }
+.command-link label { font-weight: 600; }
+.command :is(.command-link, li):focus:not(:focus-visible) { outline: none; }
 .command-head { display: flex; align-items: center; justify-content: space-between; margin: -8px -8px 4px 0; }
 .command-head button { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
 .mic { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 14px; font-size: 0.875rem; }
@@ -244,7 +255,9 @@ dialog > .form-actions button { flex: 1; }
 .command-log li > p { grid-column: 1 / -1; padding-left: 28px; color: var(--label); font-size: 0.8125rem; }
 .command-log li > button { padding: 0 8px; background: none; color: var(--label); font-weight: 500; }
 .command-log li > button:hover { color: var(--ink); }
-.command-log .badge { white-space: normal; }
+.command-log .badge { margin-block: 2px; white-space: normal; }
+.command-log .send-error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.command-log .send-error > span { flex: 1 1 160px; color: var(--accent); }
 .command-log .remote { grid-column: 1 / -1; padding: 10px 0 10px 28px; }
 .command-log .remote-note { overflow: hidden; margin-top: 4px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .assign, .assign-basis, .target, .acting-note { font-size: 0.8125rem; }
@@ -451,6 +464,7 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .panel > .head:only-child { margin-bottom: -36px; } /* 바로 아래 구역이 패널의 내용이다 */
 .panel h2 { scroll-margin-bottom: 200px; }
 .panel > .note { margin-bottom: 10px; }
+.maintenance { display: grid; gap: 12px; }
 .picked { margin: 28px -8px 0; padding: 12px 8px 8px; border-radius: var(--r); box-shadow: 0 0 0 1.5px var(--ink); }
 .picked > .head { margin-top: 0; }
 section:focus:not(:focus-visible) { outline: none; }
@@ -672,7 +686,7 @@ legend { padding: 0; font-weight: 600; }
 
 /* 검수실 */
 .queue { display: grid; gap: 12px; }
-:is(.queue, .panel, .legal-all) > .card { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
+:is(.queue, .panel, .maintenance, .legal-all) > .card { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
 .qa-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .qa-title h3 { margin-right: 4px; font-size: 1.0625rem; }
 .gates { display: grid; align-content: start; gap: 0 20px; padding: 4px 14px 6px; border-radius: 12px; background: var(--fill); }
@@ -934,7 +948,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   footer { padding: 0 24px 24px; }
   .notice p { bottom: 24px; right: 24px; }
   dialog { padding: 24px; }
-  .command { max-height: 80dvh; margin-top: 10dvh; }
+  .command { --side: 24px; max-height: 80dvh; margin-top: 10dvh; }
   .sop { grid-template-columns: repeat(2, 1fr); }
   .sop > :first-child { grid-row: span 2; }
   .urgent { margin-top: 8px; }
@@ -954,6 +968,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .kanban:not(:has(> :only-child)) .card > p { min-height: 2lh; } /* 설명이 한 줄이어도 옆 열의 카드와 줄이 맞는다 */
   .toolbar > .chips + .chips:nth-child(2) { padding-left: 16px; border-left: 1px solid var(--line); }
   .tools { grid-template-columns: repeat(3, 1fr); }
+  .maintenance .tools { grid-template-columns: repeat(2, 1fr); }
   .apps { grid-template-columns: repeat(4, 1fr); }
   .hub { grid-template-columns: repeat(3, 1fr); }
   .videos, .lab, .queue, .legal-all, .defense, .incident, .diagnoses, .teams { grid-template-columns: repeat(2, 1fr); }

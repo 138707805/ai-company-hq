@@ -3,6 +3,7 @@ import type { ViewProps } from '../App'
 import { DIRECTS, DIVISIONS, MARKETING, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
+import { MAINTENANCE } from '../parts'
 import { rejection } from '../qa'
 import { ActingLine } from './Acting'
 import DispatchTable from './Dispatch'
@@ -29,6 +30,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               </span>
             )}
           </span>
+          {id === 'dev' && <small>예하 {MAINTENANCE.name}</small>}
           {id === 'benefits' && <small>예하 {MARKETING.name} ({MARKETING.state})</small>}
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />

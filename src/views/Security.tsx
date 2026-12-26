@@ -3,7 +3,7 @@ import type { ViewProps } from '../App'
 import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp, type PartOf } from '../data'
 import { divisionName } from '../commands'
 import { copyPlain } from '../handover'
-import { OFFLINE, UNAUTHORIZED, api, assistOf, type Assist, type Reply } from '../kv'
+import { OFFLINE, UNAUTHORIZED, api, assistOf, useTokenField, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
 import { CARRIED, CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import { AccountChecks, MoreApps } from './Accounts'
@@ -43,6 +43,7 @@ const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className:
 const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv', '원격·인프라': 'hub' }
 
 function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewProps & { panel: Panel }) {
+  const field = useTokenField(kv.token)
   const [tokens, setTokens] = useState('')
   const [result, setResult] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
 
@@ -95,7 +96,7 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
         </p>
         <label>
           CEO 토큰
-          <input type="password" autoComplete="off" value={kv.token} onChange={(e) => setKv({ token: e.target.value })} aria-describedby="kv-token-hint" />
+          <input ref={field} type="password" autoComplete="off" onChange={(e) => setKv({ token: e.target.value })} aria-describedby="kv-token-hint" />
           <small id="kv-token-hint">이 탭의 메모리에만 두며, 새로고침하면 사라집니다. 저장하거나 내보내지 않습니다.</small>
         </label>
         <label>

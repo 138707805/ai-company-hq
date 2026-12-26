@@ -103,12 +103,13 @@ test('긴 글과 메모가 있어도 가로로 넘치지 않고, 메모는 한 �
   }
 })
 
-test('연결하지 않으면 처리 상태를 부르지 않고 예전 안내를 보여 준다', async ({ page }) => {
+test('연결하지 않으면 처리 상태를 부르지 않고, 폰에만 저장됐다고 알린다', async ({ page }) => {
   const calls: string[] = []
   await page.route('**/api/**', (route) => (calls.push(route.request().url()), route.fulfill({ json: { configured: false } })))
   await page.goto('/')
   await page.getByRole('button', { name: '명령창 열기' }).click()
-  await expect(panel(page)).toContainText('정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로')
+  await expect(panel(page)).toContainText('토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')
+  await expect(panel(page)).toContainText('폰에만 저장됨 (서버 미전송)')
   await expect(page.getByRole('button', { name: '상태 새로고침' })).toHaveCount(0)
   expect(calls).toEqual([])
 })

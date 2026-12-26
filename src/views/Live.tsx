@@ -2,6 +2,7 @@ import type { FormEvent } from 'react'
 import type { ViewProps } from '../App'
 import AutoTriage from '../AutoTriage'
 import { focusSoon } from '../focus'
+import { useTokenField } from '../kv'
 import { WATCHED, type LiveCheck, type LiveEvent } from '../live'
 import { kstMinute } from '../logic'
 import ActingPanel from './Acting'
@@ -19,12 +20,13 @@ export const At = ({ iso, label }: { iso: string; label: string }) => (
     {label} <time dateTime={iso}>{kstMinute(Date.parse(iso))} KST</time>
   </>
 )
-const reach = ({ status }: LiveCheck) => (status >= 200 && status < 400 ? ['on', '접속됨'] : ['warn', status ? `응답 ${status}` : '응답 없음'])
+export const reach = ({ status }: LiveCheck) => (status >= 200 && status < 400 ? ['on', '접속됨'] : ['warn', status ? `응답 ${status}` : '응답 없음'])
 
 /** 서버에서 실제로 받은 값만 보여 주는 구역. 연결하기 전에는 토큰을 넣는 칸만 있다. */
 export default function LiveBoard(props: ViewProps) {
   const { kv, live } = props
   const { on, at, error, clash, events, checks } = live
+  const field = useTokenField(kv.token)
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     live.start(String(new FormData(event.currentTarget).get('token')).trim())
@@ -63,7 +65,7 @@ export default function LiveBoard(props: ViewProps) {
           <form className="card" aria-label="실시간 연결" onSubmit={connect}>
             <label>
               CEO 토큰
-              <input type="password" name="token" required autoComplete="current-password" defaultValue={kv.token} />
+              <input ref={field} type="password" name="token" required autoComplete="current-password" />
             </label>
             <button type="submit" className="primary">연결</button>
             <p className="note">토큰은 이 탭의 메모리에만 두고, 새로고침하면 다시 넣어야 합니다. 공모전 메모와 출전 전략은 서버로 보내지 않습니다.</p>
