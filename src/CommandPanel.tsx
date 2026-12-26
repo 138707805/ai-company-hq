@@ -1,11 +1,12 @@
-import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
 import { addCommand, assign, assignee, copyText, divisionName, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
-import { isRemoteId, matchCommands, remoteCommands, statusOf } from './commandStatus'
+import { isRemoteId, matchCommands, remoteCommands, statusOf, type RemoteCommand } from './commandStatus'
+import { PROJECTS } from './data'
 import { focusSoon } from './focus'
 import Icon from './Icon'
-import { assistOf, type Assist, type Reply } from './kv'
+import { BUSY, OFFLINE, UNAUTHORIZED, assistOf, type Assist, type Kv, type Reply } from './kv'
 import { kstMinute, toggle } from './logic'
 import { DISPATCH_TITLE } from './dispatch'
 import Modal from './Modal'
@@ -34,6 +35,9 @@ const SPEECH_ERRORS: Record<string, string> = {
   network: '브라우저의 음성인식에 연결하지 못했어요. 아래에 입력해 주세요.',
 }
 
+/** 지시 id마다 지금 보내는 중인 전송이나 실패한 전송. error가 없으면 보내는 중이고, 성공하면 지운다. name은 다시 보낼 때 쓸 대상 이름이다. */
+export type Posts = Record<string, { name?: string; error?: string } | undefined>
+
 interface Props {
   log: Command[]
   save: (log: Command[]) => boolean
@@ -42,8 +46,13 @@ interface Props {
   /** [지시]로 열었으면 그 대상 */
   target?: Target
   acting?: boolean
-  /** KV에 연결됐을 때만 있다. */
-  send?: (body: object) => Promise<Reply>
+  kv: Kv
+  /** 토큰을 서버에서 확인하고 연결한다. 틀리거나 닿지 않으면 사유를 준다. */
+  connect: (token: string) => Promise<string | undefined>
+  posts: Posts
+  setPosts: Dispatch<SetStateAction<Posts>>
+  /** 서버의 명령 기록에 올린다. 연결했거나, 연결했다가 끊겨 다시 보낼 때만 부른다. */
+  send: (body: object) => Promise<Reply>
   /** 서버의 명령 기록을 읽는다. 토큰을 넣고 KV에 연결했을 때만 있다. */
   load?: () => Promise<Reply>
   link: ViewProps['link']
@@ -55,16 +64,79 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`badge ${tone}`} role="img" aria-label={`처리 상태: ${label}`}>{label}</span>
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, send, load, link, onClose }: Props) {
+/** Cloudflare KV는 같은 키에 1초에 한 번만 쓸 수 있고, 지시는 모두 한 키에 쌓인다. 여러 건을 보낼 때 이만큼 띄운다. */
+const WRITE_GAP = 1100
+const LOCAL_ONLY = '폰에만 저장됨 (서버 미전송)'
+/** 서버의 처리 상태를 모르는 지시가 어디까지 갔는지 */
+function SendBadge({ sending, sent, on }: { sending: boolean; sent: boolean; on: boolean }) {
+  if (sending) return <span className="badge">서버로 보내는 중</span>
+  if (!sent) return <span className="badge warn">{LOCAL_ONLY}</span>
+  return <span className="badge wait">{on ? '서버 전송됨 · KV 대기' : '서버 전송됨 · 연결하면 상태 표시'}</span>
+}
+
+/** 연결 상태와, 창을 닫지 않고 토큰을 넣는 칸. 토큰은 입력칸에서 바로 넘기고 여기의 state에는 두지 않는다. */
+function ServerLink({ kv, connect, onLinked, children }: Pick<Props, 'kv' | 'connect'> & { onLinked: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const on = kv.connected && Boolean(kv.token)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const field = event.currentTarget.elements.namedItem('token') as HTMLInputElement
+    setBusy(true)
+    setError(undefined)
+    const failed = await connect(field.value.trim())
+    setBusy(false)
+    setError(failed)
+    if (failed) return field.focus()
+    field.value = ''
+    setOpen(false)
+    onLinked()
+  }
+
+  return (
+    <div id="command-link" className="command-link" role="group" aria-label="서버 연결" tabIndex={-1}>
+      <span className={on ? 'badge on' : 'badge warn'}>{on ? '서버 연결됨 · 새 지시 바로 전송' : LOCAL_ONLY}</span>
+      {!on && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open)
+              if (!open) focusSoon('command-token')
+            }}
+          >
+            토큰 연결
+          </button>
+          <p className="note">보안상 앱을 다시 열면 토큰이 메모리에서 지워져요</p>
+          {open && (
+            <form onSubmit={submit}>
+              <label htmlFor="command-token">CEO 토큰</label>
+              <input id="command-token" name="token" type="password" autoComplete="off" required={!kv.token} aria-describedby="command-token-hint" />
+              <button type="submit" className="primary" aria-disabled={busy}>{busy ? '연결 중' : '연결'}</button>
+              <p id="command-token-hint" className="note">{kv.token ? '비워 두면 이 탭에 남은 토큰으로 다시 연결해요. ' : ''}이 탭의 메모리에만 두고 저장하지 않아요</p>
+              {error && <p className="error" role="alert">{error}</p>}
+            </form>
+          )}
+        </>
+      )}
+      {children}
+    </div>
+  )
+}
+
+export default function CommandPanel({ log, save, run, ask, target, acting, kv, connect, posts, setPosts, send, load, link, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [listening, setListening] = useState(false)
   const [ai, setAi] = useState<TaskAi[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
-  const [remote, setRemote] = useState(() => remoteCommands([]))
+  const [remote, setRemote] = useState<Map<string, RemoteCommand>>() // 서버의 답을 한 번도 받지 못했으면 없다.
   const turn = useRef(0)
-  const queued = [...remote.values()].filter((r) => r.status === 'queued').length
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
   const Speech = SpeechRecognition ?? webkitSpeechRecognition
@@ -73,7 +145,12 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
 
   const command = target ? null : screenCommand(text) // 대상을 정하고 연 창에서는 모두 업무 지시로 본다.
   const { division, tool } = assign(text)
-  const { matched, rest } = matchCommands(log, load ? remote : remoteCommands([]))
+  const known = (load && remote) || remoteCommands([])
+  const queued = [...known.values()].filter((r) => r.status === 'queued').length
+  const { matched, rest } = matchCommands(log, known)
+  const sending = ({ id }: Command) => Boolean(posts[id] && !posts[id].error)
+  // 2.8까지 보낸 지시는 서버의 목록을 봐야 알 수 있어 첫 답을 기다린다. 끝낸 지시는 AI가 다시 하지 않게 뺀다.
+  const unsent = load && remote ? log.filter((c) => !c.remoteId && !c.done && !matched.has(c.id) && !sending(c)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []
   const rows = [...log.map((c) => ({ at: c.at, c, r: matched.get(c.id) })), ...rest.map((r) => ({ at: r.at, c: undefined, r }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).toReversed()
 
   useLayoutEffect(() => {
@@ -86,10 +163,58 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
     if (!load) return
     const mine = ++turn.current
     const { data } = await load()
-    if (Array.isArray(data?.commands) && mine === turn.current) setRemote(remoteCommands(data.commands))
+    if (mine !== turn.current) return
+    if (Array.isArray(data?.commands)) setRemote(remoteCommands(data.commands))
+    else setRemote((seen) => seen ?? remoteCommands([]))
   }
-  const onOpen = useEffectEvent(refresh)
-  useEffect(() => void onOpen(), [])
+  const onLoad = useEffectEvent(refresh)
+  const loadable = Boolean(load)
+  useEffect(() => void onLoad(), [loadable]) // 열 때와, 창 안에서 연결했을 때
+
+  /** 지시 하나를 서버의 명령 기록에 올리고, 받은 id를 그 지시에 적는다. */
+  async function post(c: Command, name = posts[c.id]?.name ?? PROJECTS.find((p) => p.id === c.projectId)?.name) {
+    const track = (state: Posts[string]) => setPosts((all) => ({ ...all, [c.id]: state }))
+    track({ name })
+    const reply = await send({ action: 'instruct', projectId: c.projectId, name, text: c.text, division: c.division, tool: c.tool, ...(c.ai && { ai: c.ai }) })
+    if (reply.data?.id && isRemoteId(reply.data.id)) {
+      const { commands = [] } = loadState().state // 기다리는 동안 지우거나 다른 기기에서 받은 지시를 되돌리지 않게 저장된 것을 다시 읽는다.
+      if (commands.some((x) => x.id === c.id)) save(linkCommand(commands, c.id, reply.data.id))
+    }
+    track(reply.error ? { name, error: reply.error } : undefined)
+    return reply
+  }
+
+  async function resend(c: Command) {
+    setMessage({ text: '서버로 다시 보내는 중이에요' })
+    focusSoon(`command-${c.id}`) // 누른 버튼은 보내는 동안 사라진다.
+    const { data, error } = await post(c)
+    setMessage(error ? { text: `다시 보내지 못했어요. ${error}`, error: true } : { text: '서버로 다시 보냈어요', assist: assistOf(data) })
+    if (data) refresh()
+  }
+
+  async function sendUnsent() {
+    setPosts((all) => ({ ...all, ...Object.fromEntries(unsent.map((c) => [c.id, { name: all[c.id]?.name }])) })) // 차례를 기다리는 것도 또 보내지 않게 먼저 표시한다.
+    setMessage({ text: `미전송 지시 ${unsent.length}건을 서버로 보내는 중이에요` })
+    focusSoon('command-log')
+    const errors: string[] = []
+    let sent = 0
+    let left = 0
+    for (const { id } of unsent) {
+      const halted = [OFFLINE, UNAUTHORIZED, BUSY].includes(errors.at(-1) ?? '') // 나머지도 같은 까닭으로 막힌다.
+      if (!halted && sent + errors.length) await new Promise((resolve) => setTimeout(resolve, WRITE_GAP))
+      const c = loadState().state.commands?.find((x) => x.id === id)
+      if (halted || !c || c.done || c.remoteId) {
+        if (halted) left++
+        setPosts((all) => ({ ...all, [id]: undefined }))
+        continue
+      }
+      const { error } = await post(c)
+      if (error) errors.push(error)
+      else sent++
+    }
+    setMessage({ text: [`서버로 보냈어요 · 성공 ${sent}건·실패 ${errors.length}건`, ...new Set(errors), left && `남은 ${left}건은 보내지 않았어요`].filter(Boolean).join(' · '), error: errors.length > 0 })
+    if (sent) refresh()
+  }
 
   async function execute(said: string) {
     if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
@@ -101,15 +226,10 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
     const result = saved ? `업무 지시로 저장했어요 · ${assignee(added)}` : '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.'
     setText(target?.text ? '' : prefix) // 같은 글이 두 번 저장되지 않게 한다.
     setMessage({ text: result, error: !saved })
-    if (!send) return
-    const { data, error } = await send({ action: 'instruct', projectId: added.projectId, name: target?.name, text: added.text, division: added.division, tool: added.tool })
+    if (!load) return
+    const { data, error } = await post(added, target?.name)
     setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}`, error: !saved || Boolean(error), assist: assistOf(data) })
-    if (!data) return
-    if (saved && data.id && isRemoteId(data.id)) {
-      const { commands = [] } = loadState().state // 기다리는 동안 지우거나 다른 기기에서 받은 지시를 되돌리지 않게 저장된 것을 다시 읽는다.
-      if (commands.some((c) => c.id === added.id)) save(linkCommand(commands, added.id, data.id))
-    }
-    refresh()
+    if (data) refresh()
   }
 
   const onFinal = useEffectEvent((said: string) => {
@@ -178,122 +298,146 @@ export default function CommandPanel({ log, save, run, ask, target, acting, send
           <Icon name="close" />
         </button>
       </div>
-
-      {Speech ? (
-        <div className="mic">
-          <button
-            type="button"
-            onClick={() => {
-              setMessage(null)
-              if (!listening) setText(prefix)
-              setListening(!listening)
-            }}
-          >
-            <Icon name={listening ? 'stop' : 'mic'} />
-            {listening ? '중지' : '말하기'}
-          </button>
-          <small>음성은 브라우저 제조사의 서버에서 글자로 바뀔 수 있어요.</small>
-        </div>
-      ) : (
-        <p className="mic">이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요</p>
-      )}
-
-      {acting && <p className="acting-note">권한대행 모드 ON. 돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다</p>}
-      {target && (
-        <p className="target">
-          대상 <b>{`${target.name} · ${assignee(target)}`}</b>
-        </p>
-      )}
-      <form className="command-form" onSubmit={submit}>
-        <label htmlFor="command-input">화면 명령 또는 업무 지시</label>
-        <input id="command-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="go" placeholder="예: 프로젝트 열어, 승인 대기, 다크모드" aria-describedby="command-assign" />
-        <button type="submit" className="primary">실행</button>
-      </form>
-      <p id="command-assign" className="assign">
-        {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
-      </p>
-      <p className="assign-basis">
-        분류 기준:{' '}
-        <a
-          className="live"
-          href={table.href}
-          onClick={(e) => {
-            table.onClick(e)
-            onClose()
+      <div className="command-body">
+        <ServerLink
+          kv={kv}
+          connect={connect}
+          onLinked={() => {
+            setMessage({ text: '서버에 연결했어요. 새 지시는 바로 서버로 보내요' })
+            focusSoon('command-link')
           }}
         >
-          {DISPATCH_TITLE}
-        </a>
-      </p>
-      <fieldset className="command-ai">
-        <legend>맡길 AI</legend>
-        {TASK_AIS.map((a) => (
-          <label key={a.id} className="check">
-            <input type="checkbox" checked={ai.includes(a.id)} onChange={() => setAi(toggle(ai, a.id) as TaskAi[])} />
-            <span>{a.name}</span>
-          </label>
-        ))}
-        <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요. Gemini는 공개 자료 조사만 맡고, 거기서 ‘Gemini에 보내기’를 눌러야 구글로 가요.</p>
-      </fieldset>
-      <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
-        {listening ? (
-          <>
-            <i className="dot" /> 듣고 있어요
-          </>
-        ) : (
-          message?.text
-        )}
-        {!listening && message?.assist && (
-          <span className="assist">
-            {message.assist.text}
-            <small>{message.assist.by}</small>
-          </span>
-        )}
-      </p>
+          {unsent.length > 0 && (
+            <>
+              <button type="button" className="primary" onClick={sendUnsent}>미전송 지시 서버로 보내기</button>
+              <p className="note">미전송 {unsent.length}건을 오래된 순으로 보내요. 완료한 지시는 빼요</p>
+            </>
+          )}
+        </ServerLink>
 
-      <section aria-labelledby="command-log">
-        <h3 id="command-log" tabIndex={-1}>
-          업무 지시 <span>{rows.length}</span>
-        </h3>
-        <p className="note">{send ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. ' : ''}{load ? '15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요'}</p>
-        {load && <p className="note">대기 {queued}건 · 피클이 15분 넘게 멈추면 개요의 ‘서버 자동 대행 1회 실행’으로 무료 AI의 초안 메모를 받을 수 있어요</p>}
-        <div className="copy">
-          <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
-          <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
-          {load && <button type="button" onClick={refresh}>상태 새로고침</button>}
-        </div>
-        <ul className="command-log">
-          {rows.map(({ at, c, r }) => (
-            <li key={c?.id ?? r?.id}>
-              {c ? (
-                <>
-                  <label className="check">
-                    <input type="checkbox" checked={c.done} aria-label={`‘${c.text}’ 완료`} onChange={() => save(toggleCommand(log, c.id))} />
-                    <span>{c.text}</span>
-                  </label>
-                  <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
-                </>
-              ) : (
-                <span className="remote">{r.text}</span>
-              )}
-              <p>
-                <time dateTime={at}>{kstMinute(Date.parse(at))} KST</time> {r && <StatusBadge status={r.status} />}{' '}
+        {Speech ? (
+          <div className="mic">
+            <button
+              type="button"
+              onClick={() => {
+                setMessage(null)
+                if (!listening) setText(prefix)
+                setListening(!listening)
+              }}
+            >
+              <Icon name={listening ? 'stop' : 'mic'} />
+              {listening ? '중지' : '말하기'}
+            </button>
+            <small>음성은 브라우저 제조사의 서버에서 글자로 바뀔 수 있어요.</small>
+          </div>
+        ) : (
+          <p className="mic">이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요</p>
+        )}
+
+        {acting && <p className="acting-note">권한대행 모드 ON. 돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다</p>}
+        {target && (
+          <p className="target">
+            대상 <b>{`${target.name} · ${assignee(target)}`}</b>
+          </p>
+        )}
+        <form className="command-form" onSubmit={submit}>
+          <label htmlFor="command-input">화면 명령 또는 업무 지시</label>
+          <input id="command-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="go" placeholder="예: 프로젝트 열어, 승인 대기, 다크모드" aria-describedby="command-assign" />
+          <button type="submit" className="primary">실행</button>
+        </form>
+        <p id="command-assign" className="assign">
+          {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
+        </p>
+        <p className="assign-basis">
+          분류 기준:{' '}
+          <a
+            className="live"
+            href={table.href}
+            onClick={(e) => {
+              table.onClick(e)
+              onClose()
+            }}
+          >
+            {DISPATCH_TITLE}
+          </a>
+        </p>
+        <fieldset className="command-ai">
+          <legend>맡길 AI</legend>
+          {TASK_AIS.map((a) => (
+            <label key={a.id} className="check">
+              <input type="checkbox" checked={ai.includes(a.id)} onChange={() => setAi(toggle(ai, a.id) as TaskAi[])} />
+              <span>{a.name}</span>
+            </label>
+          ))}
+          <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요. Gemini는 공개 자료 조사만 맡고, 거기서 ‘Gemini에 보내기’를 눌러야 구글로 가요.</p>
+        </fieldset>
+        <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
+          {listening ? (
+            <>
+              <i className="dot" /> 듣고 있어요
+            </>
+          ) : (
+            message?.text
+          )}
+          {!listening && message?.assist && (
+            <span className="assist">
+              {message.assist.text}
+              <small>{message.assist.by}</small>
+            </span>
+          )}
+        </p>
+
+        <section aria-labelledby="command-log">
+          <h3 id="command-log" tabIndex={-1}>
+            업무 지시 <span>{rows.length}</span>
+          </h3>
+          <p className="note">{load ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. 15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요'}</p>
+          {load && <p className="note">대기 {queued}건 · 피클이 15분 넘게 멈추면 개요의 ‘서버 자동 대행 1회 실행’으로 무료 AI의 초안 메모를 받을 수 있어요</p>}
+          <div className="copy">
+            <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
+            <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
+            {load && <button type="button" onClick={refresh}>상태 새로고침</button>}
+          </div>
+          <ul className="command-log">
+            {rows.map(({ at, c, r }) => (
+              <li key={c?.id ?? r?.id} id={c && `command-${c.id}`} tabIndex={c && -1}>
                 {c ? (
                   <>
-                    <span className="badge">{divisionName(c.division)}</span>{' '}
-                    {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
-                    {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
+                    <label className="check">
+                      <input type="checkbox" checked={c.done} aria-label={`‘${c.text}’ 완료`} onChange={() => save(toggleCommand(log, c.id))} />
+                      <span>{c.text}</span>
+                    </label>
+                    <button type="button" aria-label={`‘${c.text}’ 삭제`} onClick={() => remove(c)}>삭제</button>
                   </>
                 ) : (
-                  <span className="badge">서버 기록</span>
+                  <span className="remote">{r.text}</span>
                 )}
-              </p>
-              {r?.note && <p className="remote-note" title={r.note}>{r.note}</p>}
-            </li>
-          ))}
-        </ul>
-        {!rows.length && <p className="empty">아직 남긴 업무 지시가 없어요.</p>}
-      </section>
+                <p>
+                  <time dateTime={at}>{kstMinute(Date.parse(at))} KST</time> {r && <StatusBadge status={r.status} />}
+                  {c && !r && <SendBadge sending={sending(c)} sent={Boolean(c.remoteId)} on={loadable} />}{' '}
+                  {c ? (
+                    <>
+                      <span className="badge">{divisionName(c.division)}</span>{' '}
+                      {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
+                      {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
+                    </>
+                  ) : (
+                    <span className="badge">서버 기록</span>
+                  )}
+                </p>
+                {c && !r && posts[c.id]?.error && (
+                  <p className="send-error">
+                    <span>서버로 보내지 못했어요. {posts[c.id]?.error}</span>
+                    {kv.token && <button type="button" aria-label={`‘${c.text}’ 재전송`} onClick={() => resend(c)}>재전송</button>}
+                  </p>
+                )}
+                {r?.note && <p className="remote-note" title={r.note}>{r.note}</p>}
+              </li>
+            ))}
+          </ul>
+          {!rows.length && <p className="empty">아직 남긴 업무 지시가 없어요.</p>}
+        </section>
+      </div>
     </Modal>
   )
 }

@@ -76,9 +76,10 @@ describe('검수 규칙', () => {
     expect(rejection({ requests: [], marks: { ...one.marks, ...rejected('orbit-scientist', '출처 누락').marks } }, 'contest')).toBe('반려 2건: 출처 누락')
   })
 
-  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 여덟 건을 잇는다', () => {
+  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 아홉 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
+      ['범용 비서실 v2.12.0', 'dev', 'pass', '2026-12-27 04:55'],
       ['범용 비서실 v2.11.0', 'dev', 'pass', '2026-12-27 00:25'],
       ['범용 비서실 v2.10.0', 'dev', 'pass', '2026-12-26 23:21'],
       ['범용 비서실 v2.9.0', 'dev', 'pass', '2026-12-26 17:42'],
@@ -293,10 +294,10 @@ describe('검수실 화면', () => {
     expect(screen.queryByLabelText(/^반려 사유/)).toBeNull()
   })
 
-  it('이력은 끝난 여덟 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
+  it('이력은 끝난 아홉 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.11.0실익관리본부·4×2 대칭 조직도·정보본부 2팀·관리자 콘솔 허브·조직진단·서버 자동 대행 · PR #25 · main 1554103 배포단위 993/993 · E2E 309/309 · 라이브 17/17개발본부 · 2026-12-27 00:25 KST · 검수실(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.12.0실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포단위 1042/1042 · E2E 325/325 · 라이브 18/18개발본부 · 2026-12-27 04:55 KST · 검수실(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())

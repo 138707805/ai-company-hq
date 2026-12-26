@@ -110,14 +110,14 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await expect(cell).toContainText('pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01')
   await expect(cell).toContainText('대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요')
   await expect(badge(page)).toHaveText('6 대기 6건')
-  await expect(log(page)).toHaveCount(8)
+  await expect(log(page)).toHaveCount(9)
   const pass = button(page, `${CELL} 검수 통과`)
   await expect(pass).toBeDisabled()
   await page.getByRole('checkbox', { name: `${CELL} ${GATES[3]}` }).check()
   await pass.click()
 
   await expect(cell).toHaveCount(0)
-  await expect(log(page)).toHaveCount(9)
+  await expect(log(page)).toHaveCount(10)
   await expect(log(page).first()).toBeFocused()
   await expect(log(page).first()).toBeInViewport()
   await expect(log(page).first()).toContainText(CELL)
@@ -246,6 +246,7 @@ const PARTS: [Tab, string, string, string][] = [
   ['projects', '?division=dev', '앱/웹', '테스트·PR·배포 현황'],
   ['projects', '?division=dev', '게임/3D', '테스트·PR·배포 현황'],
   ['projects', '?division=dev', '테스트/PR/배포', '테스트·PR·배포 현황'],
+  ['projects', '?division=dev', '유지보수팀', '배포 앱 헬스'],
   ['contests', '', '리서치·스캔', '출전 후보'],
   ['contests', '', '제안서·HWPX', '문서 폴리싱 현황'],
   ['contests', '', '모의심사', '자체 추정 입상 확률'],
@@ -290,7 +291,7 @@ test('파트를 여러 번 바꿔도 뒤로가기 한 번이면 조직도로, �
   await page.goto('/#/org')
   await cell(page, '개발본부').getByRole('link').click({ position: { x: 12, y: 12 } })
   await expectTab(page, 'projects', '?division=dev')
-  for (const part of ['앱/웹', '게임/3D', '테스트/PR/배포']) await button(page, part).click()
+  for (const part of ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀']) await button(page, part).click()
   await page.goBack()
   await expectTab(page, 'org')
   await page.goBack()

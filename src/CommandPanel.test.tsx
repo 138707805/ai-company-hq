@@ -159,11 +159,11 @@ describe('연결했을 때', () => {
 describe('연결하지 않았을 때', () => {
   const offline = () => {
     expect(screen.queryByRole('button', { name: '상태 새로고침' })).toBeNull()
-    expect(panel().getByText(/정적 웹앱이라 이 앱에 남긴 업무 지시는 ‘복사’ 버튼으로 비서 채팅에 붙여넣으면 실행돼요/)).toBeVisible()
+    expect(panel().getByText('토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')).toBeVisible()
     expect(panel().queryByText(/15분 이내/)).toBeNull()
   }
 
-  it('서버를 부르지 않고 예전 안내를 보여 준다', () => {
+  it('서버를 부르지 않고 폰에만 저장됐다고 알린다', () => {
     render(<App />)
     click('명령창 열기')
     say('일')
@@ -180,5 +180,229 @@ describe('연결하지 않았을 때', () => {
     click('명령창 열기')
     offline()
     expect(calls).toEqual([{ method: 'GET', path: '/api/state', auth: null }])
+  })
+})
+
+describe('한 줄기 구조', () => {
+  it('지시를 삭제한 뒤에도 분류 기준, 맡길 AI, 상태 메시지는 하나씩이고 모두 본문 하나에 들어 있다', () => {
+    saveKey('commands', [local('1', '남길 지시', -2), local('2', '지울 지시', -1)])
+    render(<App />)
+    click('명령창 열기')
+    click('‘지울 지시’ 삭제')
+    click('확인')
+    const dialogs = screen.getAllByRole('dialog')
+    expect(dialogs).toHaveLength(1)
+    const [dialog] = dialogs
+    expect([...dialog.children].map((el) => el.className)).toEqual(['command-head', 'command-body'])
+    const body = within(dialog.querySelector<HTMLElement>('.command-body')!)
+    expect(body.getAllByText(/분류 기준/)).toHaveLength(1)
+    expect(body.getAllByRole('group', { name: '맡길 AI' })).toHaveLength(1)
+    expect(dialog.querySelectorAll('fieldset')).toHaveLength(1)
+    expect(body.getAllByRole('status').map((el) => el.textContent)).toEqual(['지시를 삭제했어요.'])
+    expect(body.getAllByRole('listitem')).toHaveLength(1)
+    expect(within(dialog.querySelector<HTMLElement>('.command-head')!).getByRole('button', { name: '명령창 닫기' })).toBeVisible()
+  })
+})
+
+describe('서버 전송 상태', () => {
+  const LOCAL = '폰에만 저장됨 (서버 미전송)'
+  const SENT = '서버 전송됨 · KV 대기'
+  const link = () => within(panel().getByRole('group', { name: '서버 연결' }))
+  const status = () => panel().getByRole('status').textContent
+  const posts = () => calls.filter((c) => c.method === 'POST')
+  const field = () => panel().getByLabelText('CEO 토큰') as HTMLInputElement
+  const typeToken = (token: string) => {
+    fireEvent.change(field(), { target: { value: token } })
+    fireEvent.click(link().getByRole('button', { name: '연결' }))
+  }
+  /** 연결하지 않은 채 명령창을 열고 토큰 칸을 편다. */
+  const open = (...saved: Command[]) => {
+    saveKey('commands', saved)
+    render(<App />)
+    click('명령창 열기')
+    click('토큰 연결')
+  }
+  /** 여러 건 사이의 1.1초를 기다리지 않는다. */
+  const hurry = () => {
+    const real = setTimeout
+    return vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(run, ms === 1100 ? 0 : ms)) as typeof setTimeout)
+  }
+  const linked = async () => {
+    typeToken(TOKEN)
+    await link().findByText('서버 연결됨 · 새 지시 바로 전송')
+    await waitFor(() => expect(reads()).toHaveLength(1))
+  }
+
+  it('연결 전에는 위와 지시마다 폰에만 저장됐다고 적고, 토큰 칸을 펴도 서버를 부르지 않는다', () => {
+    saveKey('commands', [local('1', '아직 안 보낸 일', -2), local('2', '예전에 보낸 일', -1, { remoteId: 'a' })])
+    render(<App />)
+    click('명령창 열기')
+    expect(link().getByText(LOCAL)).toBeVisible()
+    expect(link().getByText('보안상 앱을 다시 열면 토큰이 메모리에서 지워져요')).toBeVisible()
+    expect(row('아직 안 보낸 일')).toHaveTextContent(LOCAL)
+    // 이미 서버에 간 지시를 미전송이라고 하지 않는다.
+    expect(row('예전에 보낸 일')).toHaveTextContent('서버 전송됨 · 연결하면 상태 표시')
+    const button = link().getByRole('button', { name: '토큰 연결' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(field()).toHaveAttribute('type', 'password')
+    expect(field()).toHaveAttribute('autocomplete', 'off')
+    expect(field()).toBeRequired()
+    say('새 지시')
+    expect(row('새 지시')).toHaveTextContent(LOCAL)
+    expect(panel().queryByRole('button', { name: '미전송 지시 서버로 보내기' })).toBeNull()
+    expect(panel().queryByRole('button', { name: /재전송$/ })).toBeNull()
+    expect(panel().getByRole('button', { name: '비서 채팅용 복사' })).toBeEnabled()
+    expect(calls).toEqual([])
+  })
+
+  it('창 안에서 연결하고 미전송 지시를 오래된 순으로 보내, 성공한 것마다 서버의 id를 잇는다', async () => {
+    const waits = hurry()
+    open(local('2', '나중 일', -20, { ai: ['muse'], projectId: 'ironfront', tool: '도구' }), local('1', '먼저 할 일', -30), local('3', '끝낸 일', -10, { done: true }))
+    await linked()
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/state', 'GET /api/commands?limit=100']) // 연결만 하고 스스로 보내지 않는다.
+    expect(row('먼저 할 일')).toHaveTextContent(LOCAL)
+    fireEvent.click(await link().findByRole('button', { name: '미전송 지시 서버로 보내기' }))
+    await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 2건·실패 0건'))
+    expect(waits.mock.calls.filter(([, ms]) => ms === 1100)).toHaveLength(1) // KV의 한 키에 1초에 한 번만 쓴다.
+    expect(commands().map((c: { text: string }) => c.text)).toEqual(['먼저 할 일', '나중 일'])
+    const bodies = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/command').map(([, init]) => JSON.parse(String(init!.body)))
+    expect(bodies).toEqual([
+      { action: 'instruct', text: '먼저 할 일', division: 'dev' },
+      { action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', text: '나중 일', division: 'dev', tool: '도구', ai: ['muse'] },
+    ])
+    await waitFor(() => expect(badge('먼저 할 일')).toBe('처리 상태: 대기'))
+    const saved = loadState().state.commands!
+    expect(saved.map((c) => Boolean(c.remoteId))).toEqual([true, true, false])
+    expect(new Set(saved.map((c) => c.id)).size).toBe(3)
+    // 끝낸 지시는 AI가 다시 하지 않게 보내지 않고, 보낼 것이 없으면 버튼도 없다.
+    expect(row('끝낸 일')).toHaveTextContent(LOCAL)
+    expect(panel().queryByRole('button', { name: '미전송 지시 서버로 보내기' })).toBeNull()
+  })
+
+  it('연결하면 칸을 비우고, 토큰을 화면의 속성이나 저장소, 히스토리에 남기지 않는다', async () => {
+    open()
+    const input = field()
+    await linked()
+    expect(input.value).toBe('')
+    expect(panel().queryByLabelText('CEO 토큰')).toBeNull()
+    expect(screen.getByRole('dialog').outerHTML).not.toContain(TOKEN)
+    // 뒤에 깔린 개요의 실시간 연결 칸과, 보안실의 KV 카드에도 속성으로 적히지 않는다.
+    const traces = () => JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, history.state, location.href])
+    expect(traces()).not.toContain(TOKEN)
+    click('명령창 닫기')
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '보안실' }))
+    expect(await screen.findByText('KV 연결됨')).toBeVisible()
+    expect(traces()).not.toContain(TOKEN)
+  })
+
+  it('틀린 토큰과 끊긴 연결은 사유를 알리고 그대로 두며, 확인하는 동안 두 번 보내지 않는다', async () => {
+    open(local('1', '아직 안 보낸 일', -1))
+    typeToken('wrong-value')
+    expect(await link().findByRole('alert')).toHaveTextContent('CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요')
+    expect(field()).toHaveFocus()
+    before = () => Promise.reject(new TypeError('failed'))
+    typeToken(TOKEN)
+    await waitFor(() => expect(link().getByRole('alert')).toHaveTextContent('KV가 연결되지 않아 로컬 모드로 동작합니다'))
+    expect(link().getByText(LOCAL)).toBeVisible()
+    calls = []
+    let go = () => {}
+    before = (path) => path === '/api/state' && new Promise<void>((resolve) => (go = resolve))
+    typeToken(TOKEN)
+    fireEvent.submit(field().form!)
+    expect(calls).toHaveLength(1)
+    go()
+    await link().findByText('서버 연결됨 · 새 지시 바로 전송')
+    expect(calls.filter((c) => c.path === '/api/state')).toHaveLength(1)
+  })
+
+  it('보내지 못한 지시에는 사유와 재전송을 두고, 누르면 같은 내용으로 다시 보내 id를 잇는다', async () => {
+    await connect()
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '프로젝트' }))
+    click('IRONFRONT 지시')
+    await waitFor(() => expect(reads()).toHaveLength(1))
+    before = (path) => path === '/api/command' && Promise.reject(new TypeError('failed'))
+    say('[IRONFRONT] 다듬어 줘')
+    await waitFor(() => expect(status()).toContain('KV에는 기록하지 못했어요. KV가 연결되지 않아'))
+    expect(row('[IRONFRONT] 다듬어 줘')).toHaveTextContent(`${LOCAL}`)
+    expect(row('[IRONFRONT] 다듬어 줘')).toHaveTextContent('서버로 보내지 못했어요. KV가 연결되지 않아 로컬 모드로 동작합니다')
+    expect(link().getByText(LOCAL)).toBeVisible() // 끊긴 것을 위에도 적는다.
+    // 창을 닫았다 열어도 실패한 것을 잊지 않는다.
+    click('명령창 닫기')
+    click('명령창 열기')
+    before = () => {}
+    click('‘[IRONFRONT] 다듬어 줘’ 재전송')
+    expect(row('[IRONFRONT] 다듬어 줘')).toHaveTextContent('서버로 보내는 중')
+    expect(panel().queryByRole('button', { name: /재전송$/ })).toBeNull()
+    await waitFor(() => expect(badge('[IRONFRONT] 다듬어 줘')).toBe('처리 상태: 대기'))
+    expect(link().getByText('서버 연결됨 · 새 지시 바로 전송')).toBeVisible()
+    const [first, second] = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/command').slice(-2).map(([, init]) => JSON.parse(String(init!.body)))
+    expect(first).toMatchObject({ action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev' })
+    expect(second).toEqual(first)
+    expect(commands()).toHaveLength(1)
+    expect(loadState().state.commands).toMatchObject([{ remoteId: commands()[0].id }])
+  })
+
+  it('목록에 아직 없는 지시는 서버 전송됨 · KV 대기로 적는다', async () => {
+    await connect()
+    click('명령창 열기')
+    await waitFor(() => expect(reads()).toHaveLength(1))
+    before = (path) => path.startsWith('/api/commands') && Promise.reject(new TypeError('failed'))
+    say('목록이 늦는 일')
+    await waitFor(() => expect(row('목록이 늦는 일')).toHaveTextContent(SENT))
+    expect(row('목록이 늦는 일')).not.toHaveTextContent(LOCAL)
+    expect(panel().queryByRole('button', { name: '미전송 지시 서버로 보내기' })).toBeNull()
+  })
+
+  it('일괄 전송은 한 건이 거절돼도 이어 가고, 연결이 끊기면 멈춰 남은 건수를 알린다', async () => {
+    hurry()
+    open(...['가', '나', '다', '라'].map((name, i) => local(name, `${name} 지시`, i - 10)))
+    await linked()
+    const button = await link().findByRole('button', { name: '미전송 지시 서버로 보내기' })
+    let n = 0
+    const server = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (url !== '/api/command') return server(url, init)
+      n++
+      if (n === 1) return Response.json({ error: 'bad_request' }, { status: 400 })
+      if (n === 3) throw new TypeError('failed')
+      return server(url, init)
+    })
+    fireEvent.click(button)
+    expect(panel().getAllByText('서버로 보내는 중')).toHaveLength(4) // 차례를 기다리는 것도 또 보낼 수 없다.
+    expect(panel().queryByRole('button', { name: '미전송 지시 서버로 보내기' })).toBeNull()
+    await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 1건·실패 2건 · KV가 요청을 받지 않았습니다(400) · KV가 연결되지 않아 로컬 모드로 동작합니다 · 남은 1건은 보내지 않았어요'))
+    expect(n).toBe(3)
+    expect(panel().getAllByRole('button', { name: /재전송$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['‘다 지시’ 재전송', '‘가 지시’ 재전송'])
+    expect(loadState().state.commands!.map((c) => Boolean(c.remoteId))).toEqual([false, true, false, false])
+    expect(row('라 지시')).toHaveTextContent(LOCAL)
+
+    // 메모리에 남은 토큰으로는 비워 둔 채 연결만 눌러도 된다.
+    vi.mocked(fetch).mockImplementation(server)
+    click('토큰 연결')
+    expect(field()).not.toBeRequired()
+    fireEvent.click(link().getByRole('button', { name: '연결' }))
+    fireEvent.click(await link().findByRole('button', { name: '미전송 지시 서버로 보내기' }))
+    await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 3건·실패 0건'))
+    expect(commands()).toHaveLength(4) // 두 번 올라간 것이 없다.
+    expect(posts().every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
+  })
+
+  it('보내는 동안 지운 지시는 보내지도 되살리지도 않는다', async () => {
+    hurry()
+    open(local('1', '먼저', -2), local('2', '지울 일', -1))
+    await linked()
+    const button = await link().findByRole('button', { name: '미전송 지시 서버로 보내기' })
+    let go = () => {}
+    before = (path) => path === '/api/command' && new Promise<void>((resolve) => (go = resolve))
+    fireEvent.click(button)
+    click('‘지울 일’ 삭제')
+    click('확인')
+    before = () => {}
+    go()
+    await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 1건·실패 0건'))
+    expect(commands().map((c: { text: string }) => c.text)).toEqual(['먼저'])
+    expect(loadState().state.commands!.map((c) => c.text)).toEqual(['먼저'])
   })
 })

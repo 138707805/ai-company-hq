@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { isRecord } from './logic'
 
 /** KV 연결 상태. 토큰은 이 값(React 메모리)에만 두고 저장하거나 내보내지 않는다. */
@@ -7,6 +8,7 @@ export interface Kv {
 }
 export const OFFLINE = 'KV가 연결되지 않아 로컬 모드로 동작합니다'
 export const UNAUTHORIZED = 'CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요'
+export const BUSY = '요청이 많아 잠시 막혔습니다. 1분 뒤에 다시 해 주세요'
 
 export type Reply = { data: Record<string, unknown>; error?: undefined } | { data?: undefined; error: string }
 
@@ -23,7 +25,7 @@ export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=
     })
     const data: unknown = await response.json()
     if (response.status === 401) return { error: UNAUTHORIZED }
-    if (response.status === 429) return { error: '요청이 많아 잠시 막혔습니다. 1분 뒤에 다시 해 주세요' }
+    if (response.status === 429) return { error: BUSY }
     if (isRecord(data) && data.error === 'secret_in_body') return { error: '보내는 내용에 CEO 토큰이 들어 있어 저장하지 않았습니다. 지우고 다시 해 주세요' }
     if (isRecord(data) && data.configured === true) return { data }
     if (isRecord(data) && data.configured !== false && !response.ok) return { error: `KV가 요청을 받지 않았습니다(${response.status})` }
@@ -32,6 +34,12 @@ export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=
   }
   return { error: OFFLINE }
 }
+
+/** 토큰 입력칸의 ref. value나 defaultValue로 주면 React가 토큰을 DOM 속성(outerHTML)에도 적으므로 칸의 값만 채운다. */
+export const useTokenField = (token: string) =>
+  useCallback((input: HTMLInputElement | null) => {
+    if (input && input.value !== token) input.value = token
+  }, [token])
 
 export interface Assist {
   text: string

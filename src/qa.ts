@@ -136,6 +136,7 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
+  { id: 'ceo-hq-v2.12.0', name: '범용 비서실 v2.12.0', division: 'dev', verdict: 'pass', note: '실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포', tests: '단위 1042/1042 · E2E 325/325 · 라이브 18/18', at: '2026-12-27 04:55', by: CHECKER },
   { id: 'ceo-hq-v2.11.0', name: '범용 비서실 v2.11.0', division: 'dev', verdict: 'pass', note: '실익관리본부·4×2 대칭 조직도·정보본부 2팀·관리자 콘솔 허브·조직진단·서버 자동 대행 · PR #25 · main 1554103 배포', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25', by: CHECKER },
   { id: 'ceo-hq-v2.10.0', name: '범용 비서실 v2.10.0', division: 'dev', verdict: 'pass', note: '연결 확인 토큰 검증 · GET /api/state 인증 · 대칭 조직도 · PR #24 · main 677ba6c 배포', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21', by: CHECKER },
   { id: 'ceo-hq-v2.9.0', name: '범용 비서실 v2.9.0', division: 'dev', verdict: 'pass', note: '명령 조회·상태 API, 명령창 처리 상태, 범용 비서실·BY 로고 · PR #23 · main 7313b34 배포', tests: '단위 919/919 · E2E 279/279 · 라이브 9/9', at: '2026-12-26 17:42', by: CHECKER },

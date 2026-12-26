@@ -1,6 +1,6 @@
 // 본부 안 실무 파트의 패널에 채우는 자료. ops.ts와 같은 날(MEASURED) 맞췄고, 확인하지 못한 값은 ‘미확인’으로 적는다.
 import { rangeText, sortAwards } from './award'
-import { CONTESTS, type PartOf } from './data'
+import { APPS, CONTESTS, type PartOf } from './data'
 import { COST, type Order } from './ops'
 
 const UNKNOWN = '미확인'
@@ -12,7 +12,25 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.12.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.13.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+] as const
+/** 배포한 앱을 지키는 개발본부 산하 팀 */
+export const MAINTENANCE = {
+  name: '유지보수팀' satisfies PartOf<'dev'>,
+  roles: [
+    { title: '라이브 상태·헬스 점검', body: `배포된 앱 ${APPS.length}곳이 열리는지, 보안 헤더가 그대로인지 봅니다` },
+    { title: '서버·CI 장애 대응', body: 'Render·Cloudflare·GitHub Actions에서 난 장애의 원인을 찾아 고칩니다' },
+    { title: '라이브러리·패치 업데이트', body: '의존성과 보안 패치를 PR로 올리고, 테스트를 통과한 것만 검수실로 넘깁니다' },
+    { title: '깨진 링크·회귀 버그 수정', body: '끊긴 링크와 되살아난 버그를 고치고, 다시 생기지 않게 테스트를 더합니다' },
+  ],
+  split: 'PC·계정·콘솔의 접근 권한은 보안실 원격·인프라팀이 관리합니다. 유지보수팀은 앱의 코드와 배포만 고치고, 권한이 필요한 일은 보안실로 넘깁니다.',
+} as const
+/** 장애가 우리 쪽인지 먼저 가리는 공식 상태 페이지 */
+export const STATUS_PAGES = [
+  ['Cloudflare', 'https://www.cloudflarestatus.com/'],
+  ['GitHub', 'https://www.githubstatus.com/'],
+  ['Render', 'https://status.render.com/'],
+  ['Vercel', 'https://www.vercel-status.com/'],
 ] as const
 
 // 공모전·전략본부

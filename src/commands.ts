@@ -100,7 +100,7 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['intel', /cve|정책|국제안보|소식|요약/],
   // ‘저작권 침해’는 위의 법무가 먼저 맡고, ‘웹훅’은 아래 개발의 ‘웹’보다 앞서야 한다.
   ['security', /원격|웹훅|침해/],
-  ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|\bpr\b/],
+  ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|유지보수|장애|패치|에러|\brender\b|\bpr\b/],
   // 2.0부터 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
   ['intel', /우주|재난|기상|지진|태풍|호우|폭설|산불|미세먼지|지형|분쟁|징후|드론/],
   ['schedule', /일정|캘린더|스케줄|알림/],
@@ -110,7 +110,7 @@ const KEYWORDS: [UnitId, RegExp][] = [
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
 export function classify(input: string): UnitId | null {
-  const text = input.normalize('NFC').toLowerCase()
+  const text = input.normalize('NFC').toLowerCase().replaceAll('장애인', '') // ‘장애인 지원금’을 서비스 장애로 읽지 않는다.
   const found = KEYWORDS.find(([, words]) => words.test(text))?.[0]
   // 위의 낱말에 걸리지 않으면 업무 분배표에 적힌 낱말을 그대로 따른다.
   return found ?? DISPATCH.find((d) => d.keywords.some((k) => text.includes(k.toLowerCase())))?.unit ?? null
