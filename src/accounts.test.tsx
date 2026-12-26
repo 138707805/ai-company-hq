@@ -122,6 +122,7 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
     const sent: string[] = []
     vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
       sent.push(`${path} ${String(init?.body)}`)
+      if (new Headers(init?.headers).get('Authorization') !== 'Bearer test-token') return Response.json({ error: 'unauthorized' }, { status: 401 })
       return Response.json({ configured: true, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' })
     })
     for (const key of LOCAL_ONLY) saveKey(key, secret[key])
@@ -131,11 +132,13 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
     expect(leaked(handover(state, now))).toEqual([])
     open()
     expect(screen.getByText('숨긴앱')).toBeVisible()
+    fireEvent.change(screen.getByLabelText(/^CEO 토큰/), { target: { value: 'test-token' } })
     for (const name of ['연결 확인', '지금 동기화', '현황 브리핑']) {
       const before = sent.length
       fireEvent.click(screen.getByRole('button', { name }))
       await waitFor(() => expect(sent.length).toBe(before + 1))
     }
+    await screen.findByText('KV 연결됨')
     expect(sent.map((s) => s.split(' ')[0])).toEqual(['/api/state', '/api/command', '/api/ask'])
     expect(leaked(sent.join('\n'))).toEqual([])
   })

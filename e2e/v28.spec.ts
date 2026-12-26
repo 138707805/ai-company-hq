@@ -111,6 +111,7 @@ test('연결 진단: 항목마다 상태와 남은 시간을 보이고, 다시 �
     await route.fulfill({ json: { rev: 7, at, items: [], events, agents, checks: [], acting: 'pickle', auto: true, transitions: [], updatedAt: null, freshness: {} } })
   })
   await page.route('**/api/state', async (route) => {
+    if (route.request().headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     reads.push(route.request().method())
     await route.fulfill({ json: { configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z', freshness: {} } })
   })
@@ -163,21 +164,21 @@ test('데이터 신선도: 개요와 본부 화면에 기준 날짜를 적고, �
   await page.goto('/')
   const report = page.locator('main .report').first()
   const snapshot = report.getByRole('group', { name: /^데이터 기준 / })
-  await expect(snapshot).toHaveText('데이터 기준 2026-12-25')
+  await expect(snapshot).toHaveText('데이터 기준 2026-12-26')
   await expect(page.getByText('갱신 필요')).toHaveCount(0)
 
-  for (const [now, stale] of [['2026-12-25T23:59:59+09:00', false], ['2026-12-26T00:00:00+09:00', true]] as const) {
+  for (const [now, stale] of [['2026-12-26T23:59:59+09:00', false], ['2026-12-27T00:00:00+09:00', true]] as const) {
     await page.clock.setFixedTime(new Date(now))
     await page.goto('/')
     await page.reload()
     for (const tab of ['overview', 'schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
       await go(page, tab)
       await expectTab(page, tab)
-      await expect(snapshot, tab).toHaveText(`데이터 기준 2026-12-25${stale ? ' 갱신 필요' : ''}`)
+      await expect(snapshot, tab).toHaveText(`데이터 기준 2026-12-26${stale ? ' 갱신 필요' : ''}`)
       expect((await layout(page)).over, tab).toBe(0)
     }
   }
-  await expect(snapshot).toHaveAccessibleName('데이터 기준 2026-12-25, 손으로 적은 값, 1일 지나 갱신 필요')
+  await expect(snapshot).toHaveAccessibleName('데이터 기준 2026-12-26, 손으로 적은 값, 1일 지나 갱신 필요')
 
   await go(page, 'overview')
   const live = page.getByRole('region', { name: '실시간 현황' })

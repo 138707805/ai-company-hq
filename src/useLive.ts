@@ -166,7 +166,7 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
       setCalled((n) => n + 1)
     },
     diagnose: async () => {
-      const [[{ data }, liveProbe], [state, kvProbe]] = await Promise.all([timed(exchange(token, loadSync().rev, [])), timed(api('state'))])
+      const [[{ data }, liveProbe], [state, kvProbe]] = await Promise.all([timed(exchange(token, loadSync().rev, [])), timed(api('state', token))])
       const updatedAt = state.data?.updatedAt
       const result: Probes = { live: liveProbe, kv: { ...kvProbe, ...(typeof updatedAt === 'string' && { updatedAt }) } }
       setProbes(result)

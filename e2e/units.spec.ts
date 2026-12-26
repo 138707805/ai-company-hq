@@ -7,10 +7,10 @@ const kpi = (page: Page) => page.getByRole('link', { name: /^D-7 이내 마감/ 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T15:30:00+09:00')))
 
 const SCREENS: [Tab, string[]][] = [
-  ['schedule', ['팀 모임', '강추위 주의', 'D-5', '전날 야간근무 주의', '대학원 등록 기간', '야간근무 겹침', '승인 필요', '정보처리기사 필기 원서접수', 'D-24', 'KRISS 60초 숏폼 마감', '28일 교대근무']],
-  ['costs', ['2026-12-25 실측', '32%', '14%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
-  ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '담당자 확인 필요', '조치 완료 4건']],
-  ['media', ['《둥근 집》', '34.2초', '26.39MB', '−15.2 LUFS', '33.8초', '48.13MB', '−14.4 LUFS', 'B-09 실영상 교체 완료', '검수·제출 승인 대기', '실사 촬영 대기', 'D-35', 'Veo 3.1 Lite', '제작 파이프라인', 'AI 도구 레지스트리']],
+  ['schedule', ['팀 모임', '강추위 주의', 'D-5', '전날 야간근무 주의', '대학원 등록 기간', '야간근무 겹침', '승인 필요', '정보처리기사 필기 원서접수', 'D-24', '종이 원본 보유 · 12/28(월) 오전 익일특급 권장', '28일 교대근무']],
+  ['costs', ['2026-12-26 기준', '2026-12-25 실측', '32%', '25%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
+  ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '더 이상 하지 않기로 했습니다', '조치 완료 6건']],
+  ['media', ['《원이 온다, D-ON!》', '31.875초(956f)', '22.59MB', '−14.6 LUFS', '《물의 전쟁》', '33.000초(990f)', '《둥근 집》', '34.200초(1026f)', '《불을 끄고, 공기를 켜다》', '50.09MB', '최종 QA FAIL 0건', '검수·제출 승인 대기', 'Veo 3.1 Lite', '제작 파이프라인', 'AI 도구 레지스트리']],
   ['career', ['SpeakFlow v11.0', '585/585', 'Orbit Operations Academy', '221/221', '블라인드 점검 경고', '오픽 IH 독학', '아이옵스', '나라스페이스', '한화시스템/ICT AI 인재Pool', 'D-6', '루미르', 'AP Satellite', 'D-35']],
 ]
 for (const [tab, facts] of SCREENS)
@@ -58,14 +58,14 @@ test('완료 체크는 새로고침해도 남고, 개요 집계와 공모전 화
   await page.goto('/#/schedule')
   const team = page.getByRole('checkbox', { name: '팀 모임 완료 체크' })
   await team.check()
-  await page.getByRole('checkbox', { name: 'GenRank 동네 호명부 마감 완료 체크' }).check()
+  await page.getByRole('checkbox', { name: '상주시 대표축제 HWPX 마감 완료 체크' }).check()
   await expect(page.locator('.notice')).toContainText('일정을 완료로 표시했습니다')
   await page.reload()
   await expect(team).toBeChecked()
   await go(page, 'overview')
   await expect(kpi(page)).toHaveAccessibleName(/^D-7 이내 마감 1건/)
   await go(page, 'contests')
-  await expect(page.getByText('완료한 항목 1개')).toBeVisible()
+  await expect(page.getByText('완료한 항목 2개')).toBeVisible()
   await go(page, 'schedule')
   await team.uncheck()
   await page.reload()
@@ -117,8 +117,8 @@ test('즉시 요약은 연결 전에는 안내만 하고, 연결하면 눌렀을
 test('보안센터는 1차 방어 조치 현황을 보여 주고, 남은 조치를 지시로 넘긴다', async ({ page }) => {
   await page.goto('/#/security')
   const view = page.getByRole('region', { name: '1차 방어 조치 현황' })
-  await expect(view.getByRole('list', { name: '조치 완료' }).getByRole('listitem')).toHaveCount(4)
+  await expect(view.getByRole('list', { name: '조치 완료' }).getByRole('listitem')).toHaveCount(6)
   await expect(view.getByRole('list', { name: '남은 조치' }).getByRole('listitem')).toHaveCount(2)
-  await button(page, 'GET /api/state Cloudflare Access 검토 지시').click()
-  await expect(page.getByLabel('화면 명령 또는 업무 지시')).toHaveValue('GET /api/state Cloudflare Access 검토 ')
+  await button(page, 'NCP STS 임시 키 확인 지시').click()
+  await expect(page.getByLabel('화면 명령 또는 업무 지시')).toHaveValue('NCP STS 임시 키 확인 ')
 })

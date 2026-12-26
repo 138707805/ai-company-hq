@@ -16,8 +16,11 @@ async function serve(page: Page, answer: (path: string) => object = () => ({ con
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    calls.push({ method: request.method(), path, body: request.postDataJSON(), token: request.headers().authorization })
-    await route.fulfill({ json: answer(path) })
+    const token = request.headers().authorization
+    calls.push({ method: request.method(), path, body: request.postDataJSON(), token })
+    const json = answer(path)
+    // 서버처럼 KV가 있으면 현황을 읽을 때도 토큰을 요구한다.
+    await route.fulfill(path === '/api/state' && !token && !('configured' in json && !json.configured) ? { status: 401, json: { error: 'unauthorized' } } : { json })
   })
   return calls
 }
@@ -36,7 +39,7 @@ test('보안센터는 앱 여덟 개를 보여 주고, 직접 지시로 명령�
   await page.goto('/#/security')
   const apps = page.getByRole('region', { name: '전 앱 관리 대시보드' })
   await expect(apps.getByRole('article')).toHaveCount(8)
-  await expect(apps).toContainText('2026-12-25 수동 점검 스냅샷, 실시간 아님')
+  await expect(apps).toContainText('2026-12-26 수동 점검 스냅샷, 실시간 아님')
   for (const a of await apps.getByRole('link').all()) {
     await expect(a).toHaveAttribute('rel', 'noopener noreferrer')
     await expect(a).toHaveAttribute('target', '_blank')
@@ -150,6 +153,7 @@ test('공모전 카드는 네 블록을 보여 주고, 비워 둔 항목은 미�
   await page.goto('/#/contests')
   const cards = page.locator('.contest')
   await expect(cards).toHaveCount(4)
+  await page.getByText('완료한 항목 1개').click()
   for (const card of await cards.all()) await expect(card.getByRole('heading', { level: 4 })).toHaveText(['진행상황', '공모전 정보', '출전 전략', '수상 가능성'])
   await button(page, '새 항목 추가').click()
   await page.getByLabel('이름').fill('빈 공모전')
@@ -170,14 +174,14 @@ test('공모전 화면은 포트폴리오 기대값을 먼저 보여 주고, 정
   const before = await page.evaluate(() => history.length)
   const portfolio = page.getByRole('region', { name: '포트폴리오 수상 기대값' })
   const rows = portfolio.getByRole('list', { name: '수상 가능성 목록' }).getByRole('listitem')
-  await expect(portfolio.getByText('8편 동시 제출 시 1편 이상 입상 추정 40~55%')).toBeVisible()
+  await expect(portfolio.getByText('7편 동시 제출 시 1편 이상 입상 추정 39~54%')).toBeVisible()
   await expect(portfolio.getByText('자체 추정 · 공식 확률 아님')).toHaveCount(10) // 전체와 아홉 줄에 모두 적는다.
   await expect(portfolio.getByRole('list', { name: 'Tier 분포' }).getByRole('listitem')).toHaveText(['Tier 1 5편(5~20%)', 'Tier 2 2편(2~8%)', 'Tier 3 2편(1~7%)'])
   await expect(rows).toHaveCount(9)
   await expect(rows.first()).toContainText('사랑의열매 A')
   await button(page, '마감순').click()
   await expect(rows.first()).toContainText('Cell-Scientist v3')
-  await expect(rows.last()).toContainText('SafeLease × 첫선')
+  await expect(rows.last()).toContainText('GenRank 「동네 호명부」') // 이미 낸 두 편은 마감이 없어 맨 뒤로 간다.
   await button(page, 'Tier순').click()
   await expect(button(page, 'Tier순')).toHaveAttribute('aria-pressed', 'true')
   await expect(rows.locator('.award-line .badge')).toHaveText([...Array<string>(5).fill('Tier 1'), 'Tier 2', 'Tier 2', 'Tier 3', 'Tier 3'])
@@ -202,6 +206,7 @@ test('공모전 화면은 포트폴리오 기대값을 먼저 보여 주고, 정
 
 test('수상 가능성은 390·360·320px에서 넘치지 않고, 칩은 44px 이상이며, Tier 배지는 두 테마에서 4.5:1을 넘는다', async ({ page }) => {
   await page.goto('/#/contests')
+  await page.getByText('완료한 항목 1개').click()
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 700 })
     const found = await page.evaluate(() => {
@@ -355,6 +360,7 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   }))
   await page.goto('/#/security')
   const card = page.getByRole('region', { name: 'KV 직결 현황' })
+  await page.getByLabel('CEO 토큰').fill('e2e-only-value')
   await button(page, '연결 확인').click()
   await expect(mark(page)).toContainText('클로드 메인')
   await button(page, '현황 브리핑').click()
@@ -368,8 +374,9 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   await input(page).fill('버그 고쳐줘')
   await input(page).press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('첫 줄 조언')
-  expect(calls.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
-  expect(calls.map((c) => c.path)).toEqual(['/api/state', '/api/ask', '/api/command', '/api/command'])
+  const pressed = calls.filter((c) => c.path !== '/api/commands') // 토큰이 있으면 명령창이 처리 상태도 따로 읽는다.
+  expect(pressed.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
+  expect(pressed.map((c) => c.path)).toEqual(['/api/state', '/api/ask', '/api/command', '/api/command'])
 })
 
 test('KV가 없어도 현황 브리핑은 규칙 기반 요약을 보여 준다', async ({ page }) => {

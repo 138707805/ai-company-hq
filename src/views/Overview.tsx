@@ -70,7 +70,7 @@ export default function Overview(props: ViewProps) {
         </section>
         <section className="card limits" aria-labelledby="limits-title">
           <h3 id="limits-title">
-            비용·한도 <small>{MEASURED} 실측</small>
+            비용·한도 <small>{MEASURED} 기준</small>
           </h3>
           <div className={CONSOLE.value >= 95 ? 'meter hero hot' : 'meter hero'}>
             <p>

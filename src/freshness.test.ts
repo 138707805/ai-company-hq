@@ -30,11 +30,12 @@ describe('freshnessOf', () => {
 describe('unitFreshness', () => {
   it('일곱 화면마다 확인한 날과 동기화 시각을 주고, 동기화했다고 새로워지지는 않는다', () => {
     const at = '2026-12-26T01:00:00.000Z'
-    const units = unitFreshness(start + 25 * HOUR, at)
+    const measured = Date.parse(`${MEASURED}T00:00:00+09:00`)
+    const units = unitFreshness(measured + 24 * HOUR, at)
     expect(Object.keys(units)).toEqual(['overview', 'schedule', 'cost', 'contest', 'security', 'intel', 'legal'])
     expect(units.cost).toEqual({ measured: MEASURED, updatedAt: at, stale: true })
     expect(units.security.measured).toBe(APPS_CHECKED)
-    expect(unitFreshness(start).overview).toEqual({ measured: MEASURED, updatedAt: null, stale: false })
+    expect(unitFreshness(measured + 24 * HOUR - 1).overview).toEqual({ measured: MEASURED, updatedAt: null, stale: false })
   })
 
   it('목록에 없는 화면은 실측 날짜를 따른다', () => {

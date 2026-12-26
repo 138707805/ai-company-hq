@@ -25,7 +25,9 @@ async function open(page: Page) {
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
-    api.calls.push({ method: request.method(), path: pathname + search, token: request.headers().authorization })
+    const token = request.headers().authorization
+    api.calls.push({ method: request.method(), path: pathname + search, token })
+    if (token !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     await route.fulfill({ json: pathname === '/api/commands' ? { configured: true, commands: api.list } : { configured: true, ok: true, id: 'new', updatedAt: iso(0) } })
   })
   await page.goto('/#/security')

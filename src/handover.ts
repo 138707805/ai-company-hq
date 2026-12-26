@@ -1,7 +1,7 @@
 import { ORDER, aiName, type AiId } from './agents'
 import { commandLines } from './commands'
 import { ACTING, DIVISIONS, LAWS, STATUS_LABEL, modeOf } from './data'
-import { cleanText, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
+import { cleanText, contestDone, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
 import type { State } from './storage'
 
 /** 피클의 일을 이어받는 AI. 서열 순서다. */
@@ -18,7 +18,7 @@ export function handover(state: State, now: number, to: AiId = 'claude', acting 
   const projects = mergeProjects(state.projects)
   const active = projects.filter((p) => p.status !== 'done')
   const queue = (state.commands ?? []).filter((c) => !c.done).map((c) => ({ ...c, text: cleanText(c.text, 300) }))
-  const contests = sortContests(mergeContests(state.contests), now).filter((c) => !state.contests.done.includes(c.id) && dday(c.deadline, now).tone !== 'past')
+  const contests = sortContests(mergeContests(state.contests), now).filter((c) => !contestDone(c, state.contests.done) && dday(c.deadline, now).tone !== 'past')
   const mode = modeOf(state.mode)
   const section = (title: string, lines: string[]) => ['', `## ${title}`, ...(lines.length ? lines : ['- 없음'])]
   const line = (...parts: (string | false | undefined)[]) => `- ${parts.filter(Boolean).join(' · ')}`

@@ -208,7 +208,7 @@ export async function readBody(request: Request, token: string): Promise<Respons
   const raw = await request.arrayBuffer()
   if (raw.byteLength > MAX_BODY) return json({ error: 'body_too_large' }, 413)
   const source = new TextDecoder().decode(raw)
-  // 토큰을 다른 칸에 잘못 넣어도 KV, AI, 누구나 읽는 /api/state로 새지 않게 한다.
+  // 토큰을 다른 칸에 잘못 넣어도 KV, AI, /api/state 응답으로 새지 않게 한다.
   if (source.includes(token)) return json({ error: 'secret_in_body' }, 400)
   let body: unknown
   try {
@@ -318,10 +318,12 @@ async function ask(request: Request, env: Env): Promise<Response> {
   return json({ configured: true, assist: await advise(env, kv, question, now, news) })
 }
 
-async function state(_: Request, { HQ_KV }: Env) {
-  if (!HQ_KV) return json({ configured: false })
-  const [saved, updatedAt] = await synced(HQ_KV)
-  return json({ configured: true, state: saved, updatedAt, freshness: unitFreshness(Date.now(), updatedAt) })
+async function state(request: Request, env: Env) {
+  const now = Date.now()
+  const allowed = await authorize(request, env, now)
+  if (allowed instanceof Response) return allowed
+  const [saved, updatedAt] = await synced(allowed.kv)
+  return json({ configured: true, state: saved, updatedAt, freshness: unitFreshness(now, updatedAt) })
 }
 
 async function osint(_: Request, { HQ_KV }: Env) {

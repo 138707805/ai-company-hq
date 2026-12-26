@@ -50,15 +50,15 @@ describe('조직과 책임자', () => {
 
 describe('요약 보고', () => {
   it.each<[LeaderId, string, string, string]>([
-    ['secretary', '가동 중 4 · 검수·승인 대기 3 · 완료 3 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 팀 모임 · 야간근무 겹침 5건 · firelee-interview 키 D-5', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 A·B·상주시 대표축제 HWPX'],
+    ['secretary', '가동 중 3 · 검수·승인 대기 3 · 완료 4 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 팀 모임 · 야간근무 겹침 4건 · firelee-interview 키 D-5', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 4편·상주시 대표축제 HWPX'],
     ['dev', '활성 프로젝트 2개: IRONFRONT(45%)·범용 비서실(75%)', '검수·승인 대기 0건', '없음'],
-    ['contest', '진행 공모전 4건, 가장 가까운 마감 Cell-Scientist D-13(2027.01.07 18:00)', '승인 대기 2건(Cell-Scientist·상주시 대표축제 HWPX) · 승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 대기 2건 승인·제출 결재, 승인 필요 3건은 기관·대표 승인 후 제출'],
-    ['media', '완료 자산 2편(대성 컨셉 A·B v2, B-09 실영상 교체 완료)', '검수·제출 승인 대기 2편 · KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '대성 컨셉 A·B 검수·제출 승인'],
+    ['contest', '진행 공모전 3건, 가장 가까운 마감 Cell-Scientist D-13(2027.01.07 18:00)', '승인 대기 2건(Cell-Scientist·상주시 대표축제 HWPX) · 승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 대기 2건 승인·제출 결재, 승인 필요 3건은 기관·대표 승인 후 제출'],
+    ['media', '완료 자산 4편(대성 D v2·C v1·A v4·B v3, 최종 QA FAIL 0건)', '검수·제출 승인 대기 4편 · Google Flow 크레딧 0/50', '대성 D v2·C v1·A v4·B v3 검수·제출 승인'],
     ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '정보처리기사 필기 접수 D-24 · 이직 공고 5곳(한화시스템/ICT AI 인재Pool ~12/31) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 출신대학·메일 처리 결정'],
     ['intel', '공개 OSINT 4묶음 · 공개 피드 21개', 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', '없음'],
-    ['schedule', '남은 일정 10건 · 다음 D-1 팀 모임(2026.12.26 18:00)', '야간근무 겹침 5건: 대학원 원본서류 마감·대학원 등록 기간·Cell-Scientist·안양역 입주·KRISS', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
-    ['cost', 'Claude 5h 32%·주간 14% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
-    ['security', '조치 완료 4건 · 감사 높음 0건(보통 4·낮음 5)', '남은 조치 2건: 31개 저장소 Dependabot 알림 꺼짐 · GET /api/state 무인증', 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업)'],
+    ['schedule', '남은 일정 8건 · 다음 D-1 팀 모임(2026.12.26 18:00)', '야간근무 겹침 4건: 대학원 원본서류 마감·대학원 등록 기간·Cell-Scientist·안양역 입주', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
+    ['cost', 'Claude 5h 32%·주간 25% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
+    ['security', '조치 완료 6건 · 감사 높음 0건(보통 4·낮음 5)', '남은 조치 2건: 31개 저장소 Dependabot 알림 꺼짐 · NCP STS 임시 키 확인', 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업) · 네이버 클라우드 콘솔에서 쓰는 STS 임시 키가 있는지 확인(대표 계정 작업)'],
     ['qa', '검수 큐 6건 · 검수 중 6 · 통과 0 · 반려 0', 'CEO 선승인 대기 6건 · 가장 가까운 마감 D-13 Cell-Scientist v3 폴리싱', '없음'],
     ['legal', '법무 점검 0/19 · 공무원 복무 0/4 · AI 약관 0/6 · 개인정보 0/4 · 분쟁 0/5', '확인 필요 19건 · 초안은 변호사 확인 전 자료', '복무·겸직 4건 소속기관 확인'],
   ])('기준일의 %s 보고 세 줄을 자료에서 계산한다', (id, ...expected) => {
@@ -68,24 +68,23 @@ describe('요약 보고', () => {
 
   it('프로젝트를 승인하거나 보류하면 비서실과 그 본부의 보고가 바뀐다', () => {
     const projects: State['projects'] = { 'daesung-ad': { status: 'done' }, ironfront: { status: 'review', progress: 50 }, speakflow: { status: 'review' } }
-    expect(texts('secretary', { projects })[0]).toContain('가동 중 2 · 검수·승인 대기 4 · 완료 4 프로젝트')
+    expect(texts('secretary', { projects })[0]).toContain('가동 중 1 · 검수·승인 대기 4 · 완료 5 프로젝트')
     expect(texts('secretary', { projects })[2]).toBe('검수·승인 대기 4건: IRONFRONT·SpeakFlow·Cell-Scientist·상주시 대표축제 HWPX')
     expect(texts('dev', { projects })).toEqual(['활성 프로젝트 2개: IRONFRONT(50%)·범용 비서실(75%)', '검수·승인 대기 1건(IRONFRONT)', 'IRONFRONT 승인·보류 결재'])
-    expect(texts('media', { projects }).slice(1)).toEqual(['KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '없음'])
+    expect(texts('media', { projects }).slice(1)).toEqual(['Google Flow 크레딧 0/50', '없음'])
     expect(texts('career', { projects })[1]).toMatch(/^검수·승인 대기 1건\(SpeakFlow\) · /)
     expect(texts('career', { projects })[2]).toMatch(/^SpeakFlow 승인·보류 결재 · /)
     expect(texts('contest', { projects: { 'cell-scientist': { status: 'active' }, sangju: { status: 'active' } } }).slice(1)).toEqual(['승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 필요 3건은 기관·대표 승인 후 제출'])
   })
 
   it('일정과 공모전의 완료, 운영 모드를 따른다', () => {
-    const schedule = ['team-meeting', 'grad-documents', 'kriss-short', 'exam-apply']
-    expect(texts('schedule', { schedule }).slice(0, 2)).toEqual(['남은 일정 6건 · 다음 D-10 대학원 등록 기간(2027.01.04)', '야간근무 겹침 3건: 대학원 등록 기간·Cell-Scientist·안양역 입주'])
+    const schedule = ['team-meeting', 'grad-documents', 'exam-apply']
+    expect(texts('schedule', { schedule }).slice(0, 2)).toEqual(['남은 일정 5건 · 다음 D-10 대학원 등록 기간(2027.01.04)', '야간근무 겹침 3건: 대학원 등록 기간·Cell-Scientist·안양역 입주'])
     expect(texts('secretary', { schedule })[1]).toMatch(/^다음 일정 D-10 대학원 등록 기간 · 야간근무 겹침 3건/)
-    expect(texts('media', { schedule })[1]).not.toContain('KRISS')
     expect(texts('career', { schedule })[1]).toMatch(/^이직 공고 5곳/)
 
     const contests = { ...DEFAULTS.contests, done: ['cell-scientist'] }
-    expect(texts('contest', { contests })[0]).toBe('진행 공모전 3건, 가장 가까운 마감 GenRank D-17(2027.01.11 23:59)')
+    expect(texts('contest', { contests })[0]).toBe('진행 공모전 2건, 가장 가까운 마감 상주시 D-21(2027.01.15 18:00)')
     expect(texts('contest', { contests })[1]).toContain('승인 필요 2건(상주시·대성)')
     expect(texts('schedule', { contests })[2]).toBe('없음')
 
@@ -94,7 +93,7 @@ describe('요약 보고', () => {
   })
 
   it('기한이 지나면 지난 것을 빼고, 진행 중인 기간은 끝나는 때를 적는다', () => {
-    expect(texts('schedule', {}, kst('2027-01-05T09:00:00'))[0]).toBe('남은 일정 8건 · 다음 진행 중 D-1 대학원 등록 기간(2027.01.06)')
+    expect(texts('schedule', {}, kst('2027-01-05T09:00:00'))[0]).toBe('남은 일정 6건 · 다음 진행 중 D-1 대학원 등록 기간(2027.01.06)')
     expect(texts('cost', {}, kst('2026-12-31T09:00:00')).slice(1)).toEqual(['firelee-interview 키 만료됨 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(만료됨)'])
     const later = kst('2028-01-01T09:00:00')
     const done = { projects: Object.fromEntries(['cell-scientist', 'sangju', 'daesung-ad'].map((id) => [id, { status: 'done' as const }])) }
@@ -107,7 +106,7 @@ describe('요약 보고', () => {
     const mine = (id: number, name: string) => ({ id: `user-${id}`, name, deadline: '2026-12-29T10:00', tags: ['승인 필요' as const], memo: '' })
     const contests = { items: [mine(0, '새 공모전'), mine(1, '가'.repeat(80)), mine(2, '셋'), mine(3, '넷')], done: [], removed: [CONTESTS[0].id] }
     const [core, risk] = texts('contest', { contests })
-    expect(core).toBe('진행 공모전 7건, 가장 가까운 마감 새 공모전 D-4(2026.12.29 10:00)')
+    expect(core).toBe('진행 공모전 6건, 가장 가까운 마감 새 공모전 D-4(2026.12.29 10:00)')
     expect(risk).toContain(`승인 필요 6건(새 공모전·${'가'.repeat(23)}…·셋·넷·상주시 외 1건)`)
   })
 

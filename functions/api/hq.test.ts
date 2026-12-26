@@ -20,6 +20,7 @@ const call = (path: string, init: RequestInit = {}, on = env) =>
   onRequest({ request: new Request(`${ORIGIN}/api/${path}`, { ...init, headers: { 'CF-Connecting-IP': `192.0.2.${ip}`, ...init.headers } }), env: on })
 const post = (body: unknown, headers: Record<string, string> = {}, on = env) =>
   call('command', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }, on)
+const state = (headers: Record<string, string> = { Authorization: `Bearer ${SECRET}` }, on = env) => call('state', { headers }, on)
 const ask = (body: unknown = {}, headers: Record<string, string> = {}, on = env) =>
   call('ask', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }, on)
 const commands = () => JSON.parse(store.get('hq:commands') ?? '[]')
@@ -331,8 +332,29 @@ describe('POST /api/command/status', () => {
 
 describe('GET /api/state', () => {
   it('KV가 없으면 configured: false, 동기화 전이면 null이다', async () => {
-    expect(await (await call('state', {}, {})).json()).toEqual({ configured: false })
-    expect(await (await call('state')).json()).toEqual({ configured: true, state: null, updatedAt: null, freshness: unitFreshness(Date.now()) })
+    for (const headers of [{ Authorization: '' }, { Authorization: 'Bearer wrong' }, undefined]) expect(await (await state(headers, {})).json()).toEqual({ configured: false })
+    expect(await (await state()).json()).toEqual({ configured: true, state: null, updatedAt: null, freshness: unitFreshness(Date.now()) })
+  })
+
+  it.each([
+    ['없는 토큰', {}, SECRET],
+    ['틀린 토큰', { Authorization: 'Bearer wrong' }, SECRET],
+    ['앞부분만 맞는 토큰', { Authorization: `Bearer ${SECRET.slice(0, -1)}` }, SECRET],
+    ['다른 방식', { Authorization: `Basic ${SECRET}` }, SECRET],
+    ['서버에 토큰을 정하지 않음', { Authorization: `Bearer ${SECRET}` }, undefined],
+  ])('%s은 401이고 현황을 한 글자도 주지 않는다', async (_, headers, CEO_TOKEN) => {
+    await post({ action: 'sync', state: { active: [{ id: 'a', name: '숨길 이름' }], tokens: '62%' } })
+    const response = await state(headers, { ...env, CEO_TOKEN })
+    expect(response.status).toBe(401)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.json()).toEqual({ error: 'unauthorized' })
+  })
+
+  it('토큰을 바꿔 가며 맞혀 볼 수 없게, 틀린 토큰도 분당 한도에 센다', async () => {
+    for (let i = 0; i < 30; i++) expect((await state({ Authorization: `Bearer wrong${i}` })).status).toBe(401)
+    const blocked = await state()
+    expect([blocked.status, await blocked.json()]).toEqual([429, { error: 'rate_limited' }])
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0)
   })
 
   it('동기화한 현황을 허용한 항목만 돌려준다', async () => {
@@ -340,7 +362,7 @@ describe('GET /api/state', () => {
     const sync = await post({ action: 'sync', state: { active: [{ ...project, memo: '비밀' }, 'x'], done: null, deadlines: [{ id: 'c', name: '공모전', deadline: '2027-01-07T18:00', idea: '전략' }], tokens: 'Claude 62%', extra: 1 } })
     const { updatedAt } = await sync.json()
     expect(commands()).toEqual([])
-    expect(await (await call('state')).json()).toEqual({
+    expect(await (await state()).json()).toEqual({
       configured: true,
       state: { updatedAt, active: [project], done: [], deadlines: [{ id: 'c', name: '공모전', deadline: '2027-01-07T18:00' }], tokens: 'Claude 62%', mode: 'lead' },
       updatedAt,
@@ -352,32 +374,31 @@ describe('GET /api/state', () => {
     store.set('hq:state', JSON.stringify({ updatedAt: '2026-12-25T10:00:00.000Z', active: [] }))
     const at = async (now: string) => {
       vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now))
-      return (await (await call('state')).json()) as { updatedAt: string; freshness: Record<string, object> }
+      return (await (await state()).json()) as { updatedAt: string; freshness: Record<string, object> }
     }
-    const fresh = await at('2026-12-25T23:59:59+09:00')
+    const fresh = await at('2026-12-26T23:59:59+09:00')
     expect(Object.keys(fresh.freshness)).toEqual(['overview', 'schedule', 'cost', 'contest', 'security', 'intel', 'legal'])
-    expect(fresh.freshness.cost).toEqual({ measured: '2026-12-25', updatedAt: '2026-12-25T10:00:00.000Z', stale: false })
-    const stale = await at('2026-12-26T00:00:00+09:00')
+    expect(fresh.freshness.cost).toEqual({ measured: '2026-12-26', updatedAt: '2026-12-25T10:00:00.000Z', stale: false })
+    const stale = await at('2026-12-27T00:00:00+09:00')
     expect(stale.updatedAt).toBe('2026-12-25T10:00:00.000Z')
     for (const unit of Object.values(stale.freshness)) expect(unit).toMatchObject({ stale: true, updatedAt: stale.updatedAt }) // 동기화해도 손으로 적은 값은 새로워지지 않는다.
   })
 })
 
 describe('운영 모드', () => {
-  const mode = async () => (await (await call('state')).json()).state.mode
+  const mode = async () => (await (await state()).json()).state.mode
 
   it('바꾼 모드를 기록하고, 현황은 그대로 둔 채 /api/state에서 읽힌다', async () => {
     await post({ action: 'sync', state: { active: [{ id: 'a', name: '이름' }], tokens: '62%' } })
     expect(await mode()).toBe('lead')
     expect((await post({ action: 'mode', mode: 'duet' })).status).toBe(200)
     expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'mode', mode: 'duet' }])
-    const { state } = await (await call('state')).json()
-    expect(state).toMatchObject({ mode: 'duet', tokens: '62%', active: [{ id: 'a' }] })
+    expect((await (await state()).json()).state).toMatchObject({ mode: 'duet', tokens: '62%', active: [{ id: 'a' }] })
   })
 
   it('동기화 전에도 모드를 남기고, 모드를 고른 적 없는 기기의 동기화가 지우지 않는다', async () => {
     await post({ action: 'mode', mode: 'claude' })
-    expect(await (await call('state')).json()).toMatchObject({ configured: true, state: { mode: 'claude' }, updatedAt: null })
+    expect(await (await state()).json()).toMatchObject({ configured: true, state: { mode: 'claude' }, updatedAt: null })
     await post({ action: 'sync', state: {} })
     expect(await mode()).toBe('claude')
     await post({ action: 'sync', state: { mode: 'duet' } })
@@ -585,7 +606,7 @@ describe('공통 규칙', () => {
 
   it('모든 응답은 JSON이고 형식 추측과 저장을 막으며, 비밀값과 전체 허용 CORS가 없다', async () => {
     const logs = (['log', 'error', 'warn'] as const).map((name) => vi.spyOn(console, name))
-    const responses = [await post(approve), await post(approve, { Authorization: 'Bearer wrong' }), await post('{'), await call('state'), await call('osint'), await call('commands'), await call('commands', { headers: { Authorization: `Bearer ${SECRET}` } }), await call('none'), await post(approve, { Origin: 'https://evil.example' })]
+    const responses = [await post(approve), await post(approve, { Authorization: 'Bearer wrong' }), await post('{'), await call('state'), await state(), await call('osint'), await call('commands'), await call('commands', { headers: { Authorization: `Bearer ${SECRET}` } }), await call('none'), await post(approve, { Origin: 'https://evil.example' })]
     for (const response of responses) {
       expect(response.headers.get('Content-Type')).toBe('application/json; charset=utf-8')
       expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')

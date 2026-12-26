@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CONTESTS, PROJECTS, type Contest } from './data'
 import {
-  brief, checkedToday, clampProgress, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
-  mergeContests, mergeProjects, snapshot, sortContests, stageProgress, toggle,
+  brief, checkedToday, clampProgress, contestDone, dday, decided, filterProjects, formatDeadline, isDeadline, kstDate, kstMinute,
+  mergeContests, mergeProjects, snapshot, sortContests, stageProgress, toggle, toggleContest,
 } from './logic'
 
 const kst = (text: string) => Date.parse(`${text}+09:00`)
@@ -57,6 +57,25 @@ describe('공모전 상태', () => {
     expect(merged.find((c) => c.id === 'genrank')?.deadline).toBe('2027-01-06T09:00')
     expect(merged.some((c) => c.id === 'sangju')).toBe(false)
   })
+
+  it('진행 상태가 ‘제출 완료’면 완료로 표시한 것과 같고, 완료를 풀면 상태도 제출 전으로 돌아간다', () => {
+    const none = { items: [], done: [], removed: [] }
+    const now = kst('2027-01-01T12:00:00')
+    const finished = (state: typeof none) => mergeContests(state).filter((c) => contestDone(c, state.done)).map((c) => c.id)
+    const due = (state: typeof none) => snapshot({}, state, '', now).deadlines.map((d) => d.id)
+    expect(finished(none)).toEqual(['genrank'])
+    expect(due(none)).toEqual(['cell-scientist', 'sangju', 'daesung-ad'])
+
+    const reopened = toggleContest(none, 'genrank')
+    expect(finished(reopened as typeof none)).toEqual([])
+    expect(due(reopened as typeof none)).toEqual(['cell-scientist', 'genrank', 'sangju', 'daesung-ad'])
+    expect(mergeContests(reopened).find((c) => c.id === 'genrank')).toMatchObject({ status: '제출 준비', score: 47.5 })
+
+    const again = toggleContest(reopened, 'genrank')
+    expect([again.done, toggleContest(again, 'genrank')]).toEqual([['genrank'], reopened]) // 상태로 끝난 것이 아니면 표시만 뒤집는다.
+    // 두 가지가 함께 있어도 한 번에 풀린다.
+    expect(finished(toggleContest({ ...none, done: ['genrank'] }, 'genrank') as typeof none)).toEqual([])
+  })
 })
 
 describe('승인·보류와 현황 스냅샷', () => {
@@ -80,7 +99,7 @@ describe('승인·보류와 현황 스냅샷', () => {
     const now = kst('2027-01-12T09:00:00')
     const board = snapshot({}, { items: [], done: [], removed: [] }, 'Claude 62%', now)
     expect(brief(board, now)).toBe(
-      ['진행 중 7건(검수·승인 대기 3건), 완료 3건입니다. 토큰 잔여량: Claude 62%', '가장 가까운 마감은 상주시 대표축제 D-3(2027.01.15 (금) 18:00)이고, 7일 안에 2건입니다.', '먼저 할 일: Cell-Scientist, 대성 AI 광고 A·B, 상주시 대표축제 HWPX 결재'].join('\n'),
+      ['진행 중 6건(검수·승인 대기 3건), 완료 4건입니다. 토큰 잔여량: Claude 62%', '가장 가까운 마감은 상주시 대표축제 D-3(2027.01.15 (금) 18:00)이고, 7일 안에 2건입니다.', '먼저 할 일: Cell-Scientist, 대성 AI 광고 4편, 상주시 대표축제 HWPX 결재'].join('\n'),
     )
     const active = [{ name: '알파', status: 'active' }]
     const due = (...deadlines: string[]) => brief({ active, done: [], deadlines: deadlines.map((deadline) => ({ name: '베타', deadline })), tokens: '' }, now).split('\n')
@@ -92,7 +111,7 @@ describe('승인·보류와 현황 스냅샷', () => {
   it('1.1에서 고친 샘플에는 새 항목을 샘플 값으로 채우고, 비워서 저장한 값은 지킨다', () => {
     const old = contest('genrank', '2027-01-06T09:00')
     const find = (item: Contest) => mergeContests({ items: [item], done: [], removed: [] }).find((c) => c.id === 'genrank')
-    expect(find(old)).toMatchObject({ deadline: '2027-01-06T09:00', host: 'GenRank.com', score: 51.4 })
+    expect(find(old)).toMatchObject({ deadline: '2027-01-06T09:00', host: 'GenRank.com', score: 47.5 })
     expect(find({ ...old, host: '', score: null })).toMatchObject({ host: '', score: null })
   })
 })

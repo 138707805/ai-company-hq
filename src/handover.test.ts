@@ -12,7 +12,7 @@ describe('듀엣 인수인계문', () => {
   it('정한 제목으로 시작하고 필수 섹션을 모두 담는다', () => {
     const doc = text()
     expect(doc.startsWith('# [피클 권한대행 인수인계]\n')).toBe(true)
-    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 7건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 7본부 현황', '## 5대 절대 헌법', '## 대행 경계'])
+    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 6건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 7본부 현황', '## 5대 절대 헌법', '## 대행 경계'])
     expect(doc).toContain('- 작성: 2027-01-12 09:00 KST')
     expect(doc).toContain('- 운영 모드: 피클 총괄 모드')
     expect(doc).toContain('- 권한대행 모드: OFF')
@@ -33,7 +33,7 @@ describe('듀엣 인수인계문', () => {
     })
     expect(doc).toContain('- 운영 모드: 듀엣 단독 비상 모드')
     expect(doc).toContain('- 권한대행 모드: ON')
-    expect(section(doc, '진행 중')).toHaveLength(6)
+    expect(section(doc, '진행 중')).toHaveLength(5)
     expect(section(doc, '진행 중')).toContain('- SpeakFlow v11.0 · 커리어·학습본부 · 검수·승인 대기 · 90%')
     expect(section(doc, '업무 지시')).toEqual(['1. [개발본부 · Claude Code Opus 5.6 엑스트라] 버그 고쳐줘 ## 가짜 제목 (2027-01-11 09:00 KST)'])
     const [first, second] = section(doc, '공모전')

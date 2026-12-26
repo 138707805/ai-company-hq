@@ -3,7 +3,7 @@ import type { ViewProps } from '../App'
 import { AWARDS, ESTIMATE, OVERALL, queueId, rangeText, sortAwards, tierMix, type Award, type AwardSort } from '../award'
 import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag, type PartOf } from '../data'
 import { focusSoon } from '../focus'
-import { dday, formatDeadline, isDeadline, mergeContests, sortContests, toggle } from '../logic'
+import { contestDone, dday, formatDeadline, isDeadline, mergeContests, sortContests, toggleContest } from '../logic'
 import { useBackClose } from '../navigation'
 import { leftOf, type Order } from '../ops'
 import { CANDIDATES, DOCS, ODDS } from '../parts'
@@ -200,8 +200,8 @@ export default function Contests(props: ViewProps) {
   const [sort, setSort] = useState<AwardSort>('odds')
   const saved = state.contests
   const all = sortContests(mergeContests(saved), now)
-  const open = all.filter((c) => !saved.done.includes(c.id))
-  const done = all.filter((c) => saved.done.includes(c.id))
+  const open = all.filter((c) => !contestDone(c, saved.done))
+  const done = all.filter((c) => contestDone(c, saved.done))
   const targets: Order[] = [...open.map((c) => ({ name: c.name, at: c.deadline, note: [c.host, c.stage].filter(Boolean).join(' · ') })), ...CANDIDATES.filter((o) => !all.some((c) => c.name === o.name))]
   const ranked = sortContests(targets.map((o) => ({ ...o, deadline: leftOf({ at: o.at! }, now).deadline })), now)
 
@@ -226,14 +226,14 @@ export default function Contests(props: ViewProps) {
   }
 
   function toggleDone(c: Contest) {
-    const finished = saved.done.includes(c.id)
-    update('contests', { ...saved, done: toggle(saved.done, c.id) })
+    const finished = contestDone(c, saved.done)
+    update('contests', toggleContest(saved, c.id))
     focusSoon(`edit-${finished ? c.id : 'new'}`)
     announce(`‘${c.name}’ 항목을 ${finished ? '진행 중' : '완료'} 목록으로 옮겼습니다.`)
   }
 
   const item = (c: Contest) => {
-    const finished = saved.done.includes(c.id)
+    const finished = contestDone(c, saved.done)
     const d = dday(c.deadline, now)
     const award = AWARDS.find((a) => a.contestId === c.id)
     if (editing === c.id)

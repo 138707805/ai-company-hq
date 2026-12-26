@@ -55,17 +55,17 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.9'], ['범용 비서실', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.10'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
-    expect([titles(), names('article')]).toEqual([['IRONFRONT v0.4.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
+    expect([titles(), names('article')]).toEqual([['IRONFRONT v0.5.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.9'])
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.10'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.4.0', '범용 비서실 v2.9']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.10']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
@@ -91,22 +91,23 @@ describe('예하 파트', () => {
     press('모의심사')
     expect(screen.getByText(/자체 추정이며 공식 확률이 아닙니다/)).toBeVisible()
     expect(rows('자체 추정 입상 확률')).toEqual([
-      '사랑의열매 A 「복지 누락 영수증」10~20%', '사랑의열매 B 「수면 부채 상환소」8~15%', 'Cell-Scientist v38~15%', 'Orbit-Scientist7~14%', '상주 삼백야(三白夜) v35~12%', '대성 AI 광고 3편 (C v1 · A v4 · B v3)4~8%', 'SafeLease × 첫선3~7%', '스토리리그 《윤초》 v22~5%', 'GenRank 「동네 호명부」1~3%',
+      '사랑의열매 A 「복지 누락 영수증」10~20%', '사랑의열매 B 「수면 부채 상환소」8~15%', 'Cell-Scientist v38~15%', 'Orbit-Scientist7~14%', '상주 삼백야(三白夜) v35~12%', '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)4~8%', 'SafeLease × 첫선3~7%', '스토리리그 《윤초》 v22~5%', 'GenRank 「동네 호명부」1~3%',
     ])
   })
 
   it('영상·미디어제작본부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
     open('media')
     press('콘티·대본')
-    expect(rows('콘티·대본')).toHaveLength(4)
+    expect(rows('콘티·대본')).toHaveLength(5)
     expect(rows('콘티·대본')[0]).toContain('112초 22컷 대본·프롬프트 키트')
+    expect(rows('콘티·대본')[1]).toContain('대성 D 《원이 온다, D-ON!》 콘티')
     press('Google Flow')
     const flow = screen.getByRole('article', { name: 'Google Flow 크레딧' })
     expect(flow).toHaveTextContent('0 / 50')
     expect(flow).toHaveTextContent('8초 · 720p')
     expect(flow).toHaveTextContent('10크레딧/생성')
     press('편집·믹싱')
-    expect(names('article')).toEqual(['대성 A v3', '대성 B v2', '대성 C v1', '《윤초》 v2 1차'])
+    expect(names('article')).toEqual(['대성 D v2', '대성 C v1', '대성 A v4', '대성 B v3', '《윤초》 v2 1차'])
     for (const card of screen.getAllByRole('article')) for (const word of ['길이', '해상도', '용량', '음량', 'Veo 40×22px 워터마크 금지', '크레딧', '검수 요청됨']) expect(card).toHaveTextContent(word)
   })
 
@@ -138,7 +139,7 @@ describe('예하 파트', () => {
     expect(screen.queryByRole('checkbox', { name: '팀 모임 완료 체크' })).toBeNull()
     press('자동 알림')
     expect(rows('자동 예약').map((r) => r!.replace(/지시$/, ''))).toEqual([
-      '아침 브리핑 매일 08:30', '주간 CEO 보고 매주 일 20:00', 'GenRank 6차 재제출 D-12026-12-26 00:05, 1회', '새벽 4시 대기 작업 자동 재개 매일 04:05', '범용 비서실 명령큐·PR 자동 감지 15분마다', '지메일 스팸함 감시 8시간마다', '모두의AI 답변 확인 8시간마다',
+      '아침 브리핑 매일 08:30', '주간 CEO 보고 매주 일 20:00', 'GenRank 6차 재제출 D-11회 · 2026-12-26 07:10 제출 완료로 종료', '새벽 4시 대기 작업 자동 재개 매일 04:05', '범용 비서실 명령큐·PR 자동 감지 15분마다', '지메일 스팸함 감시 8시간마다', '모두의AI 답변 확인 8시간마다',
     ])
   })
 

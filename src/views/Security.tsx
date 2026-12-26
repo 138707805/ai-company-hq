@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ViewProps } from '../App'
 import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp, type PartOf } from '../data'
 import { divisionName } from '../commands'
-import { OFFLINE, api, assistOf, type Assist, type Reply } from '../kv'
+import { OFFLINE, UNAUTHORIZED, api, assistOf, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
 import { MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import { AccountChecks, MoreApps } from './Accounts'
@@ -54,10 +54,8 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
       setResult({ text: done(data), assist })
       return
     }
-    if (error === OFFLINE) {
-      setKv({ connected: false })
-      announce(OFFLINE)
-    }
+    if (error === OFFLINE || error === UNAUTHORIZED) setKv({ connected: false }) // 토큰이 틀리면 앞서 연결됐더라도 더는 연결된 것이 아니다.
+    if (error === OFFLINE) announce(OFFLINE)
     setResult({ text: error, error: error !== OFFLINE, assist })
   }
   const at = (iso: unknown) => (typeof iso === 'string' && !Number.isNaN(Date.parse(iso)) ? `${kstMinute(Date.parse(iso))} KST` : null)
@@ -65,7 +63,7 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
   const current = snapshot(state.projects, state.contests, tokens, now)
 
   const check = () =>
-    run(api('state'), ({ state: saved }) => {
+    run(api('state', kv.token), ({ state: saved }) => {
       const found = isRecord(saved) ? saved : {}
       const synced = at(found.updatedAt) ? `마지막 동기화 ${at(found.updatedAt)}` : '아직 동기화한 현황이 없습니다'
       if (live.on || !isMode(found.mode) || found.mode === modeOf(state.mode).id) return synced
@@ -109,7 +107,7 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
           <button type="button" onClick={briefing}>현황 브리핑</button>
           <button type="button" className="primary" onClick={sync}>지금 동기화</button>
         </div>
-        <p className="note">동기화하면 프로젝트 이름·상태·진행률, 다가오는 공모전 이름·마감, 토큰 잔여량, 운영 모드가 올라가고, 이 사이트 주소를 아는 사람은 /api/state에서 읽을 수 있습니다. 메모와 출전 전략은 올리지 않습니다. 현황 브리핑은 마지막으로 동기화한 현황을 Cloudflare Workers AI에 보내 요약합니다.</p>
+        <p className="note">동기화하면 프로젝트 이름·상태·진행률, 다가오는 공모전 이름·마감, 토큰 잔여량, 운영 모드가 올라갑니다. 올린 현황(/api/state)은 CEO 토큰이 있어야 읽을 수 있고, 토큰이 없거나 틀리면 401로 막힙니다. 메모와 출전 전략은 올리지 않습니다. 현황 브리핑은 마지막으로 동기화한 현황을 Cloudflare Workers AI에 보내 요약합니다.</p>
       </div>
     </section>
   )
@@ -151,7 +149,7 @@ export default function Security(props: ViewProps) {
             <time dateTime={MEASURED}>{MEASURED}</time> 감사·조치 기준, 실시간 아님.
           </p>
         </div>
-        <div className="tools">
+        <div className="tools defense">
           <article className="card stack" aria-label="조치 완료">
             <h3>
               조치 완료 <span>{SECURITY_DONE.length}</span>
