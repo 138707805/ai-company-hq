@@ -18,11 +18,11 @@ describe('헤더와 개요', () => {
   it('KPI와 조직도, 버전을 보여 준다', () => {
     open('overview')
     const kpi = (label: string) => within(screen.getByLabelText('핵심 지표')).getByText(label).parentElement
-    expect(kpi('가동 중')).toHaveTextContent('4')
+    expect(kpi('가동 중')).toHaveTextContent('3')
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
-    expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
-    expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.9.0')).toBeVisible()
+    expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
+    expect(kpi('완료')).toHaveTextContent('4')
+    expect(screen.getByText('v2.10.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -30,8 +30,8 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 4 ', '검수팀직속검수 큐 6건 ', '법무팀직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 4건 승인 대기 2', '영상·미디어제작본부완료 자산 2편 승인 대기 2',
-      '커리어·학습본부학습 앱 2·공고 5 ', '정보센터OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '토큰·API 비용관리본부$171.78·−725분 ',
+      'CEO (범용)', '총괄 비서실', '보안센터직속조치 완료 6 ', '검수팀직속검수 큐 6건 ', '법무팀직속점검 0/19 ', '개발본부활성 2 ', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어제작본부완료 자산 4편 승인 대기 4',
+      '커리어·학습본부학습 앱 2·공고 5 ', '정보센터OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '토큰·API 비용관리본부$171.78 · −725분 ',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
   })
@@ -67,15 +67,15 @@ describe('미니 시각화와 저장 안내·설정', () => {
 
   it('구성비 막대는 상태별 비율로 나뉘고 범례가 같은 값을 적는다', () => {
     open('overview')
-    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 4개 40%, 검수·승인 대기 3개 30%, 완료 3개 30%')
-    expect([...mix().children].map((i) => [i.className, (i as HTMLElement).style.flexGrow])).toEqual([['active', '4'], ['review', '3'], ['done', '3']])
-    expect(within(mix().nextElementSibling as HTMLElement).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['가동 중 40%', '검수·승인 대기 30%', '완료 30%'])
+    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 3개 30%, 검수·승인 대기 3개 30%, 완료 4개 40%')
+    expect([...mix().children].map((i) => [i.className, (i as HTMLElement).style.flexGrow])).toEqual([['active', '3'], ['review', '3'], ['done', '4']])
+    expect(within(mix().nextElementSibling as HTMLElement).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['가동 중 30%', '검수·승인 대기 30%', '완료 40%'])
   })
 
   it('프로젝트 상태를 바꾸면 구성비도 따라가고, 0개인 상태는 막대에서 빠진다', () => {
     localStorage.setItem(`${PREFIX}projects`, JSON.stringify(Object.fromEntries(PROJECTS.filter((p) => p.status === 'review').map((p) => [p.id, { status: 'active' }]))))
     open('overview')
-    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 7개 70%, 검수·승인 대기 0개 0%, 완료 3개 30%')
+    expect(mix()).toHaveAccessibleName('프로젝트 10개: 가동 중 6개 60%, 검수·승인 대기 0개 0%, 완료 4개 40%')
     expect([...mix().children].map((i) => i.className)).toEqual(['active', 'done'])
   })
 
@@ -86,7 +86,7 @@ describe('미니 시각화와 저장 안내·설정', () => {
     expect(meters(card)).toEqual([
       ['Claude Console 진행률', '95', true],
       ['Claude Code 5시간 진행률', '32', false],
-      ['Claude Code 주간 진행률', '14', false],
+      ['Claude Code 주간 진행률', '25', false],
       ['GitHub Actions 진행률', '100', true],
       ['Google Flow 오늘 진행률', '0', false],
     ])
@@ -134,7 +134,7 @@ describe('프로젝트 보드', () => {
     click('검수·승인 대기')
     expect(screen.getAllByRole('article')).toHaveLength(3)
     click('영상')
-    expect(screen.getByRole('article')).toHaveAccessibleName('대성 AI 광고 A·B')
+    expect(screen.getByRole('article')).toHaveAccessibleName('대성 AI 광고 4편')
     click('게임')
     expect(screen.getByText('조건에 맞는 프로젝트가 없습니다.')).toBeVisible()
   })
@@ -165,7 +165,7 @@ describe('프로젝트 보드', () => {
 })
 
 describe('공모전', () => {
-  const names = () => screen.getAllByRole('heading', { level: 3 }).filter((h) => !h.closest('.report')).map((h) => h.textContent)
+  const names = () => screen.getAllByRole('heading', { level: 3 }).filter((h) => !h.closest('.report, .done-list')).map((h) => h.textContent)
 
   it('항목을 추가하고 고치고 지운다', () => {
     open('contests')
@@ -198,11 +198,11 @@ describe('공모전', () => {
 
   it('완료하면 접힌 목록으로 옮기고 저장한다', () => {
     open('contests')
-    fireEvent.click(screen.getByLabelText('GenRank 동네 호명부 완료'))
-    const done = screen.getByText('완료한 항목 1개').closest('details')!
+    fireEvent.click(screen.getByLabelText('상주시 대표축제 완료'))
+    const done = screen.getByText('완료한 항목 2개').closest('details')!
     expect(done).not.toHaveAttribute('open')
-    expect(done).toHaveTextContent('GenRank 동네 호명부')
-    expect(loadState().state.contests.done).toEqual(['genrank'])
+    for (const name of ['상주시 대표축제', 'GenRank 동네 호명부']) expect(done).toHaveTextContent(name) // GenRank는 진행 상태가 ‘제출 완료’라 처음부터 여기에 있다.
+    expect(loadState().state.contests.done).toEqual(['sangju'])
   })
 })
 
@@ -264,7 +264,7 @@ describe('JSON 파일과 초기화', () => {
     localStorage.setItem(`${PREFIX}contests`, 'null')
     open('contests')
     expect(screen.getByRole('alert')).toHaveTextContent('손상')
-    expect(screen.getByRole('heading', { name: 'GenRank 동네 호명부' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '상주시 대표축제' })).toBeVisible()
   })
 })
 
@@ -384,7 +384,7 @@ describe('공모전 워룸', () => {
 
   it('카드마다 진행상황, 공모전 정보, 출전 전략을 제목과 함께 보여 준다', () => {
     open('contests')
-    expect(block('GenRank 동네 호명부', '진행상황')).toHaveTextContent('점수51.4 80점 만점')
+    expect(block('GenRank 동네 호명부', '진행상황')).toHaveTextContent('점수47.5 80점 만점 · 164위/225')
     expect(block('GenRank 동네 호명부', '공모전 정보')).toHaveTextContent('GenRank.com')
     expect(within(block('GenRank 동네 호명부', '출전 전략')).getAllByRole('term').map((t) => t.textContent)).toEqual(['핵심 아이디어', '어떻게 나갈지', '다음 한 걸음'])
   })
@@ -588,7 +588,7 @@ describe('보안센터와 KV', () => {
     const fetched = mockFetch()
     open('security')
     expect(screen.getByRole('heading', { level: 2, name: '보안센터' })).toBeVisible()
-    expect(screen.getByText(/수동 점검 스냅샷, 실시간 아님/)).toHaveTextContent('2026-12-25')
+    expect(screen.getByText(/수동 점검 스냅샷, 실시간 아님/)).toHaveTextContent('2026-12-26')
     for (const app of APPS) {
       const card = within(screen.getByRole('article', { name: app.name }))
       expect(card.getAllByRole('term').map((t) => t.textContent)).toEqual(['보안 헤더', 'Dependabot', '공개 여부', '민감정보 점검'])
@@ -649,6 +649,33 @@ describe('보안센터와 KV', () => {
     expect(loadState().state.mode).toBe('claude')
   })
 
+  it('연결 확인은 토큰을 서버에서 검증해, 맞을 때만 연결로 치고 틀리거나 비었으면 앞선 연결도 푼다', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) =>
+      new Headers(init?.headers).get('Authorization') === `Bearer ${SECRET}` ? reply({ configured: true, state: {}, updatedAt: '2027-01-04T00:00:00.000Z' }) : reply({ error: 'unauthorized' }, 401))
+    open('security')
+    const check = async (token: string, text: string | RegExp) => {
+      fetched.mockClear()
+      fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: token } })
+      click('연결 확인')
+      await screen.findByText(text)
+      expect(fetched.mock.calls).toEqual([['/api/state', { signal: expect.any(AbortSignal), ...(token && { headers: { Authorization: `Bearer ${token}` } }) }]])
+    }
+    for (const wrong of ['test-webhook-value', '']) {
+      await check(wrong, 'CEO 토큰이 맞지 않습니다. 보안센터의 KV 카드에서 다시 입력해 주세요')
+      expect(mode()).toHaveTextContent('KV 미연결 · 로컬 모드')
+      expect(mode()).not.toHaveTextContent(/KV 연결됨|동기화/)
+      await check(SECRET, '아직 동기화한 현황이 없습니다')
+      expect(mode()).toHaveTextContent('KV 연결됨')
+    }
+    // 연결된 뒤에 토큰을 틀리게 바꾸면 연결을 푼다.
+    await check('test-webhook-value', /CEO 토큰이 맞지 않습니다/)
+    expect(mode()).toHaveTextContent('KV 미연결')
+    fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
+    fetched.mockClear()
+    click('IRONFRONT 보류')
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
   it('현황 브리핑은 AI의 답을 보여 주고, 서버가 대신한 요약이면 그렇게 적는다', async () => {
     let assist: object = { ok: true, model: '@cf/test', text: '첫 줄\n<b>둘째</b>' }
     const fetched = mockFetch(() => reply({ configured: true, assist }))
@@ -671,7 +698,7 @@ describe('보안센터와 KV', () => {
     open('security')
     click('현황 브리핑')
     expect(await screen.findByText('규칙 기반 요약 · 이 브라우저의 현황 기준')).toBeVisible()
-    expect(mode()).toHaveTextContent('진행 중 7건(검수·승인 대기 3건), 완료 3건입니다.')
+    expect(mode()).toHaveTextContent('진행 중 6건(검수·승인 대기 3건), 완료 4건입니다.')
     expect(within(mode() as HTMLElement).getByText(text)).toBeVisible()
   })
 
@@ -799,11 +826,11 @@ describe('개요 링크와 프로젝트 필터', () => {
     open('overview')
     const links = within(screen.getByRole('main')).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
-      ['긴급: D-7 이내 마감 3건, 일정 화면 열기', '#/schedule'],
-      ['가동 중 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
+      ['긴급: D-7 이내 마감 2건, 일정 화면 열기', '#/schedule'],
+      ['가동 중 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
-      ['D-7 이내 마감 3건, 일정 화면에서 보기', '#/schedule'],
-      ['완료 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
+      ['D-7 이내 마감 2건, 일정 화면에서 보기', '#/schedule'],
+      ['완료 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
       ['비용·한도, 비용 화면에서 보기', '#/costs'],
       [null, '#/org'],
       ['보안센터, 화면 열기', '#/security'],
@@ -867,11 +894,12 @@ describe('본부 화면', () => {
   it('일정 완료 체크는 저장되고 지표에서 빠지며, 공모전 마감은 공모전 화면과 함께 바뀐다', () => {
     vi.setSystemTime(Date.parse('2026-12-25T09:00:00+09:00'))
     const { unmount } = open('schedule')
-    expect(within(screen.getByRole('region', { name: '핵심 일정' })).getAllByRole('heading', { level: 3 })).toHaveLength(10)
+    expect(within(screen.getByRole('region', { name: '핵심 일정' })).getAllByRole('heading', { level: 3 })).toHaveLength(9)
+    expect(screen.getByRole('checkbox', { name: 'GenRank 동네 호명부 마감 완료 체크' })).toBeChecked()
     fireEvent.click(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'GenRank 동네 호명부 마감 완료 체크' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '상주시 대표축제 HWPX 마감 완료 체크' }))
     const { schedule, contests } = loadState().state
-    expect([schedule, contests.done]).toEqual([['team-meeting'], ['genrank']])
+    expect([schedule, contests.done]).toEqual([['team-meeting'], ['sangju']])
     unmount()
     render(<App />)
     expect(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' })).toBeChecked()

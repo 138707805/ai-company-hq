@@ -25,7 +25,7 @@ describe('검수 규칙', () => {
       ['yuncho-v2', 'media', '2027-01-30T23:59', undefined],
     ])
     const done = all.slice(0, 3)
-    expect(qaItems().map((i) => [i.gates, i.verdict])).toEqual([done, done, done, done, ['rule'], []].map((gates) => [gates, undefined]))
+    expect(qaItems().map((i) => [i.gates, i.verdict])).toEqual([done, done, done, done, ['rule', 'look'], []].map((gates) => [gates, undefined]))
     expect(find({ requests: [], marks: { 'cell-scientist-v3': { gates: [] } } }, 'cell-scientist-v3').gates).toEqual([])
     expect(checkGate(undefined, find(undefined, 'cell-scientist-v3'), 'facts').marks).toEqual({ 'cell-scientist-v3': { gates: ['rule', 'look'] } })
     expect(QA_GATES).toHaveLength(QA_DIRECT.parts.length)
@@ -76,9 +76,11 @@ describe('검수 규칙', () => {
     expect(rejection({ requests: [], marks: { ...one.marks, ...rejected('orbit-scientist', '출처 누락').marks } }, 'contest')).toBe('반려 2건: 출처 누락')
   })
 
-  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 네 건을 잇는다', () => {
+  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 여섯 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
+      ['범용 비서실 v2.9.0', 'dev', 'pass', '2026-12-26 17:42'],
+      ['SafeLease 수정본', 'dev', 'pass', '2026-12-26 07:08'],
       ['범용 비서실 v2.3.1', 'dev', 'pass', '2026-12-25 20:42'],
       ['오늘우주 PR #5', 'dev', 'pass', '2026-12-25 16:58'],
       ['IRONFRONT v0.4.0+PR #6', 'dev', 'pass', '2026-12-25 16:47'],
@@ -98,7 +100,7 @@ describe('검수 규칙', () => {
     const metrics = (qa: QaState) => unitMetrics(state(qa), now)
     expect(metrics(passed('orbit-scientist'))).toMatchObject({ contest: { waiting: 3 }, qa: { text: '검수 큐 5건', waiting: 1 } })
     expect(metrics(passed('cell-scientist-v3'))).toMatchObject({ contest: { waiting: 2 }, qa: { waiting: 1 } }) // 연결 프로젝트로 이미 센 것은 두 번 세지 않는다.
-    expect(metrics(passed('yuncho-v2')).media.waiting).toBe(3)
+    expect(metrics(passed('yuncho-v2')).media.waiting).toBe(5)
     const lines = (id: 'qa' | 'secretary', qa: QaState) => reportOf(id, state(qa), now).map((l) => l.text)
     expect(lines('qa', passed('orbit-scientist'))).toEqual(['검수 큐 6건 · 검수 중 5 · 통과 1 · 반려 0', 'CEO 선승인 대기 5건 · 가장 가까운 마감 D-13 Cell-Scientist v3 폴리싱', '검수 통과 1건 승인 결재: Orbit-Scientist 폴리싱'])
     expect(lines('qa', rejected('sangju-v3', '여백'))[1]).toMatch(/ · 반려 1건\(상주 삼백야 v3 서식2·3\)$/)
@@ -181,7 +183,7 @@ const reject = async (item: string, reason: string) => {
 }
 const cell = (name: string) => screen.getByRole('link', { name: `${name}, 화면 열기` }).parentElement!
 const CELL = 'Cell-Scientist v3 폴리싱'
-const DAESUNG = '대성 AI 광고 3편 (C v1 · A v4 · B v3)'
+const DAESUNG = '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)'
 const YUNCHO = '《윤초》 v2 1차'
 
 beforeEach(() => {
@@ -212,9 +214,9 @@ describe('검수팀 화면', () => {
   it('게이트마다 실측 근거를 체크박스 이름과 따로 적고, 남은 것은 부분 확인이나 대기로, 실측 전이면 그렇게만 적는다', () => {
     open('qa')
     const proofs = (name: string) => card(name).getAllByRole('checkbox').map((b) => document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent)
-    expect(cards().map((name) => card(name!).getByText(/^검수 게이트/).textContent)).toEqual(['3/4', '3/4', '3/4', '3/4', '1/4', '0/4'].map((n) => `검수 게이트 ${n}`))
+    expect(cards().map((name) => card(name!).getByText(/^검수 게이트/).textContent)).toEqual(['3/4', '3/4', '3/4', '3/4', '2/4', '0/4'].map((n) => `검수 게이트 ${n}`))
     expect(proofs(CELL)).toEqual(['금지어·소속 문구 0건 · 블라인드 유지', 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01', '공식 6쪽 PDF · 9.5pt/140% · 5장·참고문헌 분리 육안 확인', '대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요'])
-    expect(proofs(DAESUNG)).toEqual(['워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음 확인', '부분 확인: C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps', '대기: C v1 비명 효과음 청취 확인 · 내장 무료 생성 상업적 약관 확인', '대기: 유튜브 + Google Form 최종 제출 승인'])
+    expect(proofs(DAESUNG)).toEqual(['워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음', '부분 확인: D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상', '4편 규격·CI·고지·각주·워터마크 FAIL 0건', '대기: 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인'])
     expect(proofs(YUNCHO)).toEqual([undefined, undefined, undefined, undefined])
     expect(card(YUNCHO).getByText('아직 실측 검수 전')).toBeVisible()
     check(CELL)
@@ -235,12 +237,12 @@ describe('검수팀 화면', () => {
       '약점/리스크': 'CEO 선승인 미완 — 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요',
       '테스트·실측 수치': 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01',
       '남은 필수 확인': '익명 팀명 확정 / 소속 승인 / 최종 제출 승인 필요',
-      '검수 시각': '2026-12-25 실측',
+      '검수 시각': '2026-12-26 실측',
       검수자: '검수팀(피클)',
     })
     expect(rows(DAESUNG)).toMatchObject({
-      '약점/리스크': '게이트 2 부분 확인(C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps) / 게이트 3 대기(C v1 비명 효과음 청취 확인 · 내장 무료 생성 상업적 약관 확인) / CEO 선승인 미완 — 유튜브 + Google Form 최종 제출 승인',
-      '남은 필수 확인': '수치·출처·테스트 통과(부분 확인) / C v1 비명 효과음 청취 확인 / 내장 무료 생성 상업적 약관 확인 / 유튜브 + Google Form 최종 제출 승인',
+      '약점/리스크': '게이트 2 부분 확인(D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상) / CEO 선승인 미완 — 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
+      '남은 필수 확인': '수치·출처·테스트 통과(부분 확인) / 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
     })
     expect(rows(YUNCHO)).toEqual({ '실측 검수': '아직 실측 검수 전', '남은 필수 확인': '4대 게이트 전체' })
     fireEvent.click(screen.getByRole('checkbox', { name: `${CELL} ${QA_GATES[0].name}` }))
@@ -289,17 +291,17 @@ describe('검수팀 화면', () => {
     expect(screen.queryByLabelText(/^반려 사유/)).toBeNull()
   })
 
-  it('이력은 끝난 네 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
+  it('이력은 끝난 여섯 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.3.1모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포단위 604/604 · E2E 220/220 · 라이브 29/29개발본부 · 2026-12-25 20:42 KST · 검수팀(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.9.0명령 조회·상태 API, 명령창 처리 상태, 범용 비서실·BY 로고 · PR #23 · main 7313b34 배포단위 919/919 · E2E 279/279 · 라이브 9/9개발본부 · 2026-12-26 17:42 KST · 검수팀(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())
     vi.setSystemTime(now + 60_000)
     await reject(DAESUNG, '자막 여백')
-    expect(log()).toHaveLength(6)
-    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps영상·미디어제작본부 · 2026-12-25 17:11 KST · 검수팀(피클)`)
+    expect(log()).toHaveLength(QA_HISTORY.length + 2)
+    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상영상·미디어제작본부 · 2026-12-25 17:11 KST · 검수팀(피클)`)
     expect(log()[1]).toHaveTextContent(`통과${CELL}CEO 결재(승인 대기)금지어·소속 문구 0건 · 블라인드 유지pytest 35/35`)
     unmount()
     open('qa')

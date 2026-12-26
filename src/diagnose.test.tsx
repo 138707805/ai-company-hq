@@ -60,7 +60,7 @@ describe('연결 진단 카드', () => {
     location.hash = ''
     live = () => reply()
     state = () => Response.json({ configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z' })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => (url === '/api/state' ? state() : live()))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => (url !== '/api/state' ? live() : new Headers(init?.headers).get('Authorization') === `Bearer ${TOKEN}` ? state() : Response.json({ error: 'unauthorized' }, { status: 401 })))
   })
 
   it('연결하기 전에는 항목마다 연결이 필요하다고 적고, 서버를 부르지 않는다', () => {

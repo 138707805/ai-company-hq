@@ -282,9 +282,9 @@ test('프로젝트 초기화, 공모전 삭제, JSON 가져오기도 뒤로가�
   await expect(progress).toHaveAttribute('aria-valuenow', '45')
 
   await go(page, 'contests')
-  const contest = page.getByRole('heading', { name: 'GenRank 동네 호명부' })
+  const contest = page.getByRole('heading', { name: '상주시 대표축제' })
   await backThenConfirm(
-    () => page.getByRole('button', { name: 'GenRank 동네 호명부 삭제' }).click(),
+    () => page.getByRole('button', { name: '상주시 대표축제 삭제' }).click(),
     () => expect(contest).toBeVisible(),
   )
   await expect(contest).toBeHidden()
@@ -312,8 +312,8 @@ test('폼을 저장하거나, 연 채로 새로고침하거나 탭을 옮겨도 
   // 수정 폼에서 다른 항목의 수정 폼으로 바로 옮겨도 엔트리는 하나다.
   await page.getByRole('button', { name: '테스트 공모전 수정' }).click()
   await expectLayer(page, 1)
-  await page.getByRole('button', { name: 'GenRank 동네 호명부 수정' }).click()
-  await expect(page.getByRole('form', { name: 'GenRank 동네 호명부 수정' })).toBeVisible()
+  await page.getByRole('button', { name: '상주시 대표축제 수정' }).click()
+  await expect(page.getByRole('form', { name: '상주시 대표축제 수정' })).toBeVisible()
   await expectLayer(page, 1)
 
   await page.reload()

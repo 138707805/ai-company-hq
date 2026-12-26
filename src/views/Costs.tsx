@@ -17,7 +17,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
         onPart={setPart}
         panel={part !== 'Claude/API' || <Orders label="만료 경보" items={EXPIRIES} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} 만료 전 ` })} />}
       >
-        <span className="badge">{MEASURED} 실측</span>
+        <span className="badge">{MEASURED} 기준</span>
       </UnitHead>
 
       {!part && (
@@ -44,6 +44,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
           </article>
         ))}
       </div>
+      <p className="note cost-note">2026-12-26에 새로 확인한 값은 Claude Code 주간 사용률이고, 나머지 비용은 2026-12-25 실측값입니다.</p>
 
       <section aria-labelledby="checks-title">
         <div className="head">

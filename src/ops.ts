@@ -1,14 +1,14 @@
 // 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
 import { LEGAL_DIRECT, MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type PartOf, type UnitId } from './data'
 import { LEGAL_CHECKS, LEGAL_PANELS, doneIn } from './legal'
-import { dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
+import { contestDone, dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
 import { OSINT_GROUPS } from './osint'
 import { isOpen, qaItems, qaWaiting } from './qa'
 import type { State } from './storage'
 
 const DAY = 86_400_000
-/** 아래 비용·보안 값을 직접 확인한 날. 실시간 값이 아니다. */
-export const MEASURED = '2026-12-25'
+/** 아래 현황을 마지막으로 맞춘 날. 실시간 값이 아니다. 비용은 이날 Claude Code 주간 사용률만 다시 확인했고 나머지는 2026-12-25 실측이다. */
+export const MEASURED = '2026-12-26'
 
 /** 한 시점이거나, end까지 이어지는 기간. `YYYY-MM-DD` 또는 `YYYY-MM-DDTHH:mm`로 적는다. */
 export interface Span {
@@ -86,7 +86,7 @@ export interface Plan extends Span {
 
 export const SCHEDULE: Plan[] = [
   { id: 'team-meeting', name: '팀 모임', at: '2026-12-26T18:00', note: '강추위 주의' },
-  { id: 'grad-documents', name: '대학원 원본서류 마감', at: '2026-12-30T12:00' },
+  { id: 'grad-documents', name: '대학원 원본서류 마감', at: '2026-12-30T12:00', note: '종이 원본 보유 · 12/28(월) 오전 익일특급 권장' },
   { id: 'grad-register', name: '대학원 등록 기간', at: '2027-01-04', end: '2027-01-06' },
   { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서 마감', short: 'Cell-Scientist', at: '2027-01-07T18:00', note: '승인 필요', contestId: 'cell-scientist' },
   { id: 'genrank', name: 'GenRank 동네 호명부 마감', short: 'GenRank', at: '2027-01-11T23:59', contestId: 'genrank' },
@@ -94,7 +94,6 @@ export const SCHEDULE: Plan[] = [
   { id: 'anyang-home', name: '안양역 자취 후보 입주 가능일', short: '안양역 입주', at: '2027-01-16' },
   { id: 'daesung-ad', name: '대성 AI 영상 광고 마감', short: '대성', at: '2027-01-17T23:59', contestId: 'daesung-ad' },
   { id: 'exam-apply', name: '정보처리기사 필기 원서접수', short: '정보처리기사 필기 접수', at: '2027-01-18T10:00', end: '2027-01-21T18:00' },
-  { id: 'kriss-short', name: 'KRISS 60초 숏폼 마감', short: 'KRISS', at: '2027-01-29' },
 ]
 const plan = (id: string) => SCHEDULE.find((s) => s.id === id)!
 
@@ -119,7 +118,7 @@ export function agenda({ contests, schedule = [] }: Pick<State, 'contests' | 'sc
     ...item,
     ...leftOf(item, now),
     clash: clashOf(item),
-    done: item.contestId ? contests.done.includes(item.contestId) : schedule.includes(item.id),
+    done: item.contestId ? contestDone(merged.find((c) => c.id === item.contestId)!, contests.done) : schedule.includes(item.id),
   }))
   return sortContests(items, now)
 }
@@ -141,7 +140,7 @@ const isPast = ({ at, end }: Order, now: number) => at !== undefined && leftOf({
 // 비용
 
 export const COST = {
-  claude: { session: 32, week: 14, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00' },
+  claude: { session: 32, week: 25, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00' },
   console: { spent: 171.78, limit: 180, reset: '2027-01-01T09:00', credit: 19.84, creditUntil: '2027-01-04T19:36' },
   key: { name: 'firelee-interview', until: '2026-12-30' },
   actions: {
@@ -149,7 +148,7 @@ export const COST = {
     savings: [{ pr: 'earth-watch-ai #76', minutes: 402 }, { pr: 'satellite-attitude-training #3', minutes: 323 }],
   },
   kv: { reads: 6520, readLimit: 100_000, writes: 152, writeLimit: 1000 },
-  flow: { used: 0, daily: 50 }, // used는 오늘 쓴 양이다. 2026-12-25 13:51 KST에 50개가 모두 남아 있었다.
+  flow: { used: 0, daily: 50 }, // used는 확인한 날(2026-12-25) 쓴 양이다. 13:51 KST에 50개가 모두 남아 있었다.
 } as const
 export const savedMinutes = COST.actions.savings.reduce((sum, s) => sum + s.minutes, 0)
 const count = (n: number) => n.toLocaleString('en-US')
@@ -248,10 +247,12 @@ export const SECURITY_DONE: Order[] = [
   { name: 'Cloudflare Pages 6곳 _headers 적용', note: '위반 0건' },
   { name: 'CEO_TOKEN 시크릿 등록', note: '미인증 POST /api/command 401 차단 검증' },
   { name: 'CLOUDFLARE_WORKERS_TOKEN 볼트 격리', note: '90일, 2027-03-25 만료', at: '2027-03-25' },
+  { name: 'GET /api/state CEO_TOKEN 인증 적용', note: '무인증·오토큰 401 차단 검증' },
+  { name: 'GitHub 웹훅 등록', note: '/api/github · Pull requests' },
 ]
 export const SECURITY_LEFT: Order[] = [
   { name: '31개 저장소 Dependabot 알림 활성화', short: '31개 저장소 Dependabot 알림 꺼짐', note: '현재 전면 꺼짐', ask: 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업)' },
-  { name: 'GET /api/state Cloudflare Access 검토', short: 'GET /api/state 무인증', note: '무인증 읽기' },
+  { name: 'NCP STS 임시 키 확인', short: 'NCP STS 임시 키 확인', note: '긴급 공지로 기존 STS 임시 키 일괄 비활성화', ask: '네이버 클라우드 콘솔에서 쓰는 STS 임시 키가 있는지 확인(대표 계정 작업)' },
 ]
 export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿', '저장소·라이브 번들 0건'], ['높음', '0건'], ['보통', '4건'], ['낮음', '5건']] as const
 
@@ -259,8 +260,8 @@ export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿
 
 export const INTEL_NOTES = [
   { title: 'OPCT OS', source: 'CONNECT AI LAB, 2026-12-10 공개', body: '여러 AI·브라우저·PC를 묶는 데스크톱 앱입니다. 단계 쪼개기 철학은 참고하되, 미검증 실행파일에 세션·키를 넘겨야 하고 토큰·전기세 부담이 본인 몫입니다.', verdict: '0원·보안 중시 상황에선 설치 비추천' },
-  { title: '1365 봉사 공무원 겸직 기준', source: '겸직 기준 메모', body: '무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상이고, 1회성·단발 봉사는 가능합니다. 1365 클릭만으로는 모니터링되지 않습니다.', verdict: '담당자 확인 필요' },
-  { title: '1차 방어 보안 감사', source: `${MEASURED} 감사`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안센터 참고' },
+  { title: '1365 봉사', source: `${MEASURED} 결정`, body: '더 이상 하지 않기로 했습니다. 겸직 기준은 참고로만 남깁니다. 무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상입니다.', verdict: '제외 확정' },
+  { title: '1차 방어 보안 감사', source: `2026-12-25 감사 · ${MEASURED} 조치`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안센터 참고' },
 ]
 export const SUMMARY_REQUEST = '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.'
 
@@ -277,12 +278,12 @@ export interface Asset {
   badge?: string
   /** 완성본이 아닌 카드의 상태 */
   state?: string
-  at?: string
 }
 export const ASSETS: Asset[] = [
-  { name: '대성 컨셉 A 《둥근 집》', short: '대성 컨셉 A', projectId: 'daesung-ad', facts: [['길이', '34.2초'], ['해상도', '1920×1080'], ['용량', '26.39MB'], ['음량', '−15.2 LUFS']] },
-  { name: '대성 컨셉 B v2 《불을 끄고, 공기를 켜다》', short: 'B', projectId: 'daesung-ad', badge: 'B-09 실영상 교체 완료', facts: [['길이', '33.8초'], ['해상도', '1920×1080'], ['용량', '48.13MB'], ['음량', '−14.4 LUFS']] },
-  { name: 'KRISS 60초 숏폼', state: '실사 촬영 대기', at: plan('kriss-short').at, facts: [['길이', '60초'], ['마감', '~2027-01-29']] },
+  { name: '대성 D v2 《원이 온다, D-ON!》', short: '대성 D v2', projectId: 'daesung-ad', badge: '최종 QA FAIL 0건', facts: [['길이', '31.875초(956f)'], ['해상도', '1920×1080 · 30fps'], ['용량', '22.59MB'], ['음량', '−14.6 LUFS'], ['모의점수', '81.8']] },
+  { name: '대성 C v1 《물의 전쟁》', short: 'C v1', projectId: 'daesung-ad', facts: [['길이', '33.000초(990f)'], ['해상도', '1920×1080 · 30fps'], ['용량', '26.85MB'], ['음량', '−14.6 LUFS'], ['모의점수', '81.5']] },
+  { name: '대성 A v4 《둥근 집》', short: 'A v4', projectId: 'daesung-ad', facts: [['길이', '34.200초(1026f)'], ['해상도', '1920×1080 · 30fps'], ['용량', '26.69MB'], ['음량', '−15.2 LUFS'], ['모의점수', '77.8']] },
+  { name: '대성 B v3 《불을 끄고, 공기를 켜다》', short: 'B v3', projectId: 'daesung-ad', facts: [['길이', '35.000초(1050f)'], ['해상도', '1920×1080 · 30fps'], ['용량', '50.09MB'], ['음량', '−14.5 LUFS'], ['모의점수', '76.8']] },
   { name: 'Google Flow 스펙', state: `일일 무료 ${flow.daily}크레딧`, facts: [['모델', 'Veo 3.1 Lite'], ['길이', '8초'], ['해상도', '720p'], ['크레딧', `현재 ${flow.used}/${flow.daily}`]] },
 ]
 /** 완성본의 상태는 프로젝트 보드의 결재를 따른다. */
@@ -344,7 +345,7 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
     career: { text: `학습 앱 ${CAREER_APPS.length}·공고 ${JOBS.filter((j) => !isPast(j, now)).length}`, waiting: waiting('career') },
     intel: { text: `OSINT ${OSINT_GROUPS.length}묶음`, waiting: waiting('intel') },
     schedule: { text: plans.length ? `다음 일정 ${plans[0].left.label}` : '남은 일정 없음', waiting: waiting('schedule') },
-    cost: { text: `$${api.spent}·−${savedMinutes}분`, waiting: waiting('cost') },
+    cost: { text: `$${api.spent} · −${savedMinutes}분`, waiting: waiting('cost') },
     security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
     qa: { text: `검수 큐 ${qaItems(state.qa).filter(isOpen).length}건`, waiting: passed.length },
     legal: { text: `점검 ${doneIn(LEGAL_CHECKS, state.legal)}/${LEGAL_CHECKS.length}`, waiting: 0 },
@@ -389,9 +390,6 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const films = ASSETS.filter((a) => a.projectId)
   const reviewing = films.filter((a) => assetState(a, state.projects).waiting)
   const titles = (assets: Asset[]) => list(assets.map(nameOf))
-  const filmVersion = projects.find((p) => p.id === films[0].projectId)!.version
-  const shoot = ASSETS.find((a) => a.at)!
-  const shooting = planned('kriss-short')
 
   const apply = planned('exam-apply')
   const jobs = JOBS.filter((j) => !isPast(j, now))
@@ -424,8 +422,8 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
       [waiting.length && `승인 대기 ${waiting.length}건 승인·제출 결재`, gated.length && `승인 필요 ${gated.length}건은 기관·대표 승인 후 제출`].filter(Boolean).join(', ') || NONE,
     ],
     media: [
-      `완료 자산 ${films.length}편(${[`${titles(films)} ${filmVersion}`, ...films.flatMap((a) => a.badge ?? [])].join(', ')})`,
-      join(reviewing.length > 0 && `검수·제출 승인 대기 ${reviewing.length}편`, shooting && `${shoot.name} ${shoot.state}(${shooting.left.label})`, `Google Flow 크레딧 ${flow.used}/${flow.daily}`),
+      `완료 자산 ${films.length}편(${[titles(films), ...films.flatMap((a) => a.badge ?? [])].join(', ')})`,
+      join(reviewing.length > 0 && `검수·제출 승인 대기 ${reviewing.length}편`, `Google Flow 크레딧 ${flow.used}/${flow.daily}`),
       reviewing.length ? `${titles(reviewing)} 검수·제출 승인` : NONE,
     ],
     career: [

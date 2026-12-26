@@ -6,6 +6,7 @@ export interface Kv {
   token: string
 }
 export const OFFLINE = 'KV가 연결되지 않아 로컬 모드로 동작합니다'
+export const UNAUTHORIZED = 'CEO 토큰이 맞지 않습니다. 보안센터의 KV 카드에서 다시 입력해 주세요'
 
 export type Reply = { data: Record<string, unknown>; error?: undefined } | { data?: undefined; error: string }
 
@@ -21,7 +22,7 @@ export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }),
     })
     const data: unknown = await response.json()
-    if (response.status === 401) return { error: 'CEO 토큰이 맞지 않습니다. 보안센터의 KV 카드에서 다시 입력해 주세요' }
+    if (response.status === 401) return { error: UNAUTHORIZED }
     if (response.status === 429) return { error: '요청이 많아 잠시 막혔습니다. 1분 뒤에 다시 해 주세요' }
     if (isRecord(data) && data.error === 'secret_in_body') return { error: '보내는 내용에 CEO 토큰이 들어 있어 저장하지 않았습니다. 지우고 다시 해 주세요' }
     if (isRecord(data) && data.configured === true) return { data }

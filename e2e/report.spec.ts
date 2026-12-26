@@ -96,13 +96,13 @@ test('결재와 완료 체크, 운영 모드가 요약 보고에 바로 이어�
   await expect(report(page).locator('dd').last()).toHaveText('IRONFRONT 승인·보류 결재')
 
   await page.goto('/#/schedule')
-  await expect(report(page)).toContainText('남은 일정 10건 · 다음 D-1 팀 모임(2026.12.26 18:00)')
+  await expect(report(page)).toContainText('남은 일정 8건 · 다음 D-1 팀 모임(2026.12.26 18:00)')
   await page.getByRole('checkbox', { name: '팀 모임 완료 체크' }).check()
-  await expect(report(page)).toContainText('남은 일정 9건 · 다음 D-5 대학원 원본서류 마감')
+  await expect(report(page)).toContainText('남은 일정 7건 · 다음 D-5 대학원 원본서류 마감')
 
   await page.goto('/#/contests')
   await page.getByRole('checkbox', { name: 'Cell-Scientist 사전제안서 완료' }).click() // 누르면 완료 목록으로 옮겨져 check()는 확인하지 못한다.
-  await expect(report(page)).toContainText('진행 공모전 3건, 가장 가까운 마감 GenRank D-17')
+  await expect(report(page)).toContainText('진행 공모전 2건, 가장 가까운 마감 상주시 D-21')
 
   await page.goto('/#/overview')
   await expect(report(page)).toContainText('검수·승인 대기 4건: IRONFRONT·')

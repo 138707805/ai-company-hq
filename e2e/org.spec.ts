@@ -5,8 +5,8 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30
 
 /** 전사 조직도의 칸과 거기 적힌 글 */
 const NODES = [
-  ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 4'], ['검수팀', '직속', '검수 큐 6건'], ['법무팀', '직속', '점검 0/19'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 4건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 2편', '승인 대기 2'],
-  ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78·−725분'],
+  ['CEO (범용)'], ['총괄 비서실'], ['보안센터', '직속', '조치 완료 6'], ['검수팀', '직속', '검수 큐 6건'], ['법무팀', '직속', '점검 0/19'], ['개발본부', '활성 2'], ['공모전·전략본부', '공모전 3건', '승인 대기 2'], ['영상·미디어제작본부', '완료 자산 4편', '승인 대기 4'],
+  ['커리어·학습본부', '학습 앱 2·공고 5'], ['정보센터', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['토큰·API 비용관리본부', '$171.78 · −725분'],
 ]
 for (const tab of ['overview', 'org'] as const)
   test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 일곱 본부가 한 줄, 모바일이면 두 줄로 놓인다`, async ({ page }, info) => {
@@ -43,20 +43,14 @@ for (const tab of ['overview', 'org'] as const)
     const middle = (box: DOMRect) => box.left + box.width / 2
     expect(Math.abs(middle(ceo) - middle(secretariat))).toBeLessThan(1)
     expect(secretariat.top).toBeGreaterThan(ceo.bottom)
-    // 직속 세 칸은 나란히 놓인다. 넓으면 비서실 옆이고, 좁으면 비서실과 본부 사이의 한 줄이다.
+    // 직속 세 칸은 비서실과 본부 사이의 한 줄이고, 비서실 바로 아래 가운데에 온다.
     expect(qa.left).toBeGreaterThan(security.right)
     expect(legal.left).toBeGreaterThan(qa.right)
     for (const box of [qa, legal]) expect(Math.abs(security.top - box.top)).toBeLessThan(1)
-    if (wide) {
-      expect(security.left).toBeGreaterThan(secretariat.right)
-      expect(Math.abs(security.top - secretariat.top)).toBeLessThan(1)
-    } else {
-      expect(Math.abs(middle(qa) - middle(secretariat))).toBeLessThan(1)
-      expect(security.top).toBeGreaterThan(secretariat.bottom)
-      expect(Math.min(...divisions.map((box) => box.top))).toBeGreaterThan(security.bottom)
-    }
+    expect(Math.abs(middle(qa) - middle(secretariat))).toBeLessThan(1)
+    expect(security.top).toBeGreaterThan(secretariat.bottom)
+    expect(Math.min(...divisions.map((box) => box.top))).toBeGreaterThan(security.bottom)
     expect(new Set(divisions.map((box) => Math.round(box.left))).size).toBe(wide ? 7 : 2)
-    for (const box of divisions) expect(box.top).toBeGreaterThan(secretariat.bottom)
     await expect(page.locator('.tree .waiting')).toHaveCount(2)
   })
 
@@ -64,7 +58,7 @@ test('어느 화면도 가로로 넘치지 않고, 버튼과 입력은 44px 이�
   await page.goto('/')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
-    if (tab === 'contests') await page.getByRole('button', { name: 'GenRank 동네 호명부 수정' }).click()
+    if (tab === 'contests') await page.getByRole('button', { name: '상주시 대표축제 수정' }).click()
     for (const view of tab === 'projects' ? ['칸반', '리스트'] : [null]) {
       if (view) await page.getByRole('button', { name: view }).click()
       const found = await page.evaluate(() => ({

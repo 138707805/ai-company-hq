@@ -7,7 +7,7 @@ import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status 
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
 import { api, OFFLINE, type Kv, type Reply } from './kv'
-import { decided, kstDate, mergeProjects, toggle, type Decision } from './logic'
+import { decided, kstDate, mergeProjects, toggle, toggleContest, type Decision } from './logic'
 import Icon, { Logo } from './Icon'
 import MoreSheet from './MoreSheet'
 import { useRoute } from './navigation'
@@ -191,7 +191,7 @@ export default function App() {
   const check: ViewProps['check'] = ({ id, name, contestId, done }) => {
     const { contests, schedule = [] } = state
     const notice = { text: `‘${name}’ 일정을 ${done ? '다시 열었습니다' : '완료로 표시했습니다'}.` }
-    if (contestId ? update('contests', { ...contests, done: toggle(contests.done, contestId) }) : update('schedule', toggle(schedule, id))) setNotice(notice)
+    if (contestId ? update('contests', toggleContest(contests, contestId)) : update('schedule', toggle(schedule, id))) setNotice(notice)
     if (!done) report({ action: 'check', itemId: id, name }, notice)
   }
   /** 검수 판정이나 재검수에 맞춰 연결된 프로젝트의 상태를 바꾼다. */

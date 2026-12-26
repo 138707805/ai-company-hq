@@ -51,7 +51,7 @@ export interface QaState {
   marks: Record<string, QaMark>
 }
 
-/** 2026-12-25에 확인한 검수 큐. 그 뒤의 항목은 [검수 요청]으로 들어온다. */
+/** 2026-12-26에 확인한 검수 큐. 그 뒤의 항목은 [검수 요청]으로 들어온다. */
 export const QA_QUEUE: QaItem[] = [
   { id: 'cell-scientist-v3', name: 'Cell-Scientist v3 폴리싱', division: 'contest', at: '2027-01-07T18:00', note: '모의심사 84.5점 · pytest 35/35 · 익명 팀명·소속 승인·최종 승인 대기', linkedProject: 'cell-scientist', proof: {
     rule: ['ok', '금지어·소속 문구 0건 · 블라인드 유지'],
@@ -77,11 +77,11 @@ export const QA_QUEUE: QaItem[] = [
     look: ['ok', 'A4 정확히 2쪽 양식 폴리싱 완료'],
     ceo: ['wait', '흰 종이 손글씨 서명 사진 1장'],
   } },
-  { id: 'daesung-ad', name: '대성 AI 광고 3편 (C v1 · A v4 · B v3)', division: 'media', at: '2027-01-17T23:59', note: '1920×1080 30fps · C v1 효과음 청취와 상업적 약관 확인 대기', linkedProject: 'daesung-ad', proof: {
-    rule: ['ok', '워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음 확인'],
-    facts: ['part', 'C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps'],
-    look: ['wait', 'C v1 비명 효과음 청취 확인 · 내장 무료 생성 상업적 약관 확인'],
-    ceo: ['wait', '유튜브 + Google Form 최종 제출 승인'],
+  { id: 'daesung-ad', name: '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)', division: 'media', at: '2027-01-17T23:59', note: '4편 최종 QA FAIL 0건 · 제출 패키지 완성 · 청취·상업적 약관 확인 대기', linkedProject: 'daesung-ad', proof: {
+    rule: ['ok', '워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음'],
+    facts: ['part', 'D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상'],
+    look: ['ok', '4편 규격·CI·고지·각주·워터마크 FAIL 0건'],
+    ceo: ['wait', '청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인'],
   } },
   { id: 'yuncho-v2', name: '《윤초》 v2 1차', division: 'media', at: '2027-01-30T23:59', note: '스토리리그 AI 예고편 112초 22컷 1차 컷' },
 ]
@@ -136,6 +136,8 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
+  { id: 'ceo-hq-v2.9.0', name: '범용 비서실 v2.9.0', division: 'dev', verdict: 'pass', note: '명령 조회·상태 API, 명령창 처리 상태, 범용 비서실·BY 로고 · PR #23 · main 7313b34 배포', tests: '단위 919/919 · E2E 279/279 · 라이브 9/9', at: '2026-12-26 17:42', by: CHECKER },
+  { id: 'safelease-fix', name: 'SafeLease 수정본', division: 'dev', verdict: 'pass', note: 'main 8cd0c05 배포 · 라이브 3항목 검증 · Workers AI+규칙 엔진 3회 연속', tests: '단위 96/96', at: '2026-12-26 07:08', by: CHECKER },
   { id: 'ceo-hq-v2.3.1', name: '범용 비서실 v2.3.1', division: 'dev', verdict: 'pass', note: '모바일 5탭·첫 화면 KPI 맞춤 · PR #12 · main 2cb0c43 배포', tests: '단위 604/604 · E2E 220/220 · 라이브 29/29', at: '2026-12-25 20:42', by: CHECKER },
   { id: 'today-space-pr5', name: '오늘우주 PR #5', division: 'dev', verdict: 'pass', note: '필터 모순 0 · 390×844 라이브 검증 · Vercel 반영', tests: '단위 184/184 · E2E 190/190', at: '2026-12-25 16:58', by: CHECKER },
   { id: 'ironfront-pr6', name: 'IRONFRONT v0.4.0+PR #6', division: 'dev', verdict: 'pass', note: '그래픽 후처리·질감 · Cloudflare Pages 배포', tests: '단위 200/200', at: '2026-12-25 16:47', by: CHECKER },

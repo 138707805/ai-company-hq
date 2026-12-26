@@ -90,7 +90,7 @@ describe('POST /api/live', () => {
   })
 
   it('마지막 동기화 시각과 본부별 신선도를 함께 주고, KV를 읽지 못해도 나머지는 그대로 준다', async () => {
-    expect(await sync(0)).toMatchObject({ rev: 0, updatedAt: null, freshness: { cost: { measured: '2026-12-25', updatedAt: null } } })
+    expect(await sync(0)).toMatchObject({ rev: 0, updatedAt: null, freshness: { cost: { measured: '2026-12-26', updatedAt: null } } })
     const updatedAt = '2026-12-25T10:00:00.000Z'
     env.HQ_KV = { get: async () => JSON.stringify({ updatedAt }), put: async () => {} }
     const reply = await sync(0)

@@ -41,11 +41,11 @@ beforeEach(() => {
   })
 })
 
-async function connect(button = '지금 동기화', token = TOKEN) {
+async function connect() {
   location.hash = '#/security'
   render(<App />)
-  fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: token } })
-  click(button)
+  fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: TOKEN } })
+  click('지금 동기화')
   await screen.findByText('KV 연결됨')
   calls = []
 }
@@ -172,10 +172,13 @@ describe('연결하지 않았을 때', () => {
     expect(calls).toEqual([])
   })
 
-  it('토큰 없이 연결만 확인했으면 처리 상태를 부르지 않는다', async () => {
-    await connect('연결 확인', '')
+  it('토큰 없이 연결을 확인하면 연결되지 않으므로 처리 상태를 부르지 않는다', async () => {
+    location.hash = '#/security'
+    render(<App />)
+    click('연결 확인')
+    await screen.findByText(/CEO 토큰이 맞지 않습니다/)
     click('명령창 열기')
     offline()
-    expect(calls).toEqual([])
+    expect(calls).toEqual([{ method: 'GET', path: '/api/state', auth: null }])
   })
 })

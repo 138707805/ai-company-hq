@@ -56,6 +56,17 @@ export function mergeContests({ items, removed }: ContestState): Contest[] {
   return [...byId.values()].filter((c) => !removed.includes(c.id))
 }
 
+/** 이 진행 상태면 완료로 표시한 것과 같다. */
+const SUBMITTED = '제출 완료'
+export const contestDone = ({ id, status }: Contest, done: string[]) => done.includes(id) || status === SUBMITTED
+/** 완료 표시를 뒤집는다. 진행 상태 때문에 완료인 것은 상태도 제출 전으로 돌려야 다시 열린다. */
+export function toggleContest(state: ContestState, id: string): ContestState {
+  const contest = mergeContests(state).find((c) => c.id === id)!
+  if (!contestDone(contest, state.done)) return { ...state, done: [...state.done, id] }
+  const items = contest.status === SUBMITTED ? [...state.items.filter((c) => c.id !== id), { ...contest, status: '제출 준비' }] : state.items
+  return { ...state, items, done: state.done.filter((x) => x !== id) }
+}
+
 export type ProjectOverlay = Record<string, { status?: Status; progress?: number }>
 
 /** 가져온 파일이 url 같은 다른 필드를 덮지 못하도록 두 값만 꺼낸다. */
@@ -76,7 +87,7 @@ export function snapshot(overlay: ProjectOverlay, contests: ContestState, tokens
     active: projects.filter((p) => p.status !== 'done'),
     done: projects.filter((p) => p.status === 'done'),
     deadlines: sortContests(mergeContests(contests), now)
-      .filter((c) => !contests.done.includes(c.id) && deadlineMs(c.deadline) >= now)
+      .filter((c) => !contestDone(c, contests.done) && deadlineMs(c.deadline) >= now)
       .slice(0, 50)
       .map(({ id, name, deadline }) => ({ id, name, deadline })),
     tokens,

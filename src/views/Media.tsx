@@ -5,7 +5,7 @@ import { ASSETS, COST, assetState } from '../ops'
 import { CUTS, SCRIPTS, VEO_COST, WATERMARK } from '../parts'
 import { qaItems } from '../qa'
 import { Bar, Meter } from './Projects'
-import { Facts, Left, Orders, QaRequest, UnitHead, usePart } from './Unit'
+import { Facts, Orders, QaRequest, UnitHead, usePart } from './Unit'
 
 /** 편집본마다 규격과 워터마크 게이트, 크레딧을 보고 검수팀에 넘긴다. */
 function Cuts({ state, link, requestQa }: Pick<ViewProps, 'state' | 'link' | 'requestQa'>) {
@@ -76,7 +76,7 @@ export default function Media(props: ViewProps) {
               <article key={a.name} className="card stack" aria-label={a.name}>
                 <h3>{a.name}</h3>
                 <p>
-                  <span className={waiting ? 'badge wait' : 'badge'}>{text}</span> {a.badge && <span className="badge">{a.badge}</span>} {a.at && <Left at={a.at} now={now} />}
+                  <span className={waiting ? 'badge wait' : 'badge'}>{text}</span> {a.badge && <span className="badge">{a.badge}</span>}
                 </p>
                 <Facts rows={a.facts} />
               </article>

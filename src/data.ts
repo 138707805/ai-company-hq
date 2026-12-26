@@ -82,16 +82,16 @@ export interface Project {
 }
 
 export const PROJECTS: Project[] = [
-  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.4.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
+  { id: 'ironfront', name: 'IRONFRONT', version: 'v0.5.0', desc: '브라우저에서 바로 즐기는 3D 거점전 FPS · ‘해안 상륙작전’ 진행 중', tags: ['게임'], division: 'dev', status: 'active', progress: 45, url: 'https://ironfront-fps.pages.dev' },
   { id: 'speakflow', name: 'SpeakFlow', version: 'v11.0', desc: '듣고 따라 말하고 AI와 대화하는 영어 학습 앱', tags: ['웹앱', '학습'], division: 'career', status: 'active', progress: 90, url: 'https://speakflow-en.pages.dev' },
   { id: 'today-space', name: '오늘우주', desc: '우주정거장 관측과 로켓 발사 일정을 보는 웹앱', tags: ['웹앱'], division: 'dev', status: 'done', progress: 100, url: 'https://space-intel-chi.vercel.app' },
   { id: 'vivi', name: '비비의 찻잎 언덕', version: 'v6', desc: '여덟 스테이지를 달리는 2D 액션 플랫포머', tags: ['게임'], division: 'dev', status: 'done', progress: 100, url: 'https://vivi-tea-leaf-hill.pages.dev' },
   { id: 'orbit', name: 'Orbit Academy', desc: '궤도 원리를 배우는 학습 앱 · 테스트 221/221 통과', tags: ['학습'], division: 'career', status: 'done', progress: 100, url: 'https://satellite-attitude-classroom.vercel.app' },
   { id: 'cell-scientist', name: 'Cell-Scientist', version: 'v2', desc: '모의심사 84.5점 · pytest 35/35 통과', tags: ['공모전'], division: 'contest', status: 'review', progress: 90 },
-  { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
-  { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
+  { id: 'daesung-ad', name: '대성 AI 광고 4편', version: 'D v2', desc: 'AI로 만든 광고 영상 4편(D v2 · C v1 · A v4 · B v3) · 최종 QA FAIL 0건', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
+  { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 6차 제출 완료 · Tier 3 종료', tags: ['공모전'], division: 'contest', status: 'done', progress: 100 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.9', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.10', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {
@@ -123,13 +123,13 @@ export const CONTESTS: Contest[] = [
     id: 'cell-scientist', name: 'Cell-Scientist 사전제안서', deadline: '2027-01-07T18:00', tags: ['0원', '승인 필요'], memo: '',
     host: '과기정통부 AI Co-Scientist Track 2', field: 'AI·연구 자동화', prize: '확인 필요',
     status: '제출 준비', stage: '사전제안서 v2 완성', score: 84.5, scoreNote: '모의심사 100점 만점, 70→84.5',
-    idea: '세포 이미지 분석 실험 자동 설계·검증 보조', approach: 'PDF 6쪽+HWPX, pytest 35/35 공개 저장소로 방어하기', nextStep: '익명 팀명 확정 → 소속 승인 → 대표 최종 승인 후 제출',
+    idea: '세포 이미지 분석 실험 자동 설계·검증 보조', approach: 'PDF 6쪽+HWPX, pytest 35/35 공개 저장소로 방어하기', nextStep: '소속기관 승인 확인 대기(오늘) → 익명 팀명 확정 → 대표 최종 승인 후 제출',
   },
   {
     id: 'genrank', name: 'GenRank 동네 호명부', deadline: '2027-01-11T23:59', tags: ['0원', '재제출 가능'], memo: '',
     host: 'GenRank.com', field: '개발·영상 공모전', prize: '총 1,000만 원(개발 1위 300만 원)',
-    status: '재제출 가능', stage: '4차 심사 후 재제출 대기', score: 51.4, scoreNote: '80점 만점, 89위/151',
-    idea: '지역 호명·검색 노출을 견주는 Cite-Map', approach: '무제한 재제출로 AI 심사 피드백 반영 반복', nextStep: '다음 재제출 슬롯에 개선판 제출',
+    status: '제출 완료', stage: '6차 제출 완료 · 47.5/80 · 164위/225 · Tier 3 종료', score: 47.5, scoreNote: '80점 만점 · 164위/225 · 평균 55.1 · 안정성 6.5→9.0',
+    idea: '지역 호명·검색 노출을 견주는 Cite-Map', approach: 'AI 심사 피드백을 반영해 6차까지 재제출', nextStep: 'Tier 3 종료 — 추가 재제출 중단, Tier 1 집중',
   },
   {
     id: 'sangju', name: '상주시 대표축제', deadline: '2027-01-15T18:00', tags: ['0원', '승인 필요'], memo: '',
@@ -140,8 +140,8 @@ export const CONTESTS: Contest[] = [
   {
     id: 'daesung-ad', name: '대성 AI 광고', deadline: '2027-01-17T23:59', tags: ['0원', '승인 필요'], memo: '',
     host: '대성', field: 'AI 영상 광고', prize: '총 2,000만 원',
-    status: '검수 대기', stage: '컨셉 A·B v2 완성',
-    idea: '둥근 집 / 불을 끄고 공기를 켜다', approach: '0원 도구로 만든 2편 광고, 약관 확인 후 유튜브+폼 제출', nextStep: '영상 검수·약관 확인·대표 제출 승인',
+    status: '제출 준비', stage: '4편 최종 QA FAIL 0건 · 제출 패키지 완성', score: 81.8, scoreNote: '모의 4편: D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8',
+    idea: '원이 온다 D-ON! / 물의 전쟁 / 둥근 집 / 불을 끄고 공기를 켜다', approach: '0원 도구로 만든 4편, 공식 Google Form 확보(~2027-01-17 23:59)', nextStep: '청취·상업적 약관 확인 → 유튜브 업로드 + Google Form 4건 제출(대표 승인)',
   },
 ]
 
@@ -164,7 +164,7 @@ export interface HostedApp {
   secrets: Check
 }
 /** 아래 값을 직접 확인한 날. 실시간 값이 아니다. */
-export const APPS_CHECKED = '2026-12-25'
+export const APPS_CHECKED = '2026-12-26'
 const GITHUB = 'https://github.com/138707805/'
 export const APPS: HostedApp[] = [
   { id: 'speakflow', name: 'SpeakFlow', live: 'https://speakflow-en.pages.dev', host: 'Cloudflare', repo: `${GITHUB}speakflow-en`, division: 'career', projectId: 'speakflow', headers: ['ok', '_headers 실측: CSP·HSTS·Permissions-Policy. X-Frame-Options 대신 CSP frame-ancestors none'], dependabot: ['todo', '알림 꺼짐'], visibility: '비공개', secrets: ['todo'] },
@@ -180,7 +180,7 @@ export const APPS: HostedApp[] = [
 export const MORE_APPS: { name: string; note?: string; repo: string }[] = [
   { name: 'claude-approver', repo: `${GITHUB}claude-approver` },
   { name: 'genrank-cite-map', note: '브랜드의 AI 추천 격차 진단', repo: `${GITHUB}genrank-cite-map` },
-  { name: 'safe-lease-check', note: '자취·전월세 계약 함정 판독', repo: `${GITHUB}safe-lease-check` },
+  { name: 'safe-lease-check', note: '자취·전월세 계약 함정 판독 · 8cd0c05 배포(96/96)', repo: `${GITHUB}safe-lease-check` },
   { name: 'submitcheck', note: '제출 전 규정·누락·감점 점검', repo: `${GITHUB}submitcheck` },
   { name: 'contest-doc-agent', note: '공모전·제출 서류 관리', repo: `${GITHUB}contest-doc-agent` },
   { name: 'wonseo-reader', note: '원서 읽기 공부 도우미', repo: `${GITHUB}wonseo-reader` },
