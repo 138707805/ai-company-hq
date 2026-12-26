@@ -26,7 +26,7 @@ export function handover(state: State, now: number, to: AiId = 'claude', acting 
   return [
     acting ? '# [피클 권한대행 인수인계]' : '# [업무 지시]',
     '',
-    `- 작성: ${kstMinute(now)} KST, CEO HQ`,
+    `- 작성: ${kstMinute(now)} KST, 범용 비서실`,
     `- 받는 AI: ${aiName(to)}`,
     `- 권한대행 서열: ${ORDER}`,
     `- 운영 모드: ${mode.name} (${mode.desc})`,

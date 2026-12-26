@@ -60,6 +60,16 @@ describe('POST /api/command', () => {
     expect(saved.tool).toHaveLength(200)
   })
 
+  it('지시는 assist가 아니어도 queued로 저장하고 응답은 그대로이며, 다른 action에는 status가 없다', async () => {
+    const response = await post({ action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev', tool: 't', text: '버그 고쳐줘', status: 'done' })
+    const { id, ...rest } = await response.json()
+    expect(rest).toEqual({ configured: true, ok: true })
+    expect(commands()).toEqual([{ id, at: expect.any(String), action: 'instruct', status: 'queued', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev', tool: 't', text: '버그 고쳐줘' }])
+    for (const body of [approve, { ...approve, action: 'hold' }, { action: 'check', itemId: 'a' }, { action: 'qa', itemId: 'a', verdict: 'pass' }, { action: 'qa_request', itemId: 'a' }, { action: 'mode', mode: 'duet' }]) expect((await post({ ...body, status: 'queued' })).status).toBe(200)
+    expect(commands().slice(1)).toHaveLength(6)
+    for (const saved of commands().slice(1)) expect(saved).not.toHaveProperty('status')
+  })
+
   it('일정 완료 체크는 일정의 id와 이름만 저장한다', async () => {
     expect((await post({ action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감', projectId: 'x', text: '무시' })).status).toBe(200)
     expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감' }])
@@ -154,6 +164,168 @@ describe('POST /api/command', () => {
     const put = async () => Promise.reject(new Error('KV put() limit exceeded for the day'))
     const response = await post(approve, {}, { ...env, HQ_KV: { ...env.HQ_KV!, put } })
     expect([response.status, await response.json()]).toEqual([503, { error: 'storage_failed' }])
+  })
+})
+
+describe('GET /api/commands', () => {
+  const list = (query = '', headers: Record<string, string> = {}, on = env) => call(`commands${query}`, { headers: { Authorization: `Bearer ${SECRET}`, ...headers } }, on)
+  const ids = async (query = '') => (await (await list(query)).json()).commands.map((c: { id: string }) => c.id)
+  const at = '2026-12-25T06:00:00.000Z'
+  const save = (...items: unknown[]) => store.set('hq:commands', JSON.stringify(items))
+  /** 오래된 것부터 상태마다 하나씩. legacy는 2.8까지의 모양이라 status가 없다. */
+  const each = () => save({ id: 'legacy', at, action: 'instruct', text: '예전 지시' }, ...['queued', 'running', 'done', 'blocked', 'cancelled', 'rejected'].map((status) => ({ id: status, at, action: 'instruct', text: status, status })))
+
+  it('KV가 없으면 토큰과 상관없이 configured: false다', async () => {
+    for (const Authorization of ['', `Bearer ${SECRET}`]) {
+      const response = await list('', { Authorization }, { CEO_TOKEN: SECRET })
+      expect([response.status, await response.json()]).toEqual([200, { configured: false }])
+    }
+  })
+
+  it.each([
+    ['없는 토큰', { Authorization: '' }, SECRET],
+    ['틀린 토큰', { Authorization: 'Bearer wrong' }, SECRET],
+    ['서버에 토큰을 정하지 않음', {}, undefined],
+  ])('%s은 401이고 명령을 보이지 않는다', async (_, headers, CEO_TOKEN) => {
+    each()
+    const response = await list('?status=nope', headers, { ...env, CEO_TOKEN })
+    expect([response.status, await response.json()]).toEqual([401, { error: 'unauthorized' }])
+  })
+
+  it('토큰이 맞으면 최신순으로 주고, 예전 항목과 모르는 상태는 queued로 보며, 아무것도 쓰지 않는다', async () => {
+    each()
+    const put = vi.spyOn(env.HQ_KV!, 'put')
+    const response = await list()
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect((await response.json()).configured).toBe(true)
+    expect(await ids()).toEqual(['rejected', 'cancelled', 'blocked', 'done', 'running', 'queued', 'legacy'])
+    save({ id: 'a', status: 'evil' }, { id: 'b', status: 1 })
+    expect((await (await list()).json()).commands).toEqual([{ id: 'b', status: 'queued' }, { id: 'a', status: 'queued' }])
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('저장한 칸은 원래 값 그대로 두고, note와 updatedAt만 다듬으며 없으면 뺀다', async () => {
+    const kept = { id: 'a', at, action: 'instruct', text: ' 줄\n바꿈 ', projectId: '', ai: ['claude', 'gpt'], extra: { n: 1 }, count: 3, flag: false, none: null }
+    save(kept, { ...kept, id: 'b', status: 'blocked', note: `승인\u0000대기${'가'.repeat(300)}`, updatedAt: `${at}${'0'.repeat(40)}` }, { id: 'c', note: 7, updatedAt: 8 })
+    const { commands: [c, b, a] } = await (await list()).json()
+    expect(a).toEqual({ ...kept, status: 'queued' })
+    expect(b).toEqual({ ...kept, id: 'b', status: 'blocked', note: expect.stringMatching(/^승인 대기가+$/), updatedAt: expect.stringMatching(/^2026-12-25T06:00:00\.000Z0+$/) })
+    expect([b.note.length, b.updatedAt.length]).toEqual([200, 40])
+    expect(c).toEqual({ id: 'c', status: 'queued' })
+  })
+
+  it.each([
+    ['?status=queued', ['queued', 'legacy']],
+    ['?status=done', ['done']],
+    ['?status=blocked', ['blocked']],
+    ['?status=cancelled', ['cancelled']],
+    ['?pending=1', ['blocked', 'running', 'queued', 'legacy']],
+    ['?pending=true', ['blocked', 'running', 'queued', 'legacy']],
+    ['?pending=0&limit=1', ['rejected']],
+    ['?pending=1&status=blocked', ['blocked']],
+    ['?pending=1&status=done', []],
+    ['?pending=1&limit=2', ['blocked', 'running']],
+  ])('%s로 거른다', async (query, expected) => {
+    each()
+    expect(await ids(query)).toEqual(expected)
+  })
+
+  it.each(['nope', '', 'constructor', 'QUEUED'])('모르는 상태 ‘%s’는 400이다', async (status) => {
+    const response = await list(`?status=${status}`)
+    expect([response.status, await response.json()]).toEqual([400, { error: 'invalid_status' }])
+  })
+
+  it('한 번에 50건, 많아야 200건을 준다', async () => {
+    save(...Array.from({ length: 230 }, (_, i) => ({ id: String(i) })))
+    for (const [query, size] of [['', 50], ['?limit=1', 1], ['?limit=120', 120], ['?limit=200', 200], ['?limit=999', 200], ['?limit=0', 50], ['?limit=-3', 50], ['?limit=abc', 50], ['?limit=', 50]] as const) expect((await ids(query)).length, query).toBe(size)
+    expect((await ids('?limit=2'))).toEqual(['229', '228'])
+  })
+
+  it('기록이 없거나 깨졌으면 빈 목록이고, 객체가 아닌 항목은 뺀다', async () => {
+    for (const saved of [undefined, '{', '{"a":1}', '[1,null,"x",[]]']) {
+      saved === undefined ? store.clear() : store.set('hq:commands', saved)
+      expect(await (await list()).json()).toEqual({ configured: true, commands: [] })
+    }
+  })
+
+  it('감시기는 ?pending=1&limit=50 한 번으로 새 지시를 찾는다', async () => {
+    await post(approve)
+    const { id } = await (await post({ action: 'instruct', text: '보고서 써줘', division: 'dev' })).json()
+    const { commands: found } = await (await list('?pending=1&limit=50')).json()
+    expect(found[0]).toMatchObject({ id, at: expect.stringMatching(/Z$/), action: 'instruct', status: 'queued', text: '보고서 써줘' })
+  })
+
+  it('GET만 받고, 요청 한도도 똑같이 센다', async () => {
+    const wrong = await call('commands', { method: 'POST' })
+    expect([wrong.status, await wrong.json(), wrong.headers.get('Allow')]).toEqual([405, { error: 'method_not_allowed' }, 'GET'])
+    for (let i = 0; i < 30; i++) await list()
+    expect((await list()).status).toBe(429)
+  })
+})
+
+describe('POST /api/command/status', () => {
+  const change = (body: unknown, headers: Record<string, string> = {}, on = env) => call('command/status', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }, on)
+  const at = '2026-12-25T06:00:00.000Z'
+  const legacy = { id: 'a', at, action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev', tool: 't', text: '버그 고쳐줘', extra: [1] }
+  const other = { id: 'b', at, action: 'instruct', text: '다른 지시', status: 'running', note: '하는 중', updatedAt: at }
+  beforeEach(() => void store.set('hq:commands', JSON.stringify([legacy, 'x', other])))
+
+  it('status, note, updatedAt만 바꾸고 나머지 칸과 다른 항목은 그대로 둔다', async () => {
+    const response = await change({ id: 'a', status: 'running', note: ' 시작\n했어요 ', text: '바꿔치기', at: 'x', action: 'approve' })
+    expect(response.status).toBe(200)
+    const changed = { ...legacy, status: 'running', note: '시작 했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
+    expect(await response.json()).toEqual({ configured: true, ok: true, command: changed })
+    expect(commands()).toEqual([changed, 'x', other])
+  })
+
+  it('note를 빼면 예전 note를 두고, 넣으면 300자까지만 남기며, 빈 글이면 지운다', async () => {
+    expect((await (await change({ id: 'b', status: 'done' })).json()).command).toMatchObject({ status: 'done', note: '하는 중', text: '다른 지시' })
+    expect(commands()[2].updatedAt > at).toBe(true)
+    await change({ id: 'b', status: 'blocked', note: '가'.repeat(500) })
+    expect(commands()[2]).toMatchObject({ status: 'blocked', note: '가'.repeat(300) })
+    await change({ id: 'b', status: 'queued', note: '' })
+    expect(commands()[2]).toMatchObject({ status: 'queued', note: '' })
+  })
+
+  it.each([
+    ['빈 id', { id: ' \n ', status: 'done' }, 400, 'missing_field'],
+    ['id 없음', { status: 'done' }, 400, 'missing_field'],
+    ['글이 아닌 id', { id: 1, status: 'done' }, 400, 'missing_field'],
+    ['status 없음', { id: 'a' }, 400, 'invalid_status'],
+    ['모르는 status', { id: 'a', status: 'evil' }, 400, 'invalid_status'],
+    ['취소', { id: 'a', status: 'cancelled' }, 400, 'invalid_status'],
+    ['거절', { id: 'a', status: 'rejected' }, 400, 'invalid_status'],
+    ['배열 status', { id: 'a', status: ['done'] }, 400, 'invalid_status'],
+    ['숫자 note', { id: 'a', status: 'done', note: 1 }, 400, 'invalid_note'],
+    ['null note', { id: 'a', status: 'done', note: null }, 400, 'invalid_note'],
+    ['없는 id', { id: 'zzz', status: 'done' }, 404, 'not_found'],
+    ['깨진 JSON', '{', 400, 'invalid_json'],
+    ['본문의 토큰', { id: 'a', status: 'done', note: SECRET }, 400, 'secret_in_body'],
+    ['32KB 초과', { id: 'a', status: 'done', note: 'a'.repeat(33 * 1024) }, 413, 'body_too_large'],
+  ])('%s은 거절하고 저장하지 않는다', async (_, body, status, error) => {
+    const put = vi.spyOn(env.HQ_KV!, 'put')
+    const response = await change(body)
+    expect([response.status, await response.json()]).toEqual([status, { error }])
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('KV, 토큰, 오리진, 메서드, 횟수를 /api/command와 똑같이 본다', async () => {
+    const ok = { id: 'a', status: 'done' }
+    expect(await (await change(ok, {}, { CEO_TOKEN: SECRET })).json()).toEqual({ configured: false })
+    for (const Authorization of ['', 'Bearer wrong']) expect((await change(ok, { Authorization })).status).toBe(401)
+    expect((await change(ok, { Origin: 'https://evil.example' })).status).toBe(403)
+    expect((await call('command/status')).status).toBe(405)
+    expect(commands()).toEqual([legacy, 'x', other])
+    for (let i = 0; i < 30; i++) await change('{')
+    expect((await change(ok)).status).toBe(429)
+  })
+
+  it('기록이 없거나 깨졌으면 404다', async () => {
+    for (const saved of ['{', '{"id":"a"}', 'null']) {
+      store.set('hq:commands', saved)
+      expect((await change({ id: 'a', status: 'done' })).status).toBe(404)
+      expect(store.get('hq:commands')).toBe(saved)
+    }
   })
 })
 
@@ -413,7 +585,7 @@ describe('공통 규칙', () => {
 
   it('모든 응답은 JSON이고 형식 추측과 저장을 막으며, 비밀값과 전체 허용 CORS가 없다', async () => {
     const logs = (['log', 'error', 'warn'] as const).map((name) => vi.spyOn(console, name))
-    const responses = [await post(approve), await post(approve, { Authorization: 'Bearer wrong' }), await post('{'), await call('state'), await call('osint'), await call('none'), await post(approve, { Origin: 'https://evil.example' })]
+    const responses = [await post(approve), await post(approve, { Authorization: 'Bearer wrong' }), await post('{'), await call('state'), await call('osint'), await call('commands'), await call('commands', { headers: { Authorization: `Bearer ${SECRET}` } }), await call('none'), await post(approve, { Origin: 'https://evil.example' })]
     for (const response of responses) {
       expect(response.headers.get('Content-Type')).toBe('application/json; charset=utf-8')
       expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')

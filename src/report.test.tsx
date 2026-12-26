@@ -51,7 +51,7 @@ describe('조직과 책임자', () => {
 describe('요약 보고', () => {
   it.each<[LeaderId, string, string, string]>([
     ['secretary', '가동 중 4 · 검수·승인 대기 3 · 완료 3 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 팀 모임 · 야간근무 겹침 5건 · firelee-interview 키 D-5', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 A·B·상주시 대표축제 HWPX'],
-    ['dev', '활성 프로젝트 2개: IRONFRONT(45%)·CEO HQ(75%)', '검수·승인 대기 0건', '없음'],
+    ['dev', '활성 프로젝트 2개: IRONFRONT(45%)·범용 비서실(75%)', '검수·승인 대기 0건', '없음'],
     ['contest', '진행 공모전 4건, 가장 가까운 마감 Cell-Scientist D-13(2027.01.07 18:00)', '승인 대기 2건(Cell-Scientist·상주시 대표축제 HWPX) · 승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 대기 2건 승인·제출 결재, 승인 필요 3건은 기관·대표 승인 후 제출'],
     ['media', '완료 자산 2편(대성 컨셉 A·B v2, B-09 실영상 교체 완료)', '검수·제출 승인 대기 2편 · KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '대성 컨셉 A·B 검수·제출 승인'],
     ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '정보처리기사 필기 접수 D-24 · 이직 공고 5곳(한화시스템/ICT AI 인재Pool ~12/31) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 출신대학·메일 처리 결정'],
@@ -70,7 +70,7 @@ describe('요약 보고', () => {
     const projects: State['projects'] = { 'daesung-ad': { status: 'done' }, ironfront: { status: 'review', progress: 50 }, speakflow: { status: 'review' } }
     expect(texts('secretary', { projects })[0]).toContain('가동 중 2 · 검수·승인 대기 4 · 완료 4 프로젝트')
     expect(texts('secretary', { projects })[2]).toBe('검수·승인 대기 4건: IRONFRONT·SpeakFlow·Cell-Scientist·상주시 대표축제 HWPX')
-    expect(texts('dev', { projects })).toEqual(['활성 프로젝트 2개: IRONFRONT(50%)·CEO HQ(75%)', '검수·승인 대기 1건(IRONFRONT)', 'IRONFRONT 승인·보류 결재'])
+    expect(texts('dev', { projects })).toEqual(['활성 프로젝트 2개: IRONFRONT(50%)·범용 비서실(75%)', '검수·승인 대기 1건(IRONFRONT)', 'IRONFRONT 승인·보류 결재'])
     expect(texts('media', { projects }).slice(1)).toEqual(['KRISS 60초 숏폼 실사 촬영 대기(D-35) · Google Flow 크레딧 0/50', '없음'])
     expect(texts('career', { projects })[1]).toMatch(/^검수·승인 대기 1건\(SpeakFlow\) · /)
     expect(texts('career', { projects })[2]).toMatch(/^SpeakFlow 승인·보류 결재 · /)

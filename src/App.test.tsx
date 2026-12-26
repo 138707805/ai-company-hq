@@ -22,7 +22,7 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('3건') // 대학원 등록, Cell-Scientist, GenRank
     expect(kpi('완료')).toHaveTextContent('3')
-    expect(screen.getByText('v2.8.0')).toBeVisible()
+    expect(screen.getByText('v2.9.0')).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -573,6 +573,8 @@ describe('보안센터와 KV', () => {
   const reply = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
   const mode = () => document.querySelector('.kv-mode')!
   const sent = (call: unknown[]) => ({ url: call[0], auth: (call[1] as RequestInit).headers, body: JSON.parse(String((call[1] as RequestInit).body)) })
+  /** 마지막으로 보낸 것. 지시를 보낸 뒤에는 처리 상태를 다시 읽으므로 GET은 건너뛴다. */
+  const lastSent = (fetched: ReturnType<typeof mockFetch>) => sent(fetched.mock.calls.findLast(([, init]) => init?.body)!)
   /** 토큰을 넣고 동기화해 연결한다. */
   async function connect(fetched: ReturnType<typeof mockFetch>) {
     fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: SECRET } })
@@ -683,13 +685,13 @@ describe('보안센터와 KV', () => {
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       click('실행')
       await screen.findByText(/KV에도 기록했어요/)
-      const { body } = sent(fetched.mock.lastCall!)
+      const { body } = lastSent(fetched)
       const advised = screen.queryByText(/바로 시작하세요/) !== null
       click('명령창 닫기')
       return [body.mode, advised]
     }
     await instruct('버그 고쳐줘')
-    expect(sent(fetched.mock.lastCall!).body).not.toHaveProperty('mode')
+    expect(lastSent(fetched).body).not.toHaveProperty('mode')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
     expect(sent(fetched.mock.lastCall!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
     expect(await instruct('버그 고쳐줘')).toEqual(['assist', true])
@@ -727,7 +729,7 @@ describe('보안센터와 KV', () => {
     fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: '[IRONFRONT] 버그 고쳐줘' } })
     click('실행')
     expect(await screen.findByText(/KV에도 기록했어요/)).toBeVisible()
-    expect(sent(fetched.mock.lastCall!).body).toEqual({ action: 'instruct', ...base, text: '[IRONFRONT] 버그 고쳐줘', tool: 'Claude Code Opus 5.6 엑스트라' })
+    expect(lastSent(fetched).body).toEqual({ action: 'instruct', ...base, text: '[IRONFRONT] 버그 고쳐줘', tool: 'Claude Code Opus 5.6 엑스트라' })
 
     fetched.mockImplementation(async () => reply({ error: 'rate_limited' }, 429))
     fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: '[IRONFRONT] 하나 더' } })

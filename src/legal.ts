@@ -50,11 +50,11 @@ export const LEGAL_PANELS: Record<PartOf<'legal'>, LegalPanel> = {
     ],
   },
   '개인정보·라이선스': {
-    intro: 'SafeLease, 오늘우주, CEO HQ 세 앱을 모두 확인한 항목만 체크하세요.',
+    intro: 'SafeLease, 오늘우주, 범용 비서실 세 앱을 모두 확인한 항목만 체크하세요.',
     ask: '개인정보보호위원회의 개인정보 포털, 저장소마다의 LICENSE 파일, Cloudflare와 Google의 이용 약관',
     checks: [
       { id: 'privacy-minimum', name: '수집 항목 최소화', note: '꼭 필요한 것만 받는지, 서버와 브라우저 가운데 어디에 얼마나 남는지 확인', ...PRIVACY },
-      { id: 'privacy-public', name: '공개 저장소에 개인정보·비밀값 0건', note: 'CEO HQ는 privacy.test.ts가 봅니다. 다른 저장소는 커밋 이력까지 직접 확인', ...PRIVACY },
+      { id: 'privacy-public', name: '공개 저장소에 개인정보·비밀값 0건', note: '범용 비서실은 privacy.test.ts가 봅니다. 다른 저장소는 커밋 이력까지 직접 확인', ...PRIVACY },
       { id: 'privacy-license', name: '오픈소스 라이선스 표기', note: '배포물에 저작권 표시와 라이선스 전문이 들어가는지 확인', ...PRIVACY },
       { id: 'privacy-external', name: 'Workers AI·Gemini 등 외부 처리 고지', note: '보내는 내용, 받는 회사, 학습에 쓰이는지를 보내기 전에 알리는지 확인', ...PRIVACY },
     ],

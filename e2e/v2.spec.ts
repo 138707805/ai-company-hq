@@ -76,7 +76,7 @@ test('KV가 없으면 로컬 모드로 알리고, 연결되면 현황과 결재�
   await input(page).pressSequentially('버그 고쳐줘')
   await input(page).press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('KV에도 기록했어요')
-  expect(calls.at(-1)?.body).toMatchObject({ action: 'instruct', projectId: 'ironfront', text: '[IRONFRONT] 버그 고쳐줘', division: 'dev' })
+  expect(calls.findLast((c) => c.method === 'POST')?.body).toMatchObject({ action: 'instruct', projectId: 'ironfront', text: '[IRONFRONT] 버그 고쳐줘', division: 'dev' })
   await button(page, '명령창 닫기').click()
 
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(secret)

@@ -91,7 +91,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 A·B', version: 'v2', desc: 'AI로 만든 광고 영상 2종', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 재제출 가능', tags: ['공모전'], division: 'contest', status: 'active', progress: 60 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: 'CEO HQ', version: 'v2.8', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.9', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {
@@ -174,7 +174,7 @@ export const APPS: HostedApp[] = [
   { id: 'judo-pulse', name: 'judo-pulse', live: 'https://just-judo-news.pages.dev', mirror: 'https://judo-pulse.pages.dev', host: 'Cloudflare', repo: `${GITHUB}judo-pulse`, division: 'dev', headers: ['ok', '_headers 적용·위반 0건(1차 감사)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['todo'] },
   { id: 'orbit', name: 'Orbit Academy', live: 'https://satellite-attitude-classroom.vercel.app', host: 'Vercel', repo: `${GITHUB}satellite-attitude-training`, division: 'career', projectId: 'orbit', headers: ['warn', 'CSP 없음. HSTS·X-Frame-Options·Permissions-Policy 실측'], dependabot: ['todo', '알림 꺼짐'], visibility: '비공개(확인 필요)', secrets: ['todo'] },
   { id: 'portfolio', name: 'beomyong-portfolio', live: 'https://beomyong-portfolio.pages.dev', host: 'Cloudflare', repo: `${GITHUB}beomyong-portfolio`, division: 'career', headers: ['ok', '_headers 적용·위반 0건(1차 감사)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['todo'] },
-  { id: 'ceo-hq', name: 'CEO HQ', live: 'https://ai-company-hq-3y8.pages.dev', host: 'Cloudflare', repo: `${GITHUB}ai-company-hq`, division: 'dev', projectId: 'ceo-hq', headers: ['ok', '_headers 적용·위반 0건(1차 감사). CSP·HSTS·microphone=(self)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['ok', 'privacy.test.ts 통과'] },
+  { id: 'ceo-hq', name: '범용 비서실', live: 'https://ai-company-hq-3y8.pages.dev', host: 'Cloudflare', repo: `${GITHUB}ai-company-hq`, division: 'dev', projectId: 'ceo-hq', headers: ['ok', '_headers 적용·위반 0건(1차 감사). CSP·HSTS·microphone=(self)'], dependabot: ['todo', '알림 꺼짐'], visibility: '공개', secrets: ['ok', 'privacy.test.ts 통과'] },
 ]
 /** 위에 없는 앱. 공개 저장소만 적는다. 비공개 앱은 이름도 여기 적지 말고 보안센터에서 직접 추가한다. */
 export const MORE_APPS: { name: string; note?: string; repo: string }[] = [

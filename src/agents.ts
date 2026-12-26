@@ -75,7 +75,7 @@ export function owners({ id, ai }: Command, reports: Report[] = [], mode?: ModeI
 /** AI에 붙여넣을 연결 안내. 연결 코드는 대화에 남지 않게 여기 적지 않는다. */
 export const guide = (origin: string) =>
   [
-    'CEO HQ의 업무 게시판을 커스텀 커넥터로 연결해 줘.',
+    '범용 비서실의 업무 게시판을 커스텀 커넥터로 연결해 줘.',
     '',
     '- 인증: 모든 요청에 `Authorization: Bearer 연결코드`를 붙여. 연결 코드는 대화에 적지 않을 테니 보안 저장소에 따로 입력받아 줘.',
     '- 모든 요청에 `User-Agent: ceo-hq-agent/1.0`도 붙여. 없으면 Cloudflare가 막을 수 있어.',

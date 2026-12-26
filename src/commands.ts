@@ -17,6 +17,8 @@ export interface Command {
   /** 배정한 도구. 1.1에서 남긴 지시에는 없다. */
   tool?: string
   projectId?: string
+  /** 서버의 명령 기록(KV)이 준 id. KV에 남긴 지시에만 있다. */
+  remoteId?: string
 }
 
 /** 프로젝트, 앱, 본부 화면의 [지시]로 연 명령창의 대상 */
@@ -124,9 +126,10 @@ export const addCommand = (log: Command[], text: string, now: number, target?: T
   },
 ]
 export const toggleCommand = (log: Command[], id: string) => log.map((c) => (c.id === id ? { ...c, done: !c.done } : c))
+export const linkCommand = (log: Command[], id: string, remoteId: string) => log.map((c) => (c.id === id ? { ...c, remoteId } : c))
 export const removeCommand = (log: Command[], id: string) => log.filter((c) => c.id !== id)
 
 /** 오래된 지시부터 번호를 매긴 목록 */
 export const commandLines = (log: Command[]) => log.map((c, i) => `${i + 1}. ${c.done ? '[완료] ' : ''}[${assignee(c)}] ${c.text} (${kstMinute(Date.parse(c.at))} KST)`)
 /** 비서 채팅에 붙여넣을 글 */
-export const copyText = (log: Command[]) => [`[CEO HQ 업무 지시 ${log.length}건]`, ...commandLines(log)].join('\n')
+export const copyText = (log: Command[]) => [`[범용 비서실 업무 지시 ${log.length}건]`, ...commandLines(log)].join('\n')

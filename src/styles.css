@@ -102,11 +102,9 @@ main:focus, .card:focus:not(:focus-visible) { outline: none; }
   background: var(--bg);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
-/* 로고: 바탕과 획이 테마를 따라 뒤집히고, 주홍은 가운데 점 하나다 */
-.logo { flex: none; width: 32px; height: 32px; stroke: var(--bg); }
-.logo rect { fill: var(--ink); stroke: none; }
-.logo .shell { opacity: 0.42; }
-.logo circle { fill: var(--hot); stroke: none; }
+/* 로고: 바탕과 글자가 테마를 따라 뒤집힌다 */
+.logo { flex: none; width: 32px; height: 32px; fill: var(--bg); }
+.logo rect { fill: var(--ink); }
 h1 { display: grid; font-size: 0.75rem; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: var(--label); }
 h1 strong { font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .theme { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
@@ -239,12 +237,15 @@ dialog > .form-actions button { flex: 1; }
 .command section { padding-top: 16px; border-top: 1px solid var(--line); }
 .command h3:focus:not(:focus-visible) { outline: none; }
 .note { color: var(--label); font-size: 0.8125rem; }
-.copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-block: 12px 8px; }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block: 12px 8px; }
+.copy > :first-child { margin-right: auto; }
 .command-log li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; padding: 6px 0 12px; border-top: 1px solid var(--line); }
 .command-log li > p { grid-column: 1 / -1; padding-left: 28px; color: var(--label); font-size: 0.8125rem; }
 .command-log li > button { padding: 0 8px; background: none; color: var(--label); font-weight: 500; }
 .command-log li > button:hover { color: var(--ink); }
 .command-log .badge { white-space: normal; }
+.command-log .remote { grid-column: 1 / -1; padding: 10px 0 10px 28px; }
+.command-log .remote-note { overflow: hidden; margin-top: 4px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .assign, .target, .acting-note { font-size: 0.8125rem; }
 .assign { min-height: 21px; margin-top: 6px; color: var(--muted); }
 .target { margin-bottom: 8px; }
@@ -783,12 +784,11 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .routine dd { color: var(--muted); }
 .routine dd b { display: block; color: var(--ink); }
 
-/* 좁은 폰에서는 회사 이름 자리에 운영 모드 배지를 놓아 헤더를 한 줄로 지킨다 */
+/* 좁은 폰에서는 앱 이름 아래에 운영 모드 배지를 놓아 헤더를 한 줄로 지킨다 */
 @media (max-width: 767px) {
   .brand { display: grid; grid-template-columns: auto auto; gap: 0 10px; }
   .logo { grid-row: span 2; }
   .brand h1 { grid-area: 1 / 2; }
-  .brand h1 span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   .mode-now { justify-self: start; padding: 0; background: none; font-size: 0.6875rem; line-height: 15px; font-weight: 500; }
   .top { padding-block: 5px; }
   .command-open { justify-content: center; width: 44px; padding: 0; }
@@ -951,7 +951,6 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .brand { flex: 1; padding-left: 8px; }
   .brand { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; }
   .logo { grid-row: span 2; }
-  .brand h1 span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   .brand h1 { grid-area: 1 / 2; }
   .mode-now { justify-self: start; padding: 0; background: none; line-height: 16px; font-weight: 500; }
   .command-open { flex-basis: 100%; gap: 8px; margin-block: 16px 12px; }

@@ -332,7 +332,7 @@ test('로고와 설치용 아이콘이 모두 같은 사이트에서 열린다',
   await expect(page.locator('header .logo')).toBeVisible()
   const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((el) => el.getAttribute('href')!))
   const manifest = await (await request.get(await page.locator('link[rel="manifest"]').getAttribute('href').then(String))).json()
-  expect(manifest).toMatchObject({ short_name: 'CEO HQ', display: 'standalone', start_url: '/' })
+  expect(manifest).toMatchObject({ short_name: '범용 비서실', display: 'standalone', start_url: '/' })
   for (const src of [...icons, ...manifest.icons.map((i: { src: string }) => i.src)]) {
     const response = await request.get(src)
     expect(response.headers()['content-type'], src).toMatch(/^image\//)

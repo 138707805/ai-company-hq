@@ -10,13 +10,14 @@ export const OFFLINE = 'KV가 연결되지 않아 로컬 모드로 동작합니�
 export type Reply = { data: Record<string, unknown>; error?: undefined } | { data?: undefined; error: string }
 
 /**
- * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다.
+ * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다. body가 있으면 POST, 없으면 GET이다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
  */
-export async function api(path: 'state' | 'osint' | 'command' | 'ask', token?: string, body?: object): Promise<Reply> {
+export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=100' | 'ask', token?: string, body?: object): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
       signal: AbortSignal.timeout(10_000),
+      ...(token && { headers: { Authorization: `Bearer ${token}` } }),
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }),
     })
     const data: unknown = await response.json()

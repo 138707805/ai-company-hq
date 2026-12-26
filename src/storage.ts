@@ -1,4 +1,5 @@
 import type { Command } from './commands'
+import { isRemoteId } from './commandStatus'
 import { CONTEST_TAGS, STAGES, STATUSES, UNITS, isMode, type Contest, type ModeId } from './data'
 import { isQa, type QaState } from './qa'
 import { isAis, isHandoff, isReports, type Handoff, type Report } from './agents'
@@ -99,7 +100,8 @@ const isCommand = (v: unknown): v is Command =>
   isIn([null, ...UNITS.map((u) => u.id)], v.division) &&
   typeof v.done === 'boolean' &&
   isText(v.tool) &&
-  isText(v.projectId)
+  isText(v.projectId) &&
+  (v.remoteId === undefined || isRemoteId(v.remoteId))
 
 /** localStorage와 가져온 파일, 두 신뢰 경계가 같은 검사를 쓴다. */
 const VALID: Record<Key, (v: unknown) => boolean> = {
@@ -191,9 +193,9 @@ export function parseImport(text: string): State {
   try {
     file = JSON.parse(text)
   } catch {
-    throw new Error('JSON 형식이 아닙니다. CEO HQ에서 내보낸 파일을 골라 주세요.')
+    throw new Error('JSON 형식이 아닙니다. 범용 비서실에서 내보낸 파일을 골라 주세요.')
   }
-  if (!isRecord(file) || file.app !== 'ai-company-hq' || !isRecord(file.data)) throw new Error('CEO HQ에서 내보낸 파일이 아닙니다.')
+  if (!isRecord(file) || file.app !== 'ai-company-hq' || !isRecord(file.data)) throw new Error('범용 비서실에서 내보낸 파일이 아닙니다.')
   if (file.schemaVersion !== 1) throw new Error('지원하지 않는 버전의 파일입니다. 버전 1 파일만 가져올 수 있습니다.')
   const { data } = file
   const bad = FILE_KEYS.filter((key) => !VALID[key](data[key]))

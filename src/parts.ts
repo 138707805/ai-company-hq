@@ -12,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'today-space', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
   { projectId: 'vivi', tests: UNKNOWN, deploy: `라이브 응답 확인(${MEASURED})` },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.8.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.9.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 
 // 공모전·전략본부
@@ -86,7 +86,7 @@ export const AUTOMATIONS: Order[] = [
   { name: '주간 CEO 보고', note: '매주 일 20:00' },
   { name: 'GenRank 6차 재제출', note: '2026-12-26 00:05, 1회', at: '2026-12-26T00:05' },
   { name: '새벽 4시 대기 작업 자동 재개', note: '매일 04:05' },
-  { name: 'CEO HQ 명령큐·PR 자동 감지', note: '15분마다' },
+  { name: '범용 비서실 명령큐·PR 자동 감지', note: '15분마다' },
   { name: '지메일 스팸함 감시', note: '8시간마다' },
   { name: '모두의AI 답변 확인', note: '8시간마다' },
 ]
