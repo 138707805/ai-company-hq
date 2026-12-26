@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { TITLES, go, test, type Tab } from './fixtures'
 
 const TOKEN = 'e2e-only-value'
-const NAMES = ['개발본부', '공모전·전략본부', '영상·미디어제작본부', '커리어·학습본부', '정보센터', '일정관리본부', '토큰·API 비용관리본부', '실익관리본부']
+const NAMES = ['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const over = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -79,7 +79,7 @@ test('조직진단은 조직도에서 한 번에 열리고, 열한 조직의 점
   await expect(page.locator('main h2').first()).toHaveText('조직진단')
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(11)
-  for (const [i, name] of ['보안센터', '검수팀', '법무팀', ...NAMES].entries()) {
+  for (const [i, name] of ['보안실', '검수실', '법무실', ...NAMES].entries()) {
     await expect(cards.nth(i)).toHaveAccessibleName(`${name} 진단`)
     await expect(cards.nth(i)).toContainText(/(실전 가동|반자동|점검 필요|휴면).*권고 (유지|보강|통폐합 후보)/)
     await expect(cards.nth(i)).toContainText(/\d{1,3}점/)
@@ -93,16 +93,16 @@ test('조직진단은 조직도에서 한 번에 열리고, 열한 조직의 점
   for (const row of Object.values(heights)) expect(spread(row)).toBeLessThan(1)
 })
 
-test('정보센터는 두 팀과 다루지 않는 것을, 보안센터는 콘솔 여섯 곳과 침해 대응 순서를 보여 준다', async ({ page }) => {
+test('정보본부는 네 팀과 다루지 않는 것을, 보안실은 콘솔 일곱 곳과 침해 대응 순서를 보여 준다', async ({ page }) => {
   await page.goto('/#/intel')
-  const teams = region(page, '예하 2팀')
-  for (const text of ['공개 안보·방산 OSINT팀', '사이버 방어·위협 브리프팀', '100% 공개 출처만', '방어 한정', '다루지 않습니다']) await expect(teams).toContainText(text)
+  const teams = region(page, '예하 4팀')
+  for (const text of ['OSINT팀', '사이버방어팀', '100% 공개 출처만', '방어 한정', '다루지 않습니다']) await expect(teams).toContainText(text)
 
   await page.goto('/#/security')
   const hub = region(page, '관리자 콘솔 직행 허브')
-  await expect(hub.getByRole('article')).toHaveCount(6)
+  await expect(hub.getByRole('article')).toHaveCount(7)
   const links = hub.getByRole('link')
-  await expect(links).toHaveCount(8)
+  await expect(links).toHaveCount(9)
   for (const link of await links.all()) {
     await expect(link).toHaveAttribute('target', '_blank')
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -114,8 +114,8 @@ test('정보센터는 두 팀과 다루지 않는 것을, 보안센터는 콘솔
   const incident = region(page, '침해 징후 대응 보조')
   for (const text of ['증거 로그 보존', '차단·키 교체', '타임라인 초안', '118', '182', '선제 공격·역공격']) await expect(incident).toContainText(text)
   expect((await button(page, '타임라인 초안 복사').boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await incident.getByRole('link', { name: '법무팀 화면 열기' }).click()
-  await expect(page.locator('main h2').first()).toHaveText('법무팀')
+  await incident.getByRole('link', { name: '법무실 화면 열기' }).click()
+  await expect(page.locator('main h2').first()).toHaveText('법무실')
 })
 
 refused('서버 자동 대행은 토큰이 없으면 잠겨 있고, 연결하면 누를 때만 부르며, 401이면 이유를 알리고 푼다', async ({ page }) => {

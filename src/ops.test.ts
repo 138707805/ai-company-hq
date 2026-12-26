@@ -98,9 +98,9 @@ describe('일정', () => {
 })
 
 describe('실측 데이터', () => {
-  it('2026-12-26에 맞춘 값이다', () => {
-    expect([MEASURED, APPS_CHECKED]).toEqual(['2026-12-26', '2026-12-26'])
-    expect(COST.claude).toMatchObject({ session: 32, week: 26, weekReset: '2026-12-31T02:00' })
+  it('2026-12-27에 맞춘 값이다', () => {
+    expect([MEASURED, APPS_CHECKED]).toEqual(['2026-12-27', '2026-12-27'])
+    expect(COST.claude).toMatchObject({ session: 32, week: 27, weekReset: '2026-12-31T02:00' })
     expect(SECURITY_DONE.slice(-2).map((o) => [o.name, o.note])).toEqual([['GET /api/state CEO_TOKEN 인증 적용', '무인증·오토큰 401 차단 검증'], ['GitHub 웹훅 등록', '/api/github · Pull requests']])
     expect(SECURITY_LEFT.map((o) => o.name)).toEqual(['31개 저장소 Dependabot 알림 활성화', 'NCP STS 임시 키 확인'])
     expect(ASSETS.filter((a) => a.projectId).map((a) => a.name)).toEqual(['대성 D v2 《원이 온다, D-ON!》', '대성 C v1 《물의 전쟁》', '대성 A v4 《둥근 집》', '대성 B v3 《불을 끄고, 공기를 켜다》'])
@@ -130,7 +130,7 @@ describe('실측 데이터', () => {
     expect(states({ 'daesung-ad': { status: 'done' } }).slice(0, 4)).toEqual(Array(4).fill('완료'))
   })
 
-  it('보안센터와 커리어 자료의 수가 요청과 같고, 알림이 꺼진 Dependabot을 확인으로 적지 않는다', () => {
+  it('보안실과 커리어 자료의 수가 요청과 같고, 알림이 꺼진 Dependabot을 확인으로 적지 않는다', () => {
     expect([SECURITY_DONE, SECURITY_LEFT, CAREER_APPS, EXAMS, JOBS].map((l) => l.length)).toEqual([6, 2, 2, 2, 5])
     for (const app of APPS) expect(app.dependabot[0], app.name).toBe('todo')
   })

@@ -30,12 +30,14 @@ export function hashOf(tab: TabId, filter: Filter = {}) {
 }
 export const sameRoute = (a: Route, b: Route) => hashOf(a.tab, a) === hashOf(b.tab, b)
 
-/** 아는 필터가 하나도 없는 쿼리는 모르는 해시로 본다. 2.0의 `#/video`는 미디어 화면으로 잇는다. */
+/** 다른 이름으로 여는 주소. `#/video`는 2.0의 미디어 화면이다. */
+const ALIASES: Record<string, TabId> = { '#/video': 'media', '#/constitution': 'charter' }
+/** 아는 필터가 하나도 없는 쿼리는 모르는 해시로 본다. */
 export function parseHash(hash: string): TabId | null {
   const [path, query] = hash.split('?')
   const params = new URLSearchParams(query)
   if (query !== undefined && !FILTER_KEYS.some((key) => params.has(key))) return null
-  return path === '#/video' ? 'media' : (TAB_IDS.find((id) => hashOf(id) === path) ?? null)
+  return ALIASES[path] ?? TAB_IDS.find((id) => hashOf(id) === path) ?? null
 }
 
 /** 필터는 프로젝트 화면에만 있고, 잘못된 값은 버린다. */

@@ -76,9 +76,10 @@ describe('검수 규칙', () => {
     expect(rejection({ requests: [], marks: { ...one.marks, ...rejected('orbit-scientist', '출처 누락').marks } }, 'contest')).toBe('반려 2건: 출처 누락')
   })
 
-  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 일곱 건을 잇는다', () => {
+  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 여덟 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
+      ['범용 비서실 v2.11.0', 'dev', 'pass', '2026-12-27 00:25'],
       ['범용 비서실 v2.10.0', 'dev', 'pass', '2026-12-26 23:21'],
       ['범용 비서실 v2.9.0', 'dev', 'pass', '2026-12-26 17:42'],
       ['SafeLease 수정본', 'dev', 'pass', '2026-12-26 07:08'],
@@ -90,13 +91,13 @@ describe('검수 규칙', () => {
     const first = judged(undefined, find(undefined, 'sangju-v3'), 'reject', now, '여백')
     const qa = judged(first, { ...find(first, 'yuncho-v2'), gates: all }, 'pass', now + 60_000, '')
     expect(qaLog(qa).slice(0, 2)).toEqual([
-      { id: 'yuncho-v2', name: '《윤초》 v2 1차', division: 'media', verdict: 'pass', note: '스토리리그 AI 예고편 112초 22컷 1차 컷', tests: '아직 실측 검수 전', at: '2026-12-25 17:11', by: '검수팀' },
-      { id: 'sangju-v3', name: '상주 삼백야 v3 서식2·3', division: 'contest', verdict: 'reject', note: '반려: 여백', tests: '방문객 12만 명 · 예산 11억 원 현실화', at: '2026-12-25 17:10', by: '검수팀(피클)' },
+      { id: 'yuncho-v2', name: '《윤초》 v2 1차', division: 'media', verdict: 'pass', note: '스토리리그 AI 예고편 112초 22컷 1차 컷', tests: '아직 실측 검수 전', at: '2026-12-25 17:11', by: '검수실' },
+      { id: 'sangju-v3', name: '상주 삼백야 v3 서식2·3', division: 'contest', verdict: 'reject', note: '반려: 여백', tests: '방문객 12만 명 · 예산 11억 원 현실화', at: '2026-12-25 17:10', by: '검수실(피클)' },
     ])
     expect(qaLog(requested(qa, find(qa, 'yuncho-v2'))).map((l) => l.id)).toEqual(['sangju-v3', ...QA_HISTORY.map((l) => l.id)])
   })
 
-  it('조직도의 승인 대기와 비서실·검수팀 보고가 판정을 따른다', () => {
+  it('조직도의 승인 대기와 비서실·검수실 보고가 판정을 따른다', () => {
     const state = (qa: QaState): State => ({ ...DEFAULTS, qa })
     const metrics = (qa: QaState) => unitMetrics(state(qa), now)
     expect(metrics(passed('orbit-scientist'))).toMatchObject({ contest: { waiting: 3 }, qa: { text: '검수 큐 5건', waiting: 1 } })
@@ -191,7 +192,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now })
 })
 
-describe('검수팀 화면', () => {
+describe('검수실 화면', () => {
   it('여섯 항목을 보여 주고, 네 게이트를 모두 확인해야 [검수 통과]가 켜지며, 미리 확인된 게이트도 풀 수 있다', () => {
     open('qa')
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(QA_QUEUE.map((i) => i.name))
@@ -239,7 +240,7 @@ describe('검수팀 화면', () => {
       '테스트·실측 수치': 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01',
       '남은 필수 확인': '익명 팀명 확정 / 소속 승인 / 최종 제출 승인 필요',
       '검수 시각': '2026-12-26 실측',
-      검수자: '검수팀(피클)',
+      검수자: '검수실(피클)',
     })
     expect(rows(DAESUNG)).toMatchObject({
       '약점/리스크': '게이트 2 부분 확인(D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상) / CEO 선승인 미완 — 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
@@ -292,17 +293,17 @@ describe('검수팀 화면', () => {
     expect(screen.queryByLabelText(/^반려 사유/)).toBeNull()
   })
 
-  it('이력은 끝난 일곱 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
+  it('이력은 끝난 여덟 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.10.0연결 확인 토큰 검증 · GET /api/state 인증 · 대칭 조직도 · PR #24 · main 677ba6c 배포단위 928/928 · E2E 291/291 · 라이브 13/13개발본부 · 2026-12-26 23:21 KST · 검수팀(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.11.0실익관리본부·4×2 대칭 조직도·정보본부 2팀·관리자 콘솔 허브·조직진단·서버 자동 대행 · PR #25 · main 1554103 배포단위 993/993 · E2E 309/309 · 라이브 17/17개발본부 · 2026-12-27 00:25 KST · 검수실(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())
     vi.setSystemTime(now + 60_000)
     await reject(DAESUNG, '자막 여백')
     expect(log()).toHaveLength(QA_HISTORY.length + 2)
-    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상영상·미디어제작본부 · 2026-12-25 17:11 KST · 검수팀(피클)`)
+    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상영상·미디어본부 · 2026-12-25 17:11 KST · 검수실(피클)`)
     expect(log()[1]).toHaveTextContent(`통과${CELL}CEO 결재(승인 대기)금지어·소속 문구 0건 · 블라인드 유지pytest 35/35`)
     unmount()
     open('qa')
@@ -348,7 +349,7 @@ describe('검수팀 화면', () => {
     expect(card(name).getByText(/2026-12-25 17:10 KST · 연결 프로젝트 상주시 대표축제 HWPX 검수·승인 대기/)).toBeVisible()
     expect(loadState().state.projects.sangju.status).toBe('review')
     await go('조직도')
-    expect(cell('검수팀')).toHaveTextContent('검수 큐 5건 승인 대기 1')
+    expect(cell('검수실')).toHaveTextContent('검수 큐 5건 승인 대기 1')
     expect(cell('공모전·전략본부')).toHaveTextContent('승인 대기 2')
     await go('공모전')
     expect(within(screen.getByRole('list', { name: '검수 결과' })).getByRole('listitem')).toHaveTextContent(`${name} CEO 결재 승인 대기`)
@@ -357,7 +358,7 @@ describe('검수팀 화면', () => {
     await go('프로젝트')
     click('상주시 대표축제 HWPX 승인')
     await go('조직도')
-    expect(cell('검수팀')).not.toHaveTextContent('승인 대기')
+    expect(cell('검수실')).not.toHaveTextContent('승인 대기')
   })
 
   it('반려는 사유가 있어야 하고, 본부 화면과 조직도에 배지로 뜨며, 결재 대기이던 프로젝트를 내린다', async () => {
@@ -379,17 +380,17 @@ describe('검수팀 화면', () => {
     expect(loadState().state.projects['cell-scientist'].status).toBe('active')
     await go('조직도')
     expect(cell('공모전·전략본부')).toHaveTextContent('승인 대기 1반려: 출처 2건 누락')
-    expect(cell('영상·미디어제작본부')).not.toHaveTextContent('반려')
+    expect(cell('영상·미디어본부')).not.toHaveTextContent('반려')
     await go('공모전')
     expect(screen.getByRole('list', { name: '검수 결과' })).toHaveTextContent(`${CELL} 반려: 출처 2건 누락`)
-    await go('영상·미디어')
+    await go('영상·미디어본부')
     expect(screen.queryByRole('list', { name: '검수 결과' })).toBeNull()
   })
 
-  it('영상 항목의 반려는 영상·미디어제작본부에 뜬다', async () => {
+  it('영상 항목의 반려는 영상·미디어본부에 뜬다', async () => {
     open('qa')
     await reject(YUNCHO, '음량 미달')
-    await go('영상·미디어')
+    await go('영상·미디어본부')
     expect(screen.getByRole('list', { name: '검수 결과' })).toHaveTextContent(`${YUNCHO} 반려: 음량 미달`)
   })
 
@@ -405,7 +406,7 @@ describe('검수팀 화면', () => {
     await reject(CELL, '출처 누락')
     await go('프로젝트')
     fireEvent.change(screen.getByLabelText('Cell-Scientist 상태'), { target: { value: 'done' } })
-    await go('검수팀')
+    await go('검수실')
     show('반려')
     click(`${CELL} 재검수`)
     expect(loadState().state.projects['cell-scientist'].status).toBe('done')
@@ -430,7 +431,7 @@ describe('검수팀 화면', () => {
     fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: 'test-only-value' } })
     click('지금 동기화')
     await screen.findByText('KV 연결됨')
-    await go('검수팀')
+    await go('검수실')
     show('전체')
     await reject(CELL, '출처 누락')
     click(`${CELL} 재검수`)
@@ -450,14 +451,14 @@ describe('검수팀 화면', () => {
 })
 
 describe('검수 요청', () => {
-  it.each(['칸반', '리스트'])('%s의 [검수 요청]은 큐에 한 번만 더하고, 검수팀으로 가는 링크로 바뀐다', (view) => {
+  it.each(['칸반', '리스트'])('%s의 [검수 요청]은 큐에 한 번만 더하고, 검수실로 가는 링크로 바뀐다', (view) => {
     open('projects?division=dev')
     click(view)
     click('IRONFRONT 검수 요청')
-    expect(screen.getByText('‘IRONFRONT’ 검수를 요청했습니다. 검수팀 큐에 더했습니다.')).toBeVisible()
+    expect(screen.getByText('‘IRONFRONT’ 검수를 요청했습니다. 검수실 큐에 더했습니다.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'IRONFRONT 검수 요청' })).toBeNull()
     expect(loadState().state.qa!.requests).toMatchObject([{ id: 'ironfront', division: 'dev', linkedProject: 'ironfront' }])
-    fireEvent.click(screen.getByRole('link', { name: 'IRONFRONT 검수 요청됨, 검수팀 열기' }))
+    fireEvent.click(screen.getByRole('link', { name: 'IRONFRONT 검수 요청됨, 검수실 열기' }))
     expect(location.hash).toBe('#/qa')
     expect(screen.getAllByRole('article')).toHaveLength(7)
     check('IRONFRONT')
@@ -468,7 +469,7 @@ describe('검수 요청', () => {
   it('이미 큐에 있는 프로젝트는 요청됨으로 보이고, 문서는 반려된 뒤에 다시 요청할 수 있다', async () => {
     saveKey('qa', rejected('lovefruit-ab', '서명 누락'))
     open('projects')
-    expect(screen.getByRole('link', { name: 'Cell-Scientist 검수 요청됨, 검수팀 열기' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Cell-Scientist 검수 요청됨, 검수실 열기' })).toBeVisible()
     await go('공모전')
     click('제안서·HWPX')
     const docs = within(screen.getByRole('list', { name: '문서 폴리싱 현황' }))

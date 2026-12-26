@@ -61,7 +61,7 @@ test('릴레이: GPT가 보완 필요라 하면 ⑤가 잠기고, 사유를 적�
     await expect(bar.locator('[aria-current="step"]')).toHaveText('⑤ CEO 결재/완료')
     await expect(bar).toContainText('CEO 결재까지 끝났습니다')
     await expect(bar).toContainText('예외 통과: 마감이 오늘이라 먼저 넘깁니다 · 2026-12-25 15:00 KST')
-    await expect(bar).toContainText('예외로 넘긴 것: GPT 검수·검수팀')
+    await expect(bar).toContainText('예외로 넘긴 것: GPT 검수·검수실')
     expect(await layout(page)).toEqual(fine)
     expect(await page.evaluate('history.length')).toBe(before)
     await page.reload()
@@ -164,21 +164,21 @@ test('데이터 신선도: 개요와 본부 화면에 기준 날짜를 적고, �
   await page.goto('/')
   const report = page.locator('main .report').first()
   const snapshot = report.getByRole('group', { name: /^데이터 기준 / })
-  await expect(snapshot).toHaveText('데이터 기준 2026-12-26')
+  await expect(snapshot).toHaveText('데이터 기준 2026-12-27')
   await expect(page.getByText('갱신 필요')).toHaveCount(0)
 
-  for (const [now, stale] of [['2026-12-26T23:59:59+09:00', false], ['2026-12-27T00:00:00+09:00', true]] as const) {
+  for (const [now, stale] of [['2026-12-27T23:59:59+09:00', false], ['2026-12-28T00:00:00+09:00', true]] as const) {
     await page.clock.setFixedTime(new Date(now))
     await page.goto('/')
     await page.reload()
     for (const tab of ['overview', 'schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
       await go(page, tab)
       await expectTab(page, tab)
-      await expect(snapshot, tab).toHaveText(`데이터 기준 2026-12-26${stale ? ' 갱신 필요' : ''}`)
+      await expect(snapshot, tab).toHaveText(`데이터 기준 2026-12-27${stale ? ' 갱신 필요' : ''}`)
       expect((await layout(page)).over, tab).toBe(0)
     }
   }
-  await expect(snapshot).toHaveAccessibleName('데이터 기준 2026-12-26, 손으로 적은 값, 1일 지나 갱신 필요')
+  await expect(snapshot).toHaveAccessibleName('데이터 기준 2026-12-27, 손으로 적은 값, 1일 지나 갱신 필요')
 
   await go(page, 'overview')
   const live = page.getByRole('region', { name: '실시간 현황' })
@@ -196,7 +196,7 @@ test('긴급 결재 배너: 세 수를 보이고 그 화면으로 가며, 닫으
   const links = banner(page).getByRole('link')
   await expect(links).toHaveCount(3)
   const names = await links.evaluateAll((all) => all.map((a) => a.getAttribute('aria-label')))
-  expect(names).toEqual([expect.stringMatching(/^긴급: D-7 이내 마감 [1-9]\d*건, 일정 화면 열기$/), '긴급: 승인 대기 3건, 검수팀 화면 열기', '긴급: GPT 보완 필요 1건, 검수팀 화면 열기'])
+  expect(names).toEqual([expect.stringMatching(/^긴급: D-7 이내 마감 [1-9]\d*건, 일정 화면 열기$/), '긴급: 승인 대기 3건, 검수실 화면 열기', '긴급: GPT 보완 필요 1건, 검수실 화면 열기'])
   expect(await layout(page)).toEqual(fine)
   const close = button(page, '긴급 결재 배너 닫기')
   const box = (await close.boundingBox())!
@@ -247,7 +247,7 @@ for (const now of ['2026-12-25T15:00:00+09:00', '2026-12-27T15:00:00+09:00'])
       expect(await layout(page), `${width}px`).toEqual(fine)
       await page.goto('/#/qa')
       await expectTab(page, 'qa')
-      expect(await layout(page), `검수팀 ${width}px`).toEqual(fine)
+      expect(await layout(page), `검수실 ${width}px`).toEqual(fine)
       await page.goto('/#/overview')
       await expectTab(page, 'overview')
     }

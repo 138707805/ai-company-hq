@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T15:30
 
 const SCREENS: [Tab, string[]][] = [
   ['schedule', ['팀 모임', '강추위 주의', 'D-5', '전날 야간근무 주의', '대학원 등록 기간', '야간근무 겹침', '승인 필요', '정보처리기사 필기 원서접수', 'D-24', '종이 원본 보유 · 12/28(월) 오전 익일특급 권장', '28일 교대근무']],
-  ['costs', ['2026-12-26 기준', '2026-12-25 실측', '32%', '26%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
+  ['costs', ['2026-12-27 기준', '2026-12-25 실측', '32%', '27%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
   ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '더 이상 하지 않기로 했습니다', '조치 완료 6건']],
   ['media', ['《원이 온다, D-ON!》', '31.875초(956f)', '22.59MB', '−14.6 LUFS', '《물의 전쟁》', '33.000초(990f)', '《둥근 집》', '34.200초(1026f)', '《불을 끄고, 공기를 켜다》', '50.09MB', '최종 QA FAIL 0건', '검수·제출 승인 대기', 'Veo 3.1 Lite', '제작 파이프라인', 'AI 도구 레지스트리']],
   ['career', ['SpeakFlow v11.0', '585/585', 'Orbit Operations Academy', '221/221', '블라인드 점검 경고', '오픽 IH 독학', '아이옵스', '나라스페이스', '한화시스템/ICT AI 인재Pool', 'D-6', '루미르', 'AP Satellite', 'D-35']],
@@ -101,7 +101,7 @@ test('즉시 요약은 연결 전에는 안내만 하고, 연결하면 눌렀을
   const view = page.getByRole('region', { name: '즉시 요약' })
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('KV에 연결하지 않아 요약을 요청하지 않았습니다')
-  await view.getByRole('link', { name: '보안센터 열기' }).click()
+  await view.getByRole('link', { name: '보안실 열기' }).click()
   await page.getByLabel('CEO 토큰').fill('e2e-only-value')
   await go(page, 'intel')
   expect(calls).toEqual([])
@@ -114,7 +114,7 @@ test('즉시 요약은 연결 전에는 안내만 하고, 연결하면 눌렀을
   await expect(view.getByRole('status')).toContainText('규칙 기반 요약')
 })
 
-test('보안센터는 1차 방어 조치 현황을 보여 주고, 남은 조치를 지시로 넘긴다', async ({ page }) => {
+test('보안실은 1차 방어 조치 현황을 보여 주고, 남은 조치를 지시로 넘긴다', async ({ page }) => {
   await page.goto('/#/security')
   const view = page.getByRole('region', { name: '1차 방어 조치 현황' })
   await expect(view.getByRole('list', { name: '조치 완료' }).getByRole('listitem')).toHaveCount(6)

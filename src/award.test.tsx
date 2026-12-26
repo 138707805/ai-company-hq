@@ -67,14 +67,14 @@ describe('검수 카드와 보고서', () => {
       const line = card.querySelector('.qa-title')!.nextElementSibling!
       return [...line.children].map(text)
     })
-    const measured = '검수자: 검수팀(피클) 실측'
+    const measured = '검수자: 검수실(피클) 실측'
     expect(lines).toEqual([
       ['Tier 1', '입상 추정 8~15%', measured, ESTIMATE],
       ['Tier 1', '입상 추정 7~14%', measured, ESTIMATE],
       ['Tier 1', '입상 추정 5~12%', measured, ESTIMATE],
       ['Tier 1', 'A 입상 추정 10~20%', 'B 8~15%', 'A+B 동시 14~25%', measured, ESTIMATE],
       ['Tier 2', '입상 추정 4~8%', '본선 추정 18~28%', measured, ESTIMATE],
-      ['Tier 2', '입상 추정 2~5%', '검수자: 검수팀(피클) · 실측 전', ESTIMATE],
+      ['Tier 2', '입상 추정 2~5%', '검수자: 검수실(피클) · 실측 전', ESTIMATE],
     ])
   })
 
@@ -103,10 +103,10 @@ describe('검수 카드와 보고서', () => {
   it('추정이 없는 항목에는 수상 가능성을 지어내지 않고, 요청으로 들어온 GenRank에는 적는다', () => {
     open('projects')
     for (const name of ['IRONFRONT', 'GenRank 동네 호명부']) click(`${name} 검수 요청`)
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '검수팀' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '검수실' }))
     click('IRONFRONT 보고서 보기')
     expect(screen.getByRole('article', { name: 'IRONFRONT' })).not.toHaveTextContent(/Tier|추정/)
-    expect(screen.getByRole('article', { name: 'GenRank 동네 호명부' })).toHaveTextContent('Tier 3입상 추정 1~3%검수자: 검수팀(피클) · 실측 전')
+    expect(screen.getByRole('article', { name: 'GenRank 동네 호명부' })).toHaveTextContent('Tier 3입상 추정 1~3%검수자: 검수실(피클) · 실측 전')
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '공모전' }))
     expect(screen.getByRole('region', { name: '포트폴리오 수상 기대값' })).toHaveTextContent(/동네 호명부」.*검수 상태 검수 중$/)
   })
@@ -173,19 +173,19 @@ describe('공모전 워룸', () => {
     expect(rows().slice(0, 4).map(status)).toEqual(['반려', '반려', '통과', '검수 중'])
   })
 
-  it('검수팀에서 판정하면 공모전 화면의 배지가 바로 바뀌고, 재검수하면 돌아온다', async () => {
+  it('검수실에서 판정하면 공모전 화면의 배지가 바로 바뀌고, 재검수하면 돌아온다', async () => {
     open('qa')
     const go = (name: string) => fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name }))
     fireEvent.click(screen.getByRole('checkbox', { name: `${CELL} ${QA_GATES[3].name}` }))
     click(`${CELL} 검수 통과`)
     go('공모전')
     expect(status(block('Cell-Scientist 사전제안서'))).toBe('통과')
-    go('검수팀')
+    go('검수실')
     click('통과 1')
     click(`${CELL} 재검수`)
     go('공모전')
     expect(status(block('Cell-Scientist 사전제안서'))).toBe('검수 중(게이트 3/4)')
-    go('검수팀')
+    go('검수실')
     click(`${CELL} 반려`)
     click('수치·근거 보완')
     await vi.waitFor(() => expect(history.state?.layer ?? 0).toBe(0))

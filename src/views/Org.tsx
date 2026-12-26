@@ -5,6 +5,7 @@ import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
 import { rejection } from '../qa'
 import { ActingLine } from './Acting'
+import DispatchTable from './Dispatch'
 import { ActingSwitch } from './Unit'
 
 /** 전사 조직도. 개요와 조직도 화면이 함께 쓰고, children은 총괄 비서실 칸에 더 넣을 것이다. */
@@ -70,6 +71,7 @@ export default function Org({ state, update, announce, now, link, live }: ViewPr
         <ActingSwitch state={state} update={update} announce={announce} />
         <ActingLine state={state} live={live} now={now} />
       </OrgTree>
+      <DispatchTable />
     </>
   )
 }

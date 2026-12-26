@@ -1,4 +1,4 @@
-// 정보센터 화면과 functions/api/hq.ts가 함께 쓴다. 공개 피드만 다룬다.
+// 정보본부 화면과 functions/api/hq.ts가 함께 쓴다. 공개 피드만 다룬다.
 import { cleanText, isRecord } from './logic'
 
 export interface OsintItem {

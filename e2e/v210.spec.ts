@@ -142,11 +142,11 @@ test('글자만 크게 확대해도 메뉴가 화면을 옆으로 밀어 조직�
   }
 })
 
-test('2026-12-26 기준에서는 갱신 필요가 어디에도 없고, 끝난 GenRank는 마감에 세지 않는다', async ({ page }) => {
+test('기준일에는 갱신 필요가 어디에도 없고, 끝난 GenRank는 마감에 세지 않는다', async ({ page }) => {
   await page.goto('/')
   for (const tab of ['overview', 'schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
     await go(page, tab)
-    await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 2026-12-26/ })).toBeVisible()
+    await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 2026-12-27/ })).toBeVisible()
     await expect(page.getByText('갱신 필요')).toHaveCount(0)
   }
   await go(page, 'contests')

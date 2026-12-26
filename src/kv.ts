@@ -6,7 +6,7 @@ export interface Kv {
   token: string
 }
 export const OFFLINE = 'KV가 연결되지 않아 로컬 모드로 동작합니다'
-export const UNAUTHORIZED = 'CEO 토큰이 맞지 않습니다. 보안센터의 KV 카드에서 다시 입력해 주세요'
+export const UNAUTHORIZED = 'CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요'
 
 export type Reply = { data: Record<string, unknown>; error?: undefined } | { data?: undefined; error: string }
 

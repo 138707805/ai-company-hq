@@ -99,7 +99,7 @@ export function snapshot(overlay: ProjectOverlay, contests: ContestState, tokens
  * KV에서 읽은 현황도 받으므로 마감 형식을 다시 확인하고, 동기화한 뒤에 지난 마감은 뺀다.
  */
 export function brief({ active, done, deadlines, tokens }: { active: { name?: string; status?: string }[]; done: unknown[]; deadlines: { name?: string; deadline?: string }[]; tokens: string }, now: number) {
-  if (!active.length && !done.length) return '아직 동기화한 현황이 없습니다. 보안센터에서 ‘지금 동기화’를 먼저 눌러 주세요.'
+  if (!active.length && !done.length) return '아직 동기화한 현황이 없습니다. 보안실에서 ‘지금 동기화’를 먼저 눌러 주세요.'
   const waiting = active.filter((p) => p.status === 'review').map((p) => p.name)
   const next = deadlines.flatMap(({ name, deadline }) => (isDeadline(deadline) && deadlineMs(deadline) >= now ? [{ name, deadline, ...dday(deadline, now) }] : [])).sort((a, b) => deadlineMs(a.deadline) - deadlineMs(b.deadline))
   return [

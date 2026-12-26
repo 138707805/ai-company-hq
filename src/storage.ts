@@ -27,11 +27,11 @@ export interface State {
   mode?: ModeId
   /** 완료로 표시한 일정 id. 공모전 마감은 contests.done을 함께 쓰므로 여기 없다. 2.0에서 내보낸 파일에는 없다. */
   schedule?: string[]
-  /** 검수팀의 추가 요청과 판정. 2.2에서 내보낸 파일에는 없다. */
+  /** 검수실의 추가 요청과 판정. 2.2에서 내보낸 파일에는 없다. */
   qa?: QaState
   /** 포트폴리오를 블라인드 PDF로 내기 전에 확인한 항목 id. 2.2에서 내보낸 파일에는 없다. */
   blind?: string[]
-  /** 법무팀에서 확인을 마친 점검 항목 id. 2.6에서 내보낸 파일에는 없다. */
+  /** 법무실에서 확인을 마친 점검 항목 id. 2.6에서 내보낸 파일에는 없다. */
   legal?: string[]
   /** 지시마다 지금 단계(relay.ts). 없는 지시는 첫 단계다. 2.6에서 내보낸 파일에는 없다. */
   relay?: Relay
@@ -41,9 +41,9 @@ export interface State {
   urgentDismissed?: string
   /** AI가 남긴 인수인계 메모(실시간 연결). 여기서는 고치지 않는다. */
   handoff?: Handoff
-  /** 보안센터의 계정 점검표. LOCAL_ONLY */
+  /** 보안실의 계정 점검표. LOCAL_ONLY */
   accounts?: Accounts
-  /** 보안센터에 직접 추가한 앱. LOCAL_ONLY */
+  /** 보안실에 직접 추가한 앱. LOCAL_ONLY */
   ownApps?: OwnApp[]
 }
 export type Key = keyof State

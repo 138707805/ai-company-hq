@@ -69,7 +69,7 @@ describe('결재 앞의 검문', () => {
   it('게이트를 다 채웠어도 반려면 막고, 재검수해 통과하면 푼다', () => {
     const cleared = checked(command)
     const rejected = judged(cleared, linkedQa(command, cleared)!, 'reject', now, '출처 누락')
-    expect(view(command, { qa: rejected, legal, relay: at(4) })).toMatchObject({ blocked: true, reasons: [{ from: 'qa', text: '검수팀이 반려했습니다: 출처 누락' }] })
+    expect(view(command, { qa: rejected, legal, relay: at(4) })).toMatchObject({ blocked: true, reasons: [{ from: 'qa', text: '검수실이 반려했습니다: 출처 누락' }] })
     const passed = judged(cleared, linkedQa(command, cleared)!, 'pass', now, '')
     expect(view(command, { qa: passed, legal, relay: at(4) }).blocked).toBe(false)
   })
@@ -82,7 +82,7 @@ describe('결재 앞의 검문', () => {
     expect(qaItems().some((i) => i.linkedProject === undefined)).toBe(true) // 프로젝트가 없는 지시가 프로젝트 없는 항목에 붙지 않는다.
   })
 
-  it('담당을 정하지 못한 지시도 검수팀을 거쳐 지날 수 있다', () => {
+  it('담당을 정하지 못한 지시도 검수실을 거쳐 지날 수 있다', () => {
     const loose = order(null, { text: '점심 메뉴' })
     expect(qaItemOf(loose, '').division).toBe('qa')
     expect(view(loose, { qa: checked(loose), relay: at(4) }).blocked).toBe(false)
@@ -225,7 +225,7 @@ describe('#/qa의 자동 릴레이', () => {
     expect(current()).toHaveClass('held')
     expect(next()).toBeDisabled()
     expect(next()).toHaveAccessibleDescription(/연결된 검수 항목이 없습니다.*법무 체크 0\/2/)
-    expect(bar().getByRole('link', { name: '법무팀 열기' })).toHaveAttribute('href', '#/legal')
+    expect(bar().getByRole('link', { name: '법무실 열기' })).toHaveAttribute('href', '#/legal')
 
     fireEvent.click(screen.getByRole('button', { name: '공모전 제안서 검수 요청' }))
     const card = within(screen.getByRole('article', { name: '공모전 제안서' }))
@@ -233,9 +233,9 @@ describe('#/qa의 자동 릴레이', () => {
     for (const g of QA_GATES) fireEvent.click(card.getByRole('checkbox', { name: `공모전 제안서 ${g.name}` }))
     expect(next()).toHaveAccessibleDescription(/^법무 체크 0\/2/)
 
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '법무팀' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '법무실' }))
     for (const { name } of relatedChecks(command)) fireEvent.click(screen.getByRole('checkbox', { name }))
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '검수팀' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '검수실' }))
     expect(current()).not.toHaveClass('held')
     fireEvent.click(next()!)
     expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
@@ -266,7 +266,7 @@ describe('#/qa의 자동 릴레이', () => {
     expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
     expect(bar().getByText('CEO 결재까지 끝났습니다')).toBeVisible()
     expect(bar().getByText(/^예외 통과: 마감이 오늘입니다 ·/)).toHaveTextContent(/KST$/)
-    expect(bar().getByText(/예외로 넘긴 것: GPT 검수·검수팀·법무팀$/)).toHaveTextContent('GPT 검수: 보완 필요')
+    expect(bar().getByText(/예외로 넘긴 것: GPT 검수·검수실·법무실$/)).toHaveTextContent('GPT 검수: 보완 필요')
     expect(loadState().state.relay?.job.override).toMatchObject({ reason: '마감이 오늘입니다', overridden: ['gpt', 'qa', 'legal'] })
     expect(push).not.toHaveBeenCalled()
   })

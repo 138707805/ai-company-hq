@@ -31,9 +31,9 @@ describe('2.11의 자료', () => {
     expect(reportOf('benefits', DEFAULTS, now).map((l) => l.text)[0]).toBe('만료가 정해진 무료 혜택 2건(Console 크레딧 D-9·Fable 초기화 D-73) · 지원금·학비감면 5건')
   })
 
-  it('실측값과 검수 이력은 12-26 기준이고, 남은 조치는 그대로다', () => {
-    expect([MEASURED, APPS_CHECKED, COST.claude.week]).toEqual(['2026-12-26', '2026-12-26', 26])
-    expect(QA_HISTORY[0]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
+  it('실측값과 검수 이력은 새로 잰 날을 기준으로 하고, 남은 조치는 그대로다', () => {
+    expect([MEASURED, APPS_CHECKED, COST.claude.week]).toEqual(['2026-12-27', '2026-12-27', 27])
+    expect(QA_HISTORY[1]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
     expect([SECURITY_DONE.length, SECURITY_LEFT.length]).toEqual([6, 2])
   })
 
@@ -55,9 +55,9 @@ describe('2.11의 자료', () => {
 describe('실익관리본부', () => {
   it('만료 임박 혜택, 지원금, 상금 비교를 기준일과 함께 적고, 모르는 것은 미확인으로 둔다', () => {
     open('benefits')
-    expect(screen.getByRole('heading', { level: 2, name: '실익관리본부' }).parentElement).toHaveTextContent('2026-12-26 기준')
+    expect(screen.getByRole('heading', { level: 2, name: '실익관리본부' }).parentElement).toHaveTextContent('2026-12-27 기준')
     const perks = region('만료 임박 무료 혜택·초기화권·크레딧')
-    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '26%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '연말 소멸 여부 미확인', '만료 전날 또는 당일 04:10']) expect(perks, text).toHaveTextContent(text)
+    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '연말 소멸 여부 미확인', '만료 전날 또는 당일 04:10']) expect(perks, text).toHaveTextContent(text)
     const grants = region('지원금·학비감면')
     for (const text of ['총 100만 원', '중위소득 120% 이하', '3년 내 중복 불가', '연 2.2~2.9%', '총 1,440만 원', '취학추천 학비감면', '소급 불가', '미확인']) expect(grants, text).toHaveTextContent(text)
     const prizes = region('무료 공모전 상금·수상 기대값 비교')
@@ -70,7 +70,7 @@ describe('실익관리본부', () => {
     press('마케팅팀 (예비)')
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual([MARKETING.name])
     const team = screen.getByRole('article', { name: MARKETING.name })
-    for (const text of ['예비 · 휴면', '수익·영업·판매', '실전 가동', '영상·미디어제작본부']) expect(team, text).toHaveTextContent(text)
+    for (const text of ['예비 · 휴면', '수익·영업·판매', '실전 가동', '영상·미디어본부']) expect(team, text).toHaveTextContent(text)
     expect(screen.queryByRole('region', { name: '지원금·학비감면' })).toBeNull()
   })
 
@@ -131,30 +131,30 @@ describe('조직진단', () => {
   })
 })
 
-describe('정보센터의 두 팀', () => {
-  it('피드 네 묶음을 겹치지 않게 나누고, 다루지 않는 것을 적는다', () => {
-    expect(FEEDS_OF).toEqual({ '공개 안보·방산 OSINT팀': ['world', 'space', 'ai'], '사이버 방어·위협 브리프팀': ['cyber'] })
+describe('정보본부의 팀', () => {
+  it('피드 네 묶음을 빠짐없이 나누고, 다루지 않는 것을 적는다', () => {
+    expect(FEEDS_OF).toEqual({ 'OSINT팀': ['world', 'space', 'ai'], 'GEOINT·IMINT팀': ['space'], '재난정보팀': ['space'], '사이버방어팀': ['cyber'] })
     open('intel')
-    const teams = region('예하 2팀')
-    expect(within(teams).getAllByRole('article')).toHaveLength(2)
-    for (const text of ['100% 공개 출처만', '방어 한정', '비공개·기밀 자료', '선제 공격·역공격', '다루지 않습니다', '정세 타임라인', '방어 대응 체크리스트', 'CVE/NVD', 'KISA/CISA']) expect(teams, text).toHaveTextContent(text)
+    const teams = region('예하 4팀')
+    expect(within(teams).getAllByRole('article')).toHaveLength(4)
+    for (const text of ['100% 공개 출처만', '방어 한정', '비공개·기밀 자료', '선제 공격·역공격', '다루지 않습니다', '분쟁·위기징후 브리프', '방어 대응 체크리스트', 'CVE/NVD', 'KISA/CISA']) expect(teams, text).toHaveTextContent(text)
   })
 })
 
-describe('보안센터', () => {
-  it('관리자 콘솔 여섯 곳은 새 탭 링크와 손으로 적은 상태뿐이고, 화면을 열어도 부르지 않는다', () => {
+describe('보안실', () => {
+  it('관리자 콘솔 일곱 곳은 새 탭 링크와 손으로 적은 상태뿐이고, 화면을 열어도 부르지 않는다', () => {
     const fetched = vi.spyOn(globalThis, 'fetch')
     open('security')
     const hub = region('관리자 콘솔 직행 허브')
     expect(hub).toHaveTextContent('보안상 관리자 계정은 각 서비스 공식 페이지에서 직접 본인 인증으로 제어합니다. 조회·점검·PR/패치 실행은 명령창으로 피클에 맡기세요.')
-    expect(CONSOLES.map((c) => c.status)).toEqual(['웹훅 등록 완료 · Dependabot 확인 필요', 'Workers Free · Pages/D1/KV 정상', '점검 권장', '크레딧 $19.84 (1/4 만료)', 'stock-ai 오류 로그 확인', 'STS 임시 키 공지 확인 · No-IP 0원 방치'])
+    expect(CONSOLES.map((c) => c.status)).toEqual(['웹훅 등록 완료 · Dependabot 확인 필요', 'Workers Free · Pages/D1/KV 정상', '점검 권장', '크레딧 $19.84 (1/4 만료)', 'stock-ai 오류 로그 확인', 'STS 임시 키 공지 확인 · No-IP 0원 방치', '온라인'])
     const cards = within(hub).getAllByRole('article')
-    expect(cards).toHaveLength(6)
+    expect(cards).toHaveLength(7)
     for (const [i, c] of CONSOLES.entries()) for (const text of [c.name, c.status, c.check]) expect(cards[i]).toHaveTextContent(text)
     const links = within(hub).getAllByRole('link')
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       'https://github.com/138707805/ai-company-hq/settings/hooks', 'https://github.com/settings/security', 'https://dash.cloudflare.com/', 'https://myaccount.google.com/security',
-      'https://console.anthropic.com/', 'https://dashboard.render.com/', 'https://console.ncloud.com/', 'https://my.noip.com/',
+      'https://console.anthropic.com/', 'https://dashboard.render.com/', 'https://console.ncloud.com/', 'https://my.noip.com/', 'https://remotedesktop.google.com/access',
     ])
     for (const a of links) expect([a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer'])
     expect(hub.querySelector('input, form')).toBeNull()
@@ -167,8 +167,8 @@ describe('보안센터', () => {
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }))
     open('security')
     const view = region('침해 징후 대응 보조')
-    for (const text of ['증거 로그 보존', '차단·키 교체', '정식 신고용 타임라인 초안', '118', '182', '법무팀', '선제 공격·역공격', '공개 채널에 올리지 않습니다', '퍼뜨리지 않습니다']) expect(view, text).toHaveTextContent(text)
-    expect(within(view).getByRole('link', { name: '법무팀 화면 열기' })).toHaveAttribute('href', '#/legal')
+    for (const text of ['증거 로그 보존', '차단·키 교체', '정식 신고용 타임라인 초안', '118', '182', '법무실', '선제 공격·역공격', '공개 채널에 올리지 않습니다', '퍼뜨리지 않습니다']) expect(view, text).toHaveTextContent(text)
+    expect(within(view).getByRole('link', { name: '법무실 화면 열기' })).toHaveAttribute('href', '#/legal')
     const before = { ...localStorage }
     press('타임라인 초안 복사')
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(INCIDENT_DRAFT))

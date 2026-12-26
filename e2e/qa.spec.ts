@@ -46,7 +46,7 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   expect(found.last).toBeLessThanOrEqual(found.floor)
   expect(found.right).toBeLessThanOrEqual(found.width)
 
-  await cell(page, '검수팀').getByRole('link').click()
+  await cell(page, '검수실').getByRole('link').click()
   await expectTab(page, 'qa')
   await chip(page, '전체').click()
   await button(page, `${SANGJU} 재검수`).click()
@@ -65,7 +65,7 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   await expect(card(page, SANGJU)).toContainText('CEO 결재(승인 대기)')
   await page.goBack()
   await expectTab(page, 'org')
-  await expect(cell(page, '검수팀')).toContainText('승인 대기 1')
+  await expect(cell(page, '검수실')).toContainText('승인 대기 1')
   await expect(cell(page, '공모전·전략본부')).toContainText('승인 대기 2')
   await expect(cell(page, '공모전·전략본부')).not.toContainText('반려')
 })
@@ -73,7 +73,7 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
 test('프로젝트 카드의 [검수 요청]은 큐에 한 번 더해지고, 통과하면 결재 대기 열로 간다', async ({ page }) => {
   await page.goto('/#/projects?division=dev')
   await button(page, 'IRONFRONT 검수 요청').click()
-  const queued = page.getByRole('link', { name: 'IRONFRONT 검수 요청됨, 검수팀 열기' })
+  const queued = page.getByRole('link', { name: 'IRONFRONT 검수 요청됨, 검수실 열기' })
   await expect(queued).toBeFocused()
   await queued.press('Enter')
   await expectTab(page, 'qa')
@@ -110,21 +110,21 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await expect(cell).toContainText('pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01')
   await expect(cell).toContainText('대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요')
   await expect(badge(page)).toHaveText('6 대기 6건')
-  await expect(log(page)).toHaveCount(7)
+  await expect(log(page)).toHaveCount(8)
   const pass = button(page, `${CELL} 검수 통과`)
   await expect(pass).toBeDisabled()
   await page.getByRole('checkbox', { name: `${CELL} ${GATES[3]}` }).check()
   await pass.click()
 
   await expect(cell).toHaveCount(0)
-  await expect(log(page)).toHaveCount(8)
+  await expect(log(page)).toHaveCount(9)
   await expect(log(page).first()).toBeFocused()
   await expect(log(page).first()).toBeInViewport()
   await expect(log(page).first()).toContainText(CELL)
   await expect(log(page).first()).toContainText('CEO 결재(승인 대기)')
-  await expect(log(page).first()).toContainText('2026-12-25 17:30 KST · 검수팀(피클)')
+  await expect(log(page).first()).toContainText('2026-12-25 17:30 KST · 검수실(피클)')
   await expect(badge(page)).toHaveText('5 대기 5건')
-  await expect(page.getByRole('region', { name: '검수팀장 (직속) 요약 보고' })).toContainText('검수 큐 6건 · 검수 중 5 · 통과 1 · 반려 0')
+  await expect(page.getByRole('region', { name: '검수실장 (직속) 요약 보고' })).toContainText('검수 큐 6건 · 검수 중 5 · 통과 1 · 반려 0')
   await chip(page, '통과').click()
   await expect(cell).toContainText('CEO 결재(승인 대기)')
   await expect(page.locator('.queue').getByRole('article')).toHaveCount(1)
@@ -173,7 +173,7 @@ test('보고서와 필터는 히스토리를 쌓지 않고, 새로고침하면 �
   const report = page.getByRole('region', { name: `${CELL} 검수 보고서` })
   await button(page, `${CELL} 보고서 보기`).click()
   await expect(button(page, `${CELL} 보고서 접기`)).toHaveAttribute('aria-expanded', 'true')
-  for (const text of ['금지어·소속 문구 0건 · 블라인드 유지', 'CEO 선승인 미완 — 익명 팀명 확정', '2026-12-26 실측', '검수팀(피클)']) await expect(report).toContainText(text)
+  for (const text of ['금지어·소속 문구 0건 · 블라인드 유지', 'CEO 선승인 미완 — 익명 팀명 확정', '2026-12-26 실측', '검수실(피클)']) await expect(report).toContainText(text)
   await button(page, `${CELL} 보고서 접기`).click()
   await expect(report).toHaveCount(0)
   for (const [name, count] of [['통과', 0], ['반려', 0], ['전체', 6], ['대기', 6]] as const) {
@@ -219,8 +219,8 @@ test('검수 카드는 제목 아래에 Tier와 입상 추정, 검수자를 적�
   await go(page, 'qa')
   const before = await page.evaluate(length)
   const line = card(page, CELL).locator('.qa-title + .award-line')
-  for (const text of ['Tier 1', '입상 추정 8~15%', '검수자: 검수팀(피클) 실측', '자체 추정 · 공식 확률 아님']) await expect(line.getByText(text, { exact: true })).toBeVisible()
-  await expect(card(page, '《윤초》 v2 1차')).toContainText('검수자: 검수팀(피클) · 실측 전')
+  for (const text of ['Tier 1', '입상 추정 8~15%', '검수자: 검수실(피클) 실측', '자체 추정 · 공식 확률 아님']) await expect(line.getByText(text, { exact: true })).toBeVisible()
+  await expect(card(page, '《윤초》 v2 1차')).toContainText('검수자: 검수실(피클) · 실측 전')
   await expect(page.locator('.queue .award-line')).toHaveCount(6)
 
   const review = page.getByRole('region', { name: `${CELL} 수상 가능성 검토` })
@@ -297,7 +297,7 @@ test('파트를 여러 번 바꿔도 뒤로가기 한 번이면 조직도로, �
   expect(page.url()).toBe('about:blank')
 })
 
-test('정보센터의 파트는 피드를 한 번만 불러와 묶음을 거르고, 연결되지 않으면 공개 링크를 남긴다', async ({ page }) => {
+test('정보본부의 파트는 피드를 한 번만 불러와 묶음을 거르고, 연결되지 않으면 공개 링크를 남긴다', async ({ page }) => {
   let calls = 0
   await page.route('**/api/osint', (route) => {
     calls++
@@ -307,7 +307,7 @@ test('정보센터의 파트는 피드를 한 번만 불러와 묶음을 거르�
   const groups = page.getByRole('region', { name: /^공개 OSINT/ }).getByRole('heading', { level: 3 })
   await expect(groups).toHaveCount(4)
   expect(calls).toBe(0)
-  for (const [part, titles] of [['사이버 방어·위협 브리프팀', ['보안·CVE']], ['공개 안보·방산 OSINT팀', ['AI·빅테크·오픈소스', '공개 우주·항공·기상', '국제안보·외교 보도']]] as const) {
+  for (const [part, titles] of [['사이버방어팀', ['보안·CVE']], ['재난정보팀', ['공개 우주·항공·기상']], ['OSINT팀', ['AI·빅테크·오픈소스', '공개 우주·항공·기상', '국제안보·외교 보도']]] as const) {
     await button(page, part).click()
     await expect(groups).toHaveText([...titles])
     await expect(page.getByText(/로컬 모드로 동작합니다\. 아래 공개 피드를 직접 여세요/)).toBeVisible()
@@ -316,9 +316,9 @@ test('정보센터의 파트는 피드를 한 번만 불러와 묶음을 거르�
   expect(calls).toBe(1)
 })
 
-test('보안센터의 파트는 그 구역을 화면 위로 올리고 초점을 둔다', async ({ page }) => {
+test('보안실의 파트는 그 구역을 화면 위로 올리고 초점을 둔다', async ({ page }) => {
   await page.goto('/#/security')
-  for (const [part, title] of [['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황']]) {
+  for (const [part, title] of [['계정 점검', '계정 점검표'], ['헤더·시크릿', '전 앱 관리 대시보드'], ['Dependabot/CVE', 'Dependabot·CVE 현황'], ['로컬 포렌식', '로컬 포렌식·암호학 분석실'], ['KV 검문', 'KV 직결 현황'], ['원격·인프라', '관리자 콘솔 직행 허브']]) {
     await button(page, part).click()
     const target = page.getByRole('region', { name: title, exact: true })
     await expect(target).toBeFocused()

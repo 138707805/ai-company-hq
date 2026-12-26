@@ -5,10 +5,10 @@ import { DIRECTS, LEGAL_DIRECT } from './data'
 import { DRAFT_NOTICE, LEGAL_CHECKS, LEGAL_DISCLAIMER, LEGAL_PANELS, LEGAL_TEMPLATES, doneIn, relatedChecks } from './legal'
 import { loadState } from './storage'
 
-describe('법무팀 자료', () => {
+describe('법무실 자료', () => {
   it('셋째 직속이고, 파트와 점검 패널의 순서가 같으며, 항목 id가 겹치지 않는다', () => {
     expect(DIRECTS.map((d) => d.id)).toEqual(['security', 'qa', 'legal'])
-    expect(LEGAL_DIRECT.leader).toBe('법무팀장 (직속)')
+    expect(LEGAL_DIRECT.leader).toBe('법무실장 (직속)')
     expect(Object.keys(LEGAL_PANELS)).toEqual([...LEGAL_DIRECT.parts])
     expect(LEGAL_DIRECT.parts.map((part) => LEGAL_PANELS[part].checks.length)).toEqual([4, 6, 4, 5])
     expect(new Set(LEGAL_CHECKS.map((c) => c.id)).size).toBe(LEGAL_CHECKS.length)
@@ -40,7 +40,7 @@ describe('법무팀 자료', () => {
     expect(relatedChecks({ text, division }).map((c) => c.id)).toEqual(want)
   })
 
-  it('‘광고소재’는 고소로 읽지 않고, 법무팀이 맡은 지시는 낱말이 없어도 모두 본다', () => {
+  it('‘광고소재’는 고소로 읽지 않고, 법무실이 맡은 지시는 낱말이 없어도 모두 본다', () => {
     expect(relatedChecks({ text: '광고소재 정리', division: null }).some((c) => c.id.startsWith('dispute'))).toBe(false)
     expect(relatedChecks({ text: '검토 부탁', division: 'legal' })).toEqual(LEGAL_CHECKS)
   })
@@ -56,7 +56,7 @@ describe('#/legal', () => {
     render(<App />)
     const head = screen.getAllByRole('heading', { level: 2 })[0].parentElement!
     expect(within(head).getByRole('note')).toHaveTextContent(LEGAL_DISCLAIMER)
-    expect(head.nextElementSibling).toHaveAccessibleName('법무팀장 (직속) 요약 보고')
+    expect(head.nextElementSibling).toHaveAccessibleName('법무실장 (직속) 요약 보고')
     expect(checks()).toEqual(LEGAL_CHECKS.map((c) => c.name))
   })
 
@@ -71,7 +71,7 @@ describe('#/legal', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: '공무원 복무·겸직' }))
     for (const { name } of LEGAL_PANELS['공무원 복무·겸직'].checks) fireEvent.click(screen.getByRole('checkbox', { name }))
-    const report = () => screen.getByRole('region', { name: '법무팀장 (직속) 요약 보고' })
+    const report = () => screen.getByRole('region', { name: '법무실장 (직속) 요약 보고' })
     expect(report()).toHaveTextContent('법무 점검 4/19 · 공무원 복무 4/4')
     expect(report()).toHaveTextContent('CEO 결재 요청없음')
     fireEvent.click(screen.getByRole('checkbox', { name: LEGAL_CHECKS[0].name }))

@@ -7,7 +7,7 @@ import { qaItems } from '../qa'
 import { Bar, Meter } from './Projects'
 import { Facts, Orders, QaRequest, UnitHead, usePart } from './Unit'
 
-/** 편집본마다 규격과 워터마크 게이트, 크레딧을 보고 검수팀에 넘긴다. */
+/** 편집본마다 규격과 워터마크 게이트, 크레딧을 보고 검수실에 넘긴다. */
 function Cuts({ state, link, requestQa }: Pick<ViewProps, 'state' | 'link' | 'requestQa'>) {
   const queue = qaItems(state.qa)
   return (

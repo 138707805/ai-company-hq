@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addCommand, assign, classify, copyText, divisionName, removeCommand, screenCommand, toggleCommand, type Command } from './commands'
 import { UNITS } from './data'
+import { DISPATCH } from './dispatch'
 import { hashOf } from './history'
 
 const run = (text: string) => {
@@ -17,25 +18,27 @@ describe('화면 명령', () => {
     ['개요', '#/overview'],
     ['조직도', '#/org'],
     ['조직도 크게 보기', '#/org'],
-    ['정보센터', '#/intel'],
-    ['보안센터', '#/security'],
-    ['검수팀', '#/qa'],
-    ['검수팀 열어줘', '#/qa'],
-    ['법무팀', '#/legal'],
+    ['정보본부', '#/intel'],
+    ['보안실', '#/security'],
+    ['검수실', '#/qa'],
+    ['검수실 열어줘', '#/qa'],
+    ['법무실', '#/legal'],
     ['법무 열어줘', '#/legal'],
-    ['법무팀 직속 화면 보여줘', '#/legal'],
+    ['법무실 직속 화면 보여줘', '#/legal'],
     ['정보보안센터', '#/security'],
     ['일정관리본부', '#/schedule'],
     ['일정', '#/schedule'],
-    ['토큰·API 비용관리본부', '#/costs'],
     ['비용관리본부', '#/costs'],
+    ['업무 분배', '#/org'],
+    ['업무 분배표', '#/org'],
+    ['전 부서 업무 분배표 보여줘', '#/org'],
     ['비용', '#/costs'],
     ['개발본부', '#/projects?division=dev'],
     ['커리어·학습본부', '#/career'],
     ['커리어본부', '#/career'],
     ['학습본부', '#/career'],
     ['공모전·전략본부', '#/contests'],
-    ['영상·미디어제작본부', '#/media'],
+    ['영상·미디어본부', '#/media'],
     ['미디어본부', '#/media'],
     ['영상제작본부', '#/media'],
     ['승인 대기', '#/projects?status=review'],
@@ -45,6 +48,18 @@ describe('화면 명령', () => {
     ['다크모드', 'dark'],
     ['라이트모드', 'light'],
   ])('“%s” → %s', (text, want) => expect(run(text)).toBe(want))
+
+  it.each([
+    ['보안센터', '#/security'],
+    ['검수팀', '#/qa'],
+    ['검수팀 열어줘', '#/qa'],
+    ['법무팀', '#/legal'],
+    ['정보센터', '#/intel'],
+    ['영상제작본부', '#/media'],
+    ['영상·미디어제작본부', '#/media'],
+    ['미디어본부', '#/media'],
+    ['토큰·API 비용관리본부', '#/costs'],
+  ])('2.11까지의 이름 “%s”도 %s로 간다', (text, want) => expect(run(text)).toBe(want))
 
   it.each([
     ['프로젝트 화면 열어줘', '#/projects'],
@@ -74,7 +89,7 @@ describe('화면 명령', () => {
 
   it.each([
     '공모전 마감 좀 봐줘', '프로젝트 보고해줘', '프로젝트 정리해줘', '영상 만들어줘', '헌법 바꿔줘', '프로젝트 승인해줘', '마감 확인',
-    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보센터 보안센터 열어줘', '보안센터 완료', '법무 검토해줘', '검수팀 법무팀 열어줘', '보안 점검해줘', '일정 정리해줘', '일정 추가해줘', '커리어 상담해줘', '토큰 API 비용관리본부 완료된 프로젝트 보여줘', '가동 중 완료', '화면', '열어줘', '', '?!',
+    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보본부 보안실 열어줘', '보안실 완료', '법무 검토해줘', '검수실 법무실 열어줘', '보안 점검해줘', '일정 정리해줘', '일정 추가해줘', '커리어 상담해줘', '토큰 API 비용관리본부 완료된 프로젝트 보여줘', '가동 중 완료', '화면', '열어줘', '', '?!',
   ])('“%s”은 화면 명령이 아니다', (text) => expect(run(text)).toBeNull())
 })
 
@@ -94,9 +109,9 @@ describe('본부 분류', () => {
     ['보안 뉴스 모아줘', 'intel'],
     ['OSINT 자료 정리해줘', 'intel'],
     ['정책 바뀐 것 정리해줘', 'intel'],
-    ['정보센터에 자료 부탁해', 'intel'],
+    ['정보본부에 자료 부탁해', 'intel'],
     ['제안서 요약해줘', 'contest'],
-    ['검수팀에 넘겨줘', 'qa'],
+    ['검수실에 넘겨줘', 'qa'],
     ['반려 사유 정리해줘', 'qa'],
     ['영상 음원 라이선스 확인해줘', 'legal'],
     ['공모전 저작권 조항 봐줘', 'legal'],
@@ -107,9 +122,30 @@ describe('본부 분류', () => {
     ['광고발행 준비해줘', 'media'],
     ['개인정보 유출 점검해줘', 'security'],
     ['제안서 검수해줘', 'contest'],
+    ['이번 주 재난 알림 정리해줘', 'intel'],
+    ['기상 특보 확인해줘', 'intel'],
+    ['지진 소식 알려줘', 'intel'],
+    ['태풍 경로 정리해줘', 'intel'],
+    ['호우랑 폭설 상황 요약해줘', 'intel'],
+    ['산불·미세먼지 상황 알려줘', 'intel'],
+    ['공개 지형 자료 찾아줘', 'intel'],
+    ['지구관측 영상 요약해줘', 'intel'],
+    ['분쟁 징후 브리프 써줘', 'intel'],
+    ['드론 비행 전 브리핑해줘', 'intel'],
+    ['사이버 위협 브리프 만들어줘', 'intel'],
+    ['원격 데스크톱 상태 봐줘', 'security'],
+    ['웹훅 등록 확인해줘', 'security'],
+    ['침해 신고 준비해줘', 'security'],
+    ['품질 확인해줘', 'qa'],
+    ['금지어 확인해줘', 'qa'],
+    ['워터마크 확인해줘', 'qa'],
     ['로그인 정보 안내 문구 바꿔줘', null],
     ['점심 메뉴 골라줘', null],
   ])('“%s” → %s', (text, want) => expect(classify(text)).toBe(want))
+
+  it('업무 분배표의 낱말은 모두 표에 적힌 담당으로 간다', () => {
+    for (const d of DISPATCH) for (const word of d.keywords) expect(classify(word), `${d.no} ${word}`).toBe(d.unit)
+  })
 
   it('본부 이름을 붙이고, 없으면 미분류로 적는다', () => {
     expect(divisionName('contest')).toBe('공모전·전략본부')
@@ -183,6 +219,6 @@ describe('업무 지시 기록', () => {
 
   it('도구가 없는 1.1 지시도 배정표의 도구를 붙여 복사한다', () => {
     const old: Command = { id: '1', at: '2027-01-04T00:00:00.000Z', text: '헤더 점검', division: 'security', done: false }
-    expect(copyText([old])).toContain('1. [보안센터 · 브라우저 100% 로컬 분석] 헤더 점검')
+    expect(copyText([old])).toContain('1. [보안실 · 브라우저 100% 로컬 분석] 헤더 점검')
   })
 })

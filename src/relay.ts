@@ -10,7 +10,7 @@ export const RELAY = ['① CEO 지시', '② 비서실 배정', '③ 담당 AI �
 /** 검문하는 단계. 여기서 결재로 넘어갈 때만 막는다. */
 export const CHECKPOINT = 4
 /** 결재 앞에서 막는 곳. 예외 통과 기록에는 이 가운데 무엇을 넘겼는지 남긴다. */
-export const CAUSES = { gpt: 'GPT 검수', qa: '검수팀', legal: '법무팀' } as const
+export const CAUSES = { gpt: 'GPT 검수', qa: '검수실', legal: '법무실' } as const
 export type Cause = keyof typeof CAUSES
 /** 막힌 것을 대표가 사유를 적고 넘긴 기록 */
 export interface Override {
@@ -48,7 +48,7 @@ export const isRelay = (v: unknown): v is Relay =>
       (m.override === undefined || (m.stage === RELAY.length && isOverride(m.override))),
   )
 
-/** 그 지시를 검수 큐에 넣을 항목. 담당을 정하지 못한 지시는 검수팀이 맡아, 검문을 지날 길이 막히지 않게 한다. */
+/** 그 지시를 검수 큐에 넣을 항목. 담당을 정하지 못한 지시는 검수실이 맡아, 검문을 지날 길이 막히지 않게 한다. */
 export const qaItemOf = ({ id, text, division }: Command, note: string): QaItem => ({ id: `command-${id}`, name: cleanText(text, 80), division: division ?? 'qa', note })
 /** 그 지시에 연결된 검수 항목. 지시에서 바로 넘긴 것이 먼저이고, 없으면 같은 프로젝트의 항목이다. */
 export function linkedQa(command: Command, qa?: QaState): QaEntry | undefined {
@@ -82,7 +82,7 @@ export function relayOf(command: Command, state: Pick<State, 'relay' | 'qa' | 'l
   if (warned) reasons.push({ from: 'gpt', text: `GPT 검수: ${opinion} — 보완 후 다시 받거나 사유를 적고 예외 통과하세요` })
   if (!item) reasons.push({ from: 'qa', text: '연결된 검수 항목이 없습니다. 검수를 요청하세요' })
   else {
-    if (item.verdict === 'reject') reasons.push({ from: 'qa', text: `검수팀이 반려했습니다: ${item.reason}` })
+    if (item.verdict === 'reject') reasons.push({ from: 'qa', text: `검수실이 반려했습니다: ${item.reason}` })
     if (!isCleared(item)) reasons.push({ from: 'qa', text: `검수 게이트 ${gateCount(item)}/${QA_GATES.length}만 확인했습니다` })
   }
   const checks = relatedChecks(command)

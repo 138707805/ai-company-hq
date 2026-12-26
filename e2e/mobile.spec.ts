@@ -165,7 +165,7 @@ test.describe('하단 탭바와 더보기', () => {
 
   test('더보기 시트의 여덟 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
     await page.goto('/')
-    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['security', '보안센터'], ['legal', '법무팀'], ['intel', '정보센터'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
+    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['security', '보안실'], ['legal', '법무실'], ['intel', '정보본부'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
       await moreButton(page).tap()
       await expectLayer(page, 1)
       const row = sheet(page).getByRole('link', { name, exact: true })

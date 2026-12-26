@@ -9,7 +9,7 @@ import { QA_GATES, gateCount } from '../qa'
 import { CAUSES, CHECKPOINT, MAX_REASON, RELAY, advanced, canAdvance, forced, reasonOf, relayOf, reportedBy, type Cause, type Relay } from '../relay'
 
 /** 막는 것을 푸는 화면. GPT 검수는 개요의 AI 업무 게시판에서 다시 받는다. */
-const PLACE: Record<Cause, [TabId, string]> = { gpt: ['overview', '개요'], qa: ['qa', '검수팀'], legal: ['legal', '법무팀'] }
+const PLACE: Record<Cause, [TabId, string]> = { gpt: ['overview', '개요'], qa: ['qa', '검수실'], legal: ['legal', '법무실'] }
 
 /** 릴레이 자동 전이 스위치. 이 브라우저에만 저장한다. 실제로 넘기는 일은 App이 한다. */
 export function AutoRelaySwitch({ state, update, announce }: Pick<ViewProps, 'state' | 'update' | 'announce'>) {

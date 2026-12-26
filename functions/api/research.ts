@@ -1,4 +1,4 @@
-// 정보센터의 Gemini. 대표가 확인하고 보낸 글 하나만 구글로 보낸다. 현황, 메모, 다른 지시와 보고는 보내지 않는다.
+// 정보본부의 Gemini. 대표가 확인하고 보낸 글 하나만 구글로 보낸다. 현황, 메모, 다른 지시와 보고는 보내지 않는다.
 import { reportId, type Report } from '../../src/agents'
 import { stable } from '../../src/live'
 import { isRecord } from '../../src/logic'
