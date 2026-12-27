@@ -83,22 +83,22 @@ const over = (page: Page) => page.evaluate(() => document.documentElement.scroll
 test.describe('하단 탭바와 더보기', () => {
   test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00')))
 
-  test('탭바는 링크 넷과 더보기 버튼뿐이고, 360px에서도 칸마다 56px 높이에 이름이 잘리지 않는다', async ({ page }) => {
+  test('탭바는 링크 다섯과 더보기 버튼뿐이고, 360px에서도 칸마다 56px 높이에 이름이 잘리지 않는다', async ({ page }) => {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/')
-      const names = ['홈', '업무', '일정', '검수 대기 6건', '더보기']
+      const names = ['홈', '채팅', '업무', '일정', '검수 대기 6건', '더보기']
       const items = nav(page).locator('a:visible, button:visible')
-      await expect(items).toHaveCount(5)
+      await expect(items).toHaveCount(6)
       for (const [i, name] of names.entries()) {
         await expect(items.nth(i)).toHaveAccessibleName(name)
-        await expect(items.nth(i)).toHaveRole(i < 4 ? 'link' : 'button')
+        await expect(items.nth(i)).toHaveRole(i < 5 ? 'link' : 'button')
         const box = (await items.nth(i).boundingBox())!
         expect(box.height, name).toBeGreaterThanOrEqual(56)
-        expect(box.width, name).toBeGreaterThanOrEqual(64)
+        expect(box.width, name).toBeGreaterThanOrEqual(56)
         expect(await items.nth(i).evaluate((el) => el.scrollWidth - el.clientWidth), name).toBeLessThanOrEqual(0)
       }
-      expect(await nav(page).locator('svg:visible').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().width))).toEqual([22, 22, 22, 22, 22])
+      expect(await nav(page).locator('svg:visible').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().width))).toEqual([22, 22, 22, 22, 22, 22])
       await expect(moreButton(page)).toHaveAttribute('aria-haspopup', 'dialog')
       expect(await over(page)).toBe(0)
     }
@@ -108,14 +108,14 @@ test.describe('하단 탭바와 더보기', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     const strong = () => nav(page).locator('a:visible, button:visible').evaluateAll((all) => all.flatMap((el, i) => (getComputedStyle(el).fontWeight === '700' && getComputedStyle(el).color === 'rgb(24, 24, 27)' ? [i] : [])))
-    const HOME: Record<string, number> = { overview: 0, schedule: 2, qa: 3, org: 4, diagnosis: 4, security: 4, legal: 4, intel: 4, costs: 4, benefits: 4, charter: 4 }
+    const HOME: Record<string, number> = { overview: 0, chat: 1, schedule: 3, qa: 4, org: 5, diagnosis: 5, security: 5, legal: 5, intel: 5, costs: 5, benefits: 5, charter: 5 }
     for (const tab of Object.keys(TITLES) as Tab[]) {
       await go(page, tab)
-      await expect.poll(strong, tab).toEqual([HOME[tab] ?? 1])
+      await expect.poll(strong, tab).toEqual([HOME[tab] ?? 2])
     }
     await go(page, 'overview')
     await moreButton(page).tap()
-    await expect.poll(strong).toEqual([0, 4])
+    await expect.poll(strong).toEqual([0, 5])
   })
 
   test('검수 배지는 검수를 요청하거나 판정하면 바로 바뀐다', async ({ page }) => {

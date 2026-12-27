@@ -23,6 +23,11 @@ function Memo({ text }: { text: string }) {
   return <p>{memo !== text && <><span className="badge">[{senderOf({ note: text })}]</span> </>}{memo}</p>
 }
 
+/** 설명 속 `Authorization: Bearer <…>` 부분만 코드 모양으로 보여 준다. 백틱 문자는 글에 남기지 않는다. */
+export function NoteText({ note }: { note: string }) {
+  return <>{note.split(/(Authorization: Bearer <[^>]+>)/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</>
+}
+
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
 export default function Agents(props: ViewProps) {
   const { state, live, ask, announce, link, requestQa, now } = props
@@ -165,7 +170,7 @@ export default function Agents(props: ViewProps) {
                     MCP URL: <code>{mcpUrl}</code>
                     <button type="button" aria-label={`${name} MCP URL 복사`} onClick={() => copy(mcpUrl, 'MCP URL을')}>복사</button>
                   </small>
-                  <small>{note}</small>
+                  <small><NoteText note={note} /></small>
                   <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣고 → HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태 읽기와 보고 기록 3개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
                 </div>
                 <div className="mcp-actions">

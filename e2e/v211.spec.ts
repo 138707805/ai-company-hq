@@ -164,8 +164,8 @@ refused('서버 자동 대행은 로그인하지 않으면 잠겨 있고, 로그
   expect(traces).not.toContain(TOKEN)
 })
 
-test('열다섯 화면 모두 가로로 넘치지 않고, 화면 밖으로 나간 것이 없다', async ({ page }, info) => {
-  expect(Object.keys(TITLES)).toHaveLength(15)
+test('열여섯 화면 모두 가로로 넘치지 않고, 화면 밖으로 나간 것이 없다', async ({ page }, info) => {
+  expect(Object.keys(TITLES)).toHaveLength(16)
   await page.goto('/')
   for (const [width, height] of info.project.name === 'desktop' ? [[1280, 720], [1440, 900]] : [[390, 700]]) {
     await page.setViewportSize({ width, height })

@@ -36,8 +36,8 @@ describe('실 → 본부 → 팀', () => {
     expect(CHECKER).toBe('검수실(피클)')
   })
 
-  it('열다섯 화면 어디에도 옛 이름이 없다', () => {
-    expect(TAB_IDS).toHaveLength(15)
+  it('열여섯 화면 어디에도 옛 이름이 없다', () => {
+    expect(TAB_IDS).toHaveLength(16)
     for (const tab of TAB_IDS) {
       open(tab)
       for (const name of OLD) expect(document.body.innerHTML, `${tab} ${name}`).not.toContain(name)

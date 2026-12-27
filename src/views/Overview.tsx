@@ -11,6 +11,7 @@ import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { ActingNow, ActingRules, PowerTable, dutyOf } from './Acting'
+import { NoteText } from './Agents'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
 import { Bar, External, Meter, Mix } from './Projects'
@@ -173,7 +174,7 @@ export default function Overview(props: ViewProps) {
                   <div>
                     <span className="badge">MCP</span> <b>{title}</b>{' '}
                     <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>
-                    <small>{aiName(id)}: {note}</small>
+                    <small>{aiName(id)}: <NoteText note={note} /></small>
                   </div>
                 </li>
               )

@@ -118,7 +118,7 @@ nav {
   z-index: 10;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   padding: 0 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--surface);
@@ -415,9 +415,11 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .artifact-head { display: flex; flex: none; align-items: center; gap: 8px; }
 .artifact-head h2 { min-width: 0; margin-right: auto; font-size: 1rem; overflow-wrap: anywhere; }
 .artifact-head button { flex: none; width: 44px; padding: 0; background: none; }
-.artifact-body { display: grid; flex: 1 1 auto; min-height: 0; place-items: center; overflow: auto; border-radius: var(--r-s); background: var(--well); }
+.artifact-body { display: flex; flex: 1 1 auto; min-height: 0; align-items: center; justify-content: center; overflow: auto; border-radius: var(--r-s); background: var(--well); }
 .artifact-body video, .artifact-body img { display: block; max-width: 100%; max-height: min(70dvh, 640px); border-radius: var(--r-s); background: #000; }
-.artifact-body iframe { display: block; width: 100%; height: min(70dvh, 640px); border: 0; border-radius: var(--r-s); background: #fff; }
+/* 미리보기 틀은 16:9 비율을 지킨다. 세로로 긴 화면에서도 틀이 좌우로 잘리거나 늘어나지 않고 포스터·영상 전체가 보인다 */
+.artifact-frame { flex: none; width: min(100%, calc(75dvh * 16 / 9)); max-height: 75dvh; aspect-ratio: 16 / 9; margin-inline: auto; overflow: hidden; border-radius: var(--r-s); background: #fff; }
+.artifact-frame iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--r-s); background: #fff; }
 .artifact-body .note { padding: 20px 14px; text-align: center; }
 .artifact-actions { flex: none; align-items: center; }
 .artifact-actions a.live { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-s); background: var(--fill); font-weight: 600; text-decoration: none; }
@@ -483,21 +485,40 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .tree ul { margin-top: var(--drop); }
 .tree .staff > li { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 200px) minmax(0, 1fr); }
 .staff > li > .node { grid-column: 2; }
-/* 직속 셋은 비서실 바로 아래 가운데에 같은 너비로 놓는다. 가로선에서 내려오고(┬), 줄기는 가운데 칸을 지나 본부까지 이어진다 */
-.direct { --gap: 8px; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); justify-content: center; gap: var(--gap); }
+
+/* 전사 조직도: 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 직속)를 서로 다른 섹션으로 나눈다.
+   비서실에서 내려온 줄기는 직속 3실 레일(이름표 아래 가로선)에서 끝나고, 검수실 아래로는 본부 연결선을 내리지 않는다.
+   실무 8본부 레일은 왼쪽 세로선으로 직속 3실 레일과 이어져, 두 섹션이 모두 총괄 비서실에서 갈라진 줄기임을 보여 준다. */
+.tree { --rail: 12px; --cap: 24px; --stem: 14px; --group-gap: 12px; }
+.org-group { position: relative; grid-column: 1 / -1; display: block; }
+.direct-group { margin-top: var(--stem); }
+.branch-group { margin-top: var(--group-gap); }
+.tree-caption {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px;
+  min-height: var(--cap); margin: 0; padding: 0;
+  border-bottom: 1.5px solid var(--wire);
+  color: var(--muted); font-size: 0.8125rem; font-weight: 600; line-height: 1.3; text-align: center;
+}
+.tree-caption small { color: var(--label); font-size: 0.75rem; font-weight: 500; }
+.direct-group::after { content: ''; position: absolute; left: 0; top: var(--cap); bottom: calc(-1 * (var(--group-gap) + var(--cap))); border-left: 1.5px solid var(--wire); }
+.direct { --gap: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); justify-content: center; gap: var(--gap); }
 .branches { grid-column: 1 / -1; display: grid; padding-top: var(--drop); }
 .direct > li, .branches > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); } /* 긴 반려 사유가 칸을 넓히지 않게 한다 */
-.tree .node:not(:last-child)::after, :is(.direct, .branches) > li::before, .branches > li::after, .direct > li:nth-child(2)::after { content: ''; position: absolute; border: 0 solid var(--wire); }
-.direct > li::before { top: calc(var(--drop) / -2); right: 0; left: 0; border-top-width: 1.5px; }
-.direct > li:first-child::before { right: calc(-1 * var(--gap)); left: calc(50% - 0.75px); height: calc(var(--drop) / 2); border-left-width: 1.5px; border-top-left-radius: 8px; }
-.direct > li:last-child::before { right: calc(50% - 0.75px); left: calc(-1 * var(--gap)); height: calc(var(--drop) / 2); border-right-width: 1.5px; border-top-right-radius: 8px; }
-.direct > li:nth-child(2)::after { top: 100%; right: calc(50% - 0.75px); height: var(--drop); border-right-width: 1.5px; }
-/* 본부도 가로선에서 내려온다. 첫 칸과 그 줄의 끝 칸은 둥글게 꺾는다 */
+.tree .node:not(:last-child)::after, :is(.direct, .branches) > li::before, .branches > li::after { content: ''; position: absolute; border: 0 solid var(--wire); }
+/* 직속 셋은 이름표 아래 레일에서 곧게 내려온다 */
+.direct > li::before { top: calc(-1 * var(--rail)); right: calc(50% - 0.75px); left: auto; height: var(--rail); border-right-width: 1.5px; }
+/* 본부(안쪽 조직도의 파트 포함)도 가로선에서 내려온다. 첫 칸과 그 줄의 끝 칸은 둥글게 꺾는다 */
 .branches > li::before { top: calc(-1 * var(--drop)); right: calc(50% - 0.75px); height: var(--drop); border-right-width: 1.5px; }
 .branches > .waiting::before { border-right-width: 2px; }
 .branches > li:first-child::before { right: -4px; left: calc(50% - 0.75px); border-width: 1.5px 0 0 1.5px; border-top-left-radius: 10px; }
 .tree .node:not(:last-child)::after { top: 100%; right: calc(50% - 0.75px); height: var(--drop); border-right-width: 1.5px; } /* 세로선은 모두 오른쪽 테두리로 그어야 배율과 상관없이 맞물린다 */
 .tree .waiting::before { z-index: 1; border-color: var(--hot); }
+/* 전사 조직도만: 비서실 줄기는 직속 3실 레일에서 끝나고, 실무 8본부는 이름표 아래 제 레일에서 내려온다 */
+.tree .staff > li > .node::after { height: var(--stem); }
+.tree .staff .direct { margin-top: 0; padding-top: var(--rail); }
+.tree .staff .branches { margin-top: 0; padding-top: var(--rail); }
+.staff .branches > li::before, .staff .branches > li:first-child::before { top: calc(-1 * var(--rail)); right: calc(50% - 0.75px); left: auto; height: var(--rail); border-width: 0 1.5px 0 0; border-radius: 0; }
+.staff .branches > .waiting::before { border-right-width: 2px; }
 /* 본부 안: 책임자는 검은 칸 대신 카드, 실무 파트는 한 단 낮은 칸 */
 .report + .tree { --drop: 14px; }
 .report + .tree .node { min-height: 44px; border-radius: 12px; }
@@ -907,6 +928,45 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .routine dd { color: var(--muted); }
 .routine dd b { display: block; color: var(--ink); }
 
+/* 공모전 최종 승인 게이트 배지: 0원·온라인 / 소속기관 승인 필수 · 자동 제출 금지 / 유료 불가 / 마감 임박 대리제출 대상 */
+.gate-badges { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.qa-title > .gate-badges { flex-basis: 100%; margin-top: 0; }
+.gate-badge {
+  display: inline-block; max-width: 100%; padding: 2px 9px; border-radius: 10px;
+  background: var(--fill); color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.45;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.gate-badge.on { background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ok); }
+.gate-badge.wait { background: var(--accent-soft); color: var(--accent); }
+.gate-badge.warn { background: var(--fill-2); color: var(--ink); }
+.contest > .gate-badges { grid-column: 1 / -1; margin-top: -6px; }
+.portfolio .gate-badges { margin-top: 2px; }
+
+/* 비서실 채팅: 대표 말풍선은 오른쪽, 비서실 말풍선은 왼쪽 */
+.chat-card { padding: 14px 16px; }
+.chat-log { display: grid; gap: 10px; }
+.chat-row { display: flex; }
+.chat-row.right { justify-content: flex-end; }
+.chat-row.left { justify-content: flex-start; }
+.bubble { max-width: min(88%, 44rem); padding: 10px 14px; border-radius: 16px; background: var(--fill); }
+.chat-row.right .bubble { border-bottom-right-radius: 6px; background: var(--ink); color: var(--bg); }
+.chat-row.left .bubble { border-bottom-left-radius: 6px; background: var(--card); box-shadow: var(--lift); }
+.bubble-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-bottom: 4px; color: var(--label); font-size: 0.75rem; }
+.chat-row.right .bubble-meta { color: inherit; opacity: 0.82; }
+.bubble-meta b { font-weight: 600; }
+.bubble-meta time { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* .card p가 글자색을 덮지 않게 말풍선 안 글은 말풍선 색을 따른다 */
+.card .bubble .bubble-text { color: inherit; }
+.card .bubble .bubble-meta { color: var(--label); }
+.card .chat-row.right .bubble-meta { color: inherit; opacity: 0.85; }
+.card .chat-row.right .bubble-text { color: inherit; }
+.bubble-text { font-size: 0.9375rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble-via { display: block; margin-top: 6px; color: var(--label); font-size: 0.75rem; }
+.chat-form { display: grid; gap: 10px; margin-top: 12px; padding: 14px 16px; }
+.chat-form > label:first-child { font-size: 0.875rem; font-weight: 600; }
+.chat-send-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-send-row input { flex: 1 1 12rem; }
+
 /* 좁은 폰에서는 앱 이름 아래에 운영 모드 배지를 놓아 헤더를 한 줄로 지킨다 */
 @media (max-width: 767px) {
   .brand { display: grid; grid-template-columns: auto auto 1fr; gap: 0 10px; }
@@ -940,6 +1000,9 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .kpi strong { font-size: 1.875rem; }
   .urgent, .urgent ul { column-gap: 8px; }
   .urgent h3 { width: min-content; line-height: 1.25; overflow-wrap: normal; } /* 두 줄로 세워 세 수가 한 줄에 들어가게 한다 */
+
+  /* 전사 조직도: 폰에서도 한 화면에 들어오도록 이름표와 레일 사이를 좁힌다 */
+  .tree { --rail: 6px; --cap: 20px; --stem: 14px; --group-gap: 8px; }
 }
 
 /* 넓지 않으면 본부를 같은 높이의 두 열로 놓는다. 선은 열마다 위 칸에서 아래 칸으로 이어지고 열 사이로는 지나가지 않는다. */
@@ -949,6 +1012,9 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px 8px; }
   .branches > li:nth-child(2)::before { left: -4px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 10px; }
   .branches > li:nth-child(n + 3)::before { top: -10px; height: 10px; }
+  /* 전사 조직도: 첫 두 칸은 이름표 아래 레일에서 곧게 내려오고, 둘째 줄부터는 위 칸에서 내려오는 선만 둔다 */
+  .staff .branches > li:nth-child(-n + 2)::before { top: calc(-1 * var(--rail)); right: calc(50% - 0.75px); left: auto; height: var(--rail); border-width: 0 1.5px 0 0; border-radius: 0; }
+  .staff .branches > li:nth-child(n + 3)::before { top: -10px; height: 10px; }
 }
 
 @media (max-width: 639px) {
@@ -997,7 +1063,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .top { padding: 8px 24px 0; }
   kbd { display: inline; }
   nav { position: static; display: flex; flex: 1 0 100%; flex-wrap: wrap; margin-inline: -12px; padding: 0; border: 0; background: none; }
-  nav a { min-height: 44px; padding: 0 min(12px, 0.35vw); border-radius: 0; font-size: clamp(0.75rem, 1.55vw, 0.875rem); } /* 768px에서도 15개가 한 줄에 들어간다 */
+  nav a { min-height: 44px; padding: 0 min(12px, 0.2vw); border-radius: 0; font-size: clamp(0.6875rem, 1.42vw, 0.875rem); } /* 768px에서도 열여섯 개가 한 줄에 들어간다 */
   nav a[aria-current] { box-shadow: inset 0 -2px var(--ink); font-weight: 600; }
   nav a svg, nav button { display: none; }
   nav .more { display: grid; }
@@ -1066,6 +1132,9 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .staff .branches > li:nth-child(4)::before { left: -4px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 10px; }
   .staff .branches > li:nth-child(n + 4)::after { display: none; }
   .staff .branches > li:nth-child(n + 5)::before { top: calc(-1 * var(--row)); left: auto; height: var(--row); border-width: 0 1.5px 0 0; border-radius: 0; }
+  /* 전사 조직도: 위쪽 레일은 이름표 아래 가로선이 맡고, 본부마다 곧게 내려오는 선만 둔다 */
+  .staff .branches > li::after { display: none; }
+  .staff .branches > li:last-child::before, .staff .branches > li:nth-child(4)::before { right: calc(50% - 0.75px); left: auto; border-width: 0 1.5px 0 0; border-radius: 0; }
 
   .list { display: table; width: 100%; padding: 4px 6px; border-spacing: 0; border-collapse: separate; }
   .list tbody { display: table-row-group; }

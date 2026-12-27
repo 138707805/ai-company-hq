@@ -26,7 +26,9 @@ function ArtifactViewer({ artifact: a, onClose }: { artifact: Artifact; onClose:
         ) : a.kind === 'image' ? (
           <img src={a.url} alt={a.title} />
         ) : frame ? (
-          <iframe src={embed} title={`${a.title} 미리보기`} allow={video ? 'autoplay; encrypted-media; fullscreen' : 'fullscreen'} allowFullScreen />
+          <div className="artifact-frame">
+            <iframe src={embed} title={`${a.title} 미리보기`} allow={video ? 'autoplay; encrypted-media; fullscreen' : 'fullscreen'} allowFullScreen />
+          </div>
         ) : (
           <p className="note">{video ? '이 영상은 앱 안에서 바로 재생할 수 없어요. 새 창에서 열어 주세요.' : '앱 안 미리보기를 지원하지 않는 주소예요. 새 창에서 열어 주세요.'}</p>
         )}

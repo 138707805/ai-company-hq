@@ -123,18 +123,18 @@ test('조직도는 직속 세 실과 여덟 본부이고, 본부는 넓으면 �
   expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1)
 })
 
-test('열다섯 화면은 오늘이 기준일이고, 넘치거나 밖으로 나간 것과 갱신 필요가 없다', async ({ page }, info) => {
+test('열여섯 화면은 오늘이 기준일이고, 넘치거나 밖으로 나간 것과 갱신 필요가 없다', async ({ page }, info) => {
   await page.goto('/')
   await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 / })).toHaveText('데이터 기준 2026-12-27')
-  await expect(page.getByTestId('app-version')).toHaveText('v2.17.0')
-  await expect(page.locator('footer summary')).toContainText('v2.17.0')
+  await expect(page.getByTestId('app-version')).toHaveText('v2.18.0')
+  await expect(page.locator('footer summary')).toContainText('v2.18.0')
   for (const [width, height] of info.project.name === 'desktop' ? [[1280, 720], [768, 1024]] : [[390, 700], [360, 700]]) {
     await page.setViewportSize({ width, height })
     for (const tab of Object.keys(TITLES) as Tab[]) {
       await go(page, tab)
       await expect(page.locator('main h2').first()).toHaveText(TITLES[tab][1])
       expect([await over(page), await outside(page)], `${tab} ${width}`).toEqual([0, []])
-      if (width === 768) expect(new Set(await page.getByRole('navigation').getByRole('link').evaluateAll((all) => all.map((a) => a.getBoundingClientRect().top))).size, tab).toBe(1) // 메뉴 열다섯 개가 한 줄이다.
+      if (width === 768) expect(new Set(await page.getByRole('navigation').getByRole('link').evaluateAll((all) => all.map((a) => a.getBoundingClientRect().top))).size, tab).toBe(1) // 메뉴 열여섯 개가 한 줄이다.
       await expect(page.getByText('갱신 필요'), tab).toHaveCount(0)
     }
   }

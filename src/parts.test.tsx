@@ -265,7 +265,7 @@ describe('아이콘과 로고', () => {
     expect(document.querySelector('header .logo')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/범용 비서실/)
     const nav = within(screen.getByRole('navigation')).getAllByRole('link')
-    expect(nav).toHaveLength(15)
+    expect(nav).toHaveLength(16)
     for (const link of nav) expect(link.querySelectorAll('svg')).toHaveLength(1)
   })
 })
