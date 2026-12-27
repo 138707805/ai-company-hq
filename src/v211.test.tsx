@@ -83,7 +83,8 @@ describe('실익관리부', () => {
     const cells = [...document.querySelectorAll('.branches .node')]
     expect(cells).toHaveLength(8)
     expect(cells.filter((n) => n.textContent!.includes('마케팅팀')).map((n) => n.querySelector('b')!.textContent)).toEqual(['실익관리부'])
-    expect(cells[7]).toHaveTextContent('예하 마케팅팀 (예비 · 휴면)')
+    expect(cells[7]).toHaveTextContent('마케팅팀 (예비 · 휴면)')
+    expect(cells[7]).toHaveTextContent('무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적')
   })
 })
 

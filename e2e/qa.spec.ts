@@ -36,14 +36,13 @@ test('반려하면 부 화면과 조직도에 사유가 뜨고, 통과시키면 
   await go(page, 'org')
   await expect(cell(page, '공모전·전략부')).toContainText('승인 대기 1')
   await expect(cell(page, '공모전·전략부')).toContainText('반려: 서식2 여백')
-  // 긴 사유는 칸 안에서 줄이고, 조직도는 그대로 한 화면에 남는다.
+  // 긴 사유는 칸 안에서 줄이고, 카드가 길어지면 조직도는 페이지 세로 스크롤로 이어진다 (가로 넘칠 0).
   const found = await page.evaluate(() => {
     const nodes = [...document.querySelectorAll('.tree .node')].map((el) => el.getBoundingClientRect())
-    const nav = document.querySelector('nav')!.getBoundingClientRect()
-    return { over: document.documentElement.scrollWidth - innerWidth, cells: nodes.length, last: Math.max(...nodes.map((r) => r.bottom)), right: Math.max(...nodes.map((r) => r.right)), floor: nav.top > innerHeight / 2 ? nav.top : innerHeight, width: innerWidth }
+    return { over: document.documentElement.scrollWidth - innerWidth, cells: nodes.length, last: Math.max(...nodes.map((r) => r.bottom)), right: Math.max(...nodes.map((r) => r.right)), height: document.documentElement.scrollHeight, width: innerWidth }
   })
   expect(found).toMatchObject({ over: 0, cells: 13 })
-  expect(found.last).toBeLessThanOrEqual(found.floor)
+  expect(found.last).toBeLessThanOrEqual(found.height)
   expect(found.right).toBeLessThanOrEqual(found.width)
 
   await cell(page, '검수실').getByRole('link').click()

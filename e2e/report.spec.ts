@@ -12,7 +12,7 @@ const NODES: [name: string, tab: Tab, query: string, leader: string, parts: stri
   ['개발부', 'projects', '?division=dev', '개발부장 (Claude Code)', ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀']],
   ['공모전·전략부', 'contests', '', '공모전·전략부장', ['리서치·스캔', '제안서·HWPX', '모의심사']],
   ['영상·미디어부', 'media', '', '영상·미디어부장', ['콘티·대본', 'Google Flow', '편집·믹싱']],
-  ['커리어·학습부', 'career', '', '커리어·학습부장', ['SpeakFlow', '포트폴리오·이직', '시험·자격']],
+  ['커리어·학습부', 'career', '', '커리어·학습부장', ['SpeakFlow', '포트폴리오·이직', '시험·자격', '해외 대학원팀']],
   ['정보부', 'intel', '', '정보부장', ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀']],
   ['일정관리부', 'schedule', '', '일정관리부장', ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀', '건강관리팀']],
   ['비용관리부', 'costs', '', '비용관리부장', ['Claude/API', 'GH Actions', 'CF/Flow']],

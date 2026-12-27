@@ -67,7 +67,8 @@ describe('v2.20.0 일정관리부 산하 대외협력·예약팀', () => {
   it('조직도·업무 분배표·일정관리부 화면·명령창에 산하 팀이 보인다', async () => {
     open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
-    expect(within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent(`예하 ${CALENDAR_TEAM.name}·예약팀·건강관리팀`) // 좁은 폰 한 화면을 위해 팀 이름은 짧게, 건강관리팀을 함께 보인다
+    const schedule = within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement!
+    for (const team of [CALENDAR_TEAM.name, '대외협력·예약팀', '건강관리팀']) expect(schedule).toHaveTextContent(team) // 산하 팀은 알약 칩으로 따로 적는다
     const dispatch = screen.getByRole('table', { name: DISPATCH_TITLE })
     expect(dispatch).toHaveTextContent('일정관리부 (산하 캘린더 통합팀 · 대외협력·예약팀)')
     for (const word of ['예약', '문의', '식당', '소주', '맛집', '병원', '배송', '주문']) expect(DISPATCH.find((d) => d.unit === 'schedule')!.keywords).toContain(word)

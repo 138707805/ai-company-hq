@@ -8,6 +8,7 @@ import GateBadges from '../GateBadges'
 import { contestDone, dday, formatDeadline, isDeadline, mergeContests, sortContests, toggleContest } from '../logic'
 import { useBackClose } from '../navigation'
 import { leftOf, type Order } from '../ops'
+import { UnitStaff } from '../OrgStaff'
 import { CANDIDATES, DOCS, ODDS } from '../parts'
 import { QA_GATES, gateCount, qaItems } from '../qa'
 import { Odds, RangeBar, Tier } from './Award'
@@ -308,6 +309,7 @@ export default function Contests(props: ViewProps) {
         >
           새 항목 추가
         </button>
+        <UnitStaff id="contest" agents={props.live.agents} />
       </div>
       <Report
         id="contest"

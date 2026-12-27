@@ -138,7 +138,7 @@ test.describe('v2.22.0 초슬림 상황판·조직·법무', () => {
     const tree = page.getByRole('list', { name: '전사 조직도' })
     await expect(tree.locator('.org-group')).toHaveCount(2)
     await expect(tree.getByRole('group', { name: '실무 8부 (총괄 비서실 직속)' }).locator('.node > b')).toHaveText(['개발부', '공모전·전략부', '영상·미디어부', '커리어·학습부', '정보부', '일정관리부', '비용관리부', '실익관리부'])
-    await expect(tree).toContainText('예하 캘린더 통합팀·예약팀·건강관리팀')
+    for (const team of ['캘린더 통합팀', '대외협력·예약팀', '건강관리팀']) await expect(tree).toContainText(team)
     await expect(tree).not.toContainText('본부')
     await page.locator('.node', { hasText: '일정관리부' }).getByRole('link').first().click()
     await expectTab(page, 'schedule')

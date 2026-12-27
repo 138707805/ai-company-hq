@@ -115,6 +115,7 @@ export default function Intel(props: ViewProps) {
         id="intel"
         state={props.state}
         now={props.now}
+        live={props.live}
         part={part}
         onPart={(next) => {
           setPart(next)

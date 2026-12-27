@@ -75,18 +75,20 @@ test('법무실: 초안 두 가지를 자리표시자와 면책 문구까지 그
   await expect(page.getByRole('main').getByRole('button', { name: /제출|전송|보내기/ })).toHaveCount(0)
 })
 
-test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이고, 법무실 칸은 법무실로 간다', async ({ page }) => {
+test('조직도: 직속 세 팀과 권한대행 서열이 보이고, 카드가 길어지면 스크롤해 아래 부까지 볼 수 있으며, 법무실 칸은 법무실로 간다', async ({ page }) => {
   await page.goto('/#/overview')
   await go(page, 'org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
-  for (const name of ['보안실', '검수실', '법무실']) await expect(tree.getByRole('link', { name: new RegExp(`^${name},`) })).toBeInViewport({ ratio: 1 })
   await expect(tree.getByText('직속', { exact: true })).toHaveCount(3)
   const line = tree.locator('.acting-line')
   await expect(line).toBeInViewport({ ratio: 1 })
   await expect(line).toContainText('지금 총괄: 확인 전')
   await expect(line).toContainText('1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈')
-  await expect(tree.locator('.node').last()).toBeInViewport({ ratio: 1 })
+  // 카드마다 산하 팀 칩과 담당 AI 배지가 붙어 높이가 자연스럽게 늘어난다. 아래 부는 스크롤해서 본다.
   expect(await page.evaluate('scrollY')).toBe(0)
+  await tree.locator('.node').last().scrollIntoViewIfNeeded()
+  await expect(tree.locator('.node').last()).toBeInViewport({ ratio: 1 })
+  await tree.getByRole('link', { name: /^법무실,/ }).scrollIntoViewIfNeeded()
   await tree.getByRole('link', { name: /^법무실,/ }).click({ position: { x: 12, y: 12 } })
   await expectTab(page, 'legal')
   await page.goBack()

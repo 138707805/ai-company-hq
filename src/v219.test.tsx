@@ -152,8 +152,8 @@ describe('v2.19.0 검수실 탈AI 게이트·제10조·부별 전담 AI', () => 
   it('조직도·업무 분배표: 검수실 산하 탈AI·자연스러움 검수팀과 일정관리부 산하 캘린더 통합팀(Google·NAVER·TimeTree 3중 통합)을 적는다', () => {
     open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
-    expect(within(tree).getByRole('link', { name: '검수실, 화면 열기' }).parentElement).toHaveTextContent('예하 탈AI·자연스러움 검수팀')
-    expect(within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent('예하 캘린더 통합팀')
+    expect(within(tree).getByRole('link', { name: '검수실, 화면 열기' }).parentElement).toHaveTextContent('탈AI·자연스러움 검수팀')
+    expect(within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent('캘린더 통합팀')
     const dispatch = screen.getByRole('table', { name: DISPATCH_TITLE })
     expect(dispatch).toHaveTextContent('검수실 (탈AI·자연스러움 검수팀)')
     expect(dispatch).toHaveTextContent('5대 게이트 · 탈AI·자연스러움 검수팀 독립 검수(제10조)')

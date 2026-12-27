@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { ANTI_AI_TEAM, CALENDAR_TEAM, DIRECTS, DIVISIONS, HEALTH_TEAM, MARKETING, SECRETARIAT, UNITS, type UnitId } from '../data'
+import { DIRECTS, DIVISIONS, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
+import type { Heartbeat } from '../acting'
+import { OrgAiBadges, OrgAiLegend, OrgTeamChips } from '../OrgStaff'
 import { unitMetrics } from '../ops'
-import { MAINTENANCE } from '../parts'
 import { rejection } from '../qa'
 import { ActingLine } from './Acting'
 import DispatchTable from './Dispatch'
 import { ActingSwitch } from './Unit'
 
 /** 전사 조직도. 개요와 조직도 화면이 함께 쓰고, children은 총괄 비서실 칸에 더 넣을 것이다. */
-export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' | 'now' | 'link'> & { children?: ReactNode }) {
+export function OrgTree({ state, now, link, agents, children }: Pick<ViewProps, 'state' | 'now' | 'link'> & { agents?: readonly Heartbeat[]; children?: ReactNode }) {
   const metrics = unitMetrics(state, now)
 
   const unit = (id: UnitId) => {
@@ -30,12 +31,9 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               </span>
             )}
           </span>
-          {id === 'dev' && <small>예하 {MAINTENANCE.name}</small>}
-          {id === 'qa' && <small>예하 {ANTI_AI_TEAM.name}</small>}
-          {/* 좁은 폰에서 조직도가 한 화면에 들어오도록 예약·대외협력 팀 이름은 짧게 적고, 건강관리팀을 함께 보인다. */}
-          {id === 'schedule' && <small>예하 {CALENDAR_TEAM.name}·예약팀·{HEALTH_TEAM.name}</small>}
-          {id === 'benefits' && <small>예하 {MARKETING.name} ({MARKETING.state})</small>}
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
+          <OrgTeamChips id={id} name={name} />
+          <OrgAiBadges id={id} name={name} agents={agents} />
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
         </div>
       </li>
@@ -76,13 +74,14 @@ export default function Org({ state, update, announce, now, link, live }: ViewPr
       <div className="head">
         <h2>조직도</h2>
         <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
-        <p>칸을 누르면 그 부 화면으로 갑니다.</p>
+        <p>칸을 누르면 그 부 화면으로 갑니다. 칸 아래 알약 칩이 산하 팀, 색 배지가 담당 AI입니다.</p>
       </div>
-      <OrgTree state={state} now={now} link={link}>
+      <OrgTree state={state} now={now} link={link} agents={live.agents}>
         <a className="cover" {...link({ tab: 'overview' })} aria-label={`${SECRETARIAT.name}, 개요 화면 열기`} />
         <ActingSwitch state={state} update={update} announce={announce} />
         <ActingLine state={state} live={live} now={now} />
       </OrgTree>
+      <OrgAiLegend />
       <DispatchTable />
     </>
   )
