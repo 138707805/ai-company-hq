@@ -25,9 +25,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.16.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.16.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.16.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.17.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.17.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.17.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {

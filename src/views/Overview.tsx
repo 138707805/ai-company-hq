@@ -1,11 +1,12 @@
 import type { ViewProps } from '../App'
-import { AIS, aiName } from '../agents'
+import { signalLeft } from '../acting'
+import { AIS, MCP_AIS, MCP_PATH, aiName } from '../agents'
 import AutoTriage from '../AutoTriage'
 import DayReport from '../DayReport'
 import { ACTING, DIRECTS, MODES, STATUS_LABEL, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
-import { mergeProjects } from '../logic'
+import { kstMinute, mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
@@ -142,6 +143,45 @@ export default function Overview(props: ViewProps) {
           <p><ActingNow state={state} live={live} now={now} /></p>
           <ActingRules />
           <PowerTable />
+        </div>
+        <div className="card acting-board" role="group" aria-label="비서 AI 5종 연동 현황">
+          <h3>비서 AI 5종 연동 현황</h3>
+          <ul className="orders five-ais" aria-label="비서 AI 5종">
+            {AIS.map(({ id, title, rank }) => {
+              const agent = live.agents.find((a) => a.id === id)
+              const left = signalLeft(agent?.seen, now)
+              return (
+                <li key={id}>
+                  <div>
+                    <span className={id === head ? 'badge on' : 'badge'}>{rank}순위</span> <b>{title}</b>{' '}
+                    <span className="badge">{id === 'pickle' ? '실시간 자동 연동' : '수동 연결 코드'}</span>
+                    <small>
+                      {agent
+                        ? agent.seen
+                          ? `${left! >= 0 ? `신호 유효 ${Math.ceil(left! / 60_000)}분 남음` : '신호 끊김'} · 마지막 접속 ${kstMinute(Date.parse(agent.seen))} KST`
+                          : '연결 코드만 만듦 · 아직 접속 전'
+                        : '연결 코드 미발급'}
+                    </small>
+                  </div>
+                </li>
+              )
+            })}
+            {MCP_AIS.map(({ id, title, note }) => {
+              const agent = live.agents.find((a) => a.id === id)
+              return (
+                <li key={id}>
+                  <div>
+                    <span className="badge">MCP</span> <b>{title}</b>{' '}
+                    <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>
+                    <small>{aiName(id)}: {note}</small>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="note">
+            어사이드·GPT 닷츠는 공용 원격 MCP 주소 <code>{location.origin}{MCP_PATH}</code>로 연결합니다. 연결되기 전에는 서열 3종의 총괄대행 순서에 끼어들지 않고, 연결 키와 절차는 실시간 현황의 ‘AI 연결’에 있습니다.
+          </p>
         </div>
         <table className="sheet-table bounds">
           <tbody>

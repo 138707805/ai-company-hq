@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { aiName, type AiId } from './agents'
+import { aiName, type AiId, type AssistantId } from './agents'
 import type { ViewProps } from './App'
 import type { Probe, Probes } from './diagnose'
 import { api } from './kv'
@@ -46,8 +46,8 @@ export interface LiveControl extends Live {
   stop: (keep?: boolean) => void
   /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
   settle: (side: 'server' | 'mine') => void
-  /** AI의 연결 코드를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
-  setAgent: (ai: AiId, on: boolean) => Promise<string | null>
+  /** AI의 연결 코드(서열 3종)나 MCP 키(aside·dots)를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
+  setAgent: (ai: AssistantId, on: boolean) => Promise<string | null>
   /** 총괄을 한 AI로 고정하거나(ai) 자동 복귀로 되돌린다(null). */
   pin: (ai: AiId | null) => Promise<void>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */

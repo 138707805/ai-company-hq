@@ -11,6 +11,20 @@ export const AIS = [
   { id: 'muse', name: '뮤즈', short: '뮤즈', rank: 3, title: '뮤즈 (Muse)', sealed: 'never' },
 ] as const
 export type AiId = (typeof AIS)[number]['id']
+/**
+ * MCP로 연결하는 비서 AI 2종. 권한대행 서열(AIS)에는 넣지 않는다: 연결 코드·하트비트가 아니라 /mcp의 MCP 키(Bearer)로만 묶이고,
+ * 연동 준비만 된 상태(미연결)라서 서열에 끼워 넣지 않는다. 연결되기 전에는 거짓으로 연결됐다고 표시하지 않는다.
+ */
+export const MCP_AIS = [
+  { id: 'aside', name: '어사이드', short: '어사이드', title: '어사이드 (Aside)', note: 'Custom MCP(HTTP Header `Authorization: Bearer <토큰>`) 즉시 지원. 서버 주소를 넣고 MCP 키를 Bearer 토큰으로 붙입니다.' },
+  { id: 'dots', name: 'GPT 닷츠', short: 'GPT 닷츠', title: 'GPT 닷츠 (ChatGPT Dots)', note: 'OAuth 2.1 + PKCE를 요구하는 커스텀 MCP 플러그인은 OAuth 2.1 래퍼 또는 연결 시 별도 인증이 필요합니다(이 버전에는 없음). Bearer 헤더를 받는 커스텀 MCP면 지금 주소로 바로 연결됩니다.' },
+] as const
+export type McpAiId = (typeof MCP_AIS)[number]['id']
+/** 비서 AI 5종: 권한대행 서열 3종(AIS) + MCP로 연결하는 2종(MCP_AIS). 부서는 늘리지 않는다. */
+export const ASSISTANTS = [...AIS, ...MCP_AIS] as const
+export type AssistantId = AiId | McpAiId
+/** MCP 서버 주소의 경로. 같은 사이트 어디서든 `${origin}/mcp`다. */
+export const MCP_PATH = '/mcp'
 /** 연결한 AI 셋이 같은 통로(/api/agent)에서 똑같이 할 수 있는 일 */
 export const BRIDGE = ['지시 큐 읽기/업데이트', '인수인계 메모 공유', '일정·마감 읽기', '검수 큐 읽기', '법무 체크 읽기', '결과 보고', 'GPT 검수 요청'] as const
 /** 통로에 아예 없는 일. 대표만 하고, 뮤즈는 승인을 받아도 맡지 않는다. */
@@ -28,12 +42,15 @@ export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAi(v.ai)
 export const ORDER = AIS.map((a) => a.name).join(' → ')
 export const RANKED = AIS.map((a) => `${a.rank}순위 ${a.name}`).join(' → ')
 export const isAi = (v: unknown): v is AiId => AIS.some((a) => a.id === v)
+export const isMcpAi = (v: unknown): v is McpAiId => MCP_AIS.some((a) => a.id === v)
+/** 연결 코드나 MCP 키를 만들 수 있는 비서 AI 5종 */
+export const isAssistant = (v: unknown): v is AssistantId => isAi(v) || isMcpAi(v)
 
 /** 서버가 대신 부르는 AI에는 연결 코드와 권한대행 서열이 없다. Gemini는 공개 자료를 조사하고, GPT는 지시를 맡지 않고 보고만 검수한다. */
-export const TASK_AIS = [...AIS, { id: 'gemini', name: 'Gemini' }] as const
+export const TASK_AIS = [...AIS, ...MCP_AIS, { id: 'gemini', name: 'Gemini' }] as const
 export type TaskAi = (typeof TASK_AIS)[number]['id']
 export type Reporter = TaskAi | 'gpt'
-const isTaskAi = (v: unknown): v is TaskAi => TASK_AIS.some((a) => a.id === v)
+export const isTaskAi = (v: unknown): v is TaskAi => TASK_AIS.some((a) => a.id === v)
 export const isAis = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isTaskAi))
 export const aiName = (id: TaskAi) => TASK_AIS.find((a) => a.id === id)!.name
 /** 운영 모드가 정한 총괄 비서실의 AI. 연결한 AI의 신호까지 본 지금 총괄은 acting.ts의 actingOf다. */
@@ -90,4 +107,17 @@ export const guide = (origin: string) =>
     `- 권한대행 서열: ${RANKED}. ${CEO_ONLY}. 뮤즈는 ${MUSE_LIMIT}.`,
     '- 규칙: brief의 헌법과 대행 경계를 지켜. 돈, 전화, 외부 발송, 제출, 머지, 계정 변경은 하지 말고 보고에 승인 요청으로 적어. 하지 못한 일과 확인하지 못한 것도 그대로 적어.',
     '- 내가 정하는 시간마다 읽어 보고, 맡은 지시가 있으면 처리해서 보고해 줘.',
+  ].join('\n')
+
+/** MCP로 연결하는 AI에 붙여넣을 안내. 연결 키는 대화에 남지 않게 여기 적지 않는다. */
+export const mcpGuide = (origin: string, id: McpAiId) =>
+  [
+    '범용 비서실의 원격 MCP 서버를 커스텀 MCP 커넥터로 연결해 줘.',
+    '',
+    `- 서버 주소: ${origin}${MCP_PATH} (Streamable HTTP, JSON-RPC 2.0)`,
+    '- 인증: 모든 요청에 HTTP 헤더 `Authorization: Bearer <MCP 키>`를 붙여. MCP 키는 대화에 적지 말고 보안 저장소나 비밀값 칸에만 입력해.',
+    '- 모든 요청에 `User-Agent: ceo-hq-agent/1.0`도 붙여. 없으면 Cloudflare가 막을 수 있어.',
+    '- 도구는 3개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부).',
+    '- 삭제·결제·외부 발송·전화·설정 변경 도구는 없어. 하지 못한 일과 확인하지 못한 것은 보고에 그대로 적어.',
+    `- 이 연결의 이름: ${aiName(id)} (${MCP_AIS.find((a) => a.id === id)!.title})`,
   ].join('\n')

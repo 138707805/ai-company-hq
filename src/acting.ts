@@ -1,12 +1,13 @@
 // 권한대행 서열과 자동 복귀. AI가 서버에 다녀간 시각(하트비트)만으로 지금 총괄을 정한다. 화면과 functions/api가 함께 쓴다.
-import { AIS, headOf, isAi, type AiId } from './agents'
+import { AIS, headOf, isAi, type AiId, type AssistantId } from './agents'
 import type { ModeId } from './data'
 import { isRecord } from './logic'
 
 /** 이만큼 신호가 없으면 끊긴 것으로 본다. 아래 함수들의 ttl로 바꿀 수 있다. */
 export const HEARTBEAT_TTL_MS = 15 * 60_000
 export interface Heartbeat {
-  id: AiId
+  /** 다녀간 AI. MCP 전용 AI(aside·dots)의 접속도 같은 표에 남지만, 서열(AIS)에 있는 AI만 총괄 후보가 된다. */
+  id: AssistantId
   /** 마지막으로 다녀간 시각(ISO). 아직 없으면 null */
   seen: string | null
 }

@@ -1,6 +1,6 @@
 // 지시·승인·검수·일정을 서버 DB와 항목 단위로 맞춘다. 화면(useLive.ts)과 functions/api/live.ts가 함께 쓴다.
 import { isTransition, type Heartbeat, type Transition } from './acting'
-import { isAi, reportId, type AiId } from './agents'
+import { isAi, reportId, type AiId, type AssistantId } from './agents'
 import { APPS } from './data'
 import type { UnitFreshness } from './freshness'
 import { UNAUTHORIZED } from './kv'
@@ -208,8 +208,8 @@ export async function exchange(token: string, since: number, changes: Change[]):
   const { rev, items, events, agents, checks } = reply.data
   return Number.isInteger(rev) && isChanges(items) && [events, agents, checks].every(Array.isArray) ? { data: { ...(reply.data as unknown as LiveReply), duty: readActing(reply.data) } } : { error: '서버에 연결하지 못했습니다' }
 }
-/** AI의 연결 코드를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
-export const agentKey = (token: string, ai: AiId, on: boolean) => post('agent/key', token, { ai, on })
+/** AI의 연결 코드(또는 MCP 키)를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
+export const agentKey = (token: string, ai: AssistantId, on: boolean) => post('agent/key', token, { ai, on })
 /** 총괄을 한 AI로 고정하거나, null로 풀어 자동 복귀로 되돌린다. */
 export const pinActing = (token: string, ai: AiId | null) => post('agent/acting', token, { ai })
 /** 서버에 GPT 검수(review)나 Gemini 조사(research)를 맡긴다. 검수는 답을 받을 때까지 기다린다. */
