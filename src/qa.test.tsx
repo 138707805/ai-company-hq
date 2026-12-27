@@ -80,6 +80,7 @@ describe('검수 규칙', () => {
   it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 열한 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
+      ['범용 비서실 v2.15.0', 'dev', 'pass', '2026-12-27 11:42'],
       ['범용 비서실 v2.14.0', 'dev', 'pass', '2026-12-27 10:23'],
       ['범용 비서실 v2.13.0', 'dev', 'pass', '2026-12-27 08:59'],
       ['범용 비서실 v2.12.0', 'dev', 'pass', '2026-12-27 04:55'],
@@ -300,7 +301,7 @@ describe('검수실 화면', () => {
   it('이력은 끝난 열한 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.14.030일 로그인 유지 세션 쿠키 · 구버전 캐시 자동 차단 · 버전 배지 · PR #28 · main fe16954 배포단위 1112/1112 · E2E 345/345 · 라이브 13/13개발본부 · 2026-12-27 10:23 KST · 검수실(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.15.00원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보본부 Claude · PR #29 · main 7861177 배포단위 1187/1187 · E2E 357/357 · 라이브 15/15개발본부 · 2026-12-27 11:42 KST · 검수실(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { signalLeft } from '../acting'
 import { AIS, MUSE_LIMIT, aiName, guide, owners, taskReports, type AiId, type Report } from '../agents'
 import type { ViewProps } from '../App'
+import Artifacts from '../Artifacts'
 import { divisionName } from '../commands'
 import { focusSoon } from '../focus'
 import { copyPlain } from '../handover'
@@ -86,6 +87,7 @@ export default function Agents(props: ViewProps) {
                           <b>{aiName(ai)}</b> <span className={r ? `badge ${r.state === 'failed' ? 'warn' : 'on'}` : 'badge'}>{r ? STATES[r.state] : '대기'}</span>
                           {r && <small><At iso={r.at} label={TIMES[r.state]} /></small>}
                           {r?.text && <Memo text={r.text} />}
+                          {r?.artifacts && r.artifacts.length > 0 && <Artifacts artifacts={r.artifacts} />}
                           {ai === 'gemini' && (!r || r.state === 'failed') && (
                             <button
                               type="button"

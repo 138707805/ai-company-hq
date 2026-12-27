@@ -1,8 +1,10 @@
 // 서버 명령 기록(KV)의 처리 상태를 AI 업무 게시판(D1 items의 relay·report)에 옮긴다. functions/api/hq.ts가 쓴다. DB 모양을 여기 두어 hq.ts와 live.ts가 서로를 import하지 않게 한다.
 import { TASK_AIS, reportId, type Report } from './agents'
+import { cleanArtifacts, type Artifact } from './artifact'
 import type { Command } from './commands'
 import { stable } from './live'
 import { cleanText } from './logic'
+import { withSenderPrefix } from './sender'
 
 interface Statement {
   bind(...values: (string | number)[]): Statement
@@ -46,9 +48,21 @@ export async function syncBoard(db: DB, entry: Record<string, unknown>, now: num
   const list = [save(RELAY, `relay:${command.id}`, { stage: STAGE[status], at })]
   if (Object.hasOwn(REPORT, status)) {
     const ai = [entry.ai, command.ai].flat().find((id) => TASK_AIS.some((a) => a.id === id)) ?? 'pickle' // 맡길 AI는 게시판에만 있을 때가 많다.
+    const division = typeof entry.division === 'string' ? entry.division : command.division
     const note = cleanText(entry.note, 300)
+    const artifacts: Artifact[] = cleanArtifacts(entry.artifacts)
     const { state, text } = REPORT[status]
-    list.push(save(status === 'running' || !note ? KEEP_DONE : UPSERT, `report:${reportId(command.id, ai as Report['ai'])}`, { command: command.id, ai, state, at, ...(text && { text: note || text }) }))
+    const memo = withSenderPrefix(note || (status === 'running' ? '' : text || ''), division)
+    list.push(
+      save(status === 'running' || !note ? KEEP_DONE : UPSERT, `report:${reportId(command.id, ai as Report['ai'])}`, {
+        command: command.id,
+        ai,
+        state,
+        at,
+        ...(status !== 'running' && memo && { text: memo }),
+        ...(artifacts.length && { artifacts }),
+      }),
+    )
   }
   await db.batch(list)
 }

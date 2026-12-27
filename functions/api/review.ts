@@ -2,7 +2,7 @@
 import { TASK_AIS, reportId, type Report } from '../../src/agents'
 import type { Command } from '../../src/commands'
 import { stable } from '../../src/live'
-import { accept, json, lines, said, serve } from './hq'
+import { accept, json, lines, mirrorReport, said, serve } from './hq'
 import { run, type DB, type LiveEnv } from './live'
 
 const MODEL = '@cf/openai/gpt-oss-120b'
@@ -46,6 +46,7 @@ export async function review(env: LiveEnv, db: DB, id: string): Promise<boolean>
       keys,
       Number(found.at(-1)!.rev),
     ])
+    if (saved.length > 0) await mirrorReport(env, db, id, { ai: 'gpt', state: 'done', text: opinion }, Date.now()).catch(() => {}) // KV에도 비춘다. 이미 완료인 지시는 덮지 않는다.
     return saved.length > 0
   } catch {
     return false // 무료 한도 초과, 없어진 모델, DB 장애. 화면의 버튼으로 다시 받는다.

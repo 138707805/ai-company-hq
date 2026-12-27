@@ -112,12 +112,12 @@ describe('언제 움직이나', () => {
     expect(saved()[0].status).toBe('done')
   })
 
-  it('D1은 피클의 seen만 SELECT로 읽고, D1이 없거나 읽지 못해도 멈추지 않는다', async () => {
+  it('D1은 피클의 seen과 게시판 동기화용 items만 읽고, D1이 없거나 읽지 못해도 멈추지 않는다', async () => {
     stale()
     const before = JSON.stringify(sqlite.prepare('SELECT * FROM agents').all())
     queue(order('a', '현황 요약'))
     await triage()
-    expect(sql).toEqual(['SELECT seen FROM agents WHERE id = ?1'])
+    expect(sql).toEqual(['SELECT seen FROM agents WHERE id = ?1', "SELECT value FROM items WHERE key LIKE 'command:%' AND value IS NOT NULL"])
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM agents').all())).toBe(before)
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name)).toEqual(['agents'])
     sqlite.exec('DROP TABLE agents')

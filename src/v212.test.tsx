@@ -158,26 +158,30 @@ describe('2026-12-27의 자료', () => {
   it('기준일과 새로 확인한 값만 바뀌고, 다시 보지 못한 값은 그대로다', () => {
     expect([MEASURED, APPS_CHECKED, DIAGNOSED, PERIOD, COST.claude.week]).toEqual(['2026-12-27', '2026-12-27', '2026-12-27', '2026-12-21~27', 27])
     expect([COST.console.spent, COST.console.credit]).toEqual([171.78, 19.84])
-    expect(PROJECTS.find((p) => p.id === 'ceo-hq')!.version).toBe('v2.15')
+    expect(PROJECTS.find((p) => p.id === 'ceo-hq')!.version).toBe('v2.16')
     expect(QA_HISTORY[0]).toEqual({
+      id: 'ceo-hq-v2.15.0', name: '범용 비서실 v2.15.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 11:42', tests: '단위 1187/1187 · E2E 357/357 · 라이브 15/15',
+      note: '0원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보본부 Claude · PR #29 · main 7861177 배포',
+    })
+    expect(QA_HISTORY[1]).toEqual({
       id: 'ceo-hq-v2.14.0', name: '범용 비서실 v2.14.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 10:23', tests: '단위 1112/1112 · E2E 345/345 · 라이브 13/13',
       note: '30일 로그인 유지 세션 쿠키 · 구버전 캐시 자동 차단 · 버전 배지 · PR #28 · main fe16954 배포',
     })
-    expect(QA_HISTORY[1]).toEqual({
+    expect(QA_HISTORY[2]).toEqual({
       id: 'ceo-hq-v2.13.0', name: '범용 비서실 v2.13.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 08:59', tests: '단위 1066/1066 · E2E 333/333 · 라이브 20/20',
       note: '명령창 모바일 중복 렌더 수리 · 서버 전송 상태·1탭 토큰 연결 · 개발본부 유지보수팀 · PR #27 · main ea54b07 배포',
     })
-    expect(QA_HISTORY[2]).toEqual({
+    expect(QA_HISTORY[3]).toEqual({
       id: 'ceo-hq-v2.12.0', name: '범용 비서실 v2.12.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 04:55', tests: '단위 1042/1042 · E2E 325/325 · 라이브 18/18',
       note: '실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포',
     })
-    expect(QA_HISTORY[3]).toMatchObject({ id: 'ceo-hq-v2.11.0', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25' })
+    expect(QA_HISTORY[4]).toMatchObject({ id: 'ceo-hq-v2.11.0', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25' })
   })
 
   it('조직진단은 열한 곳을 새 근거로 다시 계산한다', () => {
     const org = (id: string) => ORGS.find((o) => o.id === id)!
     expect(ORGS.map((o) => [o.id, o.score])).toEqual([
-      ['security', 80], ['qa', 85], ['legal', 10], ['dev', 95], ['contest', 75], ['media', 75], ['career', 70], ['intel', 50], ['schedule', 70], ['cost', 55], ['benefits', 45],
+      ['security', 80], ['qa', 85], ['legal', 10], ['dev', 95], ['contest', 75], ['media', 75], ['career', 70], ['intel', 50], ['schedule', 70], ['cost', 45], ['benefits', 30],
     ])
     expect(kpiText(kpiOf(ORGS))).toMatch(/^실전 \d+ · 반자동 \d+ · 보강\/주의 \d+$/)
     expect(org('qa').outputs.join()).toContain('범용 비서실 v2.12.0(단위 1042/1042·E2E 325/325·라이브 18/18)')

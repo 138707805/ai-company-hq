@@ -13,3 +13,9 @@ id = "cf92d1cf0e9b4bc5937601df66fbe0bb"
 binding = "HQ_DB"
 database_name = "ceo-hq"
 database_id = "fdfa1b94-5a62-4893-9f07-eec63853ce59"
+# 결과물 파일 보관(R2, 선택). 계정에서 R2를 켜고 아래 주석을 풀면 /api/files/<키>로 로그인한 대표에게만 내준다.
+# 켜지 않아도 앱은 그대로 동작하고, 결과물은 https 주소(예: Google Drive 미리보기)로 붙인다.
+# 무료 한도(10 GB 저장·월 100만 쓰기·1000만 읽기) 안에서만 쓴다.
+# [[r2_buckets]]
+# binding = "HQ_FILES"
+# bucket_name = "hq-files"

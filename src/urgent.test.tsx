@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Reporter } from './agents'
 import App from './App'
 import type { Command } from './commands'
+import { mergeProjects } from './logic'
 import { agenda, countDueSoon } from './ops'
 import { qaItems, qaWaiting } from './qa'
 import { qaItemOf } from './relay'
@@ -18,8 +19,8 @@ const pass = { gates: ['rule', 'facts', 'look', 'ceo'], verdict: 'pass', at: '20
 describe('긴급 결재의 세 수', () => {
   const none = count({})
 
-  it('마감은 일정에서, 승인 대기는 검수실에서 센 것과 같다', () => {
-    expect(none).toEqual({ due: countDueSoon(agenda(DEFAULTS, now)), approval: qaWaiting(undefined, {}).length, fix: 0 })
+  it('마감은 일정에서, 승인 대기는 홈의 결재 대기(검수·승인 대기 프로젝트)와 같다', () => {
+    expect(none).toEqual({ due: countDueSoon(agenda(DEFAULTS, now)), approval: mergeProjects({}).filter((p) => p.status === 'review').length, fix: 0 })
     expect(none.due).toBeGreaterThan(0)
     const done = agenda(DEFAULTS, now)
     expect(count({ schedule: done.map((i) => i.id), contests: { ...DEFAULTS.contests, done: done.flatMap((i) => i.contestId ?? []) } }).due).toBe(0)
@@ -62,7 +63,7 @@ describe('개요의 긴급 결재 배너', () => {
     const links = within(banner()!).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       [expect.stringMatching(/^긴급: D-7 이내 마감 \d+건, 일정 화면 열기$/), '#/schedule'],
-      ['긴급: 승인 대기 1건, 검수실 화면 열기', '#/qa'],
+      ['긴급: 승인 대기 4건, 검수실 화면 열기', '#/qa'],
       ['긴급: GPT 보완 필요 1건, 검수실 화면 열기', '#/qa'],
     ])
     fireEvent.click(links[1])
@@ -71,7 +72,7 @@ describe('개요의 긴급 결재 배너', () => {
     localStorage.clear()
     location.hash = ''
     render(<App />)
-    expect(within(banner()!).getAllByRole('link')).toHaveLength(1)
+    expect(within(banner()!).getAllByRole('link')).toHaveLength(2) // 기본 상태의 마감과 승인 대기(검수·승인 대기 프로젝트)
   })
 
   it('닫으면 같은 수치에서는 다시 열어도 숨고, 수치가 바뀌면 다시 보이며, 히스토리는 쌓지 않는다', () => {
@@ -88,13 +89,14 @@ describe('개요의 긴급 결재 배너', () => {
     saveKey('commands', [order('a')])
     saveKey('relay', { a: { stage: 4 } })
     render(<App />)
-    expect(banner()).toHaveTextContent('승인 대기 1건')
+    expect(banner()).toHaveTextContent('승인 대기 4건')
   })
 
   it('셋이 모두 0이면 그리지 않는다', () => {
     const all = agenda(DEFAULTS, now)
     saveKey('schedule', all.map((i) => i.id))
     saveKey('contests', { ...DEFAULTS.contests, done: all.flatMap((i) => i.contestId ?? []) })
+    saveKey('projects', Object.fromEntries(mergeProjects({}).filter((p) => p.status === 'review').map((p) => [p.id, { status: 'active' as const }])))
     render(<App />)
     expect(count(loadState().state)).toEqual({ due: 0, approval: 0, fix: 0 })
     expect(banner()).toBeNull()

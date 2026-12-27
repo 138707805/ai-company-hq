@@ -25,9 +25,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.15.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.15.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.15.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.16.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.16.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.16.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -837,6 +837,7 @@ describe('개요 링크와 프로젝트 필터', () => {
     const links = within(screen.getByRole('main')).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       ['긴급: D-7 이내 마감 2건, 일정 화면 열기', '#/schedule'],
+      ['긴급: 승인 대기 3건, 검수실 화면 열기', '#/qa'],
       [null, '#/security'], // 비서실 보고의 로그인
       ['가동 중 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],

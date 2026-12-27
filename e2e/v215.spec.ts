@@ -59,7 +59,7 @@ test('로그인하면 처리 결과를 스스로 불러와 발신자와 함께 �
   await expect(jobs(page).first()).toContainText('오늘 날씨는 맑음')
   const memo = day(page).getByTitle(long)
   expect(await memo.evaluate((el) => [el.clientHeight < parseFloat(getComputedStyle(el).lineHeight) * 2.1, el.textContent!.length > 150])).toEqual([true, true])
-  expect(calls).toEqual(['?limit=5'])
+  expect(calls).toEqual(['?action=instruct&limit=5'])
   for (const width of WIDTHS[info.project.name as keyof typeof WIDTHS]) {
     await page.setViewportSize({ width, height: 700 })
     expect(await over(page), String(width)).toBeLessThanOrEqual(0)
@@ -70,7 +70,7 @@ test('로그인하면 처리 결과를 스스로 불러와 발신자와 함께 �
   await day(page).getByRole('button', { name: '새로고침' }).click()
   await expect(jobs(page)).toHaveCount(1)
   await expect(jobs(page)).toContainText('새 결과')
-  expect(calls).toEqual(['?limit=5', '?limit=5'])
+  expect(calls).toEqual(['?action=instruct&limit=5', '?action=instruct&limit=5'])
   await day(page).getByRole('button', { name: '명령창 열기' }).click()
   await expect(page.getByRole('dialog', { name: 'CEO 명령창' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -146,7 +146,7 @@ test('정보본부는 담당 AI·도구로 Claude를 적고, 헤더의 버전은
   await page.goto('/#/intel')
   await expect(page.getByRole('main')).toContainText(`담당 AI·도구 ${INTEL_TOOL}`)
   await expect(page.getByTestId('app-version')).toHaveText(`v${VERSION}`)
-  expect(VERSION).toBe('2.15.0')
+  expect(VERSION).toBe('2.16.0')
   expect(await over(page)).toBeLessThanOrEqual(0)
 })
 

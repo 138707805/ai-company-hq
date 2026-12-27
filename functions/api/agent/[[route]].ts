@@ -8,7 +8,7 @@ import { merge, stable, type Change, type LiveActing } from '../../../src/live'
 import { agenda, upcoming } from '../../../src/ops'
 import { QA_GATES, gateCount, isOpen, qaItems } from '../../../src/qa'
 import { DEFAULTS, type State } from '../../../src/storage'
-import { accept, bearer, json, limited, lines, readBody, serveLater, type Later } from '../hq'
+import { accept, bearer, json, limited, lines, mirrorReport, readBody, serveLater, type Later } from '../hq'
 import { run, settle, type DB, type LiveEnv } from '../live'
 import { review } from '../review'
 import { autoTriage } from '../triage'
@@ -117,7 +117,13 @@ async function report(request: Request, env: LiveEnv, later?: Later): Promise<Re
     ],
   )
   if (!saved.length) return json({ error: 'already_taken' }, 409)
-  if (state === 'done') later?.(review(env, db, id))
+  const now = Date.now()
+  if (state === 'done') {
+    later?.(review(env, db, id))
+    later?.(mirrorReport(env, db, id, { ai: me, state: 'done', text }, now, later))
+  } else {
+    later?.(mirrorReport(env, db, id, { ai: me, state: 'doing' }, now, later))
+  }
   return json({ ok: true })
 }
 

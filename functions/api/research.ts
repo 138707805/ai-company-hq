@@ -2,7 +2,7 @@
 import { reportId, type Report } from '../../src/agents'
 import { stable } from '../../src/live'
 import { isRecord } from '../../src/logic'
-import { accept, json, lines, serveLater, type Later } from './hq'
+import { accept, json, lines, mirrorReport, serveLater, type Later } from './hq'
 import { run, type DB, type LiveEnv } from './live'
 import { review } from './review'
 
@@ -52,24 +52,25 @@ const answer = (steps: unknown) =>
     .findLast((text) => text.trim()) ?? ''
 
 /** 결과를 저장하고 기다리는 목록에서 뺀다. 두 기기가 함께 읽어도 한 번만 저장하고, 지운 지시나 다시 보내기 전의 결과는 버린다. */
-async function finish(db: DB, { id, at }: Pick<Run, 'id' | 'at'>, state: 'done' | 'failed', text: string) {
+async function finish(env: LiveEnv, db: DB, { id, at }: Pick<Run, 'id' | 'at'>, state: 'done' | 'failed', text: string) {
   const [saved] = await run(
     db,
     [`${SAVE} WHERE EXISTS (SELECT 1 FROM runs WHERE id = ?3 AND at = ?4) AND EXISTS (SELECT 1 FROM items WHERE key = ?5 AND value IS NOT NULL) ${UPSERT}`, ...entry(id, state, new Date().toISOString(), lines(text)), id, at, `command:${id}`],
     ['DELETE FROM runs WHERE id = ?1 AND at = ?2', id, at],
   )
+  if (saved.length > 0 && state === 'done') await mirrorReport(env, db, id, { ai: 'gemini', state: 'done', text }, Date.now()).catch(() => {})
   return saved.length > 0
 }
 
-async function start(db: DB, key: string, sent: Pick<Run, 'id' | 'at'>, text: string) {
+async function start(env: LiveEnv, db: DB, key: string, sent: Pick<Run, 'id' | 'at'>, text: string) {
   try {
     const response = await google(key, '', { agent: AGENT, input: `${GUIDE}\n\n주제: ${text}`, environment: 'remote', background: true, tools: [{ type: 'google_search' }, { type: 'url_context' }] })
-    if (!response.ok) return void (await finish(db, sent, 'failed', await refusal(response)))
+    if (!response.ok) return void (await finish(env, db, sent, 'failed', await refusal(response)))
     const made: unknown = await response.json()
     if (!isRecord(made) || typeof made.id !== 'string') throw new Error('invalid')
     await run(db, ['UPDATE runs SET run = ?3 WHERE id = ?1 AND at = ?2', sent.id, sent.at, made.id])
   } catch {
-    await finish(db, sent, 'failed', '구글의 답을 받지 못했습니다. 나중에 다시 보내 주세요.').catch(() => {}) // DB까지 막혔으면 collect가 1분 뒤에 정리한다.
+    await finish(env, db, sent, 'failed', '구글의 답을 받지 못했습니다. 나중에 다시 보내 주세요.').catch(() => {}) // DB까지 막혔으면 collect가 1분 뒤에 정리한다.
   }
 }
 
@@ -79,15 +80,15 @@ export async function collect(env: LiveEnv, db: DB, runs: Run[], now: number) {
     runs.map(async (sent) => {
       const { id, run: name, at } = sent
       const age = now - Date.parse(at)
-      if (!name) return age > START_LIMIT && finish(db, sent, 'failed', '구글에 보냈는지 확인하지 못했습니다. 다시 보내 주세요.')
-      if (!env.GEMINI_API_KEY) return finish(db, sent, 'failed', '서버에 Gemini 키가 없어 결과를 받지 못했습니다.')
+      if (!name) return age > START_LIMIT && finish(env, db, sent, 'failed', '구글에 보냈는지 확인하지 못했습니다. 다시 보내 주세요.')
+      if (!env.GEMINI_API_KEY) return finish(env, db, sent, 'failed', '서버에 Gemini 키가 없어 결과를 받지 못했습니다.')
       const response = await google(env.GEMINI_API_KEY, `/${encodeURIComponent(name)}`).catch(() => null)
       const data: unknown = response?.ok ? await response.json().catch(() => null) : null
       const status = isRecord(data) ? data.status : undefined
       const text = isRecord(data) && status === 'completed' ? answer(data.steps) : ''
-      if (text) return (await finish(db, sent, 'done', text)) && review(env, db, id)
-      if (status && status !== 'in_progress') return finish(db, sent, 'failed', 'Gemini가 조사를 끝내지 못했습니다. 글을 짧고 분명하게 바꿔 다시 맡겨 보세요.')
-      return age > RUN_LIMIT && finish(db, sent, 'failed', '한 시간이 지나도 결과가 오지 않았습니다. 다시 보내 주세요.') // 잠깐의 오류는 다음 차례에 다시 읽는다.
+      if (text) return (await finish(env, db, sent, 'done', text)) && review(env, db, id)
+      if (status && status !== 'in_progress') return finish(env, db, sent, 'failed', 'Gemini가 조사를 끝내지 못했습니다. 글을 짧고 분명하게 바꿔 다시 맡겨 보세요.')
+      return age > RUN_LIMIT && finish(env, db, sent, 'failed', '한 시간이 지나도 결과가 오지 않았습니다. 다시 보내 주세요.') // 잠깐의 오류는 다음 차례에 다시 읽는다.
     }),
   )
 }
@@ -116,7 +117,7 @@ async function research(request: Request, env: LiveEnv, later?: Later): Promise<
   )
   if (!command) return json({ error: 'not_found' }, 404)
   if (!claimed.length) return json({ error: 'already_taken' }, 409)
-  later?.(start(db, key, { id, at }, text.trim()))
+  later?.(start(env, db, key, { id, at }, text.trim()))
   return json({ ok: true })
 }
 

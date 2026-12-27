@@ -35,7 +35,7 @@ describe('2.11의 자료', () => {
 
   it('실측값과 검수 이력은 새로 잰 날을 기준으로 하고, 남은 조치는 그대로다', () => {
     expect([MEASURED, APPS_CHECKED, COST.claude.week]).toEqual(['2026-12-27', '2026-12-27', 27])
-    expect(QA_HISTORY[4]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
+    expect(QA_HISTORY[5]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
     expect([SECURITY_DONE.length, SECURITY_LEFT.length]).toEqual([6, 2])
   })
 
@@ -59,7 +59,7 @@ describe('실익관리본부', () => {
     open('benefits')
     expect(screen.getByRole('heading', { level: 2, name: '실익관리본부' }).parentElement).toHaveTextContent('2026-12-27 기준')
     const perks = region('만료 임박 무료 혜택·초기화권·크레딧')
-    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '연말 소멸 여부 미확인', '만료 전날 또는 당일 04:10']) expect(perks, text).toHaveTextContent(text)
+    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '연말 소멸 여부 미확인', '04:10 자동 실행 예약은 아직 등록되지 않았습니다']) expect(perks, text).toHaveTextContent(text)
     const grants = region('지원금·학비감면')
     for (const text of ['총 100만 원', '중위소득 120% 이하', '3년 내 중복 불가', '연 2.2~2.9%', '총 1,440만 원', '취학추천 학비감면', '소급 불가', '미확인']) expect(grants, text).toHaveTextContent(text)
     const prizes = region('무료 공모전 상금·수상 기대값 비교')
@@ -108,7 +108,7 @@ describe('조직진단', () => {
     expect(org('legal')).toMatchObject({ state: '점검 필요', verdict: '통폐합 후보', minus: ['점검 0/19'] })
     expect(org('intel')).toMatchObject({ state: '반자동', verdict: '보강', minus: [expect.stringContaining('미연결'), expect.any(String)] })
     expect(org('security').minus.join()).toContain('Dependabot 31개 저장소 꺼짐')
-    expect(org('benefits')).toMatchObject({ state: '반자동', verdict: '보강' })
+    expect(org('benefits')).toMatchObject({ state: '반자동', verdict: '통폐합 후보' })
   })
 
   it('화면은 열한 장의 카드와 자료에서 센 KPI를 보여 주고, 마케팅팀은 세지 않는다', () => {

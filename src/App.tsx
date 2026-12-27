@@ -6,7 +6,7 @@ import ConfirmDialog from './ConfirmDialog'
 import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
-import { api, linkAfter, login, logout as endSession, session, SIGNED_OUT, UNAUTHORIZED, type Kv, type Reply } from './kv'
+import { api, linkAfter, login, logout as endSession, session, SIGNED_OUT, signedIn, UNAUTHORIZED, type Kv, type Reply } from './kv'
 import { decided, kstDate, mergeProjects, toggle, toggleContest, type Decision } from './logic'
 import Icon, { Logo } from './Icon'
 import MoreSheet from './MoreSheet'
@@ -15,7 +15,7 @@ import type { AgendaItem } from './ops'
 import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaItem, type Verdict } from './qa'
 import { autoAdvanced } from './relay'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
-import { useLive, type LiveControl } from './useLive'
+import { useLive, wantsLive, type LiveControl } from './useLive'
 import Benefits from './views/Benefits'
 import Career from './views/Career'
 import Charter from './views/Charter'
@@ -200,7 +200,7 @@ export default function App() {
     const { error } = await endSession()
     if (error) return `로그아웃하지 못했습니다. ${error}` // 쿠키는 서버만 지울 수 있어 로그인한 상태로 둔다.
     setKv(SIGNED_OUT)
-    live.stop()
+    live.stop(true) // 로그아웃은 연결만 멈춘다. 이 기기에서 실시간 연결을 켜 뒀으면 다음 로그인 때 다시 켠다.
     return undefined
   }
   const restore = useEffectEvent(() => void (kv.connected || connect('')))
@@ -218,6 +218,12 @@ export default function App() {
 
   const announce: ViewProps['announce'] = (text, error) => setNotice({ text, error })
   const live = useLive({ state, token: kv.token, setToken: (token) => setKv({ token }), expire: () => setKv(SIGNED_OUT), update, announce, backup: exportFile })
+
+  // 로그인 쿠키가 살아 있고 이 기기에서 실시간 연결을 켜 뒀던 기기면, 새로 열어도 스스로 켠다.
+  const wakeLive = useEffectEvent(() => {
+    if (signedIn(kv) && wantsLive() && !live.on) live.start('')
+  })
+  useEffect(() => wakeLive(), [kv.connected, kv.session])
 
   function setStatus(p: Project, to: Status, action: Decision, notice: { text: string; held?: Project }) {
     if (update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], status: to } })) setNotice(notice)
@@ -318,7 +324,7 @@ export default function App() {
     ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.', async () => {
       const cleared = clearState()
       setState(DEFAULTS)
-      live.stop()
+      live.stop(true)
       setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
       const failed = kv.session && (await logout())
       if (failed) announce(failed, true)

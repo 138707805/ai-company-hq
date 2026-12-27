@@ -211,7 +211,7 @@ describe('GET /api/commands', () => {
     const { commands: [c, b, a] } = await (await list()).json()
     expect(a).toEqual({ ...kept, status: 'queued' })
     expect(b).toEqual({ ...kept, id: 'b', status: 'blocked', note: expect.stringMatching(/^승인 대기가+$/), updatedAt: expect.stringMatching(/^2026-12-25T06:00:00\.000Z0+$/) })
-    expect([b.note.length, b.updatedAt.length]).toEqual([200, 40])
+    expect([b.note.length, b.updatedAt.length]).toEqual([300, 40])
     expect(c).toEqual({ id: 'c', status: 'queued' })
   })
 
@@ -274,7 +274,7 @@ describe('POST /api/command/status', () => {
   it('status, note, updatedAt만 바꾸고 나머지 칸과 다른 항목은 그대로 둔다', async () => {
     const response = await change({ id: 'a', status: 'running', note: ' 시작\n했어요 ', text: '바꿔치기', at: 'x', action: 'approve' })
     expect(response.status).toBe(200)
-    const changed = { ...legacy, status: 'running', note: '시작 했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
+    const changed = { ...legacy, status: 'running', note: '[개발본부] 시작 했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
     expect(await response.json()).toEqual({ configured: true, ok: true, command: changed })
     expect(commands()).toEqual([changed, 'x', other])
   })
@@ -283,7 +283,7 @@ describe('POST /api/command/status', () => {
     expect((await (await change({ id: 'b', status: 'done' })).json()).command).toMatchObject({ status: 'done', note: '하는 중', text: '다른 지시' })
     expect(commands()[2].updatedAt > at).toBe(true)
     await change({ id: 'b', status: 'blocked', note: '가'.repeat(500) })
-    expect(commands()[2]).toMatchObject({ status: 'blocked', note: '가'.repeat(300) })
+    expect(commands()[2]).toMatchObject({ status: 'blocked', note: `[총괄 비서실] ${'가'.repeat(300 - '[총괄 비서실] '.length)}` })
     await change({ id: 'b', status: 'queued', note: '' })
     expect(commands()[2]).toMatchObject({ status: 'queued', note: '' })
   })

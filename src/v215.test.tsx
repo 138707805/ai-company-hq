@@ -31,7 +31,7 @@ describe('홈 맨 위의 비서실 보고', () => {
   let commands: unknown[]
   let answer: () => Response
   const server = () => mockServer(undefined, undefined, (url) => (url.startsWith('/api/push/') ? Response.json({ configured: true, count: 0 }) : answer()))
-  const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/commands?limit=5')
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/commands?action=instruct&limit=5')
   beforeEach(() => {
     commands = []
     answer = () => Response.json({ configured: true, commands })
@@ -104,7 +104,7 @@ describe('홈 맨 위의 비서실 보고', () => {
     expect(await day().findByText('아직 처리된 결과가 없어요.')).toBeVisible()
     commands = [{ id: 'x', action: 'approve', at: '2026-12-27T01:00:00.000Z' }]
     fireEvent.click(day().getByRole('button', { name: '새로고침' }))
-    expect(await day().findByText(/최근 기록 1건은 결재·일정이고 지시는 없어요/)).toBeVisible()
+    expect(await day().findByText('아직 처리된 결과가 없어요.')).toBeVisible()
     answer = () => Response.json({ error: 'rate_limited' }, { status: 429 })
     fireEvent.click(day().getByRole('button', { name: '새로고침' }))
     expect(await day().findByRole('alert')).toHaveTextContent(/요청이 많아/)
@@ -383,7 +383,7 @@ describe('AI 업무 게시판의 새로고침', () => {
       },
       undefined,
       (url) => {
-        if (url === '/api/commands?limit=5') store.lists++
+        if (url === '/api/commands?action=instruct&limit=5') store.lists++
         return Response.json(url.startsWith('/api/push/') ? { configured: false, count: 0 } : { configured: true, commands: [] })
       },
     )

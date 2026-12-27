@@ -397,9 +397,31 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .day-jobs li { padding-block: 8px; }
 .day-jobs li + li { border-top: 1px solid var(--line); }
 .day-jobs p { overflow-wrap: anywhere; }
-.day-jobs p + p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* 지시 제목은 그대로 두고, 긴 메모만 두 줄로 줄여 첫 화면이 길어지지 않게 한다. */
+.day-jobs .day-job-memo { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .day-jobs .badge { max-width: 100%; border-radius: 10px; line-height: 20px; white-space: normal; }
 .day-jobs time { color: var(--label); font-size: 0.75rem; }
+
+/* 결과물: 지시·보고 아래에 붙는 영상·이미지·문서·링크 목록과 앱 안 미리보기 창 */
+.artifacts { display: grid; gap: 6px; margin-top: 6px; }
+.artifacts-label { color: var(--label); font-size: 0.75rem; font-weight: 600; }
+.artifacts ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifacts li { min-width: 0; max-width: 100%; }
+.artifact { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 6px 12px; border-radius: var(--r-s); background: var(--fill); font-weight: 500; text-align: left; }
+.artifact .badge { flex: none; }
+.artifact-title { min-width: 0; overflow-wrap: anywhere; }
+.artifact-view { width: min(880px, 100% - 16px); max-width: none; max-height: calc(100dvh - 40px); padding: 16px; }
+.artifact-view[open] { display: flex; flex-direction: column; gap: 10px; }
+.artifact-head { display: flex; flex: none; align-items: center; gap: 8px; }
+.artifact-head h2 { min-width: 0; margin-right: auto; font-size: 1rem; overflow-wrap: anywhere; }
+.artifact-head button { flex: none; width: 44px; padding: 0; background: none; }
+.artifact-body { display: grid; flex: 1 1 auto; min-height: 0; place-items: center; overflow: auto; border-radius: var(--r-s); background: var(--well); }
+.artifact-body video, .artifact-body img { display: block; max-width: 100%; max-height: min(70dvh, 640px); border-radius: var(--r-s); background: #000; }
+.artifact-body iframe { display: block; width: 100%; height: min(70dvh, 640px); border: 0; border-radius: var(--r-s); background: #fff; }
+.artifact-body .note { padding: 20px 14px; text-align: center; }
+.artifact-actions { flex: none; align-items: center; }
+.artifact-actions a.live { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-s); background: var(--fill); font-weight: 600; text-decoration: none; }
+.artifact-actions small { margin-right: auto; }
 .day-core { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 8px 12px; border-radius: var(--r-s); background: var(--fill); font-size: 0.8125rem; }
 .day-core > div { display: flex; gap: 6px; min-width: 0; }
 .day-core dt { flex: none; color: var(--label); }

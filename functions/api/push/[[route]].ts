@@ -1,29 +1,9 @@
 // BY 알림(Web Push). 구독한 기기를 KV에 두고, 감시기나 화면이 부르면 브라우저의 무료 푸시 서비스로 바로 보낸다. 구독 주소와 키는 응답에도 로그에도 적지 않는다.
-import { cleanText, isRecord } from '../../../src/logic'
+import { cleanText } from '../../../src/logic'
 import { TEAMWORK, teamwork } from '../../../src/sender'
-import { readSubscription, sendPush, vapidOf, type PushSubscriptionInfo } from '../../../src/webpush'
-import { accept, authorize, json, lines, read, readBody, serve, type Env } from '../hq'
-
-const SUBS = 'hq:push:subs'
-const MAX_DEVICES = 10
-const DAY = 86_400
-const APP = '범용 비서실'
-
-type Device = PushSubscriptionInfo & { addedAt: string; updatedAt: string }
-type Store = NonNullable<Env['HQ_KV']>
-const vapid = (env: Env) => vapidOf(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT)
-/** 저장된 구독. 깨진 것은 버린다. */
-const devices = async (kv: Store) => {
-  const saved = await read(kv, SUBS)
-  return (Array.isArray(saved) ? saved : []).filter((d): d is Device => isRecord(d) && readSubscription(d) !== null)
-}
-/** 구독을 빼고 저장한 뒤 남은 수와 뺀 수를 준다. 바뀐 것이 없으면 쓰지 않는다. */
-async function drop(kv: Store, endpoints: string[]) {
-  const list = await devices(kv)
-  const left = list.filter((d) => !endpoints.includes(d.endpoint))
-  if (left.length < list.length) await kv.put(SUBS, JSON.stringify(left))
-  return { count: left.length, removed: list.length - left.length }
-}
+import { readSubscription } from '../../../src/webpush'
+import { accept, authorize, json, lines, readBody, serve, type Env } from '../hq'
+import { APP, MAX_DEVICES, drop, devices, noticeTitle, pushAll, vapid, type Device } from '../notify'
 
 async function publicKey(request: Request, env: Env): Promise<Response> {
   const allowed = await authorize(request, env, Date.now())
@@ -52,7 +32,7 @@ async function subscribe(request: Request, env: Env): Promise<Response> {
   const at = new Date(now).toISOString()
   const device: Device = { ...subscription, addedAt: list[same]?.addedAt ?? at, updatedAt: at }
   const next = same < 0 ? [...list, device] : list.with(same, device)
-  await kv.put(SUBS, JSON.stringify(next))
+  await kv.put('hq:push:subs', JSON.stringify(next))
   return json({ configured: true, ok: true, count: next.length })
 }
 
@@ -78,13 +58,15 @@ function senderFrom({ sender, collaborators }: Record<string, unknown>) {
   return { from, label: from }
 }
 
+/** 알림 제목. push.test.ts가 함께 보기 위해 여기서도 내보낸다. */
+export { noticeTitle }
+
 async function send(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
   const { kv, body } = accepted
-  const keys = vapid(env)
-  if (!keys) return json({ error: 'push_not_configured', configured: false }, 503)
+  if (!vapid(env)) return json({ error: 'push_not_configured', configured: false }, 503)
   const message = typeof body.body === 'string' ? lines(body.body, 300) : ''
   if (!message) return json({ error: 'missing_field' }, 400)
   const { url = '/', ttl } = body
@@ -93,15 +75,8 @@ async function send(request: Request, env: Env): Promise<Response> {
   if (typeof url !== 'string' || !url.startsWith('/') || url.length > 1000 || !URL.canParse(url, origin) || new URL(url, origin).origin !== origin) return json({ error: 'invalid_url' }, 400)
   const title = cleanText(body.title, 80) || APP
   const { from, label } = senderFrom(body)
-  const payload = { title: title.startsWith('[') ? title : `[${label}] ${title}`, body: message, url, tag: cleanText(body.tag, 64) }
-  const seconds = typeof ttl === 'number' && Number.isFinite(ttl) ? Math.min(7 * DAY, Math.max(0, Math.floor(ttl))) : DAY
-
-  const list = await devices(kv)
-  const results = await Promise.all(list.map((d) => sendPush(d, payload, keys, seconds, now).catch(() => 0)))
-  const gone = list.filter((_, i) => results[i] === 404 || results[i] === 410).map((d) => d.endpoint) // 알림을 껐거나 앱을 지운 기기
-  if (gone.length) await drop(kv, gone)
-  const sent = results.filter((code) => code >= 200 && code < 300).length
-  return json({ configured: true, ok: true, sent, failed: list.length - sent - gone.length, removed: gone.length, total: list.length, from })
+  const result = await pushAll(env, kv, { title: noticeTitle(title, label), body: message, url, tag: cleanText(body.tag, 64), ttl: typeof ttl === 'number' ? ttl : undefined }, now)
+  return json({ configured: true, ok: true, sent: result.sent, failed: result.failed, removed: result.removed, total: result.total, from })
 }
 
 export const onRequest = serve([

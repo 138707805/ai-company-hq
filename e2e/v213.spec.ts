@@ -140,7 +140,7 @@ test('창을 닫지 않고 로그인해, 미전송 지시를 오래된 순으로
   const send = dialog.getByRole('button', { name: '미전송 지시 서버로 보내기' })
   await expect(send).toBeInViewport({ ratio: 1 })
   expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  expect(api.calls).toEqual(['GET /api/commands?limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100']) // 로그인만으로는 읽기만 하고 아무것도 보내지 않는다.
+  expect(api.calls).toEqual(['GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100']) // 로그인만으로는 읽기만 하고 아무것도 보내지 않는다.
   // 토큰은 뒤에 깔린 개요의 입력칸까지 포함해 어디에도 속성으로 남지 않는다.
   expect(await page.evaluate(() => JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(TOKEN)
 

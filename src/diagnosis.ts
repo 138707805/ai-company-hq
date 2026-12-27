@@ -98,7 +98,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
     why: '화면과 네 팀은 갖췄지만 자동으로 모으는 수집기가 없어 쌓인 자료를 확인할 수 없습니다.',
   },
   schedule: {
-    automations: ['08:30 아침 브리핑', '일요일 20:00 주간 보고', '만료권 04:10 자동 실행', '15분 감시기'],
+    automations: ['08:30 아침 브리핑', '일요일 20:00 주간 보고', '15분 감시기'],
     outputs: ['교대근무 4주 주기 캘린더', '아주대 12/30·등록 1/4~6 일정', '공모전 마감 알림'],
     verified: 10,
     fresh: 5,
@@ -106,7 +106,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
     why: '정해진 시각에 도는 스케줄이 가장 많지만, 실제로 돌았는지는 이 앱에서 확인하지 못합니다.',
   },
   cost: {
-    automations: ['08:30 스케줄', '04:10 스케줄'],
+    automations: ['08:30 아침 브리핑 스케줄'],
     outputs: [`비용·한도 실측(Console $${COST.console.spent}/$${COST.console.limit}·Claude 주간 ${COST.claude.week}%)`, `만료 경보(크레딧 $${COST.console.credit} 1/4·Fable 초기화 3/9)`, '0원 방어 체크리스트'],
     verified: 10,
     fresh: 5,
@@ -115,11 +115,11 @@ const EVIDENCE: Record<UnitId, Evidence> = {
     why: '값이 손으로 옮긴 것이라 Claude 주간 사용률 말고는 12-25 실측이고, 한도 두 곳이 차거나 넘었습니다.',
   },
   benefits: {
-    automations: ['만료권 04:10 자동 실행'],
+    automations: [],
     outputs: ['만료 임박 무료 혜택 2건', `지원금·학비감면 ${GRANTS.length}건`, '공모전 상금 비교'],
     verified: 10,
     fresh: 5,
-    minus: ['할인·쿠폰·멤버십 미확인', '복지포인트 미청구·소멸 여부 미확인'],
+    minus: ['04:10 자동 소진 예약 없음(아침 알림·수동)', '할인·쿠폰·멤버십 미확인', '복지포인트 미청구·소멸 여부 미확인'],
     manual: '혜택과 만료일을 대표가 확인해야 채워집니다',
     why: '12-26에 신설돼 아직 받아 낸 혜택이 없고, 할인·멤버십 자료가 비어 있습니다.',
   },
