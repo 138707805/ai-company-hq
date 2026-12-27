@@ -2,11 +2,12 @@ import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import { ESTIMATE, OVERALL, rangeText } from '../award'
 import { MARKETING, type PartOf } from '../data'
-import { GRANTS, MEASURED, PERKS, type Order } from '../ops'
+import { MEASURED, PERKS, type Order } from '../ops'
 import { MARKETING_RULES, PRIZES, UNCHECKED } from '../parts'
+import { PersonalHint } from './Personal'
 import { Orders, UnitHead, usePart } from './Unit'
 
-export default function Benefits({ state, now, instruct }: ViewProps) {
+export default function Benefits({ state, now, instruct, link }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'benefits'>>()
   const order = ({ name }: Order) => instruct({ name, division: 'benefits' })
   /** 파트를 고르면 그 구역만 남긴다. */
@@ -33,13 +34,16 @@ export default function Benefits({ state, now, instruct }: ViewProps) {
         '만료 임박 무료 혜택',
         '만료 임박 무료 혜택·초기화권·크레딧',
         '제7조와 연동: 만료가 임박한 무료 혜택은 아침 브리핑이 알려 주고, 대표가 확인해 지시하면 실행합니다. 04:10 자동 실행 예약은 아직 등록되지 않았습니다(수동 확인). 돈·전화·소속기관 승인·삭제는 제외합니다.',
-        <Orders label="만료 임박 무료 혜택" items={PERKS} now={now} onOrder={order} />,
+        <Orders label="만료 임박 무료 혜택" items={[...PERKS, ...(state.personal?.perks ?? [])]} now={now} onOrder={order} />,
       )}
       {section(
         '지원금·학비감면',
         '지원금·학비감면',
-        '보증금 1,000만 원대 월세방은 대출이자 지원보다 월세 지원이 유리합니다. 공고 전이라 조건은 바뀔 수 있습니다.',
-        <Orders label="지원금·학비감면" items={GRANTS} now={now} onOrder={order} />,
+        '공고 전이라 조건은 바뀔 수 있습니다.',
+        <>
+          <Orders label="지원금·학비감면" items={state.personal?.grants ?? []} now={now} onOrder={order} />
+          <PersonalHint missing={!state.personal?.grants} link={link} />
+        </>,
       )}
       {section('할인·쿠폰·적립', '할인·쿠폰·적립/포인트', '점검 필요 · 실측한 자료가 아직 없습니다. 대표가 확인하면 채웁니다.', unchecked('할인·쿠폰·적립'))}
       {section('멤버십 혜택', '멤버십 혜택', '점검 필요 · 실측한 자료가 아직 없습니다. 대표가 확인하면 채웁니다.', unchecked('멤버십 혜택'))}

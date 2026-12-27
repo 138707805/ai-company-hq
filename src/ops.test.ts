@@ -1,8 +1,9 @@
+import { PERSONAL } from './test-personal'
 import { describe, expect, it } from 'vitest'
 import { APPS, APPS_CHECKED, CONTESTS } from './data'
 import { snapshot, toggleContest } from './logic'
 import {
-  ASSETS, CAREER_APPS, COST, COST_CARDS, COST_CHECKS, CYCLE, EXAMS, JOBS, MEASURED, SCHEDULE, SECURITY_DONE, SECURITY_LEFT, agenda, assetState, clashOf, countDueSoon, coversDate, formatAt, leftOf,
+  ASSETS, CAREER_APPS, COST, COST_CARDS, COST_CHECKS, EXAMS, MEASURED, SCHEDULE, SECURITY_DONE, SECURITY_LEFT, agenda, assetState, clashOf, countDueSoon, coversDate, formatAt, leftOf,
   percent, remaining, savedMinutes, shiftCycle, shiftOf, unitMetrics, upcoming,
 } from './ops'
 import { OSINT_GROUPS } from './osint'
@@ -10,40 +11,37 @@ import { DEFAULTS } from './storage'
 
 const kst = (text: string) => Date.parse(`${text}+09:00`)
 const now = kst('2026-12-25T09:00:00')
-const names = (at: number, state = DEFAULTS) => agenda(state, at).map((i) => i.id)
+const OWN = { ...DEFAULTS, personal: PERSONAL }
+const names = (at: number, state = OWN) => agenda(state, at).map((i) => i.id)
 
 describe('교대근무', () => {
-  const nights = (offset: number) => shiftCycle('2026-12-25', offset).filter((d) => d.shift === 'night').map((d) => d.date)
+  const rota = PERSONAL.shift
+  const nights = (offset: number) => shiftCycle('2026-12-25', rota, offset).filter((d) => d.shift === 'night').map((d) => d.date)
 
-  it('주간 7일 뒤 야간 1일과 비번 2일을 28일마다 되풀이한다', () => {
-    expect(nights(0)).toEqual(['2026-12-29', '2027-01-01', '2027-01-04', '2027-01-07', '2027-01-10', '2027-01-13', '2027-01-16'])
-    expect(nights(1).slice(0, 2)).toEqual(['2027-01-26', '2027-01-29'])
+  it('넣은 근무표를 주기마다 되풀이하고, 주기는 월요일에 시작한다', () => {
+    expect(nights(0)).toEqual(['2026-12-18', '2026-12-19', '2026-12-24', '2026-12-25'])
+    expect(nights(1)).toEqual(['2027-01-01', '2027-01-02', '2027-01-07', '2027-01-08'])
     for (const offset of [0, 1, 14]) {
-      const cycle = shiftCycle('2026-12-25', offset)
-      expect(cycle.map((d) => d.shift)).toEqual(['day', 'day', 'day', 'day', 'day', 'day', 'day', ...Array(7).fill(['off', 'night', 'off']).flat()])
+      const cycle = shiftCycle('2026-12-25', rota, offset)
+      expect(cycle.map((d) => d.shift[0].toUpperCase()).join('')).toBe(rota.pattern)
       expect(new Date(cycle[0].date).getUTCDay()).toBe(1)
     }
   })
 
-  it.each([
-    ['2026-12-20', 'off'], ['2026-12-21', 'day'], ['2026-12-27', 'day'], ['2026-12-28', 'off'], ['2026-12-29', 'night'], ['2026-12-30', 'off'], ['2027-01-17', 'off'],
-    ['2027-01-18', 'day'], ['2027-01-24', 'day'], ['2027-01-25', 'off'], ['2027-01-26', 'night'], ['2028-03-13', 'day'], // 16주기 뒤의 첫날
-  ])('%s은 %s', (date, shift) => expect(shiftOf(date)).toBe(shift))
+  it.each([['2026-12-13', 'off'], ['2026-12-14', 'day'], ['2026-12-18', 'night'], ['2026-12-27', 'off'], ['2026-12-28', 'day'], ['2027-12-13', 'day']])('%s은 %s', (date, shift) => expect(shiftOf(date, rota)).toBe(shift))
 
   it('어느 날에서 시작해도 그 날이 든 주기를 준다', () => {
-    for (const date of ['2026-12-21', '2027-01-17']) expect(shiftCycle(date)[0].date).toBe('2026-12-21')
-    expect(shiftCycle('2026-12-20')[0].date).toBe('2026-11-23')
-    expect(shiftCycle('2027-01-17')).toHaveLength(CYCLE)
+    for (const date of ['2026-12-14', '2026-12-27']) expect(shiftCycle(date, rota)[0].date).toBe('2026-12-14')
+    expect(shiftCycle('2026-12-13', rota)[0].date).toBe('2026-11-30')
   })
 
-  it('야간근무일이거나 야간 다음 날 정오까지면 겹침으로 본다', () => {
-    expect(clashOf({ at: '2026-12-29T09:00' })).toBe('야간근무 겹침')
-    expect(clashOf({ at: '2026-12-30T12:00' })).toBe('전날 야간근무 주의')
-    expect(clashOf({ at: '2026-12-30T12:01' })).toBeNull()
-    expect(clashOf({ at: '2026-12-30' })).toBeNull() // 시각이 없으면 그날 끝까지로 본다.
-    expect(clashOf({ at: '2026-12-31T09:00' })).toBeNull()
-    expect(clashOf({ at: '2027-01-02', end: '2027-01-05' })).toBe('야간근무 겹침')
-    expect(clashOf({ at: '2027-01-18T10:00', end: '2027-01-21T18:00' })).toBeNull()
+  it('야간근무일이거나 야간 다음 날 정오까지면 겹침으로 보고, 근무표가 없으면 따지지 않는다', () => {
+    expect(clashOf({ at: '2026-12-25T09:00' }, rota)).toBe('야간근무 겹침')
+    expect(clashOf({ at: '2026-12-26T12:00' }, rota)).toBe('전날 야간근무 주의')
+    expect(clashOf({ at: '2026-12-26T12:01' }, rota)).toBeNull()
+    expect(clashOf({ at: '2026-12-26' }, rota)).toBeNull() // 시각이 없으면 그날 끝까지로 본다.
+    expect(clashOf({ at: '2026-12-31', end: '2027-01-03' }, rota)).toBe('야간근무 겹침')
+    expect(clashOf({ at: '2026-12-25T09:00' })).toBeNull()
   })
 })
 
@@ -59,41 +57,43 @@ describe('일정', () => {
   })
 
   it('가까운 순으로 늘어놓고, 지난 일정은 뒤로 보낸다', () => {
-    expect(names(now)).toEqual(SCHEDULE.map((s) => s.id))
-    expect(names(kst('2026-12-27T00:00:00')).at(-1)).toBe('team-meeting')
-    expect(names(kst('2027-01-05T00:00:00'))[0]).toBe('grad-register') // 진행 중인 기간은 끝을 기준으로 센다.
+    expect(names(now)).toEqual(['sample-visit', 'sample-paper', 'sample-trip', 'cell-scientist', 'genrank', 'sangju', 'sample-move', 'daesung-ad', 'sample-exam'])
+    expect(names(now, { ...DEFAULTS, personal: undefined! })).toEqual(SCHEDULE.map((s) => s.id))
+    expect(names(kst('2026-12-27T00:00:00')).at(-1)).toBe('sample-visit')
+    expect(names(kst('2027-01-04T00:00:00'))[0]).toBe('sample-trip') // 진행 중인 기간은 끝을 기준으로 센다.
   })
 
   it('기준일에 겹치는 일정은 네 건이다', () => {
-    expect(agenda(DEFAULTS, now).filter((i) => i.clash).map((i) => i.id)).toEqual(['grad-documents', 'grad-register', 'cell-scientist', 'anyang-home'])
+    expect(agenda(OWN, now).filter((i) => i.clash).map((i) => i.id)).toEqual(['sample-trip', 'cell-scientist', 'sangju', 'sample-move'])
+    expect(agenda(DEFAULTS, now).some((i) => i.clash)).toBe(false)
   })
 
   it('공모전 마감은 공모전 쪽 값을 따른다', () => {
     for (const s of SCHEDULE.filter((i) => i.contestId)) expect(CONTESTS.find((c) => c.id === s.contestId)?.deadline).toBe(s.at)
     const [genrank] = CONTESTS.filter((c) => c.id === 'genrank')
     const contests = { items: [{ ...genrank, deadline: '2026-12-29T10:00' }, { ...genrank, id: 'mine', name: '새 공모전', deadline: '2026-12-28T10:00' }], done: ['cell-scientist'], removed: ['sangju'] }
-    const items = agenda({ contests }, now)
-    expect(items.map((i) => i.id).slice(0, 3)).toEqual(['team-meeting', 'mine', 'genrank'])
+    const items = agenda({ contests, personal: PERSONAL }, now)
+    expect(items.map((i) => i.id).slice(0, 3)).toEqual(['sample-visit', 'mine', 'genrank'])
     expect(items.find((i) => i.id === 'mine')).toMatchObject({ name: '새 공모전 마감', left: { label: 'D-3' } })
-    expect(items.find((i) => i.id === 'genrank')?.clash).toBe('야간근무 겹침')
+    expect(items.find((i) => i.id === 'genrank')?.clash).toBeNull()
     expect(items.find((i) => i.id === 'cell-scientist')?.done).toBe(true)
     expect(items.map((i) => i.id)).not.toContain('sangju')
   })
 
   it('D-7 이내 집계는 공모전과 일정을 합치되 같은 마감은 한 번만 세고, 완료와 지난 것을 뺀다', () => {
-    const due = (at: number, change = {}) => countDueSoon(agenda({ ...DEFAULTS, ...change }, at))
+    const due = (at: number, change = {}) => countDueSoon(agenda({ ...OWN, ...change }, at))
     expect(due(now)).toBe(2)
-    expect(due(now, { schedule: ['team-meeting'] })).toBe(1)
-    expect(due(kst('2027-01-04T09:00:00'))).toBe(2) // 등록 기간과 Cell-Scientist. D-7인 GenRank는 제출을 마쳐 세지 않는다.
+    expect(due(now, { schedule: ['sample-visit'] })).toBe(1)
+    expect(due(kst('2027-01-04T09:00:00'))).toBe(2) // 견본 여행과 Cell-Scientist. D-7인 GenRank는 제출을 마쳐 세지 않는다.
     expect(due(kst('2027-01-04T09:00:00'), { contests: { ...DEFAULTS.contests, done: ['cell-scientist'] } })).toBe(1)
     expect(due(kst('2027-01-04T09:00:00'), { contests: toggleContest(DEFAULTS.contests, 'genrank') })).toBe(3)
-    expect(due(kst('2026-12-31T00:00:00'))).toBe(2) // 지난 두 건은 빠지고 등록 기간과 Cell-Scientist가 남는다.
+    expect(due(kst('2026-12-31T00:00:00'))).toBe(3) // 지난 방문은 빠지고 견본 서류, 견본 여행, Cell-Scientist가 남는다.
     expect(upcoming(agenda(DEFAULTS, kst('2028-01-01T00:00:00')))).toEqual([])
   })
 
   it('KV에 올리는 현황 스냅샷에는 개인 일정을 담지 않는다', () => {
-    const board = JSON.stringify(snapshot(DEFAULTS.projects, DEFAULTS.contests, '', now))
-    for (const { name, contestId } of SCHEDULE) if (!contestId) expect(board).not.toContain(name)
+    const board = JSON.stringify(snapshot(OWN.projects, DEFAULTS.contests, '', now))
+    for (const { name } of PERSONAL.plans) expect(board).not.toContain(name)
   })
 })
 
@@ -104,19 +104,17 @@ describe('실측 데이터', () => {
     expect(SECURITY_DONE.slice(-2).map((o) => [o.name, o.note])).toEqual([['GET /api/state CEO_TOKEN 인증 적용', '무인증·오토큰 401 차단 검증'], ['GitHub 웹훅 등록', '/api/github · Pull requests']])
     expect(SECURITY_LEFT.map((o) => o.name)).toEqual(['31개 저장소 Dependabot 알림 활성화', 'NCP STS 임시 키 확인'])
     expect(ASSETS.filter((a) => a.projectId).map((a) => a.name)).toEqual(['대성 D v2 《원이 온다, D-ON!》', '대성 C v1 《물의 전쟁》', '대성 A v4 《둥근 집》', '대성 B v3 《불을 끄고, 공기를 켜다》'])
-    expect(SCHEDULE.find((s) => s.id === 'grad-documents')?.note).toBe('종이 원본 보유 · 12/28(월) 오전 익일특급 권장')
     expect(JSON.stringify([SCHEDULE, ASSETS])).not.toContain('KRISS')
   })
 
   const text = JSON.stringify([COST_CARDS, COST_CHECKS])
 
   it('비용 값은 보고서와 같고, 합계와 비율은 거기서 계산한다', () => {
-    expect(COST).toMatchObject({ console: { spent: 171.78, limit: 180, credit: 19.84 }, actions: { limit: 2000, used: 2038 }, key: { until: '2026-12-30' } })
+    expect(COST).toMatchObject({ console: { spent: 171.78, limit: 180, credit: 19.84 }, actions: { limit: 2000, used: 2038 } })
     expect(savedMinutes).toBe(725)
     expect([percent(6520, 100_000), percent(152, 1000), percent(2038, 2000)]).toEqual([6.5, 15.2, 100])
     for (const part of ['$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진 (추정 2,038분)', '−402분', '−323분', '월 −725분', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '720틱→144틱', '현재 0/50', '0원 사수']) expect(text).toContain(part)
-    expect(COST_CHECKS).toHaveLength(6)
-    expect(remaining(COST.key.until, now).label).toBe('D-5')
+    expect(COST_CHECKS).toHaveLength(4)
   })
 
   it('공개 피드는 네 묶음이고 링크는 모두 https다', () => {
@@ -131,24 +129,24 @@ describe('실측 데이터', () => {
   })
 
   it('보안실과 커리어 자료의 수가 요청과 같고, 알림이 꺼진 Dependabot을 확인으로 적지 않는다', () => {
-    expect([SECURITY_DONE, SECURITY_LEFT, CAREER_APPS, EXAMS, JOBS].map((l) => l.length)).toEqual([6, 2, 2, 2, 5])
+    expect([SECURITY_DONE, SECURITY_LEFT, CAREER_APPS, EXAMS].map((l) => l.length)).toEqual([6, 2, 2, 1])
     for (const app of APPS) expect(app.dependabot[0], app.name).toBe('todo')
   })
 })
 
 describe('조직도 지표', () => {
-  const lines = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...DEFAULTS, ...change }, at)).map(([id, m]) => [id, m.waiting ? `${m.text} | 승인 ${m.waiting}` : m.text]))
+  const lines = (at: number, change = {}) => Object.fromEntries(Object.entries(unitMetrics({ ...OWN, ...change }, at)).map(([id, m]) => [id, m.waiting ? `${m.text} | 승인 ${m.waiting}` : m.text]))
 
   it('기준일의 열한 칸을 자료에서 한 줄로 계산한다', () => {
     expect(lines(now)).toEqual({
       dev: '활성 2',
       contest: '공모전 3건 | 승인 2',
       media: '완료 자산 4편 | 승인 4',
-      career: '학습 앱 2·공고 5',
+      career: '학습 앱 2·공고 3',
       intel: 'OSINT 4묶음',
       schedule: '다음 일정 D-1',
       cost: '$171.78 · −725분',
-      benefits: '만료 혜택 3·지원금 5',
+      benefits: '만료 혜택 3·지원금 2',
       security: '조치 완료 6',
       qa: '검수 큐 6건',
       legal: '점검 0/19',
@@ -156,7 +154,7 @@ describe('조직도 지표', () => {
   })
 
   it('결재와 시간이 바뀌면 따라간다', () => {
-    expect(lines(kst('2028-02-01T00:00:00'))).toMatchObject({ contest: '공모전 0건 | 승인 2', schedule: '남은 일정 없음', career: '학습 앱 2·공고 3' })
+    expect(lines(kst('2028-02-01T00:00:00'))).toMatchObject({ contest: '공모전 0건 | 승인 2', schedule: '남은 일정 없음', career: '학습 앱 2·공고 2' })
     expect(lines(now, { projects: { ironfront: { status: 'done' } } }).dev).toBe('활성 1')
     expect(lines(now, { projects: { ironfront: { status: 'review' }, 'daesung-ad': { status: 'done' } } })).toMatchObject({ dev: '활성 2 | 승인 1', media: '완료 자산 4편' })
     expect(lines(now, { legal: ['duty-contest', 'gone'] }).legal).toBe('점검 1/19') // 없어진 항목은 세지 않는다.

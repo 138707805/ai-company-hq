@@ -1,3 +1,4 @@
+import { PERSONAL, savePersonal } from './test-personal'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Reporter } from './agents'
@@ -13,16 +14,17 @@ import { signatureOf, urgentOf } from './urgent'
 const now = Date.parse('2026-12-25T08:00:00Z')
 const order = (id: string, more: Partial<Command> = {}): Command => ({ id, at: '2026-12-25T00:00:00.000Z', text: `지시 ${id}`, division: 'schedule', done: false, ...more })
 const report = (command: string, text: string, ai: Reporter = 'gpt') => ({ command, ai, state: 'done' as const, at: '2026-12-25T01:00:00.000Z', text })
-const count = (change: Partial<State>) => urgentOf({ ...DEFAULTS, ...change }, now)
+const OWN = { ...DEFAULTS, personal: PERSONAL }
+const count = (change: Partial<State>) => urgentOf({ ...OWN, ...change }, now)
 const pass = { gates: ['rule', 'facts', 'look', 'ceo'], verdict: 'pass', at: '2026-12-25T01:00:00.000Z' } as const
 
 describe('긴급 결재의 세 수', () => {
   const none = count({})
 
   it('마감은 일정에서, 승인 대기는 홈의 결재 대기(검수·승인 대기 프로젝트)와 같다', () => {
-    expect(none).toEqual({ due: countDueSoon(agenda(DEFAULTS, now)), approval: mergeProjects({}).filter((p) => p.status === 'review').length, fix: 0 })
+    expect(none).toEqual({ due: countDueSoon(agenda(OWN, now)), approval: mergeProjects({}).filter((p) => p.status === 'review').length, fix: 0 })
     expect(none.due).toBeGreaterThan(0)
-    const done = agenda(DEFAULTS, now)
+    const done = agenda(OWN, now)
     expect(count({ schedule: done.map((i) => i.id), contests: { ...DEFAULTS.contests, done: done.flatMap((i) => i.contestId ?? []) } }).due).toBe(0)
   })
 
@@ -51,6 +53,7 @@ describe('개요의 긴급 결재 배너', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
     location.hash = ''
+    savePersonal()
   })
   afterEach(() => vi.useRealTimers())
   const banner = () => screen.queryByRole('region', { name: '긴급 결재' })
@@ -70,6 +73,7 @@ describe('개요의 긴급 결재 배너', () => {
     expect(location.hash).toBe('#/qa')
     cleanup()
     localStorage.clear()
+    savePersonal()
     location.hash = ''
     render(<App />)
     expect(within(banner()!).getAllByRole('link')).toHaveLength(2) // 기본 상태의 마감과 승인 대기(검수·승인 대기 프로젝트)
@@ -93,7 +97,7 @@ describe('개요의 긴급 결재 배너', () => {
   })
 
   it('셋이 모두 0이면 그리지 않는다', () => {
-    const all = agenda(DEFAULTS, now)
+    const all = agenda(OWN, now)
     saveKey('schedule', all.map((i) => i.id))
     saveKey('contests', { ...DEFAULTS.contests, done: all.flatMap((i) => i.contestId ?? []) })
     saveKey('projects', Object.fromEntries(mergeProjects({}).filter((p) => p.status === 'review').map((p) => [p.id, { status: 'active' as const }])))

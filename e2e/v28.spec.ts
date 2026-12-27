@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { TOKEN, expectTab, go, scrollToReport, sessionOf, test } from './fixtures'
+import { PERSONAL } from '../src/test-personal'
 
 const at = '2026-12-25T06:00:00.000Z'
 const HOOK = 'https://ai-company-hq-3y8.pages.dev/api/github'
@@ -25,7 +26,7 @@ const seed = (page: Page, items: object = saved) =>
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
     for (const [key, value] of Object.entries(items)) localStorage.setItem(key, JSON.stringify(value))
-  }, items)
+  }, { 'ai-company-hq:v1:personal': PERSONAL, ...items })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const relay = (page: Page, text: string) => page.getByRole('group', { name: `‘${text}’ 자동 릴레이` })
 const banner = (page: Page) => page.getByRole('region', { name: '긴급 결재' })

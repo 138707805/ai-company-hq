@@ -20,7 +20,7 @@ const DANGER: [category: string, words: RegExp][] = [
 const PRIVATE_SHAPE = /\S@\S+\.\S|01\d[ .-]?\d{3,4}[ .-]?\d{4}|(?:\d-?){9,}/
 /** 글로 답할 수 있는 조회·정리·초안·요약 */
 const ANSWERABLE = /조회|확인|정리|초안|요약|브리핑|알려|찾아|보여|비교|분석|목록|설명|추천|검토|제안|계획|아이디어|문구|언제|어디|무엇|뭐|몇|왜|어때|어떻게/
-/** 글만 써서는 끝나지 않는 일. 초안을 ‘완료’로 닫으면 일이 사라지므로 대기로 남긴다. */
+/** 글만 써서는 끝나지 않는 일. 초안도 쓰지 않는다. */
 const WORK = /고쳐|고치|수정|개발|구현|배포|머지|병합|커밋|푸시|설치|적용|바꿔|변경|실행|등록|설정/
 
 const squash = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
@@ -66,6 +66,6 @@ export function draftNote(by: Drafter, text: string) {
 export function triageLine({ pending, counts }: Record<string, unknown>) {
   const n = (v: unknown) => Number(v) || 0
   const c = isRecord(counts) ? counts : {}
-  const left = n(pending) - n(c.blocked) - n(c.drafted)
+  const left = n(pending) - n(c.blocked) // 초안을 남긴 지시도 대기로 남는다.
   return `서버 자동 대행: 대기 ${n(pending)}건 · 차단 ${n(c.blocked)} · 초안 ${n(c.drafted)}${left > 0 ? ` · 대기 유지 ${left}${n(c.failed) ? `(AI 실패 ${n(c.failed)})` : ''}` : ''}`
 }

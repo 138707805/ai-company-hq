@@ -1,6 +1,7 @@
 import { HEARTBEAT_TTL_MS, REASONS, actingOf, queueMode, rankOf, type Duty } from '../acting'
 import { AIS, BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKED, SEALED, SEALED_LABEL, aiName, headOf } from '../agents'
 import type { ViewProps } from '../App'
+import { modeOf } from '../data'
 import type { LiveActing } from '../live'
 import { kstMinute } from '../logic'
 
@@ -14,9 +15,18 @@ export function dutyOf({ state, live, now }: Pick<ViewProps, 'state' | 'live' | 
   return { acting, auto, transitions, queue: queueMode({ ...base, manual: auto ? null : acting }) }
 }
 
-/** ‘지금 총괄: 피클 (1순위) · 자동 복귀 ON’ */
+/** 배지에 적는 지금 총괄. 서버가 알려 주기 전에는 고른 운영 모드를 실제 총괄처럼 적지 않는다. */
+export const headLabel = ({ live }: Pick<ViewProps, 'live'>) => (live.duty ? `${shortOf(live.duty.acting)} 총괄` : '총괄 미확인')
+
+/** ‘지금 총괄: 피클 (1순위) · 자동 복귀 ON’. 실시간 연결 전에는 ‘지금 총괄: 확인 전’. */
 export function ActingNow(props: Pick<ViewProps, 'state' | 'live' | 'now'>) {
   const { acting, auto } = dutyOf(props)
+  if (!props.live.duty)
+    return (
+      <span className="acting-now">
+        지금 총괄: <b>확인 전</b> · 실시간 연결을 켜면 확인합니다 (운영 모드 {modeOf(props.state.mode).short})
+      </span>
+    )
   return (
     <span className="acting-now">
       지금 총괄: <b>{aiName(acting)}</b> ({rankOf(acting)}순위) · 자동 복귀 {auto ? 'ON' : 'OFF'}

@@ -48,7 +48,7 @@ export const RESERVATION_TEAM = {
 } as const
 /** 셋째 직속. parts는 Legal 화면의 파트 버튼이고 순서가 legal.ts의 LEGAL_PANELS와 같다. */
 export const LEGAL_DIRECT = {
-  id: 'legal', name: '법무실', leader: '법무실장 (직속)', short: '법무', role: '제출과 배포 전에 복무·겸직, 약관·저작권, 개인정보를 점검하고 분쟁 초안을 돕습니다', parts: ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'], work: '복무·겸직·저작권·약관·개인정보·분쟁 초안', tool: '브라우저 100% 로컬 법무 보조',
+  id: 'legal', name: '법무실', leader: '법무실장 (직속)', short: '법무', role: '제출과 배포 전에 복무·겸직, 약관·저작권, 개인정보를 점검하고 분쟁 초안을 돕습니다', parts: ['복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'], work: '복무·겸직·저작권·약관·개인정보·분쟁 초안', tool: '브라우저 100% 로컬 법무 보조',
 } as const satisfies Unit
 export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT, LEGAL_DIRECT] as const
 /** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
@@ -61,7 +61,7 @@ export type UnitId = (typeof UNITS)[number]['id']
 export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
 /** 실익관리본부 예하의 휴면 팀. 조직 수와 조직도의 칸에는 넣지 않는다. */
-export const MARKETING = { name: '마케팅팀', state: '예비 · 휴면', reason: '공무원 겸직 안전선' } as const
+export const MARKETING = { name: '마케팅팀', state: '예비 · 휴면', reason: '겸직 안전선' } as const
 /** 요약 보고를 올리는 열두 자리 */
 export const LEADERS = [SECRETARIAT, ...UNITS]
 export type LeaderId = (typeof LEADERS)[number]['id']

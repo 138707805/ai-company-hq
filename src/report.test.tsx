@@ -1,3 +1,4 @@
+import { PERSONAL, savePersonal } from './test-personal'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -7,7 +8,8 @@ import { DEFAULTS, loadState, type State } from './storage'
 
 const kst = (text: string) => Date.parse(`${text}+09:00`)
 const now = kst('2026-12-25T17:10:00')
-const texts = (id: LeaderId, change: Partial<State> = {}, at = now) => reportOf(id, { ...DEFAULTS, ...change }, at).map((l) => l.text)
+const OWN: State = { ...DEFAULTS, personal: PERSONAL }
+const texts = (id: LeaderId, change: Partial<State> = {}, at = now) => reportOf(id, { ...OWN, ...change }, at).map((l) => l.text)
 
 const TITLES: Record<LeaderId, string> = {
   secretary: '총괄 비서실장',
@@ -35,7 +37,7 @@ const PARTS: Record<UnitId, string[]> = {
   benefits: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'],
   security: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문', '원격·인프라'],
   qa: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', '탈AI·자연스러움', 'CEO 선승인'],
-  legal: ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'],
+  legal: ['복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'],
 }
 
 describe('조직과 책임자', () => {
@@ -52,20 +54,20 @@ describe('조직과 책임자', () => {
 
 describe('요약 보고', () => {
   it.each<[LeaderId, string, string, string]>([
-    ['secretary', '가동 중 3 · 검수·승인 대기 3 · 완료 4 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 팀 모임 · 야간근무 겹침 4건 · firelee-interview 키 D-5', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 4편·상주시 대표축제 HWPX'],
+    ['secretary', '가동 중 3 · 검수·승인 대기 3 · 완료 4 프로젝트, D-7 이내 마감 2건', '다음 일정 D-1 견본 방문 · 야간근무 겹침 4건 · sample-key D-4 만료', '검수·승인 대기 3건: Cell-Scientist·대성 AI 광고 4편·상주시 대표축제 HWPX'],
     ['dev', '활성 프로젝트 2개: IRONFRONT(45%)·범용 비서실(75%)', '검수·승인 대기 0건', '없음'],
     ['contest', '진행 공모전 3건, 가장 가까운 마감 Cell-Scientist D-13(2027.01.07 18:00)', '승인 대기 2건(Cell-Scientist·상주시 대표축제 HWPX) · 승인 필요 3건(Cell-Scientist·상주시·대성)', '승인 대기 2건 승인·제출 결재, 승인 필요 3건은 기관·대표 승인 후 제출'],
     ['media', '완료 자산 4편(대성 D v2·C v1·A v4·B v3, 최종 QA FAIL 0건)', '검수·제출 승인 대기 4편 · Google Flow 크레딧 0/50', '대성 D v2·C v1·A v4·B v3 검수·제출 승인'],
-    ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '정보처리기사 필기 접수 D-24 · 이직 공고 5곳(한화시스템/ICT AI 인재Pool ~12/31) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 출신대학·메일 처리 결정'],
+    ['career', '학습 앱 2개: SpeakFlow v11.0(585/585)·Orbit Academy(221/221)', '견본 시험 접수 D-25 · 이직 공고 3곳(견본 회사 가 ~1/6) · beomyong-portfolio 블라인드 경고', 'beomyong-portfolio 공개 페이지의 개인정보 처리 결정'],
     ['intel', '공개 OSINT 4묶음 · 공개 피드 21개', 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', '없음'],
-    ['schedule', '남은 일정 8건 · 다음 D-1 팀 모임(2026.12.26 18:00)', '야간근무 겹침 4건: 대학원 원본서류 마감·대학원 등록 기간·Cell-Scientist·안양역 입주', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
-    ['cost', 'Claude 5h 32%·주간 27% · Console $171.78/$180(95%) · Actions 100% 소진', 'firelee-interview 키 D-5 만료 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(12/30 전)'],
-    ['benefits', '만료가 정해진 무료 혜택 2건(Console 크레딧 D-10·Fable 초기화 D-74) · 지원금·학비감면 5건', '소속기관 복지포인트 올해 미청구(연말 소멸 여부 미확인) · 할인·쿠폰·멤버십은 실측 전', '복지포인트 청구 여부와 카드·통신·멤버십 포인트 만료일 확인'],
+    ['schedule', '남은 일정 8건 · 다음 D-1 견본 방문(2026.12.26 15:00)', '야간근무 겹침 4건: 견본 여행·Cell-Scientist·상주시·견본 이사', '승인 필요 1건: Cell-Scientist 사전제안서 마감(2027.01.07 18:00)'],
+    ['cost', 'Claude 5h 32%·주간 27% · Console $171.78/$180(95%) · Actions 100% 소진', 'sample-key D-4 만료 · 남은 Console 한도 $8.22', 'sample-key 교체 승인(12/29 전)'],
+    ['benefits', '만료가 정해진 무료 혜택 2건(Console 크레딧 D-10·Fable 초기화 D-74) · 지원금·학비감면 2건', '견본 포인트 미사용 · 할인·쿠폰·멤버십은 실측 전', '견본 포인트 사용 여부 확인 · 카드·통신·멤버십 포인트 만료일 확인'],
     ['security', '조치 완료 6건 · 감사 높음 0건(보통 4·낮음 5)', '남은 조치 2건: 31개 저장소 Dependabot 알림 꺼짐 · NCP STS 임시 키 확인', 'GitHub Code security에서 Dependabot 알림 켜기(대표 계정 작업) · 네이버 클라우드 콘솔에서 쓰는 STS 임시 키가 있는지 확인(대표 계정 작업)'],
     ['qa', '검수 큐 6건 · 검수 중 6 · 통과 0 · 반려 0', 'CEO 선승인 대기 6건 · 가장 가까운 마감 D-13 Cell-Scientist v3 폴리싱', '없음'],
-    ['legal', '법무 점검 0/19 · 공무원 복무 0/4 · AI 약관 0/6 · 개인정보 0/4 · 분쟁 0/5', '확인 필요 19건 · 초안은 변호사 확인 전 자료', '복무·겸직 4건 소속기관 확인'],
+    ['legal', '법무 점검 0/19 · 복무 0/4 · AI 약관 0/6 · 개인정보 0/4 · 분쟁 0/5', '확인 필요 19건 · 초안은 변호사 확인 전 자료', '복무·겸직 4건 소속기관 확인'],
   ])('기준일의 %s 보고 세 줄을 자료에서 계산한다', (id, ...expected) => {
-    expect(reportOf(id, DEFAULTS, now).map((l) => l.label)).toEqual(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
+    expect(reportOf(id, OWN, now).map((l) => l.label)).toEqual(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
     expect(texts(id)).toEqual(expected)
   })
 
@@ -81,10 +83,10 @@ describe('요약 보고', () => {
   })
 
   it('일정과 공모전의 완료, 운영 모드를 따른다', () => {
-    const schedule = ['team-meeting', 'grad-documents', 'exam-apply']
-    expect(texts('schedule', { schedule }).slice(0, 2)).toEqual(['남은 일정 5건 · 다음 D-10 대학원 등록 기간(2027.01.04)', '야간근무 겹침 3건: 대학원 등록 기간·Cell-Scientist·안양역 입주'])
-    expect(texts('secretary', { schedule })[1]).toMatch(/^다음 일정 D-10 대학원 등록 기간 · 야간근무 겹침 3건/)
-    expect(texts('career', { schedule })[1]).toMatch(/^이직 공고 5곳/)
+    const schedule = ['sample-visit', 'sample-paper', 'sample-exam']
+    expect(texts('schedule', { schedule }).slice(0, 2)).toEqual(['남은 일정 5건 · 다음 D-8 견본 여행(2027.01.02)', '야간근무 겹침 4건: 견본 여행·Cell-Scientist·상주시·견본 이사'])
+    expect(texts('secretary', { schedule })[1]).toMatch(/^다음 일정 D-8 견본 여행 · 야간근무 겹침 4건/)
+    expect(texts('career', { personal: { ...PERSONAL, exams: [] } })[1]).toMatch(/^이직 공고 3곳/)
 
     const contests = { ...DEFAULTS.contests, done: ['cell-scientist'] }
     expect(texts('contest', { contests })[0]).toBe('진행 공모전 2건, 가장 가까운 마감 상주시 D-21(2027.01.15 18:00)')
@@ -96,13 +98,13 @@ describe('요약 보고', () => {
   })
 
   it('기한이 지나면 지난 것을 빼고, 진행 중인 기간은 끝나는 때를 적는다', () => {
-    expect(texts('schedule', {}, kst('2027-01-05T09:00:00'))[0]).toBe('남은 일정 6건 · 다음 진행 중 D-1 대학원 등록 기간(2027.01.06)')
-    expect(texts('cost', {}, kst('2026-12-31T09:00:00')).slice(1)).toEqual(['firelee-interview 키 만료됨 · 남은 Console 한도 $8.22', 'firelee-interview 키 교체 승인(만료됨)'])
+    expect(texts('schedule', {}, kst('2027-01-04T09:00:00'))[0]).toBe('남은 일정 6건 · 다음 진행 중 D-1 견본 여행(2027.01.05)')
+    expect(texts('cost', {}, kst('2026-12-31T09:00:00')).slice(1)).toEqual(['sample-key 만료됨 · 남은 Console 한도 $8.22', 'sample-key 교체 승인(만료됨)'])
     const later = kst('2028-01-01T09:00:00')
     const done = { projects: Object.fromEntries(['cell-scientist', 'sangju', 'daesung-ad'].map((id) => [id, { status: 'done' as const }])) }
     expect(texts('contest', done, later)).toEqual(['진행 공모전 0건', '없음', '없음'])
     expect(texts('schedule', done, later)).toEqual(['남은 일정 0건', '없음', '없음'])
-    expect(texts('secretary', done, later).slice(1)).toEqual(['firelee-interview 키 만료됨', '없음'])
+    expect(texts('secretary', done, later).slice(1)).toEqual(['sample-key 만료됨', '없음'])
   })
 
   it('직접 넣은 공모전도 세고, 길거나 많은 이름은 줄인다', () => {
@@ -118,7 +120,7 @@ describe('요약 보고', () => {
     const banned = /\uC704\uC131|\uAD70|\uAD6D\uBC29|\uC9C1\uC7A5|\uBD80\uB300|\uC774\uBA54\uC77C|undefined|null|NaN|\p{Emoji_Presentation}/u
     for (const at of [now, kst('2027-01-04T09:00:00'), kst('2028-01-01T00:00:00')])
       for (const { id, leader } of LEADERS)
-        for (const line of [leader, ...(id === 'secretary' ? [] : [...PARTS[id], unitMetrics(DEFAULTS, at)[id].text]), ...texts(id, {}, at)]) {
+        for (const line of [leader, ...(id === 'secretary' ? [] : [...PARTS[id], unitMetrics(DEFAULTS, at)[id].text]), ...texts(id, {}, at), ...texts(id, { personal: undefined }, at)]) {
           expect(line, id).not.toMatch(banned)
           expect(line.trim(), id).not.toBe('')
         }
@@ -132,6 +134,7 @@ describe('화면', () => {
   }
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now })
+    savePersonal()
   })
 
   it.each<[string, LeaderId]>([
@@ -142,7 +145,7 @@ describe('화면', () => {
     const above = id === 'secretary' ? screen.getByRole('region', { name: '비서실 보고' }) : card // 홈에서는 비서실 보고가 제목과 요약 보고 사이에 있다.
     if (id === 'secretary') expect(above.nextElementSibling).toBe(card)
     expect(above.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
-    expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, DEFAULTS, now).flatMap((l) => [l.label, l.text]))
+    expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, OWN, now).flatMap((l) => [l.label, l.text]))
     expect(card).toHaveTextContent('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
     const team = screen.queryByRole('list', { name: / 조직도$/ })
     if (id === 'secretary') return expect(team).toHaveAccessibleName('전사 조직도')

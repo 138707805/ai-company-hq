@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { PERSONAL } from '../../src/test-personal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AIS, type AiId } from '../../src/agents'
 import { LEGAL_CHECKS } from '../../src/legal'
@@ -169,15 +170,16 @@ describe('공통 브릿지', () => {
   it('일정·검수·법무의 요약을 셋 모두에게 같게 주고, 저장된 변경을 따른다', async () => {
     const codes: string[] = []
     for (const { id } of AIS) codes.push(await connect(id))
+    await sync(0, [['personal:now', JSON.stringify(PERSONAL)]]) // 개인 일정은 로그인한 실시간 연결로만 들어온다.
     const [first] = await Promise.all(codes.slice(0, 1).map(work))
-    expect(first.shared.deadlines[0]).toEqual({ name: '팀 모임', at: '2026-12-26T18:00', left: 'D-1' })
+    expect(first.shared.deadlines[0]).toEqual({ name: '견본 방문', at: '2026-12-26T15:00', left: 'D-1' })
     expect(first.shared.qa).toHaveLength(6)
-    expect(first.shared.legal.map((l: { part: string; done: number; total: number }) => [l.part, l.done, l.total])).toEqual([['공무원 복무·겸직', 0, 4], ['AI 약관·저작권·초상권', 0, 6], ['개인정보·라이선스', 0, 4], ['분쟁·고소·고발 초안', 0, 5]])
-    await sync(0, [['plan:team-meeting', 'true'], [`legal:${LEGAL_CHECKS[0].id}`, 'true'], ['mark:cell-scientist-v3', '{"gates":["rule","facts"],"verdict":"reject","at":"2026-12-25T00:00:00.000Z","reason":"출처 누락"}']])
+    expect(first.shared.legal.map((l: { part: string; done: number; total: number }) => [l.part, l.done, l.total])).toEqual([['복무·겸직', 0, 4], ['AI 약관·저작권·초상권', 0, 6], ['개인정보·라이선스', 0, 4], ['분쟁·고소·고발 초안', 0, 5]])
+    await sync(0, [['plan:sample-visit', 'true'], [`legal:${LEGAL_CHECKS[0].id}`, 'true'], ['mark:cell-scientist-v3', '{"gates":["rule","facts"],"verdict":"reject","at":"2026-12-25T00:00:00.000Z","reason":"출처 누락"}']])
     const all = await Promise.all(codes.map(work))
     for (const { shared } of all) {
       expect(shared).toEqual(all[0].shared)
-      expect(shared.deadlines[0].name).not.toBe('팀 모임')
+      expect(shared.deadlines[0].name).not.toBe('견본 방문')
       expect(shared.legal[0].done).toBe(1)
       expect(shared.qa).toContainEqual(expect.objectContaining({ gates: '2/5', state: 'reject' }))
     }

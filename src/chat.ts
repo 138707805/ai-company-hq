@@ -70,10 +70,15 @@ export function isInstruction(input: string): boolean {
   return true
 }
 
-/** 채팅에서 절대 직접 실행하지 않는 일. 결제·전화·외부 발송·삭제·최종 제출은 승인 안내만 남긴다. */
+/** 채팅에서 절대 직접 실행하지 않는 일. 결제·전화·외부 발송·삭제·최종 제출은 지시면 보류로 저장하고, 질문이면 안내만 한다. */
 const RISKY = /(결제|송금|입금|이체|전화|발송|메일|문자|카톡|연락해|삭제|지워|지우|제거|최종\s?제출|제출해|출품해|업로드|게시해|비밀번호|계정\s?변경|환불|구독\s?해지)/
 export const riskyIntent = (input: string) => RISKY.test(input)
-export const APPROVAL_NOTICE = '승인 필요 · 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 바로 실행하지 않습니다. 대표님 승인을 받은 뒤 진행합니다.'
+/** 위험 낱말이 든 말을 지시로 남길지. 질문이 아니면 모두 지시로 봐서, 시킨 일이 기록 없이 사라지지 않게 한다. */
+export const riskyInstruction = (input: string) => isInstruction(input) || !(QUESTION.test(input) || /[?？]\s*$/.test(input))
+/** 위험 낱말이 든 질문에 주는 안내. 아무것도 남기지 않으므로 진행한다고 적지 않는다. */
+export const APPROVAL_NOTICE = '승인 필요 · 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 바로 실행하지 않습니다. 질문으로 보여 지시로 남기지 않았습니다. 시키려면 ‘지시로 보내기’를 체크하고 다시 보내 주세요.'
+/** 위험 낱말이 든 지시를 보류로 저장할 때의 메모와 말풍선 글 */
+export const HELD_NOTICE = '보류로 접수됨 · 결제·전화·외부 발송·삭제·최종 제출에 관한 낱말이 있어 대표 승인이 필요합니다. 아직 아무것도 실행하지 않았습니다.'
 
 /** 지시를 접수했을 때 남기는 말풍선 글. 즉시 실행 트리거가 없으므로 15분 자동 수거 대기라고 정직하게 적는다. */
 export const instructAck = (division?: string | null, text = '') => `지시 접수됨 · ${assignLabel((division || null) as UnitId | null, text)} · 15분 자동 수거 대기`
@@ -110,7 +115,7 @@ const replyOf = (c: RemoteCommand, at: string): Bubble => {
   if (c.status === 'blocked') return { ...base, kind: 'report', status: statusLabel.blocked, text: memo || '보류되었습니다. 대표 승인이 필요합니다.', ...(c.artifacts?.length && { artifacts: c.artifacts }) }
   if (c.status === 'running') return { ...base, kind: 'report', status: statusLabel.running, text: memo || `${unitName(c.division)}에서 처리 중입니다.` }
   if (c.status === 'cancelled' || c.status === 'rejected') return { ...base, kind: 'report', status: statusLabel[c.status], text: memo || (c.status === 'cancelled' ? '취소된 지시입니다.' : '반려된 지시입니다.') }
-  return { ...base, kind: 'instruct', status: statusLabel.queued, text: instructAck(c.division, c.text) }
+  return { ...base, kind: 'instruct', status: statusLabel.queued, text: [instructAck(c.division, c.text), memo].filter(Boolean).join('\n') }
 }
 
 /**

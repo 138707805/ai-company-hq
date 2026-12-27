@@ -1,12 +1,14 @@
 import type { ViewProps } from '../App'
 import type { PartOf } from '../data'
-import { COST, COST_CARDS, COST_CHECKS, MEASURED } from '../ops'
+import { COST_CARDS, COST_CHECKS, MEASURED } from '../ops'
 import { EXPIRIES } from '../parts'
 import { Meter } from './Projects'
 import { Facts, Left, Orders, UnitHead, usePart } from './Unit'
 
 export default function Costs({ state, now, instruct }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'cost'>>()
+  const keys = state.personal?.keys ?? []
+  const key = keys.find((k) => k.at)
   return (
     <>
       <UnitHead
@@ -15,17 +17,17 @@ export default function Costs({ state, now, instruct }: ViewProps) {
         now={now}
         part={part}
         onPart={setPart}
-        panel={part !== 'Claude/API' || <Orders label="만료 경보" items={EXPIRIES} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} 만료 전 ` })} />}
+        panel={part !== 'Claude/API' || <Orders label="만료 경보" items={[...keys, ...EXPIRIES]} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} 만료 전 ` })} />}
       >
         <span className="badge">{MEASURED} 기준</span>
       </UnitHead>
 
-      {!part && (
+      {!part && key && (
         <article className="alert" aria-label="API 키 만료 경고">
           <h3>
-            API 키 ‘{COST.key.name}’ {COST.key.until} 만료
+            ‘{key.name}’ {key.at} 만료
           </h3>
-          <Left at={COST.key.until} now={now} />
+          <Left at={key.at!} now={now} />
           <p>교체 시 대표 승인이 필요합니다.</p>
         </article>
       )}

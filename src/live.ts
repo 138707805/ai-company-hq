@@ -24,6 +24,7 @@ const KINDS = {
   legal: 'legal',
   relay: 'relay',
   handoff: 'handoff',
+  personal: 'personal',
 } as const satisfies Record<string, (typeof SYNCED)[number]>
 type Kind = keyof typeof KINDS
 const kindOf = (key: string) => key.slice(0, key.indexOf(':')) as Kind
@@ -42,7 +43,7 @@ export const isChanges = (v: unknown): v is Change[] =>
 /** 같은 내용이면 칸의 순서와 상관없이 같은 글이 되게 한다. 다르면 두 기기가 서로 되보내기를 되풀이한다. */
 export const stable = (v: object | true) => JSON.stringify(v === true ? v : Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))))
 
-export function flatten({ commands = [], reports = [], projects, qa, schedule = [], contests, acting, mode, ownApps = [], legal = [], relay = {}, handoff }: State): Items {
+export function flatten({ commands = [], reports = [], projects, qa, schedule = [], contests, acting, mode, ownApps = [], legal = [], relay = {}, handoff, personal }: State): Items {
   const known = (id: string) => commands.some((c) => c.id === id) // 지시를 지우면 보고와 단계도 함께 지운다.
   const rows: (readonly [Kind, string, object | true])[] = [
     ...commands.map((c) => ['command', c.id, c] as const),
@@ -60,6 +61,7 @@ export function flatten({ commands = [], reports = [], projects, qa, schedule = 
     ...ownApps.map((a) => ['app', a.id, a] as const),
     ...legal.map((id) => ['legal', id, true] as const),
     ...(handoff ? [['handoff', 'now', handoff] as const] : []),
+    ...(personal && Object.keys(personal).length ? [['personal', 'now', personal] as const] : []),
   ]
   return Object.fromEntries(rows.map(([kind, id, value]) => [`${kind}:${id}`, stable(value)]))
 }
@@ -111,6 +113,7 @@ export function merge(state: State, changes: Change[]): Partial<State> {
     legal: ids('legal'),
     relay: Object.fromEntries(of('relay')),
     handoff: values('handoff')[0],
+    personal: values('personal')[0] ?? {},
   }
   const keys = [...new Set(changes.map(([key]) => KINDS[kindOf(key)]))]
   if (!keys.every((key) => isValid(key, next[key]))) throw new Error('invalid')

@@ -12,6 +12,7 @@ import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
+import { PersonalCard } from './Personal'
 import { Bar, External } from './Projects'
 import { Facts, Orders, Report } from './Unit'
 
@@ -119,13 +120,13 @@ function KvCard({ state, update, now, announce, kv, setKv, connect, logout, live
 }
 
 /** 관리자 화면은 각 서비스에서 본인이 직접 로그인한다. 여기에는 공식 주소의 링크만 둔다. */
-const ConsoleHub = ({ panel }: { panel: Panel }) => (
+const ConsoleHub = ({ panel, desktop }: { panel: Panel; desktop?: string }) => (
   <section {...panel} aria-labelledby="hub-title">
     <div className="head">
       <h2 id="hub-title">관리자 콘솔 직행 허브</h2>
       <p>보안상 관리자 계정은 각 서비스 공식 페이지에서 직접 본인 인증으로 제어합니다. 조회·점검·PR/패치 실행은 명령창으로 피클에 맡기세요.</p>
       <p>
-        산하 원격·인프라팀: Chrome 원격 데스크톱(DESKTOP-0TP4KPU)과 GitHub·Cloudflare·Google·Anthropic·Render·Naver Cloud/No-IP 관리자 콘솔 {CONSOLES.length}곳 직행 허브를 관리합니다. 비밀번호·PIN·관리자 키는 웹앱에 저장하지 않으며 각 공식 페이지에서 본인 인증으로 직접 접속합니다.
+        산하 원격·인프라팀: Chrome 원격 데스크톱{desktop && `(${desktop})`}과 GitHub·Cloudflare·Google·Anthropic·Render·Naver Cloud/No-IP 관리자 콘솔 {CONSOLES.length}곳 직행 허브를 관리합니다. 비밀번호·PIN·관리자 키는 웹앱에 저장하지 않으며 각 공식 페이지에서 본인 인증으로 직접 접속합니다.
       </p>
     </div>
     <div className="tools hub">
@@ -216,7 +217,7 @@ export default function Security(props: ViewProps) {
         }}
       />
 
-      <ConsoleHub panel={panel('원격·인프라')} />
+      <ConsoleHub panel={panel('원격·인프라')} desktop={props.state.personal?.desktop} />
 
       <section aria-labelledby="defense-title">
         <div className="head">
@@ -315,6 +316,7 @@ export default function Security(props: ViewProps) {
         </div>
       </section>
 
+      <PersonalCard {...props} />
       <KvCard {...props} panel={panel('KV 검문')} />
       <PushCard push={push} kv={props.kv} />
       <Lab now={now} panel={panel('로컬 포렌식')} />

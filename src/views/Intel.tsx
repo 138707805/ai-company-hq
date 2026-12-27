@@ -158,7 +158,7 @@ export default function Intel(props: ViewProps) {
           <p>확인한 사실만 짧게 적습니다.</p>
         </div>
         <div className="tools">
-          {INTEL_NOTES.map((n) => (
+          {[...INTEL_NOTES, ...(props.state.personal?.notes ?? [])].map((n) => (
             <article key={n.title} className="card stack" aria-label={n.title}>
               <h3>{n.title}</h3>
               <small>{n.source}</small>

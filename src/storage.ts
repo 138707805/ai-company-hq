@@ -5,6 +5,7 @@ import { isQa, type QaState } from './qa'
 import { isAis, isHandoff, isReports, type Handoff, type Report } from './agents'
 import { isDeadline, isRecord, type Checklist, type ContestState, type ProjectOverlay } from './logic'
 import { isAccounts, isOwnApps, type Accounts, type OwnApp } from './accounts'
+import { isPersonal, type Personal } from './personal'
 import { isRelay, type Relay } from './relay'
 
 export const PREFIX = 'ai-company-hq:v1:'
@@ -45,10 +46,12 @@ export interface State {
   accounts?: Accounts
   /** 보안실에 직접 추가한 앱. LOCAL_ONLY */
   ownApps?: OwnApp[]
+  /** 보안실에 넣는 개인 현황(근무 주기, 개인 일정 등). LOCAL_ONLY */
+  personal?: Personal
 }
 export type Key = keyof State
-/** 계정의 약점이나 비공개 앱 이름이 드러나므로 파일로 내보내지도, 파일에서 받지도 않는다. */
-export const LOCAL_ONLY: readonly Key[] = ['accounts', 'ownApps']
+/** 계정의 약점, 비공개 앱 이름, 생활 정보가 드러나므로 파일로 내보내지도, 파일에서 받지도 않는다. */
+export const LOCAL_ONLY: readonly Key[] = ['accounts', 'ownApps', 'personal']
 
 export const DEFAULTS: State = {
   theme: null,
@@ -71,6 +74,7 @@ export const DEFAULTS: State = {
   handoff: undefined,
   accounts: undefined,
   ownApps: undefined,
+  personal: undefined,
 }
 export const KEYS = Object.keys(DEFAULTS) as Key[]
 const FILE_KEYS = KEYS.filter((key) => !LOCAL_ONLY.includes(key))
@@ -132,6 +136,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   handoff: (v) => v === undefined || isHandoff(v),
   accounts: (v) => v === undefined || isAccounts(v),
   ownApps: (v) => v === undefined || isOwnApps(v),
+  personal: (v) => v === undefined || isPersonal(v),
 }
 
 export const isValid = (key: Key, value: unknown) => VALID[key](value)
@@ -139,7 +144,7 @@ export const isValid = (key: Key, value: unknown) => VALID[key](value)
 /** 서버와 마지막으로 맞춘 내용(live.ts). 화면의 상태가 아니라서 내보내거나 가져오지 않는다. */
 export const SYNC = `${PREFIX}sync`
 /** 서버 DB와 맞추는 키 */
-export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode', 'ownApps', 'legal', 'relay', 'handoff'] as const satisfies Key[]
+export const SYNCED = ['commands', 'reports', 'projects', 'contests', 'schedule', 'qa', 'acting', 'mode', 'ownApps', 'legal', 'relay', 'handoff', 'personal'] as const satisfies Key[]
 
 /** 손상된 키만 기본값으로 열고, 어떤 키였는지 알려 준다. */
 export function loadState(): { state: State; corrupted: Key[] } {

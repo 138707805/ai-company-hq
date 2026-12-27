@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { API, TITLES, TOKEN, go, logIn, test, type Tab } from './fixtures'
+import { API, TITLES, TOKEN, fillPersonal, go, logIn, test, type Tab } from './fixtures'
 
 const NAMES = ['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -59,12 +59,13 @@ for (const tab of ['overview', 'org'] as const)
   })
 
 test('실익관리본부는 만료 임박 혜택, 지원금, 상금 비교, 쉬는 마케팅팀을 보여 주고, 혜택을 지시로 넘긴다', async ({ page }) => {
+  await fillPersonal(page)
   await page.goto('/#/org')
   await page.getByRole('link', { name: /^실익관리본부,/ }).click()
   await expect(page.locator('main h2').first()).toHaveText('실익관리본부')
   const perks = region(page, '만료 임박 무료 혜택·초기화권·크레딧')
   for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '04:10']) await expect(perks).toContainText(text)
-  for (const text of ['안양시 청년 월세 지원', '총 100만 원', '취학추천 학비감면']) await expect(region(page, '지원금·학비감면')).toContainText(text)
+  for (const text of ['견본 지원금 가', '견본 지원금 나']) await expect(region(page, '지원금·학비감면')).toContainText(text)
   for (const text of ['공식 확률 아님', '확인 필요', '대상 3,000만 원']) await expect(region(page, '무료 공모전 상금·수상 기대값 비교')).toContainText(text)
   await expect(page.getByRole('article', { name: '마케팅팀', exact: true })).toContainText('예비 · 휴면')
   await perks.getByRole('button', { name: /Console 프로모션 크레딧.*지시$/ }).click()

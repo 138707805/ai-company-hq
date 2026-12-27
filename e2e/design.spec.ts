@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test'
-import { TITLES, go, openSettings, test, type Tab } from './fixtures'
+import { TITLES, fillPersonal, go, openSettings, test, type Tab } from './fixtures'
 
 const HOT = 'rgb(221, 74, 44)'
 const OK = 'rgb(93, 135, 118)'
@@ -39,7 +39,8 @@ test('상태 배지는 같은 필에 점의 색으로 나뉘고, 승인 대기�
   for (const badge of [active, review, done]) expect(await badge.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius))).toBeGreaterThan(100)
 })
 
-test('28일 교대근무는 오늘을 테두리로 짚고, 야간근무와 겹친 일정은 점이 아니라 필로 표시한다', async ({ page }, info) => {
+test('교대근무는 오늘을 테두리로 짚고, 야간근무와 겹친 일정은 점이 아니라 필로 표시한다', async ({ page }, info) => {
+  await fillPersonal(page)
   await page.goto('/#/schedule')
   const table = page.getByRole('table', { name: '날짜별 근무와 일정' })
   const today = table.locator('[aria-current="date"]')
@@ -47,6 +48,7 @@ test('28일 교대근무는 오늘을 테두리로 짚고, 야간근무와 겹�
   await expect(today).toContainText('오늘')
   expect(await today.evaluate((el) => getComputedStyle(el).boxShadow)).toContain('inset')
   const size = (el: Locator) => el.first().evaluate((x) => [x.getBoundingClientRect().width, x.getBoundingClientRect().height])
+  await page.getByRole('button', { name: '다음 2주' }).click()
   const [dot, pill] = [await size(table.locator('.mark:not(.hot)')), await size(table.locator('.mark.hot'))]
   expect(dot[0]).toBe(dot[1])
   expect(pill[0]).toBeGreaterThanOrEqual(pill[1] * 2)

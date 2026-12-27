@@ -1,7 +1,7 @@
 // 서버의 명령 기록(GET /api/commands)에 있는 처리 상태를 이 브라우저의 업무 지시와 잇는다.
 import { cleanArtifacts, type Artifact } from './artifact'
 import type { Command } from './commands'
-import { cleanText, isRecord } from './logic'
+import { cleanNote, cleanText, isRecord } from './logic'
 
 export interface RemoteCommand {
   id: string
@@ -47,7 +47,7 @@ export const remoteCommands = (list: unknown) =>
       const updatedAt = cleanText(c.updatedAt, 40)
       const tool = cleanText(c.tool, 120)
       const name = cleanText(c.name, 120)
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(tool && { tool }), ...(name && { name }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanNote(c.note), ...(division && { division }), ...(tool && { tool }), ...(name && { name }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
     }),
   )
 

@@ -1,11 +1,15 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+import { PERSONAL } from '../src/test-personal'
 
-export const VERSION = '2.20.0'
+export const VERSION = '2.21.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
 /** 로그인 쿠키. 화면의 스크립트는 읽지 못한다. */
 export const sessionOf = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === 'hq_session')
+
+/** 보안실에 넣는 개인 현황을 가상 자료로 채운 채 연다. */
+export const fillPersonal = (page: Page) => page.addInitScript((value) => localStorage.setItem('ai-company-hq:v1:personal', value), JSON.stringify(PERSONAL))
 
 /** 로그인만 하는 가짜 서버. 앱은 열릴 때마다 로그인 상태를 묻는다. 쿠키의 값은 만료 시각(초)이다. */
 async function serveAuth(context: BrowserContext) {

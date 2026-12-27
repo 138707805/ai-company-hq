@@ -23,7 +23,7 @@ describe('법무실 자료', () => {
 
   it('요청한 점검 주제와 기관을 모두 안내한다', () => {
     const text = JSON.stringify(LEGAL_PANELS)
-    for (const word of ['1365', '공직자윤리법', '사전 승인과 보안 검토', '사례금', '대성 4편(A·B·C·D)', 'Veo 3.1 Lite', '모사 0건', '워터마크 0건', '상업 이용 약관', '음원·폰트', 'SafeLease', '오늘우주', '범용 비서실', 'privacy.test.ts', 'Workers AI·Gemini', '타임스탬프', '접속 기록', '시효', '대한법률구조공단 132', '국민신문고', '경찰민원']) expect(text).toContain(word)
+    for (const word of ['사전 승인과 보안 검토', '사례금', '대성 4편(A·B·C·D)', 'Veo 3.1 Lite', '모사 0건', '워터마크 0건', '상업 이용 약관', '음원·폰트', 'SafeLease', '오늘우주', '범용 비서실', 'privacy.test.ts', 'Workers AI·Gemini', '타임스탬프', '접속 기록', '시효', '대한법률구조공단 132', '국민신문고', '경찰민원']) expect(text).toContain(word)
   })
 
   it('없어진 항목의 체크는 세지 않는다', () => {
@@ -70,10 +70,10 @@ describe('#/legal', () => {
       expect(checks()).toEqual(LEGAL_PANELS[part].checks.map((c) => c.name))
       expect(screen.queryAllByRole('button', { name: /초안 복사$/, hidden: true })).toHaveLength(part === '분쟁·고소·고발 초안' ? 2 : 0)
     }
-    fireEvent.click(screen.getByRole('button', { name: '공무원 복무·겸직' }))
-    for (const { name } of LEGAL_PANELS['공무원 복무·겸직'].checks) fireEvent.click(screen.getByRole('checkbox', { name }))
+    fireEvent.click(screen.getByRole('button', { name: '복무·겸직' }))
+    for (const { name } of LEGAL_PANELS['복무·겸직'].checks) fireEvent.click(screen.getByRole('checkbox', { name }))
     const report = () => screen.getByRole('region', { name: '법무실장 (직속) 요약 보고' })
-    expect(report()).toHaveTextContent('법무 점검 4/19 · 공무원 복무 4/4')
+    expect(report()).toHaveTextContent('법무 점검 4/19 · 복무 4/4')
     expect(report()).toHaveTextContent('CEO 결재 요청없음')
     fireEvent.click(screen.getByRole('checkbox', { name: LEGAL_CHECKS[0].name }))
     expect(loadState().state.legal).toEqual(LEGAL_CHECKS.slice(1, 4).map((c) => c.id))

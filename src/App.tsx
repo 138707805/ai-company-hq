@@ -16,6 +16,7 @@ import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaI
 import { autoAdvanced } from './relay'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import { useLive, wantsLive, type LiveControl } from './useLive'
+import { headLabel } from './views/Acting'
 import Benefits from './views/Benefits'
 import Career from './views/Career'
 import Charter from './views/Charter'
@@ -325,7 +326,7 @@ export default function App() {
   }
 
   function resetAll() {
-    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.', async () => {
+    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표, 직접 추가한 앱, 개인 현황은 내보낸 파일에 들어가지 않습니다.', async () => {
       const cleared = clearState()
       setState(DEFAULTS)
       live.stop(true)
@@ -356,7 +357,7 @@ export default function App() {
             <strong>범용 비서실</strong>
           </h1>
           <p className={`badge mode-now ${isUrgent(state.mode) ? 'warn' : ''}`}>
-            <span className="sr">운영 모드</span> {modeOf(state.mode).short}
+            <span className="sr">지금</span> {headLabel({ live })}
           </p>
           <span className="badge" role="img" aria-label={`앱 버전 v${version}`} data-testid="app-version">v{version}</span>
         </div>

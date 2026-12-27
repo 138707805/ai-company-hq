@@ -58,7 +58,7 @@ async function decide(env: LiveEnv, c: Waiting): Promise<Decision | null> {
   if (reason) return { id, action: 'blocked', by: null, reason, note: blockedNote(reason) }
   const made = await draftOf(env, text)
   if (!made) return null
-  if (/^\W*거절/u.test(made.text)) return { id, action: 'blocked', by: made.by, reason: 'AI가 거절', note: blockedNote('AI가 거절') } // 낱말로 못 거른 위험한 지시를 ‘완료’로 닫지 않는다.
+  if (/^\W*거절/u.test(made.text)) return { id, action: 'blocked', by: made.by, reason: 'AI가 거절', note: blockedNote('AI가 거절') } // 낱말로 못 거른 위험한 지시도 막는다.
   return { id, action: 'drafted', by: made.by, ...draftNote(made.by, made.text) }
 }
 
@@ -76,7 +76,8 @@ export async function autoTriage(request: Request, env: LiveEnv, later?: Later):
   if (!pending || (alive && !forced)) return json({ ...base, skipped: pending > 0, pending, triaged: [], counts: { blocked: 0, drafted: 0, failed: 0 } })
 
   // 기록은 오래된 것이 앞에 있다. 코드 수정처럼 글로 끝나지 않는 지시는 세지 않고 대기로 남겨 피클이 가져가게 한다.
-  const targets = waiting.filter((c) => danger(textOf(c)) || answerable(textOf(c))).slice(0, MAX_TRIAGE)
+  // 메모가 있는 지시에는 초안을 다시 쓰지 않는다. 초안을 남긴 지시도 대기로 두므로, 거르지 않으면 부를 때마다 AI를 또 쓴다.
+  const targets = waiting.filter((c) => danger(textOf(c)) || (!c.note && answerable(textOf(c)))).slice(0, MAX_TRIAGE)
   const decided = await Promise.all(targets.map((c) => decide(env, c)))
   // AI를 기다리는 동안 들어온 지시와 바뀐 상태를 덮어쓰지 않게 쓰기 직전에 다시 읽는다.
   // shortcut: 그래도 KV는 원자적이지 않아 거의 동시에 들어온 새 지시를 덮어쓸 수 있다. 자주 부르게 되면 D1으로 옮긴다.
@@ -86,11 +87,11 @@ export async function autoTriage(request: Request, env: LiveEnv, later?: Later):
     const updatedAt = new Date().toISOString()
     const next = latest.map((c) => {
       const made = isWaiting(c) && applied.find((d) => d.id === c.id)
-      return made ? { ...c, status: made.action === 'blocked' ? 'blocked' : 'done', note: made.note, updatedAt } : c
+      return made ? { ...c, status: made.action === 'blocked' ? 'blocked' : 'queued', note: made.note, updatedAt } : c // 초안은 끝낸 일이 아니다.
     })
     await kv.put(COMMANDS, JSON.stringify(next.slice(-MAX_COMMANDS)))
-    // 바꾼 지시마다 AI 업무 게시판과 BY 알림도 함께 맞춘다.
-    for (const entry of next) if (isRecord(entry) && applied.some((d) => d.id === entry.id)) await afterStatus(env, kv, entry, Date.now(), later).catch(() => {})
+    // 막은 지시는 AI 업무 게시판과 BY 알림도 함께 맞춘다. 초안만 남긴 지시는 여전히 대기라 알리지 않는다.
+    for (const entry of next) if (isRecord(entry) && applied.some((d) => d.action === 'blocked' && d.id === entry.id)) await afterStatus(env, kv, entry, Date.now(), later).catch(() => {})
   }
   const count = (action: Triaged['action']) => applied.filter((d) => d.action === action).length
   return json({
