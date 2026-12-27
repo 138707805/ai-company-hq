@@ -191,7 +191,7 @@ test('유지보수팀: 조직도와 업무 분배표에 있고, 개발부에서 
   const cards = page.getByRole('list', { name: '전사 조직도' }).locator('.branches .node')
   await expect(cards).toHaveCount(8)
   await expect(cards.first()).toContainText('개발부')
-  await expect(cards.first()).toContainText('예하 유지보수팀')
+  await expect(cards.first()).toContainText('유지보수팀')
   const boxes = await cards.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
   expect([new Set(boxes.map((b) => Math.round(b.left))).size, new Set(boxes.map((b) => Math.round(b.width))).size, new Set(boxes.map((b) => Math.round(b.height))).size]).toEqual([info.project.name === 'desktop' ? 4 : 2, 1, 1])
   const rows = page.getByRole('table', { name: '전 부서 업무 분배표' }).locator('tbody tr')

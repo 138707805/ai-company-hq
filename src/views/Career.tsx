@@ -2,12 +2,12 @@ import type { ViewProps } from '../App'
 import type { PartOf } from '../data'
 import { toggle } from '../logic'
 import { CAREER_APPS, EXAMS, PORTFOLIO, type Order } from '../ops'
-import { BLIND_CHECKS } from '../parts'
+import { BLIND_CHECKS, GRAD_PROGRAMS, GRAD_TEAM } from '../parts'
 import { PersonalHint } from './Personal'
 import { External } from './Projects'
 import { Facts, Orders, UnitHead, usePart } from './Unit'
 
-export default function Career({ state, update, now, instruct, link }: ViewProps) {
+export default function Career({ state, update, now, instruct, link, live }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'career'>>()
   const blind = state.blind ?? []
   const cleared = BLIND_CHECKS.filter((c) => blind.includes(c.id)).length
@@ -23,10 +23,34 @@ export default function Career({ state, update, now, instruct, link }: ViewProps
         id="career"
         state={state}
         now={now}
+        live={live}
         part={part}
         onPart={setPart}
         panel={
-          part !== '포트폴리오·이직' || (
+          part === '해외 대학원팀' ? (
+            <div className="grad-team">
+              <Facts
+                rows={[
+                  ['대상', GRAD_TEAM.scope],
+                  ['추적 항목', GRAD_TEAM.tracks.join(' · ')],
+                  ['협업', GRAD_TEAM.partner],
+                  ['게이트', GRAD_TEAM.gate],
+                ]}
+              />
+              <ul className="orders grad-programs" aria-label="해외 석사과정 후보">
+                {GRAD_PROGRAMS.map((p) => (
+                  <li key={p.name}>
+                    <div>
+                      <b>{p.name}</b> <small>{p.school} · {p.note}</small>
+                    </div>
+                    <External href={p.url} label={`${p.name} 공식 페이지`}>공식 페이지</External>
+                  </li>
+                ))}
+              </ul>
+              <p className="note">지원 시기·마감·어학·학비는 해마다 달라지므로 공식 페이지에서 확인한 날짜와 함께 보고합니다. 최종 원서 제출·전형료 결제는 대표 선승인을 받습니다.</p>
+              {button('해외 대학원팀')}
+            </div>
+          ) : part === '포트폴리오·이직' ? (
             <div className="card checklist">
               <h3>
                 블라인드 PDF 제출 점검 <span className={cleared === BLIND_CHECKS.length ? 'badge on' : 'badge warn'}>{cleared}/{BLIND_CHECKS.length}</span>
@@ -43,10 +67,10 @@ export default function Career({ state, update, now, instruct, link }: ViewProps
                 ))}
               </ul>
             </div>
-          )
+          ) : true
         }
       />
-      {part !== '시험·자격' && (
+      {part !== '시험·자격' && part !== '해외 대학원팀' && (
         <div className="tools">
           {CAREER_APPS.filter((a) => !part || a.name === part).map((a) => (
             <article key={a.name} className="card stack" aria-label={a.name}>

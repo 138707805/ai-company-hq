@@ -12,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.22.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.23.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 /** 배포한 앱을 지키는 개발부 산하 팀 */
 export const MAINTENANCE = {
@@ -76,6 +76,22 @@ export const WATERMARK = 'Veo 40×22px 워터마크 금지'
 export const VEO_COST = 10
 
 // 커리어·학습부
+
+/** 커리어·학습부 산하 해외 대학원팀 (2026-12-27 CEO 신설) — 해외 석사과정만 다룬다. */
+export const GRAD_TEAM = {
+  name: '해외 대학원팀',
+  scope: '해외 석사과정 전용 (온라인·병행 가능 과정 우선)',
+  tracks: ['지원 시기·마감일', '어학(TOEFL·IELTS·DET)', '학비·장학금', '선수과목', '서류 체크리스트'],
+  partner: '일정관리부 캘린더 통합팀과 협업 — 시험 접수·추천서·원서 마감을 교대근무·취학추천 일정과 대조해 캘린더 등록 준비',
+  gate: '최종 원서 제출·전형료 결제는 CEO 선승인',
+  note: '지원 시기·마감일·어학·학비/장학금·선수과목·서류 체크리스트를 전문 용어 없이 쉽게 요약해 보고합니다.',
+} as const
+/** 해외 대학원팀이 살피는 온라인 석사과정 후보. 학비·마감은 해마다 달라 공식 페이지에서 확인한다. */
+export const GRAD_PROGRAMS = [
+  { name: 'UT Austin MSAI', school: '텍사스대 오스틴', note: '인공지능 석사 · 100% 온라인', url: 'https://cdso.utexas.edu/msai' },
+  { name: '조지아텍 OMSCS', school: '조지아공대', note: '컴퓨터과학 석사 · 100% 온라인', url: 'https://omscs.gatech.edu/' },
+  { name: 'UIUC Online MCS', school: '일리노이대 어배너-섐페인', note: '컴퓨터과학 석사 · 100% 온라인', url: 'https://siebelschool.illinois.edu/academics/graduate/professional-mcs/online-master-computer-science' },
+] as const
 
 /** 블라인드 PDF로 내기 전에 확인할 것 */
 export const BLIND_CHECKS = [

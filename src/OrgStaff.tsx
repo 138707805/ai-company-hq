@@ -1,0 +1,99 @@
+// 조직도 카드와 부 상세 화면이 함께 쓰는 산하 팀 칩과 담당 AI 배지.
+import type { Heartbeat } from './acting'
+import type { UnitId } from './data'
+import { AI_KINDS, AI_KIND_HINT, AI_KIND_LABEL, NO_TEAM, ORG_STAFF, aiStateOf, teamLabel, type AiKind, type OrgTeam } from './org'
+
+/** 산하 팀 알약 칩. 예비·휴면 팀은 점선으로 구분한다. */
+export function TeamChip({ team }: { team: OrgTeam }) {
+  return (
+    <span className={team.state === 'reserved' ? 'team-chip reserved' : 'team-chip'} title={team.note}>
+      {teamLabel(team)}
+    </span>
+  )
+}
+
+/** 담당 AI 색 배지 — 연결됨(녹회색)·도구(푸른색)·수동(금색)·미연결(회색) */
+export function AiBadge({ name, kind, label, note }: { name: string; kind: AiKind; label?: string; note?: string }) {
+  const kindText = label ?? AI_KIND_LABEL[kind]
+  return (
+    <span className={`ai-badge ${kind}`} title={`${name} · ${kindText} — ${note ?? AI_KIND_HINT[kind]}`}>
+      <span className="ai-dot" aria-hidden="true" />
+      <span className="ai-name">{name}</span>
+      <small className="ai-kind">· {kindText}</small>
+    </span>
+  )
+}
+
+/** 조직도 카드 안: 산하 팀 칩 묶음. 팀이 없는 부는 자체 수행이라고 적는다. */
+export function OrgTeamChips({ id, name }: { id: UnitId; name: string }) {
+  const { teams, auto } = ORG_STAFF[id]
+  return (
+    <div className="team-chips" role="group" aria-label={`${name} 산하 팀`}>
+      {teams.length ? teams.map((t) => <TeamChip key={t.name} team={t} />) : <span className="team-chip none">{NO_TEAM}</span>}
+      {auto && <small className="org-auto">{auto}</small>}
+    </div>
+  )
+}
+
+/** 조직도 카드 안: 담당 AI 배지 묶음. 실시간 연결이 있으면(agents) 실제 신호를 따른다. */
+export function OrgAiBadges({ id, name, agents }: { id: UnitId; name: string; agents?: readonly Heartbeat[] }) {
+  const { ais } = ORG_STAFF[id]
+  return (
+    <div className="ai-badges" role="group" aria-label={`${name} 담당 AI`}>
+      {ais.map((ai) => {
+        const state = aiStateOf(ai, agents)
+        return <AiBadge key={ai.name} name={ai.name} kind={state.kind} label={state.label} note={state.note} />
+      })}
+    </div>
+  )
+}
+
+/** 부 상세 화면 머리말 아래: 산하 팀 설명과 담당 AI 목록을 한눈에 */
+export function UnitStaff({ id, agents }: { id: UnitId; agents?: readonly Heartbeat[] }) {
+  const { teams, ais, auto } = ORG_STAFF[id]
+  return (
+    <div className="unit-staff" role="group" aria-label="산하 팀과 담당 AI">
+      <div className="unit-staff-row">
+        <span className="unit-staff-label">산하 팀</span>
+        {teams.length ? (
+          <ul className="unit-team-list" aria-label="산하 팀">
+            {teams.map((t) => (
+              <li key={t.name}>
+                <TeamChip team={t} /> <small>{t.note}</small>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <small className="unit-none">{NO_TEAM}</small>
+        )}
+      </div>
+      {auto && <p className="org-auto">{auto}</p>}
+      <div className="unit-staff-row">
+        <span className="unit-staff-label">담당 AI</span>
+        <ul className="unit-ai-list" aria-label="담당 AI">
+          {ais.map((ai) => {
+            const state = aiStateOf(ai, agents)
+            return (
+              <li key={ai.name}>
+                <AiBadge name={ai.name} kind={state.kind} label={state.label} note={state.note} /> <small>{state.note}</small>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** 조직도 화면의 담당 AI 배지 색 안내 */
+export function OrgAiLegend() {
+  return (
+    <ul className="org-legend" aria-label="담당 AI 배지 안내">
+      {AI_KINDS.map((kind) => (
+        <li key={kind}>
+          <span className={`ai-dot ${kind}`} aria-hidden="true" /> <b>{AI_KIND_LABEL[kind]}</b> <small>{AI_KIND_HINT[kind]}</small>
+        </li>
+      ))}
+    </ul>
+  )
+}

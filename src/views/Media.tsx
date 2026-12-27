@@ -56,6 +56,7 @@ export default function Media(props: ViewProps) {
         id="media"
         state={state}
         now={now}
+        live={props.live}
         part={part}
         onPart={setPart}
         panel={

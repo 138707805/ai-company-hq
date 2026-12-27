@@ -30,7 +30,7 @@ const PARTS: Record<UnitId, string[]> = {
   dev: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'],
   contest: ['리서치·스캔', '제안서·HWPX', '모의심사'],
   media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
-  career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],
+  career: ['SpeakFlow', '포트폴리오·이직', '시험·자격', '해외 대학원팀'],
   intel: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'],
   schedule: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀', '건강관리팀'],
   cost: ['Claude/API', 'GH Actions', 'CF/Flow'],

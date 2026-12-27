@@ -5,7 +5,7 @@ import { EXPIRIES } from '../parts'
 import { Meter } from './Projects'
 import { Facts, Left, Orders, UnitHead, usePart } from './Unit'
 
-export default function Costs({ state, now, instruct }: ViewProps) {
+export default function Costs({ state, now, instruct, live }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'cost'>>()
   const keys = state.personal?.keys ?? []
   const key = keys.find((k) => k.at)
@@ -15,6 +15,7 @@ export default function Costs({ state, now, instruct }: ViewProps) {
         id="cost"
         state={state}
         now={now}
+        live={live}
         part={part}
         onPart={setPart}
         panel={part !== 'Claude/API' || <Orders label="만료 경보" items={[...keys, ...EXPIRIES]} now={now} onOrder={({ name }) => instruct({ name, division: 'cost', text: `${name} 만료 전 ` })} />}

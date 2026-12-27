@@ -21,6 +21,15 @@
   --gold-soft: light-dark(#fbf0d2, #2b2414);
   --ok: light-dark(#5d8776, #7fa796);
   --idle: light-dark(#b9b9c3, #5c5c66);
+  /* v2.23.0 담당 AI 배지 색: 연결됨(녹회색) · 도구(푸른색) · 수동(금색) · 미연결(회색) */
+  --ai-live: light-dark(#2f6e5b, #8fc3ae);
+  --ai-live-soft: light-dark(#e2f0e9, #14241d);
+  --ai-tool: light-dark(#33507a, #9bb9e8);
+  --ai-tool-soft: light-dark(#e7eef9, #16202f);
+  --ai-manual: light-dark(#7a5200, #e5bd5c);
+  --ai-manual-soft: light-dark(#fbf0d2, #2b2414);
+  --ai-off: light-dark(#6b6b75, #9a9aa4);
+  --ai-off-soft: light-dark(#ececf0, #22222a);
   --track: light-dark(#e7e7ec, #2b2b31);
   --lift: 0 1px 2px light-dark(rgb(20 20 40 / 0.05), transparent);
   --float: 0 12px 40px light-dark(rgb(20 20 40 / 0.16), rgb(0 0 0 / 0.6));
@@ -482,6 +491,38 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .tree [role='switch'] { position: relative; z-index: 1; padding: 0 12px; font-size: 0.8125rem; } /* 칸을 덮는 링크보다 위 */
 .tree > li > .node { width: fit-content; min-width: min(42%, 200px); min-height: 44px; margin-inline: auto; padding-inline: 18px; background: var(--ink); color: var(--bg); }
 .tree .node > small { flex-basis: 100%; color: var(--label); font-size: 0.6875rem; line-height: 16px; }
+/* v2.23.0: 조직도 카드 안의 산하 팀 알약 칩과 담당 AI 색 배지 */
+.tree .team-chips, .tree .ai-badges { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 4px; min-width: 0; }
+.team-chip { display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 999px; background: var(--fill-2); color: var(--ink); font-size: 0.6875rem; font-weight: 600; line-height: 20px; letter-spacing: -0.01em; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.team-chip.reserved { background: none; box-shadow: inset 0 0 0 1px var(--idle); color: var(--muted); }
+.team-chip.none { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--label); font-weight: 500; }
+.ai-badge { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0 4px; max-width: 100%; padding: 0 7px; border-radius: 7px; background: var(--ai-tool-soft); color: var(--ai-tool); font-size: 0.6875rem; font-weight: 600; line-height: 20px; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.ai-badge small { color: inherit; font-size: 0.5625rem; font-weight: 500; opacity: 0.85; letter-spacing: 0; }
+.ai-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ai-badge.connected { background: var(--ai-live-soft); color: var(--ai-live); }
+.ai-badge.tool { background: var(--ai-tool-soft); color: var(--ai-tool); }
+.ai-badge.manual { background: var(--ai-manual-soft); color: var(--ai-manual); }
+.ai-badge.unconnected { background: var(--ai-off-soft); color: var(--ai-off); box-shadow: inset 0 0 0 1px var(--idle); }
+.ai-badge.unconnected .ai-dot { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.tree .org-auto { flex-basis: 100%; color: var(--label); font-size: 0.6875rem; line-height: 15px; text-align: center; }
+/* 조직도 화면의 배지 안내 */
+.org-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 24px; padding: 0; color: var(--muted); font-size: 0.8125rem; }
+.org-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.org-legend b { color: var(--ink); font-weight: 600; }
+.org-legend small { color: var(--label); font-size: 0.75rem; }
+.org-legend .ai-dot.connected { color: var(--ai-live); }
+.org-legend .ai-dot.tool { color: var(--ai-tool); }
+.org-legend .ai-dot.manual { color: var(--ai-manual); }
+.org-legend .ai-dot.unconnected { color: var(--ai-off); }
+/* v2.23.0: 부 상세 화면 머리말 아래 산하 팀 설명과 담당 AI 목록 */
+.unit-staff { flex-basis: 100%; order: 2; display: grid; gap: 6px; min-width: 0; margin-top: 6px; padding: 10px 12px; border-radius: var(--r-s); background: var(--well); text-align: left; }
+.unit-staff-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.unit-staff-label { flex: none; min-width: 3.2em; color: var(--label); font-size: 0.75rem; font-weight: 600; }
+.unit-team-list, .unit-ai-list { display: grid; flex: 1 1 16em; gap: 4px; min-width: 0; }
+.unit-team-list li, .unit-ai-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.unit-team-list small, .unit-ai-list small { color: var(--muted); font-size: 0.8125rem; line-height: 1.45; }
+.unit-staff .org-auto { text-align: left; font-size: 0.75rem; line-height: 1.45; }
+.unit-none { color: var(--muted); }
 .tree ul { margin-top: var(--drop); }
 .tree .staff > li { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 200px) minmax(0, 1fr); }
 .staff > li > .node { grid-column: 2; }
@@ -1015,6 +1056,12 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .tree { --rail: 6px; --cap: 20px; --stem: 8px; --group-gap: 8px; --drop: 12px; }
   .tree .node { min-height: 54px; padding-block: 6px; }
   .tree .node > small { line-height: 15px; font-size: 0.59375rem; letter-spacing: -0.02em; }
+  /* 좁은 폰에서는 팀 칩과 AI 배지를 더 작고 촘촘하게. 글자는 줄바꿈을 허용해 잘림·넘침 0 */
+  .tree .team-chips, .tree .ai-badges { gap: 2px 3px; }
+  .tree .team-chip { padding: 0 6px; font-size: 0.59375rem; line-height: 18px; letter-spacing: -0.02em; }
+  .tree .ai-badge { padding: 0 5px; gap: 0 3px; font-size: 0.59375rem; line-height: 18px; letter-spacing: -0.02em; }
+  .tree .ai-badge small { font-size: 0.5rem; }
+  .tree .org-auto { font-size: 0.5625rem; line-height: 13px; }
 }
 
 /* 넓지 않으면 부를 같은 높이의 두 열로 놓는다. 선은 열마다 위 칸에서 아래 칸으로 이어지고 열 사이로는 지나가지 않는다. */

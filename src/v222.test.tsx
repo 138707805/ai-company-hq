@@ -287,7 +287,7 @@ describe('v2.22.0 법무실 허브·건강관리팀', () => {
     mockServer()
     const first = open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
-    expect(tree.textContent).toContain('예하 캘린더 통합팀·예약팀·건강관리팀')
+    for (const team of ['캘린더 통합팀', '대외협력·예약팀', '건강관리팀']) expect(tree.textContent).toContain(team)
     expect(screen.getByRole('group', { name: '실무 8부 (총괄 비서실 직속)' })).toBeVisible()
     first.unmount()
     open('schedule')

@@ -221,7 +221,7 @@ test('일정관리부 산하 대외협력·예약팀이 조직도·분배표·�
   })
   await page.goto('/#/org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
-  await expect(tree.getByRole('link', { name: '일정관리부, 화면 열기' }).locator('..')).toContainText('예하 캘린더 통합팀·예약팀·건강관리팀')
+  for (const team of ['캘린더 통합팀', '대외협력·예약팀', '건강관리팀']) await expect(tree.getByRole('link', { name: '일정관리부, 화면 열기' }).locator('..')).toContainText(team)
   const dispatch = page.getByRole('table', { name: '전 부서 업무 분배표' })
   for (const text of ['일정관리부 (산하 캘린더 통합팀 · 대외협력·예약팀)', '예약/문의/식당/소주/맛집/병원/배송/주문', '외부 최종 발송/예약 확정은 대표 승인']) await expect(dispatch).toContainText(text)
 

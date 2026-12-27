@@ -26,20 +26,29 @@ describe('헤더와 개요', () => {
     const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
     expect(chips.map((a) => a.textContent)).toEqual(['결재3', 'D-72', '가동3']) // D-7 2건: 견본 여행, Cell-Scientist
     expect(chips.map((a) => a.getAttribute('href'))).toEqual(['#/qa', '#/schedule', '#/projects?status=active'])
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.22.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.22.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.22.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.23.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.23.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.23.0')
     expect(screen.getByRole('heading', { level: 2, name: '상황판' })).toBeVisible()
   })
 
-  it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
+  it('개요의 조직도는 칸마다 이름·수치 한 줄에 산하 팀 칩과 담당 AI 배지를 적는다', () => {
     vi.setSystemTime(Date.parse('2026-12-25T09:00:00+09:00'))
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 예하 탈AI·자연스러움 검수팀', '법무실직속점검 0/19 ', '개발부활성 2 예하 유지보수팀', '공모전·전략부공모전 3건 승인 대기 2', '영상·미디어부완료 자산 4편 승인 대기 4',
-      '커리어·학습부학습 앱 2·공고 3 ', '정보부OSINT 4묶음 ', '일정관리부다음 일정 D-1 예하 캘린더 통합팀·예약팀·건강관리팀', '비용관리부$171.78 · −725분 ',
-      '실익관리부만료 혜택 3·지원금 2 예하 마케팅팀 (예비 · 휴면)',
+      'CEO (범용)', '총괄 비서실',
+      '보안실직속조치 완료 6 원격·인프라팀브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
+      '검수실직속검수 큐 6건 탈AI·자연스러움 검수팀GPT 닷츠· 연결됨Workers AI· 도구어사이드· 미연결',
+      '법무실직속점검 0/19 0원 법률 허브브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
+      '개발부활성 2 유지보수팀Claude Code· 도구',
+      '공모전·전략부공모전 3건 승인 대기 2산하 팀 없음 · 부 자체 수행Claude Code· 도구',
+      '영상·미디어부완료 자산 4편 승인 대기 4산하 팀 없음 · 부 자체 수행클로드 코드· 도구내장 AI· 도구Google Flow· 수동',
+      '커리어·학습부학습 앱 2·공고 3 해외 대학원팀Claude Code· 도구피클· 연결됨',
+      '정보부OSINT 4묶음 OSINT팀GEOINT·IMINT팀재난정보팀사이버방어팀Claude· 도구Workers AI· 도구Gemini· 도구',
+      '일정관리부다음 일정 D-1 캘린더 통합팀대외협력·예약팀건강관리팀피클· 연결됨',
+      '비용관리부$171.78 · −725분 산하 팀 없음 · 부 자체 수행Workers AI· 도구',
+      '실익관리부만료 혜택 3·지원금 2 마케팅팀 (예비 · 휴면)무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적피클· 연결됨Workers AI· 도구',
     ])
     expect(within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getByRole('link', { name: /D-7 이내 마감 2건/ })).toBeVisible()
   })
@@ -896,9 +905,9 @@ describe('부 화면', () => {
     ['costs', '비용관리부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
     ['intel', '정보부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
     ['media', '영상·미디어부', '기획부터 렌더링까지 영상을 만듭니다'],
-    ['career', '커리어·학습부', '학습 도구와 교육 콘텐츠를 키웁니다'],
+    ['career', '커리어·학습부', '학습 도구와 교육 콘텐츠를 키우고, 해외 석사과정(온라인·병행 가능) 지원 시기·마감을 추적합니다'],
     ['projects?division=dev', '개발부', '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다'],
-    ['benefits', '실익관리부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
+    ['benefits', '실익관리부', '무료 증정·할인·쿠폰·적립/포인트·멤버십과 만료 임박 무료 혜택·청년/안양시/지원 혜택·공모전 상금 기대값을 자동 추적해 챙깁니다'],
   ])('#/%s는 %s의 이름과 미션을 먼저 적고, 열한 화면으로 가는 링크를 둔다', (path, name, mission) => {
     open(path)
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(name)
