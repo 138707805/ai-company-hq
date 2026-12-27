@@ -250,7 +250,9 @@ async function register(request: Request, env: Env): Promise<Response> {
 const PAGE_HEADERS: Record<string, string> = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
-  'Referrer-Policy': 'no-referrer',
+  // 승인 양식은 같은 사이트로만 보내므로 돌아갈 주소는 그대로 안 남긴다. Referrer-Policy가 no-referrer면
+  // 브라우저가 같은 사이트 양식 POST에도 Origin: null을 보내 Origin 검사가 막으므로 same-origin을 쓴다.
+  'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -385,9 +387,9 @@ function consentPage(input: { client: OAuthClient; scope: string; redirect_uri: 
     .split(' ')
     .filter(Boolean)
     .map((s) => SCOPE_LABEL[s as OAuthScope] ?? s)
-  const items = labels.map((label) => `<li>- ${esc(label)}</li>`).join('')
+  const items = labels.map((label) => `<li>${esc(label)}</li>`).join('')
   const auth = loggedIn
-    ? '<p class="allowed"><b>대표님 로그인 세션으로 인증되었습니다.</b></p>'
+    ? '<div class="allowed"><b>대표님 로그인 세션으로 인증되었습니다.</b></div>'
     : '<label>대표 토큰 (CEO_TOKEN)<input type="password" name="token" autocomplete="current-password" required></label><small>입력한 토큰은 저장하지 않고 이 승인 한 번에만 확인합니다.</small>'
   const content = `<p class="eyebrow">범용 비서실 · OAuth 2.1 + PKCE</p>
 <h1>MCP 앱 연결 승인</h1>
@@ -398,7 +400,7 @@ function consentPage(input: { client: OAuthClient; scope: string; redirect_uri: 
 <div><dt>요청 범위</dt><dd>${esc(labels.join(' · ') || scope)}</dd></div>
 <div><dt>승인 뒤 유효 기간</dt><dd>24시간 (액세스 토큰, 언제든 CEO 토큰을 바꾸면 모두 끊김)</dd></div>
 </dl>
-<p class="allowed"><b>이 승인으로 할 수 있는 것</b><ul>${items}</ul></p>
+<div class="allowed"><b>이 승인으로 할 수 있는 것</b><ul>${items}</ul></div>
 <p class="warn">결제·전화·외부 발송·삭제 권한은 없습니다.</p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/oauth/authorize">
