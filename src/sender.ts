@@ -17,3 +17,13 @@ export function senderOf({ note = '', division, collaborators = [] }: { note?: s
 }
 /** 앞의 `[이름]`을 뗀 메모 */
 export const memoOf = (note: string) => note.replace(PREFIX, '')
+
+/**
+ * 상태를 쓰는 쪽이 메모 앞에 발신자를 붙인다. 이미 `[이름]`으로 시작하면 그대로 두고, 아니면 맡은 부서(없으면 총괄 비서실)의 이름을 붙인다.
+ * 빈 메모는 빈 채로 둔다.
+ */
+export function withSenderPrefix(note: string, division?: string | null): string {
+  const memo = note.trim()
+  if (!memo || PREFIX.test(memo)) return memo
+  return `[${senderOf({ note: '', division })}] ${memo}`
+}

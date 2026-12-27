@@ -32,7 +32,7 @@ export default function Benefits({ state, now, instruct }: ViewProps) {
       {section(
         '만료 임박 무료 혜택',
         '만료 임박 무료 혜택·초기화권·크레딧',
-        '제7조와 연동: 만료가 임박한 무료 혜택은 만료 전날 또는 당일 04:10 자동 실행 대상입니다(돈·전화·소속기관 승인·삭제는 제외).',
+        '제7조와 연동: 만료가 임박한 무료 혜택은 아침 브리핑이 알려 주고, 대표가 확인해 지시하면 실행합니다. 04:10 자동 실행 예약은 아직 등록되지 않았습니다(수동 확인). 돈·전화·소속기관 승인·삭제는 제외합니다.',
         <Orders label="만료 임박 무료 혜택" items={PERKS} now={now} onOrder={order} />,
       )}
       {section(

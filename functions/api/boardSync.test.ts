@@ -21,13 +21,15 @@ const items = async () => (await run(db, ["SELECT key, value, rev FROM items WHE
 
 const post = (body: object, on = env) =>
   onRequest({ request: new Request('https://hq.example/api/command/status', { method: 'POST', headers: { 'CF-Connecting-IP': `203.0.113.${ip}`, Authorization: `Bearer ${SECRET}` }, body: JSON.stringify(body) }), env: on })
+/** 메모 앞에는 맡은 부서(dev)의 발신자 머리가 붙는다. 이미 `[이름]`으로 시작하면 그대로다. */
+const prefixed = (note?: string) => (note && !note.startsWith('[') ? `[개발본부] ${note}` : note)
 /** 상태를 바꾸고, 응답이 게시판과 상관없이 늘 같은 모양인지 본다. */
 async function change(body: { id: string; status: string; note?: string }, on = env) {
   const response = await post(body, on)
   expect(response.status).toBe(200)
   const reply = await response.json()
   const entry = JSON.parse(store.get('hq:commands')!).find((c: { id: string }) => c.id === body.id)
-  expect(entry).toMatchObject(body)
+  expect(entry).toMatchObject({ ...body, ...(body.note !== undefined && { note: prefixed(body.note) }) })
   expect(reply).toEqual({ configured: true, ok: true, command: entry })
 }
 
@@ -45,7 +47,7 @@ describe('POST /api/command/status가 AI 업무 게시판을 맞춘다', () => {
     const doing = { command: 'l1', ai: 'pickle', state: 'doing', at: NOW }
     expect(await items()).toEqual([['relay:l1', { stage: 3, at: NOW }, 8], ['report:l1/pickle', doing, 9]])
     await change({ id: 'r1', status: 'blocked', note: '' })
-    expect(await items()).toEqual([['relay:l1', { stage: 4, at: NOW }, 10], ['report:l1/pickle', { ...doing, text: '보류되었습니다' }, 11]])
+    expect(await items()).toEqual([['relay:l1', { stage: 4, at: NOW }, 10], ['report:l1/pickle', { ...doing, text: '[개발본부] 보류되었습니다' }, 11]])
     await change({ id: 'r1', status: 'done', note: '[개발본부] 앱 13개 모두 정상' })
     expect(await items()).toEqual([['relay:l1', { stage: 5, at: NOW }, 12], ['report:l1/pickle', { ...doing, state: 'done', text: '[개발본부] 앱 13개 모두 정상' }, 13]])
     await change({ id: 'r1', status: 'queued' }) // 보고는 그대로 둔다.
@@ -56,7 +58,7 @@ describe('POST /api/command/status가 AI 업무 게시판을 맞춘다', () => {
     await save(['command:l1', order('l1', { remoteId: 'r1' }), 1])
     await change({ id: 'r1', status: 'done' })
     const rows = (await run(db, ['SELECT key, value FROM items']))[0].map(({ key, value }) => [key, value] as Change)
-    expect(merge(DEFAULTS, rows)).toMatchObject({ relay: { l1: { stage: 5 } }, reports: [{ command: 'l1', ai: 'pickle', state: 'done', text: '완료되었습니다' }] })
+    expect(merge(DEFAULTS, rows)).toMatchObject({ relay: { l1: { stage: 5 } }, reports: [{ command: 'l1', ai: 'pickle', state: 'done', text: '[개발본부] 완료되었습니다' }] })
   })
 
   it('이어진 id, 같은 id, 이어지지 않은 같은 글의 최신 순으로 찾는다', async () => {
@@ -89,7 +91,7 @@ describe('POST /api/command/status가 AI 업무 게시판을 맞춘다', () => {
     await change({ id: 'r1', status: 'running', note: '다시 봅니다' })
     expect(await items()).toEqual([['report:l1/muse', report, 2], ['relay:l1', { stage: 3, at: NOW }, 4]])
     await change({ id: 'r1', status: 'done', note: '새 결과' })
-    expect((await items()).at(-1)).toEqual(['report:l1/muse', { ...report, at: NOW, text: '새 결과' }, 6])
+    expect((await items()).at(-1)).toEqual(['report:l1/muse', { ...report, at: NOW, text: '[개발본부] 새 결과' }, 6])
   })
 
   it('HQ_DB가 없거나 표가 없거나 실패해도 KV는 바뀌고 응답은 같다', async () => {

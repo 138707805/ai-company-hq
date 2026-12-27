@@ -2,8 +2,23 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.15.0`
+- 버전: `2.16.0`
 - 라이브 URL: <https://ai-company-hq-3y8.pages.dev>
+
+## 2.16에서 바뀐 것
+
+- **앱 안 결과물 미리보기**: 지시나 보고에 `artifacts`(영상·이미지·PDF·문서·링크)를 붙이면 홈 `비서실 보고`, `CEO 명령창`, `AI 업무 게시판`에 `결과물` 줄이 나오고, 누르면 앱을 떠나지 않고 재생·확대·미리보기합니다. 영상은 HTML5 `<video controls playsinline preload="metadata">`, 이미지는 확대 창, PDF·문서는 Google Drive·Docs 공식 미리보기 틀로 보여 주고, 언제나 `새 창 열기`가 함께 있습니다.
+- **결과물 붙이는 법**: `POST /api/command/status`에 `artifacts: [{ title, kind, url, mime?, sizeBytes?, thumbUrl? }]`를 넣습니다. `kind`는 `video`·`image`·`pdf`·`doc`·`link`이고, `url`은 `https://…` 또는 같은 사이트 안의 `/…`만 받습니다(`javascript:`·`data:`·`http:`·`//다른주소`는 400 `invalid_artifacts`). 목록을 보낼 때마다 그 지시의 결과물이 통째로 바뀝니다.
+- **0원 보관**: 큰 영상은 저장소에 넣지 않습니다. Google Drive 같은 `https://` 주소를 그대로 붙이고, Cloudflare R2 바인딩 `HQ_FILES`를 계정에서 켜고 `wrangler.toml`의 주석을 풀면 `/api/files/<키>`로 로그인한 대표에게만 파일을 내줍니다(Range 요청 지원). R2가 없어도 앱과 결과물 미리보기는 그대로 동작합니다.
+- **AI 보고가 홈에도 돌아온다**: `POST /api/agent/report`, Gemini 조사, GPT 검수가 D1에 남긴 보고를 KV `hq:commands`에도 비춥니다. 이제 홈 `비서실 보고`와 명령창이 AI 보고를 `대기`로 거짓 표시하지 않습니다.
+- **홈 보고가 승인·보류에 밀리지 않는다**: `GET /api/commands?action=instruct`로 서버에서 지시만 골라 돌려줍니다. 홈은 `commands?action=instruct&limit=5`로 읽습니다.
+- **실시간 연결을 기억한다**: 한 번 켜면 이 기기의 의사를 기억(`ceo-hq.live.v1`)해, 로그인 쿠키가 살아 있으면 새로 열어도 스스로 켭니다.
+- **맡길 AI가 서버에 남는다**: `POST /api/command`의 `instruct`가 `ai`(최대 3개, `TASK_AIS` 이름만)를 함께 저장하고 `GET /api/commands`가 돌려줍니다.
+- **상태가 바뀌면 서버가 알림을 보낸다**: `done`·`blocked`로 바뀔 때 BY 알림을 best-effort로 보냅니다(같은 `tag = 지시 id`라 중복 알림은 겹칩니다). 서버 자동 대행 결과도 게시판과 알림으로 이어집니다.
+- **메모·보고 접두 강제**: 메모에 `[이름]`이 없으면 맡은 부서로 `[정보본부] …`처럼 붙입니다(게시판 자동 보고 포함). 이미 `[이름]`으로 시작하면 그대로 둡니다.
+- **자동 갱신·정직 표시**: 홈 `비서실 보고`와 `CEO 명령창`이 보일 때 45초마다, 화면에 돌아올 때 다시 읽습니다. 로그아웃해도 기기에 남은 구독을 `로그인 필요 (기존 구독 유지)`로 적고, 로그인 없이도 끌 수 있습니다. 테스트 알림 제목의 `[범용 비서실] 범용 비서실` 중복을 없앴습니다. 메모 표시는 300자까지, 홈 지시 제목은 줄이지 않고 메모만 두 줄로 줄입니다.
+- **긴급 결재 수 일치**: 배너의 `승인 대기`가 홈의 `결재 대기`(검수·승인 대기 프로젝트 수)와 같은 정의를 씁니다. 제7조 `04:10 자동 실행` 문구는 실제 예약이 없으므로 `아침 브리핑 만료 알림 · 수동 확인`으로 정정했습니다.
+- **결과물 CSP**: Google Drive·Docs 미리보기 틀과 https 영상·이미지를 미리보기 창에서만 열 수 있게 `frame-src`에 `drive.google.com`·`docs.google.com`·`drive.usercontent.google.com`을, `media-src`·`img-src`에 `https:`를 더했습니다. 화면을 열기만 할 때 바깥으로 나가는 요청은 그대로 0건입니다.
 
 ## 2.15에서 바뀐 것
 
@@ -823,8 +838,9 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | `POST /api/auth/logout` | 로그인 쿠키를 지웁니다. 누가 불러도 됩니다 | `{ ok, authenticated: false }`, 403 |
 | `GET /api/auth/session` | 쿠키나 Bearer 토큰이 유효한지 봅니다. 아무것도 쓰지 않습니다 | 유효하면 `{ authenticated: true, method, expiresAt, daysLeft, version }`, 아니면 401이 아니라 200과 `{ authenticated: false, version }` |
 | `POST /api/command` | [로그인 쿠키나 `Authorization: Bearer` 토큰](#로그인-유지)이 필요합니다. `approve`, `hold`, `instruct`, `check`(일정 완료, `itemId`와 `name`), `qa`(검수 판정, `itemId`·`name`·`division`·`verdict`·`reason`), `qa_request`(검수 요청, `itemId`·`name`·`division`)는 `hq:commands`에 최신 200건까지, `mode`는 두 곳 모두에, `sync`는 `hq:state`에 저장합니다. `instruct`는 항상 `status: "queued"`로 저장하고, `mode: "assist"`를 붙이면 `assist`에 조언도 담아 줍니다 | 200, 400(형식·2,000자 초과, `verdict`가 `pass`·`reject`가 아니거나 반려에 사유가 없을 때), 401, 403(다른 오리진), 413(32KB 초과), 429(IP마다 1분 30회 초과) |
-| `GET /api/commands` | 같은 인증이 필요합니다. `hq:commands`를 최신순으로 돌려줍니다. `?status=queued`처럼 한 상태만, `?pending=1`로 `done`·`cancelled`·`rejected`를 뺀 것만 고르고, 함께 쓸 수 있습니다. `?limit=N`은 기본 50, 최대 200입니다. `status`가 없는 예전 항목은 `queued`로 봅니다. 아무것도 쓰지 않습니다 | `{ configured, commands }`, 400(`invalid_status`), 401, 429 |
-| `POST /api/command/status` | 같은 인증과 제한을 씁니다. `{ id, status, note? }`로 그 항목의 `status`(`queued`·`running`·`done`·`blocked`), `note`(300자까지), `updatedAt`만 바꿉니다. `note`를 빼면 예전 메모를 둡니다. D1이 있으면 [게시판의 단계와 보고](#게시판과-맞추기)도 맞춥니다 | `{ configured, ok, command }`, 400(`missing_field`·`invalid_status`·`invalid_note`), 401, 404(`not_found`), 413, 429 |
+| `GET /api/commands` | 같은 인증이 필요합니다. `hq:commands`를 최신순으로 돌려줍니다. `?status=queued`처럼 한 상태만, `?action=instruct`처럼 한 종류만, `?pending=1`로 `done`·`cancelled`·`rejected`를 뺀 것만 고르고, 함께 쓸 수 있습니다. `?limit=N`은 기본 50, 최대 200입니다. `status`가 없는 예전 항목은 `queued`로 봅니다. 항목의 `artifacts`와 300자 `note`도 돌려줍니다. 아무것도 쓰지 않습니다 | `{ configured, commands }`, 400(`invalid_status`·`invalid_action`), 401, 429 |
+| `POST /api/command/status` | 같은 인증과 제한을 씁니다. `{ id, status, note?, artifacts? }`로 그 항목의 `status`(`queued`·`running`·`done`·`blocked`), `note`(300자까지, 접두가 없으면 `[부서]`를 붙임), `artifacts`(최대 8개), `updatedAt`을 바꿉니다. `note`를 빼면 예전 메모를 둡니다. D1이 있으면 [게시판의 단계와 보고](#게시판과-맞추기)도 맞추고, `done`·`blocked`로 바뀌면 BY 알림을 보냅니다 | `{ configured, ok, command }`, 400(`missing_field`·`invalid_status`·`invalid_note`·`invalid_artifacts`), 401, 404(`not_found`), 413, 429 |
+| `GET /api/files/<키>` | R2 바인딩 `HQ_FILES`가 있을 때만 열립니다. 로그인 쿠키나 Bearer가 필요하고, `Range` 요청으로 영상 일부를 먼저 내줍니다(`HEAD`도 지원). 바인딩이 없으면 404 `files_not_configured` | 파일 본문(200/206), 400(`invalid_key`), 401, 404, 416 |
 | `POST /api/ask` | 같은 인증과 제한을 씁니다. 저장된 현황과 `text`로 1~3줄 답을 만들고, 아무것도 저장하지 않습니다. `text`가 있으면 `hq:osint`의 제목도 묶음마다 5건까지 함께 봅니다. 없으면 현황만 브리핑합니다 | `{ configured, assist: { ok, model, text } }`, AI를 쓰지 못하면 `{ ok: false, fallback: true, text }` |
 | `GET /api/state` | 같은 인증이 필요합니다. 마지막으로 동기화한 현황과 운영 모드, 그 시각과 본부별 신선도를 돌려줍니다 | `{ configured, state, updatedAt, freshness }`, 401, 429 |
 | `GET /api/push/public-key` | 같은 인증과 제한을 씁니다. 브라우저가 알림을 구독할 때 쓰는 공개키를 줍니다 | `{ configured: true, publicKey }`, 키가 없거나 형식이 틀리면 `{ configured: false, publicKey: null }`, 401, 429 |

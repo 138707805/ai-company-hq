@@ -2,6 +2,7 @@ import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
 import { version } from '../package.json'
 import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
+import Artifacts from './Artifacts'
 import { addCommand, assign, assignee, copyText, divisionName, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { isRemoteId, matchCommands, remoteCommands, statusOf, type RemoteCommand } from './commandStatus'
 import { PROJECTS } from './data'
@@ -163,6 +164,19 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
   const onLoad = useEffectEvent(refresh)
   const loadable = Boolean(load)
   useEffect(() => void onLoad(), [loadable]) // 열 때와, 창 안에서 연결했을 때
+  // 창을 열어 둔 동안에도 서버가 바꾼 상태와 결과물을 45초마다, 그리고 화면에 돌아올 때 맞춘다.
+  useEffect(() => {
+    if (!loadable) return
+    const run = () => {
+      if (!document.hidden) void onLoad()
+    }
+    const timer = setInterval(run, 45_000)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', run)
+    }
+  }, [loadable])
 
   /** 지시 하나를 서버의 명령 기록에 올리고, 받은 id를 그 지시에 적는다. */
   async function post(c: Command, name = posts[c.id]?.name ?? PROJECTS.find((p) => p.id === c.projectId)?.name) {
@@ -428,6 +442,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
                   </p>
                 )}
                 {r?.note && <p className="remote-note" title={r.note}>{r.note}</p>}
+                {r && <Artifacts artifacts={r.artifacts} />}
               </li>
             ))}
           </ul>

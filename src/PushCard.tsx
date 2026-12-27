@@ -3,17 +3,16 @@ import type { Push } from './push'
 
 /** 이 기기의 푸시 알림을 켜고 끄는 카드. 홈과 보안실에 하나씩 있다. */
 export default function PushCard({ push, kv }: { push: Push; kv: Kv }) {
-  const { supported, configured, count, on, busy, message, enable, disable, test } = push
+  const { supported, count, on, label, busy, message, enable, disable, test } = push
   const signed = signedIn(kv)
-  const missing = signed && supported && configured === false
   return (
     <section className="card plate stack push" aria-labelledby="push-title">
       <h3 id="push-title">BY 알림 (Web Push)</h3>
       <p>
-        <span className={on ? 'badge on' : missing ? 'badge warn' : 'badge'}>{missing ? 'VAPID 키 설정 필요' : on ? '이 기기 알림 켜짐' : '알림 꺼짐'}</span>
+        <span className={on ? 'badge on' : label === '알림 꺼짐' ? 'badge' : 'badge warn'}>{label}</span>
         {count !== undefined && <> <span className="badge">구독 기기 {count}대</span></>}
       </p>
-      {!signed && <p>로그인하면 이 기기의 알림을 켜고 상태를 볼 수 있어요.</p>}
+      {!signed && <p>로그인하면 이 기기의 알림을 켜고 상태를 볼 수 있어요.{label !== '알림 꺼짐' && ' 이 기기에 남은 구독은 로그인 없이도 끌 수 있어요.'}</p>}
       {!supported && <p>이 브라우저는 알림을 지원하지 않아요.</p>}
       <div className="form-actions">
         <button type="button" className="primary" aria-busy={busy} onClick={enable}>알림 켜기</button>

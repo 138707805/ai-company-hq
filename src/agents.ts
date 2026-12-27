@@ -1,4 +1,5 @@
 // 여러 AI를 한 회사처럼 다룬다: 권한대행 서열, 지시를 맡은 AI, AI가 서버로 올린 보고. 화면과 functions/api/agent가 함께 쓴다.
+import type { Artifact } from './artifact'
 import type { Command } from './commands'
 import { isUrgent, modeOf, type ModeId } from './data'
 import { isRecord } from './logic'
@@ -47,10 +48,12 @@ export interface Report {
   /** 서버가 받은 시각(ISO) */
   at: string
   text?: string
+  /** 보고에 붙은 결과물(영상·이미지·문서·링크) */
+  artifacts?: Artifact[]
 }
 export const isReports = (v: unknown) =>
   v === undefined ||
-  (Array.isArray(v) && v.every((r) => isRecord(r) && typeof r.command === 'string' && (isTaskAi(r.ai) || r.ai === 'gpt') && ['doing', 'done', 'failed'].includes(String(r.state)) && typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)) && (r.text === undefined || typeof r.text === 'string')))
+  (Array.isArray(v) && v.every((r) => isRecord(r) && typeof r.command === 'string' && (isTaskAi(r.ai) || r.ai === 'gpt') && ['doing', 'done', 'failed'].includes(String(r.state)) && typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)) && (r.text === undefined || typeof r.text === 'string') && (r.artifacts === undefined || Array.isArray(r.artifacts))))
 export const reportId = (command: string, ai: Reporter) => `${command}/${ai}`
 
 const OPINIONS = ['통과 가능', '보완 필요', '확인 필요'] as const

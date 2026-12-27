@@ -1,10 +1,14 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
+import { isAis, type TaskAi } from '../../src/agents'
+import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { MODES, isMode } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { brief, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
 import { isVerdict } from '../../src/qa'
+import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
+import { pushAll, APP, noticeTitle } from './notify'
 
 interface KV {
   get(key: string): Promise<string | null>
@@ -12,6 +16,17 @@ interface KV {
 }
 interface AI {
   run(model: string, input: object): Promise<unknown>
+}
+/** Cloudflare R2의 파일 읽기와 쓰기에 필요한 만큼만 적는다. 바인딩이 없으면 파일 보관 기능만 꺼진다. */
+export interface R2ObjectBody {
+  body: ReadableStream
+  size: number
+  httpMetadata?: { contentType?: string }
+  range?: { offset: number; length: number }
+}
+export interface R2Like {
+  get(key: string, options?: { range?: { offset: number; length?: number } }): Promise<R2ObjectBody | null>
+  head(key: string): Promise<{ size: number; httpMetadata?: { contentType?: string } } | null>
 }
 export interface Env {
   HQ_KV?: KV
@@ -22,6 +37,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
   VAPID_SUBJECT?: string
+  /** 결과물 파일 보관(R2). 무료 한도 안에서만 쓰는 선택 바인딩이고, 없으면 /api/files만 닫힌다. */
+  HQ_FILES?: R2Like
 }
 
 export const COMMANDS = 'hq:commands'
@@ -304,9 +321,13 @@ async function command(request: Request, env: Env): Promise<Response> {
   if (action !== 'mode' && !cleanText(required, 200)) return json({ error: 'missing_field' }, 400)
   if (action === 'qa' && !isVerdict(body.verdict)) return json({ error: 'invalid_verdict' }, 400)
   if (action === 'qa' && body.verdict === 'reject' && !cleanText(body.reason, 200)) return json({ error: 'missing_field' }, 400)
+  // 맡길 AI. TASK_AIS에 있는 이름만, 겹치지 않게 세 개까지 받는다.
+  const ai = body.ai === undefined || body.ai === null ? [] : body.ai
+  if (!isAis(ai) || (Array.isArray(ai) && ai.length > 3)) return json({ error: 'invalid_ai' }, 400)
+  const ais = [...new Set(Array.isArray(ai) ? (ai as TaskAi[]) : [])]
 
   const id = crypto.randomUUID()
-  const entry = { id, at, action, ...(action === 'instruct' && { status: 'queued' }), ...Object.fromEntries(FIELDS[action].map((f) => [f, cleanText(body[f], f === 'text' ? MAX_TEXT : 200)])) }
+  const entry = { id, at, action, ...(action === 'instruct' && { status: 'queued' }), ...Object.fromEntries(FIELDS[action].map((f) => [f, cleanText(body[f], f === 'text' ? MAX_TEXT : 200)])), ...(action === 'instruct' && ais.length && { ai: ais }) }
   const log = await read(kv, COMMANDS)
   // shortcut: KV에는 원자적 추가가 없어 같은 순간에 온 두 건 중 하나가 빠질 수 있다. 여러 사람이 쓰게 되면 D1으로 옮긴다.
   await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
@@ -318,31 +339,90 @@ async function command(request: Request, env: Env): Promise<Response> {
   return json({ configured: true, ok: true, id })
 }
 
-/** 저장한 명령을 최신순으로 준다. 감시기가 `?pending=1`로 수거할 지시를 고른다. 아무것도 쓰지 않는다. */
+/** 저장한 명령을 최신순으로 준다. 감시기가 `?pending=1`로 수거할 지시를, 홈 보고가 `?action=instruct`로 지시만 고른다. 아무것도 쓰지 않는다. */
 async function commands(request: Request, env: Env): Promise<Response> {
   const allowed = await authorize(request, env, Date.now())
   if (allowed instanceof Response) return allowed
   const query = new URL(request.url).searchParams
   const wanted = query.get('status')
   if (wanted !== null && !STATUSES.includes(wanted)) return json({ error: 'invalid_status' }, 400)
+  const wantedAction = query.get('action')
+  if (wantedAction !== null && !Object.hasOwn(FIELDS, wantedAction) && wantedAction !== 'sync') return json({ error: 'invalid_action' }, 400)
   const pending = ['1', 'true'].includes(query.get('pending') ?? '')
   const limit = Math.floor(Number(query.get('limit')))
   const log = await read(allowed.kv, COMMANDS)
   const list = (Array.isArray(log) ? log : [])
     .filter(isRecord)
-    .map(({ status, note, updatedAt, ...entry }) => {
-      const [memo, changed] = [cleanText(note, 200), cleanText(updatedAt, 40)]
+    .map(({ status, note, updatedAt, artifacts, action, ...entry }) => {
+      const [memo, changed] = [cleanText(note, 300), cleanText(updatedAt, 40)]
+      const files = cleanArtifacts(artifacts)
       // 2.8까지 저장한 지시에는 status가 없다.
-      return { ...entry, status: typeof status === 'string' && STATUSES.includes(status) ? status : 'queued', ...(memo && { note: memo }), ...(changed && { updatedAt: changed }) }
+      return { ...entry, ...(typeof action === 'string' && { action }), status: typeof status === 'string' && STATUSES.includes(status) ? status : 'queued', ...(memo && { note: memo }), ...(changed && { updatedAt: changed }), ...(files.length && { artifacts: files }) }
     })
-    .filter(({ status }) => (wanted === null || status === wanted) && !(pending && CLOSED.includes(status)))
+    .filter(({ status, action }) => (wantedAction === null || action === wantedAction) && (wanted === null || status === wanted) && !(pending && CLOSED.includes(status)))
     .toReversed()
     .slice(0, limit >= 1 ? Math.min(limit, 200) : 50)
   return json({ configured: true, commands: list })
 }
 
-/** 명령 하나의 status, note, updatedAt만 바꾸고, AI 업무 게시판의 단계와 보고를 거기에 맞춘다. */
-async function commandStatus(request: Request, env: Env): Promise<Response> {
+/** 보고를 붙였을 때의 부서 이름. GPT 검수는 검수실 이름으로 올린다. */
+const officeOf = (ai: string, division?: string | null) => (ai === 'gpt' ? '검수실' : senderOf({ note: '', division: division ?? null }))
+
+/** 완료·보류로 바뀔 때 보내는 BY 알림. 구독이 없거나 키·VAPID가 없으면 조용히 넘긴다. */
+async function notifyStatus(env: Env, kv: KV, entry: Record<string, unknown>, now: number) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return
+  const note = typeof entry.note === 'string' ? entry.note : ''
+  const sender = senderOf({ note, division: typeof entry.division === 'string' ? entry.division : null })
+  const title = noticeTitle(cleanText(entry.text, 60) || APP, sender)
+  const body = lines(memoOf(note) || (String(entry.status) === 'blocked' ? '보류되었습니다.' : '완료되었습니다.'), 300)
+  await pushAll(env, kv, { title, body, url: '/', tag: cleanText(entry.id, 64) }, now)
+}
+
+export interface StatusPatch {
+  status?: string
+  note?: string
+  artifacts?: Artifact[]
+}
+
+/** 상태를 바꾼 뒤의 게시판 동기화와 알림. KV에 저장된 뒤에 부른다. 실패는 조용히 넘긴다. */
+export async function afterStatus(env: Env, kv: KV, entry: Record<string, unknown>, now: number, later?: Later) {
+  if (env.HQ_DB) await syncBoard(env.HQ_DB, entry, now).catch(() => {}) // 기준은 KV다. 게시판에 옮기지 못해도 상태를 바꾼 것은 그대로 성공이다.
+  if (entry.status === 'done' || entry.status === 'blocked') {
+    const job = notifyStatus(env, kv, entry, now).catch(() => {})
+    if (later) later(job)
+    else await job
+  }
+}
+
+/**
+ * 상태·메모·결과물을 한 곳에서 바꾼다. KV 기록을 고치고, AI 업무 게시판(D1)과 BY 알림까지 이어서 맞춘다.
+ * KV 목록(list)을 통째로 다시 저장하므로 부르는 쪽이 방금 읽은 목록을 넘긴다.
+ */
+export async function applyCommandStatus(env: Env, kv: KV, list: unknown[], entry: Record<string, unknown>, patch: StatusPatch, now: number, later?: Later): Promise<Record<string, unknown>> {
+  const before = typeof entry.status === 'string' ? entry.status : undefined
+  const status = patch.status ?? before ?? 'queued'
+  const division = typeof entry.division === 'string' ? entry.division : undefined
+  Object.assign(entry, { status, updatedAt: new Date(now).toISOString() })
+  if (patch.note !== undefined) entry.note = cleanText(withSenderPrefix(patch.note, division), 300)
+  if (patch.artifacts !== undefined) {
+    if (patch.artifacts.length) entry.artifacts = patch.artifacts.slice(0, MAX_ARTIFACTS)
+    else delete entry.artifacts
+  }
+  // shortcut: command()와 같이 원자적이지 않아, 거의 동시에 들어온 새 지시를 덮어쓸 수 있다. 자주 부르게 되면 D1으로 옮긴다.
+  await kv.put(COMMANDS, JSON.stringify(list))
+  // 상태가 바뀌거나 보류 상태에서 메모가 새로 붙을 때만 알린다. 결과물만 붙이는 경우에는 알리지 않는다.
+  const notify = (status === 'done' || status === 'blocked') && (before !== status || (status === 'blocked' && patch.note !== undefined))
+  if (env.HQ_DB) await syncBoard(env.HQ_DB, entry, now).catch(() => {})
+  if (notify) {
+    const job = notifyStatus(env, kv, entry, now).catch(() => {})
+    if (later) later(job)
+    else await job
+  }
+  return entry
+}
+
+/** 명령 하나의 status, note, artifacts를 바꾸고, AI 업무 게시판과 알림을 거기에 맞춘다. */
+async function commandStatus(request: Request, env: Env, later?: Later): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
@@ -352,15 +432,56 @@ async function commandStatus(request: Request, env: Env): Promise<Response> {
   if (!id) return json({ error: 'missing_field' }, 400)
   if (typeof status !== 'string' || !SETTABLE.includes(status)) return json({ error: 'invalid_status' }, 400)
   if (note !== undefined && typeof note !== 'string') return json({ error: 'invalid_note' }, 400)
+  let artifacts: Artifact[] | undefined
+  if (body.artifacts !== undefined) {
+    if (!Array.isArray(body.artifacts) || body.artifacts.length > MAX_ARTIFACTS) return json({ error: 'invalid_artifacts' }, 400)
+    artifacts = cleanArtifacts(body.artifacts)
+    if (artifacts.length !== body.artifacts.length) return json({ error: 'invalid_artifacts' }, 400)
+  }
   const log = await read(kv, COMMANDS)
   const list: unknown[] = Array.isArray(log) ? log : []
   const entry = list.find((c) => isRecord(c) && c.id === id)
   if (!isRecord(entry)) return json({ error: 'not_found' }, 404)
-  Object.assign(entry, { status, ...(note !== undefined && { note: cleanText(note, 300) }), updatedAt: new Date(now).toISOString() })
-  // shortcut: command()와 같이 원자적이지 않아, 거의 동시에 들어온 새 지시를 덮어쓸 수 있다. 자주 부르게 되면 D1으로 옮긴다.
-  await kv.put(COMMANDS, JSON.stringify(list))
-  if (env.HQ_DB) await syncBoard(env.HQ_DB, entry, now).catch(() => {}) // 기준은 KV다. 게시판에 옮기지 못해도 상태를 바꾼 것은 그대로 성공이다.
+  await applyCommandStatus(env, kv, list, entry, { status, note, artifacts }, now, later)
   return json({ configured: true, ok: true, command: entry })
+}
+
+/**
+ * D1에만 남는 AI 보고(agent report·Gemini 조사·GPT 검수)를 KV 명령 기록에도 비춰, 홈 보고와 명령창이 늘 같은 상태를 보게 한다.
+ * 이어진 KV 항목(remoteId → 같은 id → 아직 어디에도 이어지지 않은 같은 글의 최신)이 없거나 실패하면 조용히 넘긴다.
+ */
+export async function mirrorReport(env: Env, db: DB, commandId: string, report: { ai: string; state: 'doing' | 'done' | 'failed'; text?: string }, now: number, later?: Later): Promise<boolean> {
+  const kv = env.HQ_KV
+  if (!kv || report.state === 'failed') return false
+  let command: Record<string, unknown> | null = null
+  try {
+    const [{ results }] = await db.batch([db.prepare('SELECT value FROM items WHERE key = ?1 AND value IS NOT NULL').bind(`command:${commandId}`)])
+    command = results[0]?.value ? JSON.parse(String(results[0].value)) : null
+  } catch {
+    command = null
+  }
+  if (!isRecord(command)) return false
+  const log = await read(kv, COMMANDS)
+  const list: unknown[] = Array.isArray(log) ? log : []
+  const same = cleanText(command.text, 2000)
+  const entry =
+    list.find((c): c is Record<string, unknown> => isRecord(c) && (c.id === command.remoteId || c.id === commandId)) ??
+    list
+      .filter((c): c is Record<string, unknown> => isRecord(c) && c.action === 'instruct' && !c.remoteId && Boolean(same) && cleanText(c.text, 2000) === same)
+      .sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)))[0]
+  if (!entry) return false
+  const current = typeof entry.status === 'string' ? entry.status : 'queued'
+  const division = typeof entry.division === 'string' ? entry.division : typeof command.division === 'string' ? command.division : undefined
+  if (report.state === 'doing') {
+    if (current !== 'queued') return false
+    await applyCommandStatus(env, kv, list, entry, { status: 'running' }, now, later)
+    return true
+  }
+  // 이미 완료로 닫힌 항목은 나중에 온 검수 의견으로 덮지 않는다.
+  if (current === 'done') return false
+  const memo = withSenderPrefix(`[${officeOf(report.ai, division)}] ${cleanText(report.text, 300)}`, division)
+  await applyCommandStatus(env, kv, list, entry, { status: 'done', note: memo }, now, later)
+  return true
 }
 
 async function ask(request: Request, env: Env): Promise<Response> {
@@ -395,7 +516,7 @@ async function osint(_: Request, { HQ_KV }: Env) {
   })
 }
 
-type Route = [path: string, method: string, handle: (request: Request, env: Env) => Promise<Response>]
+type Route = [path: string, method: string, handle: (request: Request, env: Env, later?: Later) => Promise<Response>]
 const ROUTES: Route[] = [
   ['/api/command', 'POST', command],
   ['/api/command/status', 'POST', commandStatus],
@@ -421,4 +542,4 @@ export const serve = (routes: Route[]) => async ({ request, env }: { request: Re
   }
 }
 
-export const onRequest = serve(ROUTES)
+export const onRequest = serveLater(ROUTES)

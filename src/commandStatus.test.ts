@@ -22,7 +22,7 @@ describe('서버 응답 읽기', () => {
   it('지시만 id로 모으고 글을 다듬는다', () => {
     const map = remoteCommands([sent('a', ' 줄\n바꿈 ', 0, { note: '가'.repeat(300), status: 'running' }), { ...sent('b', '승인'), action: 'approve' }])
     expect([...map.keys()]).toEqual(['a'])
-    expect(map.get('a')).toEqual({ id: 'a', at: iso(0), text: '줄 바꿈', status: 'running', note: '가'.repeat(200) })
+    expect(map.get('a')).toEqual({ id: 'a', at: iso(0), text: '줄 바꿈', status: 'running', note: '가'.repeat(300) })
   })
 
   it.each([

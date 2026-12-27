@@ -2,7 +2,7 @@
 import { signalLeft } from '../../src/acting'
 import { cleanText, isRecord } from '../../src/logic'
 import { MAX_TRIAGE, TRIAGE_GUIDE, answerable, blockedNote, danger, draftNote, type Drafter, type Triaged } from '../../src/triage'
-import { AI_TIMEOUT, COMMANDS, MAX_COMMANDS, MAX_TEXT, accept, answer, askFree, json, read } from './hq'
+import { AI_TIMEOUT, COMMANDS, MAX_COMMANDS, MAX_TEXT, accept, afterStatus, answer, askFree, json, read, type Later } from './hq'
 import type { DB, LiveEnv } from './live'
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions'
@@ -62,7 +62,7 @@ async function decide(env: LiveEnv, c: Waiting): Promise<Decision | null> {
   return { id, action: 'drafted', by: made.by, ...draftNote(made.by, made.text) }
 }
 
-export async function autoTriage(request: Request, env: LiveEnv): Promise<Response> {
+export async function autoTriage(request: Request, env: LiveEnv, later?: Later): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
@@ -89,6 +89,8 @@ export async function autoTriage(request: Request, env: LiveEnv): Promise<Respon
       return made ? { ...c, status: made.action === 'blocked' ? 'blocked' : 'done', note: made.note, updatedAt } : c
     })
     await kv.put(COMMANDS, JSON.stringify(next.slice(-MAX_COMMANDS)))
+    // 바꾼 지시마다 AI 업무 게시판과 BY 알림도 함께 맞춘다.
+    for (const entry of next) if (isRecord(entry) && applied.some((d) => d.id === entry.id)) await afterStatus(env, kv, entry, Date.now(), later).catch(() => {})
   }
   const count = (action: Triaged['action']) => applied.filter((d) => d.action === action).length
   return json({

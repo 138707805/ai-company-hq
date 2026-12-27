@@ -195,7 +195,7 @@ test('긴급 결재 배너: 세 수를 보이고 그 화면으로 가며, 닫으
   const links = banner(page).getByRole('link')
   await expect(links).toHaveCount(3)
   const names = await links.evaluateAll((all) => all.map((a) => a.getAttribute('aria-label')))
-  expect(names).toEqual([expect.stringMatching(/^긴급: D-7 이내 마감 [1-9]\d*건, 일정 화면 열기$/), '긴급: 승인 대기 3건, 검수실 화면 열기', '긴급: GPT 보완 필요 1건, 검수실 화면 열기'])
+  expect(names).toEqual([expect.stringMatching(/^긴급: D-7 이내 마감 [1-9]\d*건, 일정 화면 열기$/), '긴급: 승인 대기 6건, 검수실 화면 열기', '긴급: GPT 보완 필요 1건, 검수실 화면 열기'])
   expect(await layout(page)).toEqual(fine)
   const close = button(page, '긴급 결재 배너 닫기')
   const box = (await close.boundingBox())!
@@ -221,7 +221,7 @@ test('긴급 결재 배너: 세 수를 보이고 그 화면으로 가며, 닫으
   await go(page, 'qa')
   await page.getByRole('button', { name: '‘보고서 다듬기’ 다음 단계로' }).click()
   await go(page, 'overview')
-  await expect(banner(page)).toContainText('승인 대기 2건')
+  await expect(banner(page)).toContainText('승인 대기 5건')
 })
 
 for (const now of ['2026-12-25T15:00:00+09:00', '2026-12-27T15:00:00+09:00'])

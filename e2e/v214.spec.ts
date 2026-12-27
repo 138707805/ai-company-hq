@@ -52,7 +52,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   const session = (await sessionOf(context))!
   expect([session.httpOnly, session.secure, session.sameSite]).toEqual([true, true, 'Strict'])
   // 뒤에 깔린 홈의 보고와 알림 카드도 함께 읽는다.
-  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
+  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
   await press(page, '미전송 지시 서버로 보내기')
   await expect(panel(page).getByRole('listitem').filter({ hasText: '아직 안 보낸 일' })).toContainText('서버 전송됨 · KV 대기')
   expect(await traces(page)).not.toMatch(new RegExp(`${TOKEN}|hq_session`))
@@ -64,7 +64,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   await expect(link(page)).toContainText(ON)
   await expect(link(page)).toContainText('서버 연결됨 · 새 지시 바로 전송')
   await expect(page.getByLabel('CEO 토큰')).toHaveCount(0)
-  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
+  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
 
   await press(page, '로그아웃')
   await expect(link(page)).toContainText(LOCAL)

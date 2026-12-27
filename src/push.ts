@@ -44,6 +44,8 @@ export function usePush({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>) {
   })
   useEffect(() => {
     if (signed) void load()
+    // 로그아웃해도 이 기기의 구독이 남아 있는지 확인한다. 남아 있으면 알림은 계속 올 수 있다.
+    else void subscription().then((own) => setHere(own !== null)).catch(() => {})
   }, [signed])
 
   const call = async (...args: Parameters<typeof api>) => {
@@ -75,15 +77,33 @@ export function usePush({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>) {
     setHere(true)
     return { text: '이 기기에서 알림을 켰어요.' }
   })
-  const disable = act(async () => {
-    const own = await subscription()
-    if (!own) return { text: '이 기기에는 켜 둔 알림이 없어요.' }
-    const { data, error } = await call('push/subscribe', kv.token, { endpoint: own.endpoint }, 'DELETE')
-    await own.unsubscribe() // 서버에 지우지 못했어도 이 기기에는 더 오지 않는다. 남은 구독은 다음에 보낼 때 서버가 뺀다.
-    setHere(false)
-    if (data) receive(data)
-    return data ? { text: '이 기기의 알림을 껐어요.' } : { text: `이 기기의 알림은 껐지만 서버의 구독은 지우지 못했어요. ${error}`, error: true }
-  })
+  const disable = async () => {
+    if (busy) return
+    // 로그아웃 상태에서도 이 기기의 구독은 스스로 끌 수 있다. 서버 목록은 다음 발송 때 404·410으로 정리된다.
+    if (!signed) {
+      setBusy(true)
+      const own = await subscription().catch(() => null)
+      if (!own) {
+        setHere(false)
+        setMessage({ text: '이 기기에는 켜 둔 알림이 없어요.' })
+      } else {
+        await own.unsubscribe().catch(() => {})
+        setHere(false)
+        setMessage({ text: '이 기기의 알림을 껐어요. 서버에 남은 구독은 다음에 보낼 때 정리돼요.' })
+      }
+      setBusy(false)
+      return
+    }
+    await act(async () => {
+      const own = await subscription()
+      if (!own) return { text: '이 기기에는 켜 둔 알림이 없어요.' }
+      const { data, error } = await call('push/subscribe', kv.token, { endpoint: own.endpoint }, 'DELETE')
+      await own.unsubscribe() // 서버에 지우지 못했어도 이 기기에는 더 오지 않는다. 남은 구독은 다음에 보낼 때 서버가 뺀다.
+      setHere(false)
+      if (data) receive(data)
+      return data ? { text: '이 기기의 알림을 껐어요.' } : { text: `이 기기의 알림은 껐지만 서버의 구독은 지우지 못했어요. ${error}`, error: true }
+    })()
+  }
   const test = act(async () => {
     const { data, error } = await call('push/send', kv.token, { title: '범용 비서실', body: '테스트 알림이에요. 이 기기에서 BY 알림이 잘 도착했어요.', url: '/' })
     if (!data) return { text: error!, error: true }
@@ -97,12 +117,21 @@ export function usePush({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>) {
     return sent ? { text: `${sent}대에 보냈어요${sent < total ? `. ${total - sent}대에는 보내지 못했어요` : ''}` } : { text: `${total}대 모두 보내지 못했어요. 그 기기에서 알림을 다시 켜 주세요.`, error: true }
   })
 
+  const on = signed && here && server.configured === true
+  const missing = signed && supported() && server.configured === false
+  /** 이 카드의 상태 배지. 로그아웃 상태라도 이 기기에 구독이 남아 있으면 그렇다고 적는다. */
+  const label = missing ? 'VAPID 키 설정 필요' : !signed && here ? '로그인 필요 (기존 구독 유지)' : on ? '이 기기 알림 켜짐' : '알림 꺼짐'
+  /** 홈 보고 카드의 한 줄 표시. */
+  const dayLabel = on ? '켜짐' : !signed && here ? '로그인 필요 (기존 구독 유지)' : '꺼짐'
+
   return {
     supported: supported(),
     configured: server.configured,
     count: signed ? server.count : undefined,
     /** 이 기기에 구독이 있고 서버도 보낼 수 있다. */
-    on: signed && here && server.configured === true && server.count !== 0,
+    on,
+    label,
+    dayLabel,
     busy,
     message,
     enable,

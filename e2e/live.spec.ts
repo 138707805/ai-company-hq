@@ -47,9 +47,10 @@ test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결�
   await page.reload()
   await expect(page.locator('#project-ironfront')).toContainText('100%')
   await go(page, 'overview')
-  await expect(live).toContainText('연결 전')
+  // 켜 뒀던 기기는 로그인 쿠키가 살아 있으면 새로 열어도 스스로 다시 연결한다(2.16).
+  await expect(live).toContainText('마지막으로 받은 시각')
   await expect(live.getByLabel('CEO 토큰')).toHaveCount(0)
-  await live.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  await expect(live.getByRole('button', { name: '연결 끊기', exact: true })).toBeVisible()
   await expect(live.getByRole('list', { name: '받은 소식' }).getByRole('listitem')).toHaveCount(2)
 })
 

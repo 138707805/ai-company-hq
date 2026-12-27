@@ -1,6 +1,6 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 
-export const VERSION = '2.15.0'
+export const VERSION = '2.16.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/

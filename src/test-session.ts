@@ -9,7 +9,7 @@ let visitor = 0
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>
 /** 로그인한 채 홈이나 보안실을 열면 누르지 않아도 부르는 주소 */
-const AUTO = ['/api/commands?limit=5', '/api/push/status']
+const AUTO = ['/api/commands?action=instruct&limit=5', '/api/push/status']
 /**
  * 로그인(/api/auth)은 실제 서버 코드로 처리하고, 화면이 스스로 부르는 둘(AUTO)은 auto에, 나머지 요청은 handler에 넘긴다.
  * 돌려주는 가짜 함수에는 나머지 요청만 남는다. 앱은 열릴 때 로그인 상태를 한 번 확인하므로, 그것 말고 서버를 부르는지는 이 함수로 본다.

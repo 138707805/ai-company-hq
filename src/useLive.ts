@@ -7,6 +7,24 @@ import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending,
 import { SYNC, loadState, type Key, type State } from './storage'
 
 const EVERY = 30_000
+/** 실시간 연결을 켜 둔 것이 이 기기의 의사인지 기억한다. 로그인했을 때 켰던 기기면 다시 열어도 스스로 켠다. */
+export const LIVE_PREF = 'ceo-hq.live.v1'
+const wantsLive = () => {
+  try {
+    return localStorage.getItem(LIVE_PREF) === '1'
+  } catch {
+    return false
+  }
+}
+const rememberLive = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(LIVE_PREF, '1')
+    else localStorage.removeItem(LIVE_PREF)
+  } catch {
+    // 저장하지 못해도 이번 화면의 연결은 그대로 쓴다.
+  }
+}
+export { wantsLive }
 
 interface Live {
   on: boolean
@@ -24,7 +42,8 @@ interface Live {
 export interface LiveControl extends Live {
   probes: Probes
   start: (token: string) => void
-  stop: () => void
+  /** 사용자가 끄면 의사도 지운다. keep이면 이번만 멈추고 다음 로그인 때 기억을 살린다. */
+  stop: (keep?: boolean) => void
   /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
   settle: (side: 'server' | 'mine') => void
   /** AI의 연결 코드를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
@@ -145,9 +164,13 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       choice.current = null
       setProbes({})
       setToken(next)
+      rememberLive(true)
       setLive({ ...OFF, on: true })
     },
-    stop: () => setLive(OFF),
+    stop: (keep) => {
+      if (!keep) rememberLive(false)
+      setLive(OFF)
+    },
     settle: (side) => {
       if (side === 'server') backup()
       choice.current = side

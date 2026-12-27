@@ -1,35 +1,50 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ViewProps } from './App'
+import Artifacts from './Artifacts'
 import { remoteCommands, statusOf, type RemoteCommand } from './commandStatus'
 import Icon from './Icon'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from './kv'
-import { kstMinute, mergeProjects } from './logic'
+import { kstMinute } from './logic'
 import { MEASURED, agenda, countDueSoon, upcoming } from './ops'
 import type { Push } from './push'
 import { memoOf, senderOf } from './sender'
+import { waitingReviews } from './urgent'
 
 type Props = Pick<ViewProps, 'state' | 'now' | 'kv' | 'setKv' | 'live' | 'link' | 'openCommand'> & { push: Push }
 
-/** 홈 맨 위의 보고. 로그인했으면 서버가 처리한 최근 지시를 바로 불러와, 누가 올린 보고인지와 함께 보여 준다. */
+/** 켜 둔 화면에서도 서버가 바꾼 상태를 따라가도록 45초마다, 그리고 화면에 돌아올 때 한 번 더 불러온다. */
+const EVERY = 45_000
+
+/** 홈 맨 위의 보고. 로그인했으면 서버가 처리한 최근 지시를 바로 불러와, 누가 올린 보고인지와 결과물까지 함께 보여 준다. */
 export default function DayReport({ state, now, kv, setKv, live, link, openCommand, push }: Props) {
   const signed = signedIn(kv)
   const [open, setOpen] = useState(true)
-  const [jobs, setJobs] = useState<{ list: RemoteCommand[]; /** 지시가 아닌 기록(결재, 일정)까지 센 수 */ all: number }>()
+  const [jobs, setJobs] = useState<RemoteCommand[]>()
   const [error, setError] = useState<string>()
   const turn = useRef(0)
 
   async function load() {
     const mine = ++turn.current
     setError(undefined)
-    const { data, error } = await api('commands?limit=5', kv.token)
+    const { data, error } = await api('commands?action=instruct&limit=5', kv.token)
     if (mine !== turn.current) return // 그사이에 다시 불렀다.
     if (error === UNAUTHORIZED) setKv(linkAfter(error))
     setError(error)
-    if (data) setJobs({ list: [...remoteCommands(data.commands).values()], all: Array.isArray(data.commands) ? data.commands.length : 0 })
+    if (data) setJobs([...remoteCommands(data.commands).values()])
   }
   const loadNow = useEffectEvent(load)
   useEffect(() => {
-    if (signed) void loadNow()
+    if (!signed) return
+    const run = () => {
+      if (!document.hidden) void loadNow()
+    }
+    run()
+    const timer = setInterval(run, EVERY)
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', run)
+    }
   }, [signed])
   function refresh() {
     void load()
@@ -38,7 +53,7 @@ export default function DayReport({ state, now, kv, setKv, live, link, openComma
 
   const items = agenda(state, now)
   const next = upcoming(items)[0]
-  const waiting = mergeProjects(state.projects).filter((p) => p.status === 'review').length
+  const waiting = waitingReviews(state)
 
   return (
     <section className="card plate day" aria-labelledby="day-title">
@@ -61,23 +76,24 @@ export default function DayReport({ state, now, kv, setKv, live, link, openComma
                   {error} <button type="button" onClick={() => void load()}>다시 시도</button>
                 </p>
               )}
-              {jobs?.list.length ? (
+              {jobs?.length ? (
                 <ul className="day-jobs" aria-label="최근 처리 결과">
-                  {jobs.list.map(({ id, at, text, status, note, division }) => {
+                  {jobs.map(({ id, at, text, status, note, division, artifacts }) => {
                     const { label, tone } = statusOf(status)
                     return (
                       <li key={id}>
                         <p>
                           <span className="badge">[{senderOf({ note, division })}]</span> <span className={`badge ${tone}`}>{status === 'running' ? '처리 중' : label}</span> <time dateTime={at}>{kstMinute(Date.parse(at))}</time>
                         </p>
-                        <p title={text}><b>{text}</b></p>
-                        {memoOf(note) && <p title={memoOf(note)}>{memoOf(note)}</p>}
+                        <p className="day-job-text" title={text}><b>{text}</b></p>
+                        {memoOf(note) && <p className="day-job-memo" title={memoOf(note)}>{memoOf(note)}</p>}
+                        <Artifacts artifacts={artifacts} />
                       </li>
                     )
                   })}
                 </ul>
               ) : jobs ? (
-                <p>{jobs.all ? `최근 기록 ${jobs.all}건은 결재·일정이고 지시는 없어요. 지난 지시는 명령창에서 볼 수 있어요.` : '아직 처리된 결과가 없어요.'}</p>
+                <p>아직 처리된 결과가 없어요.</p>
               ) : (
                 !error && <p>처리 결과를 불러오는 중이에요.</p>
               )}
@@ -92,7 +108,7 @@ export default function DayReport({ state, now, kv, setKv, live, link, openComma
           <div className="day-actions">
             <button type="button" className="primary" onClick={openCommand}>명령창 열기</button>
             {signed && <button type="button" onClick={refresh}>새로고침</button>}
-            <span className={push.on ? 'badge on' : 'badge'}>BY 알림 {push.on ? '켜짐' : '꺼짐'}</span>
+            <span className={push.on ? 'badge on' : 'badge'}>BY 알림 {push.dayLabel}</span>
           </div>
           <p className="note">단독 부서 업무는 그 부서가 직접 보고하고, 여러 부서가 협업한 일만 총괄 비서실이 취합해 보고합니다.</p>
         </>

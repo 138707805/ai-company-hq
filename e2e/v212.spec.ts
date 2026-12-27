@@ -126,8 +126,8 @@ test('조직도는 직속 세 실과 여덟 본부이고, 본부는 넓으면 �
 test('열다섯 화면은 오늘이 기준일이고, 넘치거나 밖으로 나간 것과 갱신 필요가 없다', async ({ page }, info) => {
   await page.goto('/')
   await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 / })).toHaveText('데이터 기준 2026-12-27')
-  await expect(page.getByTestId('app-version')).toHaveText('v2.15.0')
-  await expect(page.locator('footer summary')).toContainText('v2.15.0')
+  await expect(page.getByTestId('app-version')).toHaveText('v2.16.0')
+  await expect(page.locator('footer summary')).toContainText('v2.16.0')
   for (const [width, height] of info.project.name === 'desktop' ? [[1280, 720], [768, 1024]] : [[390, 700], [360, 700]]) {
     await page.setViewportSize({ width, height })
     for (const tab of Object.keys(TITLES) as Tab[]) {

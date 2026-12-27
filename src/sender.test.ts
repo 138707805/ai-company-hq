@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { UNITS } from './data'
-import { TEAMWORK, memoOf, senderOf, teamwork } from './sender'
+import { TEAMWORK, memoOf, senderOf, teamwork, withSenderPrefix } from './sender'
 
 describe('보고의 발신자', () => {
   it.each([
@@ -29,5 +29,12 @@ describe('보고의 발신자', () => {
     expect(senderOf({ note: '[정보본부] 주간', collaborators: ['정보본부', '개발본부'] })).toBe(both)
     expect(senderOf({ note: '[정보본부] 주간', collaborators: ['정보본부'] })).toBe('정보본부')
     expect([teamwork([]), teamwork(['정보본부'])]).toEqual([TEAMWORK, TEAMWORK])
+  })
+
+  it('메모를 저장할 때 앞 이름이 없으면 맡은 부서를 붙이고, 이미 있으면 그대로 둔다', () => {
+    expect(withSenderPrefix('날씨 맑음', 'intel')).toBe('[정보본부] 날씨 맑음')
+    expect(withSenderPrefix('[정보본부] 날씨 맑음', 'dev')).toBe('[정보본부] 날씨 맑음')
+    expect(withSenderPrefix('  점검 끝  ', undefined)).toBe('[총괄 비서실] 점검 끝')
+    expect([withSenderPrefix('', 'dev'), withSenderPrefix('   ', undefined)]).toEqual(['', ''])
   })
 })

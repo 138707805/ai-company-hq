@@ -1,4 +1,5 @@
 // 서버의 명령 기록(GET /api/commands)에 있는 처리 상태를 이 브라우저의 업무 지시와 잇는다.
+import { cleanArtifacts, type Artifact } from './artifact'
 import type { Command } from './commands'
 import { cleanText, isRecord } from './logic'
 
@@ -9,6 +10,10 @@ export interface RemoteCommand {
   /** 서버가 준 값 그대로. 화면에는 statusOf로 바꿔 보여 준다. */
   status: string
   note: string
+  /** 결과물(영상·이미지·문서·링크). 있으면 앱 안에서 바로 미리 본다. */
+  artifacts?: Artifact[]
+  /** 맡길 AI. 정하지 않은 지시에는 없다. */
+  ai?: string[]
   /** 맡은 본부의 id. 정하지 못한 지시에는 없다. */
   division?: string
 }
@@ -31,7 +36,9 @@ export const remoteCommands = (list: unknown) =>
     (Array.isArray(list) ? list : []).flatMap((c) => {
       if (!isRecord(c) || c.action !== 'instruct' || !c.id || !isRemoteId(c.id) || typeof c.at !== 'string' || Number.isNaN(Date.parse(c.at))) return []
       const [text, division] = [cleanText(c.text, 2000), cleanText(c.division, 40)]
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 200), ...(division && { division }) }] as const] : []
+      const artifacts = cleanArtifacts(c.artifacts)
+      const ai = Array.isArray(c.ai) ? c.ai.filter((x): x is string => typeof x === 'string').slice(0, 3) : []
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }) }] as const] : []
     }),
   )
 
