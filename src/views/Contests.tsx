@@ -309,7 +309,7 @@ export default function Contests(props: ViewProps) {
         >
           새 항목 추가
         </button>
-        <UnitStaff id="contest" agents={props.live.agents} />
+        <UnitStaff id="contest" agents={props.live.agents} kv={props.kv} />
       </div>
       <Report
         id="contest"

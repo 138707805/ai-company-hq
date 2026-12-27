@@ -9,7 +9,7 @@ import { Facts, Orders, UnitHead, When, usePart } from './Unit'
 
 const WEEK = ['월', '화', '수', '목', '금', '토', '일']
 
-export default function Schedule({ state, now, check, instruct, link, live }: ViewProps) {
+export default function Schedule({ state, now, check, instruct, link, live, kv }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'schedule'>>()
   const [offset, setOffset] = useState(0)
   const items = agenda(state, now)
@@ -127,6 +127,7 @@ export default function Schedule({ state, now, check, instruct, link, live }: Vi
         state={state}
         now={now}
         live={live}
+        kv={kv}
         part={part}
         onPart={setPart}
         panel={

@@ -254,7 +254,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   return (
     <>
       {division ? (
-        <UnitHead id={division} state={state} now={now} live={live} part={part} onPart={openPart} panel={part === MAINTENANCE.name ? <Maintenance checks={live.checks} kv={kv} setKv={setKv} /> : releases} />
+        <UnitHead id={division} state={state} now={now} live={live} kv={kv} part={part} onPart={openPart} panel={part === MAINTENANCE.name ? <Maintenance checks={live.checks} kv={kv} setKv={setKv} /> : releases} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>

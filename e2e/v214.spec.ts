@@ -18,7 +18,7 @@ async function serve(page: Page) {
   const calls: string[] = []
   page.on('request', (r) => {
     const { pathname, search } = new URL(r.url())
-    if (pathname.startsWith('/api/')) calls.push(`${r.method()} ${pathname}${search}${r.headers().authorization ? ' Authorization' : ''}`)
+    if (pathname.startsWith('/api/') && !['/api/live', '/api/providers'].includes(pathname)) calls.push(`${r.method()} ${pathname}${search}${r.headers().authorization ? ' Authorization' : ''}`)
   })
   const commands: object[] = []
   await page.route(API, async (route) => {
@@ -103,20 +103,21 @@ test('보안실에서 로그인하고 로그아웃하며, 남은 날을 적고, 
   await expect(card.getByRole('button', { name: '로그인', exact: true })).toBeVisible()
 })
 
-test('개요는 로그인한 상태에서 토큰 칸 없이 실시간 연결을 켜고, 로그아웃하면 연결도 끊는다', async ({ page }) => {
+test('개요는 로그인한 상태에서 토큰 칸 없이 실시간 연결을 스스로 켜고(v2.24.0 기본 ON · 안내 없음), 로그아웃하면 연결도 끊는다', async ({ page }) => {
   await serve(page)
-  await page.route('**/api/live', (route) => route.fulfill({ json: { rev: 1, at: new Date().toISOString(), items: [], events: [], agents: [], checks: [] } }))
+  await page.route('**/api/live', (route) => route.fulfill({ json: { rev: 1, at: new Date().toISOString(), items: [], events: [], agents: [], checks: [], acting: null, auto: true, transitions: [] } }))
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
   await openBoardDetails(page)
   const live = region(page, '실시간 현황')
   await expect(live).toContainText(ON)
-  await expect(live).toContainText('연결 전')
+  // v2.24.0: ‘실시간 연결 켜기’를 누르지 않아도 로그인 세션이면 바로 켜지고 /api/live를 부른다. 자동 복구라 안내 배너는 뜨지 않는다.
+  await expect(live).toContainText('마지막으로 받은 시각')
+  await expect(live.getByRole('button', { name: '실시간 연결 켜기' })).toHaveCount(0)
+  await expect(page.locator('.notice')).not.toContainText('실시간 연결을 켰습니다')
   await expect(live.getByLabel('CEO 토큰')).toHaveCount(0)
   await expect(region(page, '권한대행 설정').getByRole('button', { name: '서버 자동 대행 1회 실행' })).toBeEnabled()
-  await live.getByRole('button', { name: '실시간 연결 켜기' }).click()
-  await expect(live).toContainText('마지막으로 받은 시각')
   for (const target of await live.locator('.login-state button').all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect(await over(page)).toBeLessThanOrEqual(0)
   await live.getByRole('button', { name: '로그아웃' }).click()

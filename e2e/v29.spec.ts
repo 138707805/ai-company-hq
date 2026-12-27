@@ -25,7 +25,7 @@ async function open(page: Page) {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
     const token = request.headers().authorization
-    api.calls.push({ method: request.method(), path: pathname + search, token })
+    if (!['/api/live', '/api/providers'].includes(pathname)) api.calls.push({ method: request.method(), path: pathname + search, token })
     if (!(await sessionOf(page.context()))) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     await route.fulfill({ json: pathname === '/api/commands' ? { configured: true, commands: api.list } : { configured: true, ok: true, id: 'new', updatedAt: iso(0) } })
   })

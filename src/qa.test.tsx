@@ -444,8 +444,9 @@ describe('검수실 화면', () => {
     await settled()
     await go('프로젝트')
     click('IRONFRONT 검수 요청')
-    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(4))
-    expect(fetched.mock.calls.map((c) => JSON.parse(String(c[1]!.body)))).toEqual([
+    const posted = () => fetched.mock.calls.filter(([url]) => url === '/api/command').map((c) => JSON.parse(String(c[1]!.body)))
+    await vi.waitFor(() => expect(posted()).toHaveLength(4))
+    expect(posted()).toEqual([
       { action: 'qa', itemId: 'cell-scientist-v3', name: CELL, division: 'contest', verdict: 'reject', reason: '출처 누락' },
       { action: 'qa_request', itemId: 'cell-scientist-v3', name: CELL, division: 'contest' },
       { action: 'qa', itemId: 'daesung-ad', name: DAESUNG, division: 'media', verdict: 'reject', reason: '수치·근거 보완' },

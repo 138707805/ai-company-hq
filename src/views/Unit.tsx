@@ -121,7 +121,7 @@ export function Report<P extends string>({ id, state, now, part, onPart, panel }
 }
 
 /** 부 이름과 한 줄 미션, 산하 팀·담당 AI, 그 아래 요약 보고 */
-export function UnitHead<P extends string>({ id, children, ...props }: { id: UnitId; children?: ReactNode } & Parts<P> & Pick<ViewProps, 'state' | 'now' | 'live'>) {
+export function UnitHead<P extends string>({ id, children, ...props }: { id: UnitId; children?: ReactNode } & Parts<P> & Pick<ViewProps, 'state' | 'now' | 'live' | 'kv'>) {
   const unit = UNITS.find((u) => u.id === id)!
   return (
     <>
@@ -129,7 +129,7 @@ export function UnitHead<P extends string>({ id, children, ...props }: { id: Uni
         <h2>{unit.name}</h2>
         {children}
         <p>{unit.role}</p>
-        <UnitStaff id={id} agents={props.live.agents} />
+        <UnitStaff id={id} agents={props.live.agents} kv={props.kv} />
       </div>
       <Report id={id} {...props} />
     </>

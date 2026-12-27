@@ -2,8 +2,17 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.23.0`
+- 버전: `2.24.0`
 - 라이브 URL: <https://ai-company-hq-3y8.pages.dev>
+
+## 2.24에서 바뀐 것
+
+- **0원 무료 AI 4종 독립 이중화**: `Gemini`·`Groq`·`OpenRouter :free`·`Gamma`를 Cloudflare Pages production 시크릿(`GEMINI_API_KEY`·`GROQ_API_KEY`·`OPENROUTER_API_KEY`·`GAMMA_API_KEY`)으로 따로 등록해, 피클 볼트와 별개로 범용 비서실 서버가 직접 부릅니다. `GET /api/providers`(인증 필수)는 다섯 곳(Workers AI 포함)의 **등록 여부만 불리언**으로 돌려주며 키 값·일부 문자는 응답·화면·로그 어디에도 담지 않습니다.
+- **`POST /api/chat` 즉석 응답 0원 폴백 체인**: ① Workers AI(기본) → ② Groq 무료(`openai/gpt-oss-120b` → `gpt-oss-20b`) → ③ OpenRouter `:free`(`google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free`) → ④ Gemini 무료 티어(`gemini-3.5-flash-lite`). 앞이 실패·한도 초과·시간 초과일 때만 다음으로 넘어가고, 전체 예산 12.5초를 넘기면 남은 곳은 부르지 않습니다. **0원 모드**: OpenRouter는 `:free` 모델만 허용하고 유료 모델과 `dolphin-mistral-24b-venice-edition`은 이름이 같아도 부르지 않습니다. 결제·전화·외부 발송·삭제·최종 제출 보류 규칙은 그대로입니다. 말풍선 아래에 어느 AI가 답했는지(`Workers AI`·`Groq`·`OpenRouter :free`·`Gemini` + 모델 이름) 적고, 채팅 입력칸 아래에 폴백 순서와 서버 등록 상태를 보여 줍니다.
+- **조직도·AI 연결·부 상세 배지에 "독립 연동"**: `Groq`(영상·미디어부 / 정보부) · `OpenRouter :free`(검수실 — 교차 검수 · Venice 대체 오픈웨이트 백업) · `Gamma`(공모전·전략부 / 커리어·학습부 — 발표 자료) · `Gemini`(정보부)를 담당 AI 배지에 넣고, 로그인하면 `/api/providers`의 등록 여부에 따라 `독립 연동됨`(보라색) / `미연결` / `확인 전`으로 정직하게 나눕니다. `AI 연결` 화면에 `0원 무료 AI 독립 연동` 카드(시크릿 **이름만** 표시)를 더했습니다.
+- **Venice AI는 비로그인 안전 새 탭 링크만**: 계정·로그인·API 키 연동은 전혀 하지 않습니다. `AI 연결` 화면의 `Venice AI` 칸에 `비로그인 전용 · 공개 정보만` · `로그인·API 연동 없음` 배지와 `Venice 열기 (비로그인 · 공개 정보 전용)` 새 탭 링크만 두고, 이 앱은 쿠키·키·개인 내용을 보내지 않습니다.
+- **실시간 연결은 로그인 세션이면 기본 ON**: 30일 로그인 쿠키가 살아 있으면 새로고침·재진입할 때 `실시간 연결 켜기`를 누르지 않아도 스스로 켜지고 `/api/live`를 바로 한 번 부릅니다. `실시간 연결을 켰습니다` 안내는 사용자가 직접 껐다 켤 때만 짧게 보이고, 자동 복구 때는 띄우지 않습니다. 사용자가 직접 `연결 끊기`로 끈 기기만 `localStorage`(`ceo-hq.live.v1 = '0'`)로 OFF를 기억합니다. 마지막으로 확인한 총괄은 이 기기에 기억(`ceo-hq.duty.v1`)해 새로고침 직후 `총괄 미확인` / `실시간 연결을 켜면 확인합니다`로 깜빡이지 않습니다.
+- 버전 `2.24.0` 범프(package.json·sw.js·헤더·MCP·README).
 
 ## 2.23에서 바뀐 것
 
@@ -961,6 +970,23 @@ curl -sS -X POST https://ai-company-hq-3y8.pages.dev/mcp \
 - Gemini의 조사 기능은 시험판이라 모델 이름, 주소, 무료 사용량이 바뀔 수 있습니다. 이름은 `functions/api/research.ts`의 `AGENT`에 있습니다.
 - 구글이 Cloudflare 서버의 위치에 따라 요청을 막는 일이 있습니다. 그러면 까닭을 적고, 다시 보낼 수 있습니다.
 
+### 무료 AI 4종 독립 연동(이중화)
+
+피클의 볼트와 별개로, 범용 비서실 서버가 스스로 부르는 0원 AI입니다. Cloudflare Pages 프로젝트 `ai-company-hq`의 production 시크릿에 넣습니다(값은 채팅·저장소·로그에 적지 않습니다).
+
+| 이름 | 시크릿 | 하는 일 | `POST /api/chat` 폴백 |
+| --- | --- | --- | --- |
+| Groq | `GROQ_API_KEY` | 영상·미디어부 자막·오타 점검 보조 · 정보부 공개 요약 | 2순위 (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`) |
+| OpenRouter :free | `OPENROUTER_API_KEY` | 검수실 교차 검수 · Venice 대체 오픈웨이트 백업. `:free` 모델만 | 3순위 (`google/gemma-4-31b-it:free` → `google/gemma-4-26b-a4b-it:free`) |
+| Gemini | `GEMINI_API_KEY` | 정보부 공개 자료 조사(위 조사 기능과 같은 키) | 4순위 (`gemini-3.5-flash-lite`) |
+| Gamma | `GAMMA_API_KEY` | 공모전·전략부 / 커리어·학습부 발표 자료 생성 | 채팅 응답에는 쓰지 않음 |
+
+- `GET /api/providers`는 다섯 곳(Workers AI 포함)의 **등록 여부만** 불리언으로 답합니다. 시크릿 값도, 그 일부 문자도, 시크릿 이름도 응답에 담지 않습니다.
+- 폴백 체인은 `functions/api/hq.ts`의 `askChain`입니다. Workers AI는 두 모델을 합쳐 8초, API AI는 한 곳에 4초, 체인 전체는 12.5초까지만 기다립니다. 화면이 기다리는 시간(15초)보다 짧습니다.
+- **0원 모드**: OpenRouter는 이름이 `:free`로 끝나고 `venice`·`dolphin`이 들어가지 않은 모델만 부릅니다(`isFreeOpenRouterModel`). 유료 모델과 `dolphin-mistral-24b-venice-edition`은 부르지 않습니다. Gemini 무료 티어로 보낸 글은 구글이 서비스 개선에 쓸 수 있으니 공개 정보만 보냅니다(`store: false`).
+- **Venice AI는 연동하지 않습니다**: 로그인·계정 생성·API 키를 쓰지 않고, `AI 연결` 화면의 `Venice 열기 (비로그인 · 공개 정보 전용)` 새 탭 링크로만 안내합니다. 이 앱은 Venice에 쿠키·개인 내용을 보내지 않습니다.
+- 조직도·부 상세 화면의 담당 AI 배지는 로그인하면 `/api/providers`의 등록 여부를 따라 `독립 연동됨` / `미연결` / `확인 전`으로 바뀝니다. 로그인 전에는 서버에 묻지 않으므로 `확인 전`입니다.
+
 ### 한계
 
 - **앱 접속은 이 화면을 연결해 둔 동안에만 확인합니다.** Pages Functions에는 예약 실행이 없습니다. 아무도 보지 않을 때도 확인하려면 별도의 Worker가 필요합니다.
@@ -990,6 +1016,7 @@ curl -sS -X POST https://ai-company-hq-3y8.pages.dev/mcp \
 | `GET /api/files/<키>` | R2 바인딩 `HQ_FILES`가 있을 때만 열립니다. 로그인 쿠키나 Bearer가 필요하고, `Range` 요청으로 영상 일부를 먼저 내줍니다(`HEAD`도 지원). 바인딩이 없으면 404 `files_not_configured` | 파일 본문(200/206), 400(`invalid_key`), 401, 404, 416 |
 | `POST /api/ask` | 같은 인증과 제한을 씁니다. 저장된 현황과 `text`로 1~3줄 답을 만들고, 아무것도 저장하지 않습니다. `text`가 있으면 `hq:osint`의 제목도 묶음마다 5건까지 함께 봅니다. 없으면 현황만 브리핑합니다 | `{ configured, assist: { ok, model, text } }`, AI를 쓰지 못하면 `{ ok: false, fallback: true, text }` |
 | `GET /api/state` | 같은 인증이 필요합니다. 마지막으로 동기화한 현황과 운영 모드, 그 시각과 부별 신선도를 돌려줍니다 | `{ configured, state, updatedAt, freshness }`, 401, 429 |
+| `GET /api/providers` | 같은 인증이 필요합니다. 0원 AI 다섯 곳(`workers-ai`·`groq`·`openrouter`·`gemini`·`gamma`)의 Cloudflare Pages 시크릿·바인딩 등록 여부만 불리언으로 돌려줍니다. 읽기 전용이고 아무것도 쓰지 않습니다 | `{ configured: true, providers: { 'workers-ai', groq, openrouter, gemini, gamma } }`(모두 true/false), 키 없음 200 `{ configured: false }`, 401, 429 |
 | `GET /api/push/public-key` | 같은 인증과 제한을 씁니다. 브라우저가 알림을 구독할 때 쓰는 공개키를 줍니다 | `{ configured: true, publicKey }`, 키가 없거나 형식이 틀리면 `{ configured: false, publicKey: null }`, 401, 429 |
 | `GET /api/push/status` | 같은 인증과 제한을 씁니다. 키가 준비됐는지와 구독한 기기 수를 줍니다 | `{ configured, count }`, 401, 429 |
 | `POST /api/push/subscribe` | 같은 인증과 제한을 씁니다. `{ subscription: { endpoint, keys: { p256dh, auth } } }`를 `hq:push:subs`에 저장합니다. 같은 기기는 덮어쓰고 10대까지 받습니다. 브라우저 회사의 푸시 서비스 주소만 받습니다 | `{ configured, ok, count }`, 400(`invalid_subscription`·`too_many_devices`), 401, 413, 429 |

@@ -122,7 +122,8 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
   it('내보낸 파일, 인수인계 글, 서버로 보내는 요청에 들어가지 않는다', async () => {
     const sent: string[] = []
     mockServer(async (path, init) => {
-      sent.push(`${path} ${String(init?.body)}`)
+      // 로그인한 세션에서 스스로 도는 실시간 연결·0원 AI 등록 확인은 명시 요청 기록에서 뺀다.
+      if (!['/api/live', '/api/providers'].includes(path)) sent.push(`${path} ${String(init?.body)}`)
       if (!jar.cookie) return Response.json({ error: 'unauthorized' }, { status: 401 })
       return Response.json({ configured: true, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' })
     })

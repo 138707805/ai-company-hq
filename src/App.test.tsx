@@ -11,6 +11,9 @@ const open = (tab: string) => {
   location.hash = `#/${tab}`
   return render(<App />)
 }
+/** 로그인한 세션이면 스스로 도는 자동 호출(실시간 연결·0원 AI 등록 확인). 명시적으로 누른 요청을 볼 때는 뺀다. */
+const AUTO_CALLS = ['/api/live', '/api/providers']
+const manual = (calls: unknown[][]) => calls.filter(([url]) => !AUTO_CALLS.includes(String(url)))
 const click = (name: string | RegExp, within_ = screen as Pick<typeof screen, 'getByRole'>) => fireEvent.click(within_.getByRole('button', { name }))
 /** 헤더의 버튼. 홈의 보고 카드에도 같은 이름의 버튼이 있다. */
 const openPanel = () => fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '명령창 열기' }))
@@ -26,9 +29,9 @@ describe('헤더와 개요', () => {
     const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
     expect(chips.map((a) => a.textContent)).toEqual(['결재3', 'D-72', '가동3']) // D-7 2건: 견본 여행, Cell-Scientist
     expect(chips.map((a) => a.getAttribute('href'))).toEqual(['#/qa', '#/schedule', '#/projects?status=active'])
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.23.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.23.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.23.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.24.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.24.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.24.0')
     expect(screen.getByRole('heading', { level: 2, name: '상황판' })).toBeVisible()
   })
 
@@ -39,13 +42,13 @@ describe('헤더와 개요', () => {
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
       'CEO (범용)', '총괄 비서실',
       '보안실직속조치 완료 6 원격·인프라팀브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
-      '검수실직속검수 큐 6건 탈AI·자연스러움 검수팀GPT 닷츠· 연결됨Workers AI· 도구어사이드· 미연결',
+      '검수실직속검수 큐 6건 탈AI·자연스러움 검수팀GPT 닷츠· 연결됨Workers AI· 도구OpenRouter :free· 확인 전어사이드· 미연결',
       '법무실직속점검 0/19 0원 법률 허브브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
       '개발부활성 2 유지보수팀Claude Code· 도구',
-      '공모전·전략부공모전 3건 승인 대기 2산하 팀 없음 · 부 자체 수행Claude Code· 도구',
-      '영상·미디어부완료 자산 4편 승인 대기 4산하 팀 없음 · 부 자체 수행클로드 코드· 도구내장 AI· 도구Google Flow· 수동',
-      '커리어·학습부학습 앱 2·공고 3 해외 대학원팀Claude Code· 도구피클· 연결됨',
-      '정보부OSINT 4묶음 OSINT팀GEOINT·IMINT팀재난정보팀사이버방어팀Claude· 도구Workers AI· 도구Gemini· 도구',
+      '공모전·전략부공모전 3건 승인 대기 2산하 팀 없음 · 부 자체 수행Claude Code· 도구Gamma· 확인 전',
+      '영상·미디어부완료 자산 4편 승인 대기 4산하 팀 없음 · 부 자체 수행클로드 코드· 도구내장 AI· 도구Google Flow· 수동Groq· 확인 전',
+      '커리어·학습부학습 앱 2·공고 3 해외 대학원팀Claude Code· 도구피클· 연결됨Gamma· 확인 전',
+      '정보부OSINT 4묶음 OSINT팀GEOINT·IMINT팀재난정보팀사이버방어팀Claude· 도구Workers AI· 도구Gemini· 확인 전Groq· 확인 전',
       '일정관리부다음 일정 D-1 캘린더 통합팀대외협력·예약팀건강관리팀피클· 연결됨',
       '비용관리부$171.78 · −725분 산하 팀 없음 · 부 자체 수행Workers AI· 도구',
       '실익관리부만료 혜택 3·지원금 2 마케팅팀 (예비 · 휴면)무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적피클· 연결됨Workers AI· 도구',
@@ -591,7 +594,8 @@ describe('보안실과 KV', () => {
   const mode = () => document.querySelector('.kv-mode')!
   const sent = (call: unknown[]) => ({ url: call[0], auth: (call[1] as RequestInit).headers, body: JSON.parse(String((call[1] as RequestInit).body)) })
   /** 마지막으로 보낸 것. 지시를 보낸 뒤에는 처리 상태를 다시 읽으므로 GET은 건너뛴다. */
-  const lastSent = (fetched: ReturnType<typeof mockFetch>) => sent(fetched.mock.calls.findLast(([, init]) => init?.body)!)
+  /** 자동으로 도는 실시간 연결·무료 AI 등록 확인은 건너뛰고 마지막으로 보낸 것을 찾는다. */
+  const lastSent = (fetched: ReturnType<typeof mockFetch>) => sent(fetched.mock.calls.findLast(([url, init]) => init?.body && !AUTO_CALLS.includes(String(url)))!)
   const mockFetch = (answer: () => Response = () => reply({ configured: true, ok: true, updatedAt: '2027-01-04T00:00:00.000Z' })) => mockServer(async () => answer())
 
   it('앱 여덟 개의 점검 배지와 바로가기, 직접 지시를 보여 주고, 확인하지 못한 것은 그대로 적는다', () => {
@@ -633,12 +637,12 @@ describe('보안실과 KV', () => {
     expect(field).toHaveAttribute('type', 'password')
     await logIn()
     expect(field.value).toBe('')
-    expect(fetched).not.toHaveBeenCalled() // 로그인만 하고 현황은 보내지 않는다.
+    expect(fetched.mock.calls.filter(([url]) => !AUTO_CALLS.includes(String(url)))).toEqual([]) // 로그인만 하고 현황은 보내지 않는다. (실시간 연결·무료 AI 등록 확인은 스스로 돈다.)
     fireEvent.change(screen.getByLabelText(/토큰 잔여량/), { target: { value: 'Claude 62%' } })
     click('지금 동기화')
     expect(await screen.findByText('현황을 동기화했습니다 2027-01-04 09:00 KST')).toBeVisible()
     expect(mode()).toHaveTextContent('KV 연결됨')
-    const { url, auth, body } = sent(fetched.mock.calls[0])
+    const { url, auth, body } = sent(fetched.mock.calls.find(([u]) => u === '/api/command')!)
     expect([url, auth]).toEqual(['/api/command', { 'Content-Type': 'application/json' }])
     expect(body).toMatchObject({ action: 'sync', state: { active: expect.any(Array), done: expect.any(Array), deadlines: expect.any(Array), tokens: 'Claude 62%' } })
     const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, exportJson(loadState().state, 0), document.documentElement.outerHTML])
@@ -672,7 +676,7 @@ describe('보안실과 KV', () => {
       fetched.mockClear()
       click('연결 확인')
       await screen.findByText(text)
-      expect(fetched.mock.calls).toEqual([['/api/state', { signal: expect.any(AbortSignal), headers: {} }]]) // 로그인 쿠키는 브라우저가 붙인다.
+      expect(fetched.mock.calls.filter(([url]) => !AUTO_CALLS.includes(String(url)))).toEqual([['/api/state', { signal: expect.any(AbortSignal), headers: {} }]]) // 로그인 쿠키는 브라우저가 붙인다. (자동 실시간 연결은 뺀다)
     }
     await check('로그인이 필요합니다. CEO 토큰으로 로그인해 주세요')
     fireEvent.change(screen.getByLabelText('CEO 토큰'), { target: { value: 'test-webhook-value' } })
@@ -705,7 +709,7 @@ describe('보안실과 KV', () => {
     click('현황 브리핑')
     expect(await screen.findByText('Workers AI @cf/test · 마지막으로 동기화한 현황 기준')).toBeVisible()
     expect(document.querySelector('.kv .assist')).toHaveTextContent('첫 줄 <b>둘째</b>') // 태그로 그리지 않는다.
-    expect(sent(fetched.mock.calls[0])).toMatchObject({ url: '/api/ask', body: {} })
+    expect(sent(fetched.mock.calls.find(([u]) => u === '/api/ask')!)).toMatchObject({ url: '/api/ask', body: {} })
     expect(mode()).toHaveTextContent('KV 연결됨')
     assist = { ok: false, fallback: true, text: '규칙 요약' }
     click('현황 브리핑')
@@ -742,7 +746,7 @@ describe('보안실과 KV', () => {
     await instruct('버그 고쳐줘')
     expect(lastSent(fetched).body).not.toHaveProperty('mode')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
-    expect(sent(fetched.mock.calls.findLast(([, init]) => init?.body)!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
+    expect(sent(fetched.mock.calls.findLast(([url, init]) => init?.body && !AUTO_CALLS.includes(String(url)))!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
     expect(await instruct('버그 고쳐줘')).toEqual(['assist', true])
 
     fetched.mockImplementation(async () => reply({ error: 'storage_failed' }, 503))
@@ -769,7 +773,7 @@ describe('보안실과 KV', () => {
     click('IRONFRONT 승인')
     click('IRONFRONT 보류')
     click('되돌리기')
-    expect(fetched.mock.calls.map((c) => sent(c).body)).toEqual([
+    expect(fetched.mock.calls.filter(([url]) => url === '/api/command').map((c) => sent(c).body)).toEqual([
       { action: 'approve', ...base, from: 'review', to: 'active' },
       { action: 'hold', ...base, from: 'active', to: 'review' },
       { action: 'approve', ...base, from: 'review', to: 'active' },
@@ -824,15 +828,20 @@ describe('정보부', () => {
 
   it('보안실에서 로그인하면 정한 문장을 보내고, AI의 답과 대신한 요약을 그대로 보여 준다', async () => {
     const answers = [{ ok: true, model: 'test', text: '첫 줄\n둘째 줄' }, { ok: false, fallback: true, text: '진행 중 2건입니다' }]
-    const fetched = mockServer(async () => Response.json({ configured: true, assist: answers.shift() }))
+    const fetched = mockServer(async (url) => {
+      // 자동 호출(실시간 연결·0원 AI 등록 확인)은 답 큐를 쓰지 않고 빈 정상 답을 준다.
+      if (url === '/api/live') return Response.json({ rev: 0, items: [], at: new Date().toISOString(), events: [], agents: [], checks: [], acting: null })
+      if (url === '/api/providers') return Response.json({ configured: true, providers: { 'workers-ai': true, groq: true, openrouter: true, gemini: true, gamma: true } })
+      return Response.json({ configured: true, assist: answers.shift() })
+    })
     open('security')
     await logIn()
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보부' }))
-    expect(fetched).not.toHaveBeenCalled()
+    expect(fetched.mock.calls.filter(([url]) => !AUTO_CALLS.includes(String(url)))).toEqual([])
     const status = within(screen.getByRole('region', { name: '즉시 요약' })).getByRole('status')
     click('즉시 요약 요청')
     await vi.waitFor(() => expect(status).toHaveTextContent('첫 줄 둘째 줄'))
-    const [url, init] = fetched.mock.calls[0]
+    const [url, init] = fetched.mock.calls.find(([u]) => u === '/api/ask')!
     expect([url, init!.method, JSON.parse(String(init!.body))]).toEqual(['/api/ask', 'POST', { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }])
     expect(init!.headers).toEqual({ 'Content-Type': 'application/json' })
     click('즉시 요약 요청')
@@ -936,7 +945,12 @@ describe('부 화면', () => {
 
   it('연결돼 있으면 완료한 것만 KV에도 남기고, 실패해도 화면과 저장은 그대로다', async () => {
     const answers = [Response.json({ configured: true, ok: true }), Response.json({ error: 'storage_failed' }, { status: 503 })]
-    const fetched = mockServer(async () => answers.shift()!)
+    const fetched = mockServer(async (url) => {
+      // 자동 호출은 정상적인 빈 답으로 받아 별도 답 큐를 쓰지 않게 한다.
+      if (url === '/api/live') return Response.json({ rev: 0, items: [], at: new Date().toISOString(), events: [], agents: [], checks: [], acting: null })
+      if (url === '/api/providers') return Response.json({ configured: true, providers: { 'workers-ai': true, groq: true, openrouter: true, gemini: true, gamma: true } })
+      return answers.shift()!
+    })
     open('security')
     await logIn()
     click('지금 동기화')
@@ -945,12 +959,13 @@ describe('부 화면', () => {
     const box = screen.getByRole('checkbox', { name: '견본 여행 완료 체크' })
     fireEvent.click(box)
     expect(await screen.findByText(/KV에는 기록하지 못했습니다/)).toBeVisible()
-    expect(JSON.parse(String(fetched.mock.calls[1][1]!.body))).toEqual({ action: 'check', itemId: 'sample-trip', name: '견본 여행' })
+    const checkCall = fetched.mock.calls.find(([, init]) => String(init?.body ?? '').includes('"check"'))!
+    expect(JSON.parse(String(checkCall[1]!.body))).toEqual({ action: 'check', itemId: 'sample-trip', name: '견본 여행' })
     expect(box).toBeChecked()
     expect(loadState().state.schedule).toEqual(['sample-trip'])
     fireEvent.click(box)
     expect(box).not.toBeChecked()
-    expect(fetched).toHaveBeenCalledTimes(2)
+    expect(manual(fetched.mock.calls)).toHaveLength(2) // 지금 동기화 + 완료 체크
   })
 
   it.each([

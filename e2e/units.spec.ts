@@ -98,7 +98,8 @@ test('즉시 요약은 로그인 전에는 안내만 하고, 로그인하면 눌
   let assist: object = { ok: true, model: '@cf/test', text: '첫째 요약\n둘째 요약\n셋째 요약' }
   await page.route(API, async (route) => {
     const request = route.request()
-    calls.push({ path: new URL(request.url()).pathname, body: request.postDataJSON(), token: request.headers().authorization })
+    const path = new URL(request.url()).pathname
+    if (!['/api/live', '/api/providers'].includes(path)) calls.push({ path, body: request.postDataJSON(), token: request.headers().authorization })
     await route.fulfill({ json: { configured: true, assist } })
   })
   await page.goto('/#/intel')

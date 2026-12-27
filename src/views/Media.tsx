@@ -57,6 +57,7 @@ export default function Media(props: ViewProps) {
         state={state}
         now={now}
         live={props.live}
+        kv={props.kv}
         part={part}
         onPart={setPart}
         panel={

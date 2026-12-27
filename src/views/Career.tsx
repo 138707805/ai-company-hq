@@ -7,7 +7,7 @@ import { PersonalHint } from './Personal'
 import { External } from './Projects'
 import { Facts, Orders, UnitHead, usePart } from './Unit'
 
-export default function Career({ state, update, now, instruct, link, live }: ViewProps) {
+export default function Career({ state, update, now, instruct, link, live, kv }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'career'>>()
   const blind = state.blind ?? []
   const cleared = BLIND_CHECKS.filter((c) => blind.includes(c.id)).length
@@ -24,6 +24,7 @@ export default function Career({ state, update, now, instruct, link, live }: Vie
         state={state}
         now={now}
         live={live}
+        kv={kv}
         part={part}
         onPart={setPart}
         panel={

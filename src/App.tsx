@@ -224,9 +224,10 @@ export default function App() {
   const announce: ViewProps['announce'] = (text, error) => setNotice({ text, error })
   const live = useLive({ state, token: kv.token, setToken: (token) => setKv({ token }), expire: () => setKv(SIGNED_OUT), update, announce, backup: exportFile })
 
-  // 로그인 쿠키가 살아 있고 이 기기에서 실시간 연결을 켜 뒀던 기기면, 새로 열어도 스스로 켠다.
+  // 로그인 세션(30일 쿠키)이 살아 있고 사용자가 직접 OFF로 꺼 두지 않았으면, 새로 열어도 실시간 연결을 스스로 켠다.
+  // 자동 복구일 때는 ‘실시간 연결을 켰습니다’를 알리지 않고(quiet) 바로 /api/live를 한 번 부른다.
   const wakeLive = useEffectEvent(() => {
-    if (signedIn(kv) && wantsLive() && !live.on) live.start('')
+    if (signedIn(kv) && wantsLive() && !live.on) live.start('', true)
   })
   useEffect(() => wakeLive(), [kv.connected, kv.session])
 

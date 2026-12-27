@@ -8,6 +8,9 @@ import { remoteCommands, type RemoteCommand } from '../commandStatus'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
 import { kstMinute, mergeProjects } from '../logic'
 import { LoginForm } from '../Login'
+import { ProviderChain } from '../ProviderStatus'
+import { providerName } from '../providers'
+import { useProviders } from '../useProviders'
 import { urgentOf } from '../urgent'
 
 /** 켜 둔 화면에서도 서버가 바꾼 상태(부서 보고·완료)를 따라가도록 45초마다, 화면에 돌아올 때 한 번 더 읽는다. */
@@ -55,7 +58,7 @@ function BubbleItem({ bubble, onOpen, needle, hits, active }: { bubble: Bubble; 
         </p>
         <p className="bubble-text">{marked(bubble.text, needle, hits, active)}</p>
         {bubble.artifacts && bubble.artifacts.length > 0 && <Artifacts artifacts={bubble.artifacts} />}
-        {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `Workers AI ${bubble.model ?? ''}`.trim() : bubble.via === 'instant' ? '실행 완료 · 즉시 처리 · 0원 서버' : '규칙 기반 요약 · Workers AI 미사용'}</small>}
+        {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `${providerName(bubble.provider)}${bubble.model ? ` ${bubble.model}` : ''}` : bubble.via === 'instant' ? '실행 완료 · 즉시 처리 · 0원 서버' : '규칙 기반 요약 · Workers AI 미사용'}</small>}
         {open && (
           <button
             type="button"
@@ -97,6 +100,7 @@ function findHits(bubbles: Bubble[], needle: string) {
 
 export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
   const signed = signedIn(kv)
+  const providers = useProviders(kv)
   const [messages, setMessages] = useState<ChatMessage[]>()
   const [commands, setCommands] = useState<RemoteCommand[]>([])
   const [error, setError] = useState<string>()
@@ -326,7 +330,8 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
               <span>지시로 보내기</span>
             </label>
             <p className="assign" aria-live="polite">{hint}</p>
-            <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고, 지시면 보류로 남깁니다.</p>
+            <ProviderChain providers={providers} />
+            <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 즉석 응답은 0원 폴백(Workers AI → Groq → OpenRouter :free → Gemini)으로 답하고, 모두 실패하면 규칙 기반 요약으로 답합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고, 지시면 보류로 남깁니다.</p>
           </form>
         </>
       )}

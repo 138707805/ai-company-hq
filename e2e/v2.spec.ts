@@ -11,11 +11,17 @@ const inside = (page: Page) => page.evaluate(() => document.documentElement.scro
 type Call = { method: string; path: string; body: unknown }
 
 /** 가짜 서버. 부른 내용을 모아 돌려준다. */
+/** v2.24.0: 로그인한 세션이면 스스로 도는 자동 호출(실시간 연결·0원 AI 등록 확인)은 명시 요청 기록에서 뺀다. */
+const AUTO: Record<string, object> = {
+  '/api/live': { rev: 0, at: '2026-12-25T00:00:00.000Z', items: [], events: [], agents: [], checks: [], acting: null, auto: true, transitions: [] },
+  '/api/providers': { configured: true, providers: { 'workers-ai': true, groq: true, openrouter: true, gemini: true, gamma: true } },
+}
 async function serve(page: Page, answer: (path: string) => object = () => ({ configured: true, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' })) {
   const calls: Call[] = []
   await page.route(API, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    if (path in AUTO) return route.fulfill({ json: AUTO[path] })
     calls.push({ method: request.method(), path, body: request.postDataJSON() })
     const json = answer(path)
     // 서버처럼 KV가 있으면 현황을 읽을 때도 로그인을 요구한다.
@@ -368,7 +374,9 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   const card = page.getByRole('region', { name: 'KV 직결 현황' })
   await logIn(page)
   await button(page, '연결 확인').click()
-  await expect(page.getByText(/운영 모드를 KV에 맞춰 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다/).first()).toBeVisible()
+  // v2.24.0: 로그인 세션이면 실시간 연결이 바로 켜져 있어(live.on), KV의 예전 운영 모드로 되돌리지 않고 마지막 동기화 시각만 적는다.
+  await expect(card.getByRole('status')).toContainText('마지막 동기화 2026-12-25 09:00 KST')
+  await expect(card).not.toContainText('운영 모드를 KV에 맞춰')
   await button(page, '현황 브리핑').click()
   await expect(card).toContainText('둘째 줄 조언')
   await expect(card).toContainText('Workers AI @cf/test')

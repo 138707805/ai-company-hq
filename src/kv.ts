@@ -55,7 +55,7 @@ export const login = (token: string) => auth('login', { token })
 export const logout = () => auth('logout', {})
 export const session = () => auth('session')
 
-type Path = 'state' | 'osint' | 'command' | 'chat' | 'proposals' | 'handover' | 'repos' | 'kakao/callback' | 'commands?limit=5' | 'commands?action=instruct&limit=5' | 'commands?action=instruct&limit=60' | 'commands?action=instruct&limit=100' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
+type Path = 'state' | 'osint' | 'command' | 'chat' | 'providers' | 'proposals' | 'handover' | 'repos' | 'kakao/callback' | 'commands?limit=5' | 'commands?action=instruct&limit=5' | 'commands?action=instruct&limit=60' | 'commands?action=instruct&limit=100' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
 /**
  * 같은 오리진의 /api만 부른다. 버튼을 눌렀을 때와, 로그인한 채로 홈이나 보안실을 열었을 때만 쓴다. body가 있으면 POST(또는 method), 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.

@@ -21,7 +21,8 @@ const refused = test.extend({
 refused('연결 확인은 로그인했을 때만 KV 연결됨으로 바뀌고, 토큰이 틀리거나 로그인이 풀리면 이유를 알리며 연결 표시를 푼다', async ({ page }) => {
   const calls: { path: string; token?: string }[] = []
   await page.route(API, async (route) => {
-    calls.push({ path: new URL(route.request().url()).pathname, token: route.request().headers().authorization })
+    const path = new URL(route.request().url()).pathname
+    if (!['/api/live', '/api/providers'].includes(path)) calls.push({ path, token: route.request().headers().authorization })
     await route.fulfill(
       (await sessionOf(page.context()))
         ? { json: { configured: true, state: { updatedAt: '2026-12-26T12:30:00.000Z' }, updatedAt: '2026-12-26T12:30:00.000Z', freshness: {} } }

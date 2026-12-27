@@ -6,10 +6,13 @@ import Artifacts from '../Artifacts'
 import { divisionName } from '../commands'
 import { focusSoon } from '../focus'
 import { copyPlain } from '../handover'
+import { PROVIDERS, VENICE_NOTE, VENICE_URL } from '../providers'
 import { qaItemOf } from '../relay'
 import { memoOf, senderOf } from '../sender'
+import { useProviders } from '../useProviders'
 import { dutyOf } from './Acting'
 import { At } from './Live'
+import { External } from './Projects'
 import RelayBar, { AutoRelaySwitch } from './Relay'
 import { QaRequest, Realtime } from './Unit'
 
@@ -26,6 +29,44 @@ function Memo({ text }: { text: string }) {
 /** 설명 속 `Authorization: Bearer <…>` 부분만 코드 모양으로 보여 준다. 백틱 문자는 글에 남기지 않는다. */
 export function NoteText({ note }: { note: string }) {
   return <>{note.split(/(Authorization: Bearer <[^>]+>)/).map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</>
+}
+
+/** 서버가 직접 부르는 무료 AI 5곳의 독립 연동 상태. 등록 여부만 보여 주고 키 값은 담지 않는다. */
+function FreeProviders(props: ViewProps) {
+  const providers = useProviders(props.kv)
+  const stateOf = (id: (typeof PROVIDERS)[number]['id']) => (providers ? (providers[id] ? 'on' : 'off') : 'wait')
+  const labelOf = (id: (typeof PROVIDERS)[number]['id']) => (providers ? (providers[id] ? '독립 연동됨' : '미연결') : '확인 전')
+  return (
+    <article className="card stack" aria-label="0원 무료 AI 독립 연동">
+      <h3>
+        0원 무료 AI 독립 연동 <small>Cloudflare Pages 서버 시크릿 · 피클 볼트와 따로</small>
+      </h3>
+      <p className="note">피클이 멈추거나 볼트가 없어도 범용 비서실 서버가 자체적으로 부르는 무료 AI입니다. 시크릿 등록 여부만 불리언으로 보여 주고 키 값은 화면·응답 어디에도 담지 않습니다.</p>
+      <ul className="orders provider-list" aria-label="무료 AI 독립 연동 상태">
+        {PROVIDERS.map((p) => (
+          <li key={p.id} data-provider={p.id}>
+            <div>
+              <b>{p.name}</b> <span className={`badge ${stateOf(p.id)}`}>{labelOf(p.id)}</span>{' '}
+              {p.chat && <span className="badge">채팅 폴백 {p.chat}순위</span>}
+              <small>
+                {p.unit} — {p.role}
+              </small>
+              <small className="provider-secret">{p.secret ? `Cloudflare 시크릿 ${p.secret}` : 'Workers AI 바인딩 (시크릿 없음)'}</small>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="venice-box" role="group" aria-label="Venice AI 비로그인 보조">
+        <p>
+          <b>Venice AI</b> <span className="badge wait">비로그인 전용 · 공개 정보만</span> <span className="badge">로그인·API 연동 없음</span>
+        </p>
+        <p className="note">{VENICE_NOTE} 이 앱은 Venice 계정·쿠키·API 키를 저장하거나 전송하지 않습니다.</p>
+        <External href={VENICE_URL} label="Venice 열기 (비로그인 · 공개 정보 전용)">
+          Venice 열기 (비로그인 · 공개 정보 전용)
+        </External>
+      </div>
+    </article>
+  )
 }
 
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
@@ -207,6 +248,7 @@ export default function Agents(props: ViewProps) {
           </div>
         )}
       </article>
+      <FreeProviders {...props} />
     </div>
   )
 }

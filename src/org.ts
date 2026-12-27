@@ -1,6 +1,7 @@
 // 조직도 카드와 부 상세 화면에 보여 주는 산하 팀과 담당 AI. ai-company/ORG.md(2026-12-27) 기준.
 import type { Heartbeat } from './acting'
 import type { UnitId } from './data'
+import type { ProviderId, ProviderStatus } from './providers'
 
 /** 팀 상태: 가동(기본) 또는 예비·휴면 */
 export type TeamState = 'active' | 'reserved'
@@ -11,17 +12,19 @@ export interface OrgTeam {
   state?: TeamState
 }
 
-/** 담당 AI 종류 — 실제로 연결된 AI(connected)와 실행 도구(tool), 수동(manual), 미연결(unconnected)을 색으로 나눈다. */
-export type AiKind = 'connected' | 'tool' | 'manual' | 'unconnected'
-export const AI_KINDS: readonly AiKind[] = ['connected', 'tool', 'manual', 'unconnected']
+/** 담당 AI 종류 — 실제로 연결된 AI(connected), 서버 시크릿으로 따로 연결된 0원 AI(independent), 실행 도구(tool), 수동(manual), 미연결(unconnected)을 색으로 나눈다. */
+export type AiKind = 'connected' | 'independent' | 'tool' | 'manual' | 'unconnected'
+export const AI_KINDS: readonly AiKind[] = ['connected', 'independent', 'tool', 'manual', 'unconnected']
 export const AI_KIND_LABEL: Record<AiKind, string> = {
   connected: '연결됨',
+  independent: '독립 연동',
   tool: '도구',
   manual: '수동',
   unconnected: '미연결',
 }
 export const AI_KIND_HINT: Record<AiKind, string> = {
   connected: '실제로 연결돼 지시·보고를 주고받는 AI',
+  independent: 'Cloudflare 서버 시크릿으로 따로 연결된 0원 AI (피클 볼트와 별개)',
   tool: '0원 실행 도구 (상시 연결 AI 아님)',
   manual: '사람이 직접 실행',
   unconnected: '연동 준비만 됨 (미연결)',
@@ -32,6 +35,8 @@ export interface OrgAi {
   note: string
   /** 비서 AI 연결 상태(live.agents)를 확인할 때 쓰는 id */
   aiId?: 'pickle' | 'claude' | 'muse' | 'dots' | 'aside'
+  /** Cloudflare Pages 서버 시크릿으로 따로 연동한 0원 AI의 등록 여부(`/api/providers`)를 확인할 때 쓰는 id */
+  provider?: ProviderId
 }
 export interface OrgStaff {
   teams: readonly OrgTeam[]
@@ -59,6 +64,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
     ais: [
       { name: 'GPT 닷츠', kind: 'connected', aiId: 'dots', note: '만든 AI와 다른 뇌의 교차 검수 — MCP OAuth 연결' },
       { name: 'Workers AI', kind: 'tool', note: '0원 보조 검수' },
+      { name: 'OpenRouter :free', kind: 'independent', provider: 'openrouter', note: '교차 검수 · Venice 대체 오픈웨이트 백업 · 0원 폴백 3순위 (:free 모델만)' },
       { name: '어사이드', kind: 'unconnected', aiId: 'aside', note: '교차 검수 후보 — 연동 준비됨 (미연결)' },
     ],
   },
@@ -75,7 +81,10 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   contest: {
     teams: [],
-    ais: [{ name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 공모전 탐색·제안서·모의심사' }],
+    ais: [
+      { name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 공모전 탐색·제안서·모의심사' },
+      { name: 'Gamma', kind: 'independent', provider: 'gamma', note: '발표 자료(프레젠테이션) 생성 (Cloudflare 서버 시크릿)' },
+    ],
   },
   media: {
     teams: [],
@@ -83,6 +92,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
       { name: '클로드 코드', kind: 'tool', note: '기획·대본·모션그래픽·ffmpeg 자동 편집 조립' },
       { name: '내장 AI', kind: 'tool', note: '이미지·영상 클립·TTS·음악 생성 (0원)' },
       { name: 'Google Flow', kind: 'manual', note: '일 무료 50크레딧 · 사람이 직접 만들어 옴' },
+      { name: 'Groq', kind: 'independent', provider: 'groq', note: '자막·오타 점검 보조 · 공개 요약 · 0원 폴백 2순위 (Cloudflare 서버 시크릿)' },
     ],
   },
   career: {
@@ -90,6 +100,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
     ais: [
       { name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 포트폴리오·학습 도구' },
       { name: '피클', kind: 'connected', aiId: 'pickle', note: '메일·캘린더·Drive 직접 접근 (실시간 자동 연동)' },
+      { name: 'Gamma', kind: 'independent', provider: 'gamma', note: '해외 대학원·포트폴리오 발표 자료 생성 (Cloudflare 서버 시크릿)' },
     ],
   },
   intel: {
@@ -102,7 +113,8 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
     ais: [
       { name: 'Claude', kind: 'tool', note: 'Opus 5.6 엑스트라 · 심층 공개출처 종합 분석' },
       { name: 'Workers AI', kind: 'tool', note: '0원 공개 피드 요약' },
-      { name: 'Gemini', kind: 'tool', note: '무료 키 연결 시 조사' },
+      { name: 'Gemini', kind: 'independent', provider: 'gemini', note: '공개 자료 조사 · 0원 폴백 4순위 (Cloudflare 서버 시크릿)' },
+      { name: 'Groq', kind: 'independent', provider: 'groq', note: '공개 요약 · 0원 폴백 2순위 (Cloudflare 서버 시크릿)' },
     ],
   },
   schedule: {
@@ -133,8 +145,16 @@ export interface AiState {
   note: string
 }
 
-/** 담당 AI의 지금 상태. 실시간 연결 목록(live.agents)이 있으면 실제 신호를 따르고, 없으면 ORG.md 기준 값을 쓴다. */
-export function aiStateOf(ai: OrgAi, agents: readonly Heartbeat[] = []): AiState {
+/** 담당 AI의 지금 상태. 실시간 연결 목록(live.agents)이 있으면 실제 신호를 따르고, 없으면 ORG.md 기준 값을 쓴다.
+ * 서버 시크릿으로 따로 연동한 0원 AI(provider)는 `/api/providers`로 확인한 등록 여부(providers)를 따른다. */
+export function aiStateOf(ai: OrgAi, agents: readonly Heartbeat[] = [], providers: ProviderStatus | null = null): AiState {
+  if (ai.provider) {
+    if (providers) {
+      if (providers[ai.provider]) return { kind: 'independent', label: '독립 연동됨', note: ai.note }
+      return { kind: 'unconnected', label: AI_KIND_LABEL.unconnected, note: `${ai.note} · 서버 시크릿 미등록` }
+    }
+    return { kind: 'independent', label: '확인 전', note: `${ai.note} · 로그인하면 서버 등록 상태를 확인합니다` }
+  }
   if (ai.aiId && agents.length) {
     const agent = agents.find((a) => a.id === ai.aiId)
     if (agent) {

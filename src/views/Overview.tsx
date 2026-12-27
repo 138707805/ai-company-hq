@@ -117,7 +117,7 @@ export default function Overview(props: ViewProps) {
               <a className="live org-open" {...link({ tab: 'org' })}>조직도 크게 보기</a>
               <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
             </div>
-            <OrgTree state={state} now={now} link={link} agents={live.agents} />
+            <OrgTree state={state} now={now} link={link} agents={live.agents} kv={kv} />
           </section>
 
           <section aria-labelledby="acting-title">
