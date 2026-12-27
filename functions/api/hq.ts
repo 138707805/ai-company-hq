@@ -1,6 +1,6 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
-import { HEARTBEAT_TTL_MS } from '../../src/acting'
-import { AIS, MCP_AIS, isAis, type TaskAi } from '../../src/agents'
+import { HEARTBEAT_TTL_MS, actingOf } from '../../src/acting'
+import { AIS, MCP_AIS, aiName, isAis, isAssistant, isLead, type AssistantId, type LeadId, type TaskAi } from '../../src/agents'
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { APPROVAL_NOTICE, HELD_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, riskyInstruction, type ChatMessage } from '../../src/chat'
@@ -8,6 +8,8 @@ import { classify, toolOf } from '../../src/commands'
 import { MODES, UNITS, isMode } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { checkHealth, healthSummary, isHealthCheck } from '../../src/health'
+import { PACKET_KEY, buildHandoverPacket, type HandoverPacket } from '../../src/handoverPacket'
+import { GITHUB_OWNER, REPO_CACHE_MINUTES, summarizeRepos, type RepoBoard, type RepoFailure } from '../../src/repos'
 import { MAX_NOTE, brief, cleanNote, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
 import {
@@ -59,6 +61,8 @@ export interface Env {
   VAPID_SUBJECT?: string
   /** 결과물 파일 보관(R2). 무료 한도 안에서만 쓰는 선택 바인딩이고, 없으면 /api/files만 닫힌다. */
   HQ_FILES?: R2Like
+  /** GitHub 전체 저장소 조회(/api/repos)에 쓰는 선택 비밀값. 없으면 익명 무료 REST API(시간당 60회)로 부른다. */
+  GITHUB_TOKEN?: string
 }
 
 export const COMMANDS = 'hq:commands'
@@ -572,6 +576,107 @@ export function aiStatusLine(agents: { id?: unknown; seen?: unknown }[], now: nu
   return parts.join(' · ')
 }
 
+/**
+ * 4각 교대근무 자동 인수인계 패킷. KV의 명령 기록과 운영 모드, D1의 지금 총괄·인수인계 메모를 모아 공유 장부 JSON으로 돌려준다.
+ * 개인 현황(personal)과 비밀값은 읽지도 담지도 않는다.
+ */
+export async function handoverPacketOf(env: Env, now: number): Promise<HandoverPacket> {
+  const kv = env.HQ_KV
+  const [log, saved, ledger] = kv ? await Promise.all([read(kv, COMMANDS), read(kv, STATE), read(kv, PACKET_KEY).catch(() => null)]) : [null, null, null]
+  const mode = isRecord(saved) && isMode(saved.mode) ? saved.mode : MODES[0].id
+  let acting: { ai: LeadId; name: string; auto: boolean } | null = null
+  let handoff: { ai: string; at: string; text: string } | null = null
+  const db = env.HQ_DB
+  if (db) {
+    try {
+      const [agents, pinned, savedMode, handoffRows] = await db.batch([
+        db.prepare('SELECT id, seen FROM agents'),
+        db.prepare("SELECT ai FROM acting_override WHERE id = 'now'"),
+        db.prepare("SELECT value ->> '$.id' AS id FROM items WHERE key = 'mode:now'"),
+        db.prepare("SELECT value FROM items WHERE key = 'handoff:now' AND value IS NOT NULL"),
+      ])
+      const alive = (agents.results ?? [])
+        .filter((r): r is { id: AssistantId; seen: string | null } => isRecord(r) && isAssistant(r.id))
+        .map((r) => ({ id: r.id, seen: typeof r.seen === 'string' ? r.seen : null }))
+      const pin = pinned.results?.[0]?.ai
+      const manual = isLead(pin) ? pin : null
+      const d1Mode = savedMode.results?.[0]?.id
+      const ai = actingOf({ agents: alive, manual, mode: isMode(d1Mode) ? d1Mode : mode, now })
+      acting = { ai, name: aiName(ai), auto: !manual }
+      const raw = handoffRows.results?.[0]?.value
+      if (raw) {
+        const parsed: unknown = JSON.parse(String(raw))
+        if (isRecord(parsed) && typeof parsed.text === 'string' && typeof parsed.at === 'string' && !Number.isNaN(Date.parse(parsed.at))) handoff = { ai: cleanText(parsed.ai, 40), at: parsed.at, text: cleanText(parsed.text, 2000) }
+      }
+    } catch {
+      // D1 표가 없거나 읽지 못하면 KV의 운영 모드만으로 만든다.
+    }
+  }
+  const note = isRecord(ledger) && typeof ledger.note === 'string' ? ledger.note : null
+  return buildHandoverPacket({ commands: log, mode, acting, handoff, note, now })
+}
+
+/** GET /api/handover. 인증 필수, 읽기 전용. 공유 장부 패킷을 돌려준다. */
+async function handoverGet(request: Request, env: Env): Promise<Response> {
+  const now = Date.now()
+  const allowed = await authorize(request, env, now)
+  if (allowed instanceof Response) return allowed
+  return json({ configured: true, packet: await handoverPacketOf(env, now) })
+}
+
+const REPOS_KEY = 'hq:repos'
+/** GitHub가 한도 초과·오류로 답했을 때 숨기지 않고 적는 실패 사유. */
+function githubFailure(res: Response): RepoFailure {
+  const remaining = res.headers.get('x-ratelimit-remaining')
+  const reset = Number(res.headers.get('x-ratelimit-reset'))
+  const retryAt = Number.isFinite(reset) && reset > 0 ? new Date(reset * 1000).toISOString() : undefined
+  if (res.status === 429 || (res.status === 403 && remaining === '0')) {
+    return { ok: false, error: 'rate_limited', message: 'GitHub 무료 API 한도를 넘었습니다. 잠시 뒤 다시 시도해 주세요.', status: res.status, ...(retryAt && { retryAt }) }
+  }
+  return { ok: false, error: 'github_error', message: `GitHub가 응답하지 않았습니다(${res.status}).`, status: res.status }
+}
+
+/**
+ * GET /api/repos. 인증 필수, 읽기 전용. @138707805 전체 공개 저장소(활성/휴면/보관·최근 push·열린 PR)를 0원 GitHub REST API로 조회한다.
+ * 결과는 KV(hq:repos)에 10분 동안 캐시하고, 실패·레이트리밋은 그대로 적는다. 비밀값은 응답에 담지 않는다.
+ */
+async function reposGet(request: Request, env: Env): Promise<Response> {
+  const now = Date.now()
+  const allowed = await authorize(request, env, now)
+  if (allowed instanceof Response) return allowed
+  const { kv } = allowed
+  const cached = await read(kv, REPOS_KEY).catch(() => null)
+  if (isRecord(cached) && typeof cached.at === 'number' && isRecord(cached.board) && now - cached.at < REPO_CACHE_MINUTES * 60_000) {
+    return json({ configured: true, ...cached.board, cached: true })
+  }
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'beomyong-hq-repos/1.0', 'X-GitHub-Api-Version': '2022-11-28' }
+  if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`
+  let board: RepoBoard | RepoFailure
+  try {
+    const reposRes = await fetch(`https://api.github.com/users/${GITHUB_OWNER}/repos?per_page=100&sort=pushed&direction=desc&type=owner`, { headers, signal: AbortSignal.timeout(8000) })
+    if (!reposRes.ok) {
+      board = githubFailure(reposRes)
+    } else {
+      const rawRepos: unknown = await reposRes.json().catch(() => null)
+      // 열린 PR은 저장소마다 묻지 않고 Search 한 번으로 모은다(무료 호출 수 아끼기).
+      let rawPrs: unknown = null
+      let prNote: string | undefined
+      try {
+        const prsRes = await fetch(`https://api.github.com/search/issues?q=user:${GITHUB_OWNER}+is:pr+is:open&per_page=100`, { headers, signal: AbortSignal.timeout(8000) })
+        if (prsRes.ok) rawPrs = await prsRes.json().catch(() => null)
+        else prNote = prsRes.status === 403 || prsRes.status === 429 ? '열린 PR 조회는 GitHub 한도로 잠시 쉬었습니다.' : `열린 PR 조회 실패(${prsRes.status})`
+      } catch {
+        prNote = '열린 PR 조회에 연결하지 못했습니다.'
+      }
+      board = { ok: true, at: new Date(now).toISOString(), owner: GITHUB_OWNER, cached: false, ...summarizeRepos(rawRepos, rawPrs, now), ...(prNote && { prNote }) }
+      await kv.put(REPOS_KEY, JSON.stringify({ at: now, board }), { expirationTtl: 3600 }).catch(() => {})
+    }
+  } catch {
+    board = { ok: false, error: 'network', message: 'GitHub에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }
+  }
+  return json({ configured: true, ...board })
+}
+
 type ChatLive = { proposals: Proposal[]; aiLine: string; qaWaiting: number | null }
 
 /** 채팅 즉석 응대에 넣을 실시간 컨텍스트. D1이 없거나 실패하면 확인 불가로 정직하게 적는다. */
@@ -771,6 +876,8 @@ const ROUTES: Route[] = [
   ['/api/ask', 'POST', ask],
   ['/api/state', 'GET', state],
   ['/api/osint', 'GET', osint],
+  ['/api/handover', 'GET', handoverGet],
+  ['/api/repos', 'GET', reposGet],
 ]
 
 /** 오리진, 주소, 메서드를 차례로 보고 맞는 함수로 보낸다. */

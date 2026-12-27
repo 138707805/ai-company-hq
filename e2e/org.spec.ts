@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { fillPersonal, TITLES, go, test, type Tab } from './fixtures'
+import { fillPersonal, TITLES, go, openBoardDetails, test, type Tab } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
   await fillPersonal(page)
@@ -8,12 +8,13 @@ test.beforeEach(async ({ page }) => {
 
 /** 전사 조직도의 칸과 거기 적힌 글 */
 const NODES = [
-  ['CEO (범용)'], ['총괄 비서실'], ['보안실', '직속', '조치 완료 6'], ['검수실', '직속', '검수 큐 6건'], ['법무실', '직속', '점검 0/19'], ['개발본부', '활성 2', '예하 유지보수팀'], ['공모전·전략본부', '공모전 3건', '승인 대기 2'], ['영상·미디어본부', '완료 자산 4편', '승인 대기 4'],
-  ['커리어·학습본부', '학습 앱 2·공고 3'], ['정보본부', 'OSINT 4묶음'], ['일정관리본부', '다음 일정 D-1'], ['비용관리본부', '$171.78 · −725분'], ['실익관리본부', '만료 혜택 2·지원금 2', '예하 마케팅팀 (예비 · 휴면)'],
+  ['CEO (범용)'], ['총괄 비서실'], ['보안실', '직속', '조치 완료 6'], ['검수실', '직속', '검수 큐 6건'], ['법무실', '직속', '점검 0/19'], ['개발부', '활성 2', '예하 유지보수팀'], ['공모전·전략부', '공모전 3건', '승인 대기 2'], ['영상·미디어부', '완료 자산 4편', '승인 대기 4'],
+  ['커리어·학습부', '학습 앱 2·공고 3'], ['정보부', 'OSINT 4묶음'], ['일정관리부', '다음 일정 D-1'], ['비용관리부', '$171.78 · −725분'], ['실익관리부', '만료 혜택 2·지원금 2', '예하 마케팅팀 (예비 · 휴면)'],
 ]
 for (const tab of ['overview', 'org'] as const)
-  test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 여덟 본부가 4열 2행, 모바일이면 2열 4행으로 놓인다`, async ({ page }, info) => {
+  test(`#/${tab}의 전사 조직도는 한 화면에 다 들어오고, 넓으면 여덟 부가 4열 2행, 모바일이면 2열 4행으로 놓인다`, async ({ page }, info) => {
     await page.goto(`/#/${tab}`)
+    if (tab === 'overview') await openBoardDetails(page)
     const nodes = page.getByRole('list', { name: '전사 조직도' }).locator('.node')
     await expect(nodes).toHaveCount(NODES.length)
     for (const [i, texts] of NODES.entries()) for (const text of texts) await expect(nodes.nth(i)).toContainText(text)
@@ -46,7 +47,7 @@ for (const tab of ['overview', 'org'] as const)
     const middle = (box: DOMRect) => box.left + box.width / 2
     expect(Math.abs(middle(ceo) - middle(secretariat))).toBeLessThan(1)
     expect(secretariat.top).toBeGreaterThan(ceo.bottom)
-    // 직속 세 칸은 비서실과 본부 사이의 한 줄이고, 비서실 바로 아래 가운데에 온다.
+    // 직속 세 칸은 비서실과 부 사이의 한 줄이고, 비서실 바로 아래 가운데에 온다.
     expect(qa.left).toBeGreaterThan(security.right)
     expect(legal.left).toBeGreaterThan(qa.right)
     for (const box of [qa, legal]) expect(Math.abs(security.top - box.top)).toBeLessThan(1)
@@ -59,7 +60,7 @@ for (const tab of ['overview', 'org'] as const)
   })
 
 test('어느 화면도 가로로 넘치지 않고, 버튼과 입력은 44px 이상이다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
     if (tab === 'contests') await page.getByRole('button', { name: '상주시 대표축제 수정' }).click()

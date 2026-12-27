@@ -108,7 +108,7 @@ describe('본문 암호화(aes128gcm)', () => {
     const point = new Uint8Array(await crypto.subtle.exportKey('raw', client.publicKey))
     const auth = crypto.getRandomValues(new Uint8Array(16))
     const keys = { p256dh: toBase64Url(point), auth: toBase64Url(auth) }
-    const text = JSON.stringify({ title: '[정보본부] 오늘 날씨', body: '맑음' })
+    const text = JSON.stringify({ title: '[정보부] 오늘 날씨', body: '맑음' })
     const [a, b] = await Promise.all([1, 2].map(() => encryptPushPayload({ keys }, utf8(text))))
     expect([...a.slice(16, 21)]).toEqual([0, 0, 16, 0, 65]) // 레코드 크기 4096, 공개키 길이 65
     expect(a[21]).toBe(4)

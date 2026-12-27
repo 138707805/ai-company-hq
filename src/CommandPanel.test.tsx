@@ -228,6 +228,7 @@ describe('서버 전송 상태', () => {
   /** 로그인하지 않은 채 명령창을 열고 토큰 칸을 편다. */
   const open = (...saved: Command[]) => {
     saveKey('commands', saved)
+    location.hash = '#/security' // 첫 화면이 채팅이 되면서, 로그인 뒤 채팅이 스스로 읽지 않는 화면에서 연다.
     render(<App />)
     openPanel()
     fireEvent.click(link().getByRole('button', { name: '로그인' }))

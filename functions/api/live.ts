@@ -1,6 +1,6 @@
 // 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
 import { actingOf, reasonOf, type Duty, type Heartbeat, type Transition } from '../../src/acting'
-import { headOf, type AiId } from '../../src/agents'
+import { headOf, type LeadId } from '../../src/agents'
 import type { DB } from '../../src/boardSync'
 import type { ModeId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
@@ -51,8 +51,8 @@ export async function settle(db: DB, now: number): Promise<LiveActing & { duty: 
     ["SELECT value ->> '$.id' AS id FROM items WHERE key = 'mode:now'"],
     ['SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1'],
   )
-  const duty: Duty = { agents: agents as unknown as Heartbeat[], manual: (pinned?.ai as AiId) ?? null, mode: (mode?.id as ModeId) ?? undefined, now }
-  const from = (last?.next as AiId) ?? headOf(duty.mode)
+  const duty: Duty = { agents: agents as unknown as Heartbeat[], manual: (pinned?.ai as LeadId) ?? null, mode: (mode?.id as ModeId) ?? undefined, now }
+  const from = (last?.next as LeadId) ?? headOf(duty.mode)
   const acting = actingOf(duty)
   const [, , transitions] = await run(
     db,

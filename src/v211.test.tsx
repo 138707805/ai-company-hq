@@ -27,9 +27,9 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearI
 afterEach(() => void vi.restoreAllMocks())
 
 describe('2.11의 자료', () => {
-  it('본부는 여덟, 조직은 열하나이고 실익관리본부가 맨 끝이다', () => {
+  it('부는 여덟, 조직은 열하나이고 실익관리부가 맨 끝이다', () => {
     expect([DIVISIONS.length, UNITS.length, DIVISIONS.at(-1)!.id]).toEqual([8, 11, 'benefits'])
-    expect(DIVISIONS.at(-1)).toMatchObject({ name: '실익관리본부', leader: '실익관리본부장', short: '실익' })
+    expect(DIVISIONS.at(-1)).toMatchObject({ name: '실익관리부', leader: '실익관리부장', short: '실익' })
     expect(unitMetrics(DEFAULTS, now).benefits).toEqual({ text: '만료 혜택 2·지원금 0', waiting: 0 })
     expect(reportOf('benefits', DEFAULTS, now).map((l) => l.text)[0]).toBe('만료가 정해진 무료 혜택 2건(Console 크레딧 D-9·Fable 초기화 D-73) · 지원금·학비감면 0건')
   })
@@ -40,10 +40,10 @@ describe('2.11의 자료', () => {
     expect([SECURITY_DONE.length, SECURITY_LEFT.length]).toEqual([6, 2])
   })
 
-  it('혜택 낱말은 실익관리본부로 가지만, 앞선 담당의 낱말은 빼앗지 않는다', () => {
+  it('혜택 낱말은 실익관리부로 가지만, 앞선 담당의 낱말은 빼앗지 않는다', () => {
     for (const text of ['카드 포인트 확인', '쿠폰 정리', '멤버십 알아봐 줘']) expect(classify(text), text).toBe('benefits')
     expect(classify('공모전 상금 알려 줘')).toBe('contest')
-    expect(screenCommand('실익관리본부 열기')).toEqual({ go: { tab: 'benefits' } })
+    expect(screenCommand('실익관리부 열기')).toEqual({ go: { tab: 'benefits' } })
     expect(screenCommand('조직 진단 열기')).toEqual({ go: { tab: 'diagnosis' } })
     expect(screenCommand('조직도 열기')).toEqual({ go: { tab: 'org' } })
   })
@@ -55,11 +55,11 @@ describe('2.11의 자료', () => {
   })
 })
 
-describe('실익관리본부', () => {
+describe('실익관리부', () => {
   it('만료 임박 혜택, 지원금, 상금 비교를 기준일과 함께 적고, 모르는 것은 미확인으로 둔다', () => {
     savePersonal()
     open('benefits')
-    expect(screen.getByRole('heading', { level: 2, name: '실익관리본부' }).parentElement).toHaveTextContent('2026-12-27 기준')
+    expect(screen.getByRole('heading', { level: 2, name: '실익관리부' }).parentElement).toHaveTextContent('2026-12-27 기준')
     const perks = region('만료 임박 무료 혜택·초기화권·크레딧')
     for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '04:10 자동 실행 예약은 아직 등록되지 않았습니다']) expect(perks, text).toHaveTextContent(text)
     const grants = region('지원금·학비감면')
@@ -74,21 +74,21 @@ describe('실익관리본부', () => {
     press('마케팅팀 (예비)')
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual([MARKETING.name])
     const team = screen.getByRole('article', { name: MARKETING.name })
-    for (const text of ['예비 · 휴면', '수익·영업·판매', '실전 가동', '영상·미디어본부']) expect(team, text).toHaveTextContent(text)
+    for (const text of ['예비 · 휴면', '수익·영업·판매', '실전 가동', '영상·미디어부']) expect(team, text).toHaveTextContent(text)
     expect(screen.queryByRole('region', { name: '지원금·학비감면' })).toBeNull()
   })
 
-  it('조직도에서는 실익관리본부 칸 안의 한 줄일 뿐, 아홉 번째 칸이 아니다', () => {
+  it('조직도에서는 실익관리부 칸 안의 한 줄일 뿐, 아홉 번째 칸이 아니다', () => {
     open('org')
     const cells = [...document.querySelectorAll('.branches .node')]
     expect(cells).toHaveLength(8)
-    expect(cells.filter((n) => n.textContent!.includes('마케팅팀')).map((n) => n.querySelector('b')!.textContent)).toEqual(['실익관리본부'])
+    expect(cells.filter((n) => n.textContent!.includes('마케팅팀')).map((n) => n.querySelector('b')!.textContent)).toEqual(['실익관리부'])
     expect(cells[7]).toHaveTextContent('예하 마케팅팀 (예비 · 휴면)')
   })
 })
 
 describe('조직진단', () => {
-  it('직속 셋과 본부 여덟을 모두 자체 기준으로 계산한다', () => {
+  it('직속 셋과 부 여덟을 모두 자체 기준으로 계산한다', () => {
     expect(ORGS.map((o) => o.id)).toEqual([...DIRECTS, ...DIVISIONS].map((d) => d.id))
     for (const o of ORGS) {
       const { output, auto, verified, fresh, minus } = o.parts
@@ -135,7 +135,7 @@ describe('조직진단', () => {
   })
 })
 
-describe('정보본부의 팀', () => {
+describe('정보부의 팀', () => {
   it('피드 네 묶음을 빠짐없이 나누고, 다루지 않는 것을 적는다', () => {
     expect(FEEDS_OF).toEqual({ 'OSINT팀': ['world', 'space', 'ai'], 'GEOINT·IMINT팀': ['space'], '재난정보팀': ['space'], '사이버방어팀': ['cyber'] })
     open('intel')

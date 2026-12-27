@@ -58,7 +58,7 @@ describe('연결 진단 카드', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now })
-    location.hash = ''
+    location.hash = '#/overview' // 연결 진단은 상황판의 실시간 현황 안에 있다.
     live = () => reply()
     state = () => Response.json({ configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z' })
     server = mockServer(async (url) => (url !== '/api/state' ? live() : jar.cookie ? state() : Response.json({ error: 'unauthorized' }, { status: 401 })))
@@ -66,7 +66,7 @@ describe('연결 진단 카드', () => {
 
   it('연결하기 전에는 항목마다 연결이 필요하다고 적고, 서버를 부르지 않는다', () => {
     render(<App />)
-    expect(card().getAllByText('연결 필요')).toHaveLength(7)
+    expect(card().getAllByText('연결 필요')).toHaveLength(8) // 응답·D1·KV·웹훅 + 4각 교대근무 AI 4종
     expect(again()).toBeDisabled()
     expect(again()).toHaveAccessibleDescription('실시간 연결을 켠 뒤에 돌릴 수 있습니다.')
     expect(card().queryByText('아직 설정이 남았어요')).toBeNull()
@@ -82,6 +82,7 @@ describe('연결 진단 카드', () => {
     expect(row('GitHub 웹훅')).toHaveTextContent(NO_EVENT)
     expect(row('피클 신호')).toHaveTextContent('12분 34초 남음마지막 하트비트 2026-12-25 14:57 KST')
     expect(row('뮤즈 신호')).toHaveTextContent('코드 미발급')
+    expect(row('닷츠 신호')).toHaveTextContent('연결 전')
     expect(calls('/api/state')).toHaveLength(0)
 
     const [saved, sync] = [JSON.stringify(loadState().state), localStorage.getItem(SYNC)]

@@ -19,7 +19,7 @@ async function openSigned(tab = 'chat') {
 }
 const driveArtifact = { title: '북한 미사일 최신 현황 브리프 (영상)', kind: 'video', url: 'https://drive.google.com/file/d/1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8/view', sizeBytes: 7_500_000 }
 const commands = [
-  { id: 'nk', at: '2026-12-27T05:10:15.574Z', updatedAt: '2026-12-27T05:10:15.574Z', action: 'instruct', status: 'done', text: '북한 미사일 영상만들어와. 최신 현황 보고로', division: 'media', note: '[총괄 비서실 · 협업: 정보본부 × 영상·미디어본부] 합참: 올해 탄도미사일 21회', artifacts: [driveArtifact] },
+  { id: 'nk', at: '2026-12-27T05:10:15.574Z', updatedAt: '2026-12-27T05:10:15.574Z', action: 'instruct', status: 'done', text: '북한 미사일 영상만들어와. 최신 현황 보고로', division: 'media', note: '[총괄 비서실 · 협업: 정보부 × 영상·미디어부] 합참: 올해 탄도미사일 21회', artifacts: [driveArtifact] },
   { id: 'queued', at: '2026-12-27T04:00:00Z', action: 'instruct', status: 'queued', text: '공모전 제안서 마감 점검해 줘', division: 'contest' },
   { id: 'blocked', at: '2026-12-27T03:00:00Z', updatedAt: '2026-12-27T03:30:00Z', action: 'instruct', status: 'blocked', text: '계약서 검토해 줘', division: 'legal', note: '[법무실] 대표 확인이 필요합니다' },
 ]
@@ -54,9 +54,9 @@ describe('비서실 채팅 규칙', () => {
     for (const text of ['카드 결제해 줘', '전화 걸어 줘', '메일 보내 줘', '파일 삭제해', '공모전 최종 제출해', '유튜브에 업로드해']) expect(riskyIntent(text), text).toBe(true)
     for (const text of ['공모전 제안서 마감 점검해 줘', '승인 대기 뭐 있어?', '오늘 일정 정리해']) expect(riskyIntent(text), text).toBe(false)
     expect(APPROVAL_NOTICE).toContain('승인 필요')
-    expect(instructAck('contest')).toBe('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
+    expect(instructAck('contest')).toBe('지시 접수됨 · 공모전·전략부 · 15분 자동 수거 대기')
     expect(instructAck(null)).toBe('지시 접수됨 · 자동 분류 대기 · 15분 자동 수거 대기')
-    expect(instructAck('schedule', '내 근처 소주한잔 할 곳 알아봐')).toBe('지시 접수됨 · 일정관리본부 · 대외협력·예약팀 · 15분 자동 수거 대기')
+    expect(instructAck('schedule', '내 근처 소주한잔 할 곳 알아봐')).toBe('지시 접수됨 · 일정관리부 · 대외협력·예약팀 · 15분 자동 수거 대기')
   })
 
   it('지시와 대화를 시간순 말풍선으로 합치고, 같은 지시에서 나온 대화는 건너뛴다', () => {
@@ -72,7 +72,7 @@ describe('비서실 채팅 규칙', () => {
       ['left', 'reply', '규칙 기반 요약입니다(Workers AI 미사용). 지시 대기 1건입니다.'],
     ])
     const nk = bubbles.find((b) => b.key === 'c-nk-s')!
-    expect(nk).toMatchObject({ status: '완료', sender: '총괄 비서실 · 협업: 정보본부 × 영상·미디어본부', department: '영상·미디어본부', artifacts: [driveArtifact] })
+    expect(nk).toMatchObject({ status: '완료', sender: '총괄 비서실 · 협업: 정보부 × 영상·미디어부', department: '영상·미디어부', artifacts: [driveArtifact] })
     expect(bubbles.find((b) => b.key === 'c-queued-s')).toMatchObject({ kind: 'instruct', status: '대기', text: instructAck('contest') })
     expect(bubbles.find((b) => b.key === 'c-blocked-s')).toMatchObject({ status: '보류 · 승인 필요', sender: '법무실' })
     expect(bubbles.find((b) => b.key === 'm-m2')).toMatchObject({ via: 'rule', sender: '총괄 비서실' })
@@ -107,9 +107,9 @@ describe('비서실 채팅 화면', () => {
     expect(rows()[0]).toHaveTextContent('계약서 검토해 줘')
     expect(rows()[1]).toHaveTextContent('법무실')
     expect(rows()[1]).toHaveTextContent('보류 · 승인 필요')
-    expect(rows()[3]).toHaveTextContent('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
+    expect(rows()[3]).toHaveTextContent('지시 접수됨 · 공모전·전략부 · 15분 자동 수거 대기')
     const nk = rows()[5]
-    expect(nk).toHaveTextContent('총괄 비서실 · 협업: 정보본부 × 영상·미디어본부')
+    expect(nk).toHaveTextContent('총괄 비서실 · 협업: 정보부 × 영상·미디어부')
     expect(nk).toHaveTextContent('완료')
     expect(nk).toHaveTextContent('합참: 올해 탄도미사일 21회')
 
@@ -147,7 +147,7 @@ describe('비서실 채팅 화면', () => {
     await waitFor(() => expect(input).toHaveValue(''))
 
     fireEvent.change(input, { target: { value: '오늘 뉴스 정리해' } })
-    expect(hint()).toHaveTextContent('실행 지시로 접수돼요 · 담당: 정보본부')
+    expect(hint()).toHaveTextContent('실행 지시로 접수돼요 · 담당: 정보부')
     fireEvent.click(screen.getByRole('checkbox', { name: '지시로 보내기' }))
     fireEvent.change(input, { target: { value: '이번 주 일정' } })
     expect(hint()).toHaveTextContent('실행 지시로 접수돼요')
@@ -235,17 +235,17 @@ describe('어사이드 설명의 백틱 정리와 조직도 계통', () => {
     expect([...group.querySelectorAll('code')].map((c) => c.textContent)).toContain('Authorization: Bearer <토큰>')
   })
 
-  it('조직도는 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 직속)를 서로 다른 섹션으로 나눈다', () => {
+  it('조직도는 직속 3실(독립 참모)과 실무 8부(총괄 비서실 직속)를 서로 다른 섹션으로 나눈다', () => {
     open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
     const captions = [...tree.querySelectorAll('.tree-caption')].map((c) => c.textContent)
-    expect(captions).toEqual(['직속 3실 · 독립 참모 총괄 비서실 직속', '실무 8본부 총괄 비서실 직속 · 검수실 산하 아님'])
+    expect(captions).toEqual(['직속 3실 · 독립 참모 총괄 비서실 직속', '실무 8부 총괄 비서실 직속 · 검수실 산하 아님'])
     const direct = within(tree).getByRole('group', { name: '직속 3실 · 독립 참모 (총괄 비서실 직속)' })
-    const branches = within(tree).getByRole('group', { name: '실무 8본부 (총괄 비서실 직속)' })
+    const branches = within(tree).getByRole('group', { name: '실무 8부 (총괄 비서실 직속)' })
     expect(direct.contains(branches)).toBe(false)
     expect([...direct.querySelectorAll('.direct .node > b')].map((b) => b.textContent)).toEqual(['보안실', '검수실', '법무실'])
-    expect([...branches.querySelectorAll('.branches .node > b')].map((b) => b.textContent)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부'])
-    // 8본부는 검수실 칸의 형제가 아니라 별도 섹션의 목록이다.
+    expect([...branches.querySelectorAll('.branches .node > b')].map((b) => b.textContent)).toEqual(['개발부', '공모전·전략부', '영상·미디어부', '커리어·학습부', '정보부', '일정관리부', '비용관리부', '실익관리부'])
+    // 8부는 검수실 칸의 형제가 아니라 별도 섹션의 목록이다.
     expect(direct.querySelector('.branches')).toBeNull()
   })
 })

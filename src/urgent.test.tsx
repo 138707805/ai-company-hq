@@ -49,60 +49,54 @@ describe('긴급 결재의 세 수', () => {
   })
 })
 
-describe('개요의 긴급 결재 배너', () => {
+describe('상황판의 숫자 칩 (중복 긴급 결재 배너 대신)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
-    location.hash = ''
+    location.hash = '#/overview'
     savePersonal()
   })
   afterEach(() => vi.useRealTimers())
   const banner = () => screen.queryByRole('region', { name: '긴급 결재' })
+  const chip = (name: RegExp) => within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getByRole('link', { name })
 
-  it('항목마다 그 화면으로 가고, 0건인 항목은 적지 않는다', () => {
+  it('긴급 결재 배너 없이 숫자 칩 세 개로 요약하고, 칩은 그 화면으로 간다', () => {
     saveKey('commands', [order('a')])
     saveKey('relay', { a: { stage: 4 } })
     saveKey('reports', [report('a', '확인 필요')])
     render(<App />)
-    const links = within(banner()!).getAllByRole('link')
-    expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
-      [expect.stringMatching(/^긴급: D-7 이내 마감 \d+건, 일정 화면 열기$/), '#/schedule'],
-      ['긴급: 승인 대기 4건, 검수실 화면 열기', '#/qa'],
-      ['긴급: GPT 보완 필요 1건, 검수실 화면 열기', '#/qa'],
+    expect(banner()).toBeNull() // 초슬림 상황판: 중복 긴급 배너를 두지 않는다.
+    const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
+    expect(chips.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+      ['#/qa', '결재4'], // 승인 대기 3 + 릴레이 ④ 지시 1
+      ['#/schedule', expect.stringMatching(/^D-7\d+$/)],
+      ['#/projects?status=active', '가동3'],
     ])
-    fireEvent.click(links[1])
+    fireEvent.click(chips[0])
     expect(location.hash).toBe('#/qa')
+  })
+
+  it('기본 상태에서는 결재 3건과 가동 3개를 적고, 수치가 바뀌면 칩이 따라간다', () => {
+    render(<App />)
+    expect(chip(/결재 대기 3건/)).toHaveTextContent('결재3')
+    expect(chip(/가동 중 프로젝트 3개/)).toHaveTextContent('가동3')
+    expect(banner()).toBeNull()
     cleanup()
     localStorage.clear()
     savePersonal()
-    location.hash = ''
-    render(<App />)
-    expect(within(banner()!).getAllByRole('link')).toHaveLength(2) // 기본 상태의 마감과 승인 대기(검수·승인 대기 프로젝트)
-  })
-
-  it('닫으면 같은 수치에서는 다시 열어도 숨고, 수치가 바뀌면 다시 보이며, 히스토리는 쌓지 않는다', () => {
-    const push = vi.spyOn(history, 'pushState')
-    const { unmount } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: '긴급 결재 배너 닫기' }))
-    expect(banner()).toBeNull()
-    expect(JSON.parse(localStorage.getItem('ceo-hq.urgent.dismissed')!)).toBe(signatureOf(count({})))
-    expect(push).not.toHaveBeenCalled()
-    unmount()
-    const again = render(<App />)
-    expect(banner()).toBeNull()
-    again.unmount()
     saveKey('commands', [order('a')])
     saveKey('relay', { a: { stage: 4 } })
     render(<App />)
-    expect(banner()).toHaveTextContent('승인 대기 4건')
+    expect(chip(/결재 대기 4건/)).toHaveTextContent('결재4')
   })
 
-  it('셋이 모두 0이면 그리지 않는다', () => {
+  it('셋이 모두 0이면 칩도 0을 적고 배너는 없다', () => {
     const all = agenda(OWN, now)
     saveKey('schedule', all.map((i) => i.id))
     saveKey('contests', { ...DEFAULTS.contests, done: all.flatMap((i) => i.contestId ?? []) })
     saveKey('projects', Object.fromEntries(mergeProjects({}).filter((p) => p.status === 'review').map((p) => [p.id, { status: 'active' as const }])))
     render(<App />)
     expect(count(loadState().state)).toEqual({ due: 0, approval: 0, fix: 0 })
+    expect(chip(/결재 대기 0건/)).toHaveTextContent('결재0')
     expect(banner()).toBeNull()
   })
 })

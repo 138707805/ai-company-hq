@@ -24,7 +24,7 @@ async function openSigned(tab = 'overview') {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-const LONG_NOTE = `[영상·미디어본부] ${'공개 출처 브리핑 보고가 길게 이어집니다. '.repeat(6)}끝까지 읽어야 하는 보고입니다.`
+const LONG_NOTE = `[영상·미디어부] ${'공개 출처 브리핑 보고가 길게 이어집니다. '.repeat(6)}끝까지 읽어야 하는 보고입니다.`
 const nkArtifact = { title: '북한 미사일 최신 현황 브리프 (영상)', kind: 'video', url: NK_URL, mime: 'video/mp4', sizeBytes: 7846345 }
 const nkCommand = {
   id: 'nk',
@@ -49,10 +49,10 @@ describe('v2.20.0 모바일 영상 차단 근본 수리 — 허용 목록 스트
   })
 })
 
-describe('v2.20.0 일정관리본부 산하 대외협력·예약팀', () => {
-  it('예약·문의·식당·소주·맛집·병원·배송·주문은 일정관리본부 · 대외협력·예약팀으로 분류된다', () => {
+describe('v2.20.0 일정관리부 산하 대외협력·예약팀', () => {
+  it('예약·문의·식당·소주·맛집·병원·배송·주문은 일정관리부 · 대외협력·예약팀으로 분류된다', () => {
     expect(classify('내 근처 소주한잔 할 곳 알아봐')).toBe('schedule')
-    expect(assigneeName('schedule', '내 근처 소주한잔 할 곳 알아봐')).toBe('일정관리본부 · 대외협력·예약팀')
+    expect(assigneeName('schedule', '내 근처 소주한잔 할 곳 알아봐')).toBe('일정관리부 · 대외협력·예약팀')
     for (const word of ['예약', '문의', '식당', '소주', '맛집', '병원', '배송', '주문']) {
       expect(classify(word), word).toBe('schedule')
       expect(RESERVATION_TEAM.keywords).toContain(word)
@@ -61,21 +61,21 @@ describe('v2.20.0 일정관리본부 산하 대외협력·예약팀', () => {
     expect(RESERVATION_TEAM.role).toContain('주문/배송 추적')
     expect(RESERVATION_TEAM.gate).toContain('CEO 선승인')
     expect(assignLabel(null)).toBe('자동 분류 대기')
-    expect(assigneeName('media', '영상 만들어')).toBe('영상·미디어본부')
+    expect(assigneeName('media', '영상 만들어')).toBe('영상·미디어부')
   })
 
-  it('조직도·업무 분배표·일정관리본부 화면·명령창에 산하 팀이 보인다', async () => {
+  it('조직도·업무 분배표·일정관리부 화면·명령창에 산하 팀이 보인다', async () => {
     open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
-    expect(within(tree).getByRole('link', { name: '일정관리본부, 화면 열기' }).parentElement).toHaveTextContent(`예하 ${CALENDAR_TEAM.name}·${RESERVATION_TEAM.name}`)
+    expect(within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent(`예하 ${CALENDAR_TEAM.name}·예약팀·건강관리팀`) // 좁은 폰 한 화면을 위해 팀 이름은 짧게, 건강관리팀을 함께 보인다
     const dispatch = screen.getByRole('table', { name: DISPATCH_TITLE })
-    expect(dispatch).toHaveTextContent('일정관리본부 (산하 캘린더 통합팀 · 대외협력·예약팀)')
+    expect(dispatch).toHaveTextContent('일정관리부 (산하 캘린더 통합팀 · 대외협력·예약팀)')
     for (const word of ['예약', '문의', '식당', '소주', '맛집', '병원', '배송', '주문']) expect(DISPATCH.find((d) => d.unit === 'schedule')!.keywords).toContain(word)
     expect(UNITS.find((u) => u.id === 'schedule')!.parts).toContain(RESERVATION_TEAM.name)
 
     location.hash = '#/schedule'
     render(<App />)
-    const head = screen.getByRole('heading', { level: 2, name: '일정관리본부' }).parentElement!
+    const head = screen.getByRole('heading', { level: 2, name: '일정관리부' }).parentElement!
     expect(head).toHaveTextContent('산하 캘린더 통합팀')
     expect(head).toHaveTextContent(`산하 ${RESERVATION_TEAM.name}`)
     fireEvent.click(screen.getByRole('button', { name: RESERVATION_TEAM.name }))
@@ -90,7 +90,7 @@ describe('v2.20.0 일정관리본부 산하 대외협력·예약팀', () => {
     open('overview')
     fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '명령창 열기' }))
     fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: '내 근처 소주한잔 할 곳 알아봐' } })
-    expect(screen.getByText(/담당:/)).toHaveTextContent('담당: 일정관리본부 · 대외협력·예약팀')
+    expect(screen.getByText(/담당:/)).toHaveTextContent('담당: 일정관리부 · 대외협력·예약팀')
   })
 })
 
@@ -127,9 +127,10 @@ describe('v2.20.0 진행 타임라인·상세 창', () => {
     await openSigned('overview')
     const list = await screen.findByRole('list', { name: '최근 처리 결과' })
     const item = list.querySelector<HTMLElement>('li.day-job')!
-    // 카드의 메모는 발신자 접두를 뺀 본문이고, 상세 창은 접두까지 포함한 보고 전문을 보여 준다.
-    expect(item.querySelector('.day-job-memo')!.textContent).toBe(LONG_NOTE.replace('[영상·미디어본부] ', ''))
-    fireEvent.click(item.querySelector('.day-job-text')!)
+    // 상황판의 최근 보고는 제목 한 줄만 적고, 누르면 공통 상세 창이 접두까지 포함한 보고 전문을 보여 준다.
+    expect(item.querySelector('.day-job-text')!.textContent).toBe('영상 만든거 보고해')
+    expect(item.querySelector('.day-job-memo')).toBeNull()
+    fireEvent.click(item.querySelector('.day-job-open')!)
 
     const dialog = await screen.findByRole('dialog', { name: '영상 만든거 보고해' })
     const timeline = within(dialog).getByRole('list', { name: '진행 상태 타임라인' })
@@ -138,7 +139,7 @@ describe('v2.20.0 진행 타임라인·상세 창', () => {
       '2진행2026-12-27 17:20 KST',
       '3완료2026-12-27 17:20 KST',
     ])
-    expect(within(dialog).getByLabelText('담당·분류')).toHaveTextContent('영상·미디어본부')
+    expect(within(dialog).getByLabelText('담당·분류')).toHaveTextContent('영상·미디어부')
     expect(within(dialog).getByLabelText('담당·분류')).toHaveTextContent('Google Flow Veo 3.1 Lite')
     expect(within(dialog).getByLabelText('담당·분류')).toHaveTextContent('클로드 듀엣')
     expect(within(dialog).getByLabelText('담당·분류')).toHaveTextContent('뮤즈')
@@ -162,7 +163,7 @@ describe('v2.20.0 진행 타임라인·상세 창', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: '비서실 채팅으로 이어가기' }))
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: '비서실 채팅' })).toBeVisible())
-    expect(location.hash).toBe('#/chat')
+    await waitFor(() => expect(location.hash).toBe('#/chat'))
   })
 
   it('CEO 명령창의 각 항목에서 전체 전문 보기를 열고, 비서실 채팅으로 이어가는 동선이 있다', async () => {
@@ -250,19 +251,19 @@ describe('v2.20.0 제안·개선함 + 모니터링', () => {
     const form = screen.getByRole('form', { name: '새 제안 추가' })
     fireEvent.change(within(form).getByLabelText('제안 제목'), { target: { value: '다음 주 교대 미리보기' } })
     fireEvent.change(within(form).getByLabelText('분류'), { target: { value: '조직' } })
-    fireEvent.change(within(form).getByLabelText('담당 부서'), { target: { value: '일정관리본부' } })
+    fireEvent.change(within(form).getByLabelText('담당 부서'), { target: { value: '일정관리부' } })
     fireEvent.change(within(form).getByLabelText('요약'), { target: { value: '다음 주 근무를 한눈에 봅니다.' } })
     fireEvent.click(within(form).getByRole('button', { name: '제안 추가' }))
-    await waitFor(() => expect(posts[1]).toEqual({ title: '다음 주 교대 미리보기', category: '조직', dept: '일정관리본부', impact: '보통', summary: '다음 주 근무를 한눈에 봅니다.' }))
+    await waitFor(() => expect(posts[1]).toEqual({ title: '다음 주 교대 미리보기', category: '조직', dept: '일정관리부', impact: '보통', summary: '다음 주 근무를 한눈에 봅니다.' }))
     await waitFor(() => expect(within(screen.getByRole('list', { name: '제안 목록' })).getAllByRole('listitem')).toHaveLength(5))
 
     // 부서별 가동률·최근 응답 상태 (11개 부서·실)
     const monitor = screen.getByRole('list', { name: '부서별 모니터링' })
     expect(within(monitor).getAllByRole('listitem')).toHaveLength(11)
-    const media = within(monitor).getByText('영상·미디어본부').closest('li')!
+    const media = within(monitor).getByText('영상·미디어부').closest('li')!
     expect(media).toHaveTextContent('완료율 100% (1/1)')
     expect(media).toHaveTextContent('최근 응답: 완료 · 2026-12-27 17:02')
-    expect(within(monitor).getByText('개발본부').closest('li')!).toHaveTextContent('최근 응답 없음')
+    expect(within(monitor).getByText('개발부').closest('li')!).toHaveTextContent('최근 응답 없음')
   })
 })
 

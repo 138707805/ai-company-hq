@@ -20,18 +20,20 @@ const open = (path: string) => {
 const region = (name: string) => screen.getByRole('region', { name })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 /** 2.11까지의 이름. 붙여 적으면 이 파일도 옛 이름을 쓰는 것이 된다. */
-const OLD = [['보안', '센터'], ['검수', '팀'], ['법무', '팀'], ['정보', '센터'], ['미디어제작', '본부'], ['API 비용', '관리본부']].map((w) => w.join(''))
+const OLD = [['보안', '센터'], ['검수', '팀'], ['법무', '팀'], ['정보', '센터'], ['미디어제작', '부'], ['API 비용', '관리부']].map((w) => w.join(''))
 /** 2.19에서 신설한 검수실 산하 3계층 팀 이름(~팀 규칙). 옛 1계층 이름과 달리 새 이름이므로 검사에서 뺀다. */
 const NEW_TEAM = ['탈AI·자연스러움 검수', '팀'].join('')
-const withoutNewTeam = (text: string) => text.replaceAll(NEW_TEAM, '')
+/** 법무실 0원 법률 허브의 공공기관 이름(법제처 국가법령정보센터). 2.11까지의 부서 이름과 무관한 고유명사라 검사에서 뺀다. */
+const LAW_CENTER = ['국가법령', '정보', '센터'].join('')
+const withoutNewTeam = (text: string) => text.replaceAll(NEW_TEAM, '').replaceAll(LAW_CENTER, '')
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now }))
 afterEach(() => void vi.restoreAllMocks())
 
-describe('실 → 본부 → 팀', () => {
-  it('직속은 ~실, 실무 본부는 ~본부, 정보본부 산하는 ~팀이다', () => {
+describe('실 → 부 → 팀', () => {
+  it('직속은 ~실, 실무 부는 ~부, 정보부 산하는 ~팀이다', () => {
     expect(DIRECTS.map((d) => [d.name, d.leader])).toEqual([['보안실', '보안실장 (직속)'], ['검수실', '검수실장 (직속)'], ['법무실', '법무실장 (직속)']])
-    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부'])
+    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발부', '공모전·전략부', '영상·미디어부', '커리어·학습부', '정보부', '일정관리부', '비용관리부', '실익관리부'])
     for (const id of ['media', 'intel', 'cost']) {
       const u = DIVISIONS.find((d) => d.id === id)!
       expect(u.leader).toBe(`${u.name}장`)
@@ -77,7 +79,7 @@ describe('보안실 원격·인프라팀', () => {
   })
 })
 
-describe('정보본부 4팀', () => {
+describe('정보부 4팀', () => {
   it('조직의 파트와 순서가 같고, 팀마다 공식 https 출처와 한계를 적는다', () => {
     expect(INTEL_TEAMS.map((t) => t.name)).toEqual(['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'])
     expect(INTEL_TEAMS.map((t) => t.name)).toEqual(UNITS.find((u) => u.id === 'intel')!.parts)
@@ -124,7 +126,7 @@ describe('업무 분배표와 RULES', () => {
   it.each([['org', DISPATCH_TITLE], ['charter', '업무 분배 매트릭스']])('#/%s의 ‘%s’는 네 열 열한 행의 표다', (tab, title) => {
     open(tab)
     const table = within(region(title)).getByRole('table', { name: DISPATCH_TITLE })
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['명령 키워드·유형', '담당 실·본부·팀', '기본 자동화 경로', '승인 게이트'])
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['명령 키워드·유형', '담당 실·부·팀', '기본 자동화 경로', '승인 게이트'])
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(11)
     for (const [i, d] of DISPATCH.entries()) for (const text of [d.keywords.join('/'), d.owner, d.automation, d.gate]) expect(rows[i]).toHaveTextContent(text)
@@ -166,7 +168,7 @@ describe('2026-12-27의 자료', () => {
     expect(PROJECTS.find((p) => p.id === 'ceo-hq')!.version).toBe('v2.16')
     expect(QA_HISTORY[0]).toEqual({
       id: 'ceo-hq-v2.15.0', name: '범용 비서실 v2.15.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 11:42', tests: '단위 1187/1187 · E2E 357/357 · 라이브 15/15',
-      note: '0원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보본부 Claude · PR #29 · main 7861177 배포',
+      note: '0원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보부 Claude · PR #29 · main 7861177 배포',
     })
     expect(QA_HISTORY[1]).toEqual({
       id: 'ceo-hq-v2.14.0', name: '범용 비서실 v2.14.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 10:23', tests: '단위 1112/1112 · E2E 345/345 · 라이브 13/13',
@@ -174,11 +176,11 @@ describe('2026-12-27의 자료', () => {
     })
     expect(QA_HISTORY[2]).toEqual({
       id: 'ceo-hq-v2.13.0', name: '범용 비서실 v2.13.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 08:59', tests: '단위 1066/1066 · E2E 333/333 · 라이브 20/20',
-      note: '명령창 모바일 중복 렌더 수리 · 서버 전송 상태·1탭 토큰 연결 · 개발본부 유지보수팀 · PR #27 · main ea54b07 배포',
+      note: '명령창 모바일 중복 렌더 수리 · 서버 전송 상태·1탭 토큰 연결 · 개발부 유지보수팀 · PR #27 · main ea54b07 배포',
     })
     expect(QA_HISTORY[3]).toEqual({
       id: 'ceo-hq-v2.12.0', name: '범용 비서실 v2.12.0', division: 'dev', verdict: 'pass', by: CHECKER, at: '2026-12-27 04:55', tests: '단위 1042/1042 · E2E 325/325 · 라이브 18/18',
-      note: '실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포',
+      note: '실→부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포',
     })
     expect(QA_HISTORY[4]).toMatchObject({ id: 'ceo-hq-v2.11.0', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25' })
   })

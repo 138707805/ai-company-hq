@@ -1,6 +1,6 @@
 import { AI_STAFF, AI_STAFF_TITLE, DISPATCH, DISPATCH_TITLE } from '../dispatch'
 
-const HEADS = ['명령 키워드·유형', '담당 실·본부·팀', '기본 자동화 경로', '승인 게이트']
+const HEADS = ['명령 키워드·유형', '담당 실·부·팀', '기본 자동화 경로', '승인 게이트']
 
 /** 전 부서 업무 분배표. 조직도와 헌법·SOP가 함께 쓴다. 넓지 않으면 한 행이 카드 한 장이 되고 열 이름은 칸마다 붙는다. */
 export default function DispatchTable({ title = DISPATCH_TITLE }: { title?: string }) {
@@ -39,15 +39,15 @@ export default function DispatchTable({ title = DISPATCH_TITLE }: { title?: stri
   )
 }
 
-const AI_HEADS = ['본부·실', '담당 AI·도구', '역할', '실제 연결·준비 상태 (0원 기준)']
+const AI_HEADS = ['부·실', '담당 AI·도구', '역할', '실제 연결·준비 상태 (0원 기준)']
 
-/** 본부별 전담 AI 배치 현황. 0원 기준 실제 연결과 준비만 된 것을 나눠 적는다. 조직도와 헌법·SOP 화면에 함께 보인다. */
+/** 부별 전담 AI 배치 현황. 0원 기준 실제 연결과 준비만 된 것을 나눠 적는다. 조직도와 헌법·SOP 화면에 함께 보인다. */
 export function AiStaffTable() {
   return (
     <section aria-labelledby="ai-staff-title">
       <div className="head">
         <h2 id="ai-staff-title">{AI_STAFF_TITLE}</h2>
-        <p>본부마다 맡은 AI와 도구입니다. 실제로 붙어 있는 것과 준비만 된 것을 나눠 적고, 검수실은 만든 AI와 다른 뇌로 교차 검수합니다.</p>
+        <p>부마다 맡은 AI와 도구입니다. 실제로 붙어 있는 것과 준비만 된 것을 나눠 적고, 검수실은 만든 AI와 다른 뇌로 교차 검수합니다.</p>
       </div>
       <table className="sheet-table dispatch ai-staff">
         <caption className="sr">{AI_STAFF_TITLE}</caption>

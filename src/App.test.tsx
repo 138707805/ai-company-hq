@@ -2,6 +2,7 @@ import { savePersonal } from './test-personal'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import ErrorBoundary from './ErrorBoundary'
 import { APPS, PROJECTS } from './data'
 import { DEFAULTS, PREFIX, exportJson, loadState } from './storage'
 import { TOKEN, logIn, mockServer } from './test-session'
@@ -20,16 +21,15 @@ beforeEach(() => {
 })
 
 describe('헤더와 개요', () => {
-  it('KPI와 조직도, 버전을 보여 준다', () => {
+  it('상황판 숫자 칩 세 개와 조직도, 버전을 보여 준다', () => {
     open('overview')
-    const kpi = (label: string) => within(screen.getByLabelText('핵심 지표')).getByText(label).parentElement
-    expect(kpi('가동 중')).toHaveTextContent('3')
-    expect(kpi('검수·승인 대기')).toHaveTextContent('3')
-    expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 견본 여행, Cell-Scientist
-    expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.21.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.21.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.21.0')
+    const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
+    expect(chips.map((a) => a.textContent)).toEqual(['결재3', 'D-72', '가동3']) // D-7 2건: 견본 여행, Cell-Scientist
+    expect(chips.map((a) => a.getAttribute('href'))).toEqual(['#/qa', '#/schedule', '#/projects?status=active'])
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.22.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.22.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.22.0')
+    expect(screen.getByRole('heading', { level: 2, name: '상황판' })).toBeVisible()
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -37,17 +37,17 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 예하 탈AI·자연스러움 검수팀', '법무실직속점검 0/19 ', '개발본부활성 2 예하 유지보수팀', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
-      '커리어·학습본부학습 앱 2·공고 3 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 예하 캘린더 통합팀·대외협력·예약팀', '비용관리본부$171.78 · −725분 ',
-      '실익관리본부만료 혜택 3·지원금 2 예하 마케팅팀 (예비 · 휴면)',
+      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 예하 탈AI·자연스러움 검수팀', '법무실직속점검 0/19 ', '개발부활성 2 예하 유지보수팀', '공모전·전략부공모전 3건 승인 대기 2', '영상·미디어부완료 자산 4편 승인 대기 4',
+      '커리어·학습부학습 앱 2·공고 3 ', '정보부OSINT 4묶음 ', '일정관리부다음 일정 D-1 예하 캘린더 통합팀·예약팀·건강관리팀', '비용관리부$171.78 · −725분 ',
+      '실익관리부만료 혜택 3·지원금 2 예하 마케팅팀 (예비 · 휴면)',
     ])
-    expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
+    expect(within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getByRole('link', { name: /D-7 이내 마감 2건/ })).toBeVisible()
   })
 
   it('탭 링크로 화면을 바꾼다', async () => {
     open('overview')
     fireEvent.click(screen.getByRole('link', { name: '공모전' }))
-    expect(await screen.findByRole('heading', { name: '공모전·전략본부' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: '공모전·전략부' })).toBeVisible()
     expect(screen.getByRole('link', { name: '공모전' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -123,7 +123,7 @@ describe('미니 시각화와 저장 안내·설정', () => {
     expect(within(settings()).getAllByRole('button').map((b) => b.textContent)).toEqual(['JSON 내보내기', 'JSON 가져오기', '전체 데이터 초기화'])
     expect(settings()).toHaveTextContent('변경 내용은 이 브라우저에 저장합니다.')
     fireEvent.click(screen.getByRole('link', { name: '공모전' }))
-    await screen.findByRole('heading', { name: '공모전·전략본부' })
+    await screen.findByRole('heading', { name: '공모전·전략부' })
     expect(settings().open).toBe(false)
   })
 })
@@ -289,49 +289,50 @@ describe('뒤로가기', () => {
     })
   const layer = (n: number) => vi.waitFor(() => expect(history.state?.layer ?? 0).toBe(n))
 
-  it.each(['', '#/foo'])('해시가 “%s”이면 엔트리를 늘리지 않고 개요로 바꾼다', (hash) => {
+  it.each(['', '#/foo'])('해시가 “%s”이면 엔트리를 늘리지 않고 첫 화면(채팅)으로 바꾼다', (hash) => {
     location.hash = hash
     const before = history.length
     render(<App />)
-    expect(location.hash).toBe('#/overview')
-    expect(tab()).toContain('개요')
+    expect(location.hash).toBe('#/chat')
+    expect(tab()).toContain('채팅')
     expect(history).toHaveLength(before)
   })
 
-  it('본부끼리 옮기면 엔트리를 바꿔 쓰고, 뒤로가기는 지나온 본부를 건너뛰어 개요로 돌아간다', async () => {
-    open('overview')
+  it('부끼리 옮기면 엔트리를 바꿔 쓰고, 뒤로가기는 지나온 부를 건너뛰어 첫 화면(채팅)으로 돌아간다', async () => {
+    open('chat')
     const push = vi.spyOn(history, 'pushState')
-    go('개요')
+    go('비서실 채팅')
     expect(push).not.toHaveBeenCalled()
     for (const name of ['프로젝트', '공모전', '보안실', '비용']) go(name)
     expect(push).toHaveBeenCalledTimes(1)
-    expect(history.state).toEqual({ layer: 0, base: ['overview'] })
+    expect(history.state).toEqual({ layer: 0, base: ['chat'] })
     document.documentElement.scrollTop = 500
     await traverse(-1)
-    expect(tab()).toContain('개요')
+    expect(tab()).toContain('채팅')
     expect(document.documentElement.scrollTop).toBe(0)
     await traverse(1)
     expect(tab()).toContain('비용')
     expect(push).toHaveBeenCalledTimes(1)
   })
 
-  it('개요 탭을 누르면 엔트리를 더하지 않고 깔려 있던 개요로 돌아간다', async () => {
-    open('overview')
+  it('상황판 탭을 누르면 엔트리를 더하지 않고 깔려 있던 상황판으로 돌아간다', async () => {
+    open('chat')
     const push = vi.spyOn(history, 'pushState')
     const replace = vi.spyOn(history, 'replaceState')
+    go('상황판')
     go('조직도')
     go('비용')
-    expect(push).toHaveBeenCalledTimes(2)
+    expect(push).toHaveBeenCalledTimes(3)
     replace.mockClear()
-    go('개요')
-    expect(tab()).toContain('개요')
+    go('상황판')
+    expect(tab()).toContain('상황판')
     await vi.waitFor(() => expect(location.hash).toBe('#/overview'))
-    expect(push).toHaveBeenCalledTimes(2)
+    expect(push).toHaveBeenCalledTimes(3)
     expect(replace).not.toHaveBeenCalled()
   })
 
   it('확인창, 편집기, 탭 순서로 하나씩 되돌린다', async () => {
-    open('overview')
+    open('chat')
     go('프로젝트')
     const editor = within(screen.getByRole('article', { name: 'IRONFRONT' })).getByText('진행률·상태 수정').closest('details')!
     fireEvent.click(editor.querySelector('summary')!)
@@ -346,14 +347,14 @@ describe('뒤로가기', () => {
     expect(editor).not.toHaveAttribute('open')
     expect(tab()).toContain('프로젝트')
     await traverse(-1)
-    expect(tab()).toContain('개요')
+    expect(tab()).toContain('채팅')
   })
 
   it.each([
     ['취소', () => click('취소')],
     ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
   ])('%s로 폼을 닫으면 엔트리도 정리한다', async (_, close) => {
-    open('overview')
+    open('chat')
     go('공모전')
     for (let i = 0; i < 3; i++) {
       click('새 항목 추가')
@@ -363,7 +364,7 @@ describe('뒤로가기', () => {
       await layer(0)
     }
     await traverse(-1)
-    expect(tab()).toContain('개요')
+    expect(tab()).toContain('채팅')
   })
 
   it('조합 중인 글자를 지우는 Escape는 폼을 닫지 않는다', () => {
@@ -374,16 +375,16 @@ describe('뒤로가기', () => {
   })
 
   it('폼을 연 채 다른 탭으로 가면 폼 엔트리는 남지 않는다', async () => {
-    open('overview')
+    open('chat')
     go('공모전')
     click('새 항목 추가')
     await layer(1)
-    go('영상·미디어본부')
+    go('영상·미디어부')
     expect(screen.queryByRole('form')).toBeNull()
     await vi.waitFor(() => expect(location.hash).toBe('#/media'))
     await layer(0)
     await traverse(-1)
-    expect(tab()).toContain('개요')
+    expect(tab()).toContain('채팅')
   })
 })
 
@@ -460,7 +461,7 @@ describe('승인·보류·지시', () => {
     click('IRONFRONT 지시')
     const input = screen.getByLabelText('화면 명령 또는 업무 지시')
     expect(input).toHaveValue('[IRONFRONT] ')
-    expect(screen.getByRole('dialog')).toHaveTextContent('대상 IRONFRONT · 개발본부 · Claude Code Opus 5.6 엑스트라')
+    expect(screen.getByRole('dialog')).toHaveTextContent('대상 IRONFRONT · 개발부 · Claude Code Opus 5.6 엑스트라')
     click('실행') // 이름만 있으면 보내지 않는다.
     expect(loadState().state.commands).toBeUndefined()
     fireEvent.change(input, { target: { value: '[IRONFRONT] 다크모드' } }) // 화면 명령으로 새지 않는다.
@@ -478,7 +479,7 @@ describe('AI 배정 미리보기와 권한대행', () => {
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       return document.getElementById('command-assign')!.textContent
     }
-    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어본부 · 도구: 클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)')
+    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어부 · 도구: 클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)')
     expect(preview('점심 메뉴 골라줘')).toBe('담당: 미분류 · 도구: 비서실이 정합니다')
     expect(preview('다크모드')).toBe('화면 명령입니다. 바로 실행합니다')
     expect(preview('')).toBe('')
@@ -497,28 +498,28 @@ describe('AI 배정 미리보기와 권한대행', () => {
     unmount()
     render(<App />)
     expect(screen.getByRole('switch', { name: '권한대행 모드 ON' })).toBeChecked()
-    expect(screen.getByText('권한대행 모드 ON', { selector: 'p' })).toBeVisible()
+    expect(document.querySelector('.board-more > summary')).toHaveTextContent('권한대행 ON')
     openPanel()
     expect(screen.getByText(/돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다/)).toBeVisible()
   })
 })
 
 describe('운영 모드와 듀엣 인수인계', () => {
-  const badges = () => [document.querySelector('.mode-now')!.textContent, document.querySelector('.mode-on')?.textContent]
+  const badges = () => [document.querySelector('.mode-now')!.textContent, document.querySelector('.board-more > summary small')?.textContent]
 
   it('피클 총괄로 시작하고, 바꾸면 개요의 운영 모드 배지만 따라가며 새로고침해도 남는다', () => {
     const { unmount } = open('overview')
-    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 피클 총괄'])
-    expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(4)
+    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 피클 총괄'])
+    expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(5)
     fireEvent.click(screen.getByRole('radio', { name: /클로드 메인 · 피클 보조 모드/ }))
-    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 클로드 메인'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 클로드 메인'])
     expect(screen.getByText('운영 모드를 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다.')).toBeVisible()
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).toHaveClass('primary')
     unmount()
     render(<App />)
-    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 듀엣 비상'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 듀엣 비상'])
     expect(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ })).toBeChecked()
     expect(loadState().state.mode).toBe('duet')
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
@@ -531,14 +532,14 @@ describe('운영 모드와 듀엣 인수인계', () => {
     const tab = vi.spyOn(window, 'open').mockReturnValue(null)
     open('overview')
     const board = document.querySelector('.handover')!
-    expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈. 지금 총괄은 실시간 연결을 켜야 확인합니다.')
+    expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠. 지금 총괄은 실시간 연결을 켜야 확인합니다.')
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
-    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 뮤즈 비상'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 뮤즈 비상'])
     expect(screen.getByRole('button', { name: '뮤즈 대행 넘기기' })).toHaveClass('primary')
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     click('뮤즈 대행 넘기기')
     expect(tab).toHaveBeenCalledExactlyOnceWith('https://muse.ai/', '_blank', 'noopener,noreferrer')
-    expect(writeText.mock.calls[0][0]).toMatch(/^# \[피클 권한대행 인수인계\]\n[^]*받는 AI: 뮤즈\n- 권한대행 서열: 피클 → 클로드 듀엣 → 뮤즈\n[^]*## 5대 절대 헌법/)
+    expect(writeText.mock.calls[0][0]).toMatch(/^# \[피클 권한대행 인수인계\]\n[^]*받는 AI: 뮤즈\n- 권한대행 서열: 피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠\n[^]*## 5대 절대 헌법/)
     expect(await screen.findByText('인수인계문을 클립보드에 복사했어요. 뮤즈에 붙여넣으세요')).toBeVisible()
   })
 
@@ -718,7 +719,7 @@ describe('보안실과 KV', () => {
     const fetched = mockFetch(() => reply({ configured: true, ok: true, assist: { ok: true, model: '@cf/test', text: '바로 시작하세요' } }))
     open('security')
     await logIn()
-    fireEvent.click(screen.getByRole('link', { name: '개요' }))
+    fireEvent.click(screen.getByRole('link', { name: '상황판' }))
     const instruct = async (text: string) => {
       openPanel()
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
@@ -732,7 +733,7 @@ describe('보안실과 KV', () => {
     await instruct('버그 고쳐줘')
     expect(lastSent(fetched).body).not.toHaveProperty('mode')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
-    expect(sent(fetched.mock.lastCall!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
+    expect(sent(fetched.mock.calls.findLast(([, init]) => init?.body)!)).toMatchObject({ url: '/api/command', body: { action: 'mode', mode: 'duet' } })
     expect(await instruct('버그 고쳐줘')).toEqual(['assist', true])
 
     fetched.mockImplementation(async () => reply({ error: 'storage_failed' }, 503))
@@ -778,7 +779,7 @@ describe('보안실과 KV', () => {
   })
 })
 
-describe('정보본부', () => {
+describe('정보부', () => {
   it('공개 피드는 버튼을 눌러야 부르고, 미연결이면 공개 링크와 샘플을 보여 준다', async () => {
     const fetched = mockServer(async () => new Response('', { status: 404 }))
     open('intel')
@@ -817,7 +818,7 @@ describe('정보본부', () => {
     const fetched = mockServer(async () => Response.json({ configured: true, assist: answers.shift() }))
     open('security')
     await logIn()
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보본부' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보부' }))
     expect(fetched).not.toHaveBeenCalled()
     const status = within(screen.getByRole('region', { name: '즉시 요약' })).getByRole('status')
     click('즉시 요약 요청')
@@ -834,44 +835,43 @@ describe('정보본부', () => {
 describe('개요 링크와 프로젝트 필터', () => {
   const pressed = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
 
-  it('KPI와 본부 카드는 목적지를 밝히는 링크다', () => {
+  it('상황판 숫자 칩과 상세 현황의 부 카드는 목적지를 밝히는 링크다', () => {
     open('overview')
-    const links = within(screen.getByRole('main')).getAllByRole('link')
-    expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
-      ['긴급: D-7 이내 마감 2건, 일정 화면 열기', '#/schedule'],
-      ['긴급: 승인 대기 3건, 검수실 화면 열기', '#/qa'],
-      [null, '#/security'], // 비서실 보고의 로그인
-      ['가동 중 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
-      ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
-      ['D-7 이내 마감 2건, 일정 화면에서 보기', '#/schedule'],
-      ['완료 4개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=done'],
-      ['비용·한도, 비용 화면에서 보기', '#/costs'],
-      [null, '#/org'],
-      [null, '#/diagnosis'],
+    const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
+    expect(chips.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['결재 대기 3건, 검수실 열기', '#/qa'],
+      ['D-7 이내 마감 2건, 일정 열기', '#/schedule'],
+      ['가동 중 프로젝트 3개, 프로젝트 보드 열기', '#/projects?status=active'],
+    ])
+    const covers = within(screen.getByRole('main')).getAllByRole('link').filter((a) => a.classList.contains('cover'))
+    expect(covers.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['프로젝트 구성, 화면에서 보기', '#/projects'],
+      ['비용·한도, 화면에서 보기', '#/costs'],
       ['보안실, 화면 열기', '#/security'],
       ['검수실, 화면 열기', '#/qa'],
       ['법무실, 화면 열기', '#/legal'],
-      ['개발본부, 화면 열기', '#/projects?division=dev'],
-      ['공모전·전략본부, 화면 열기', '#/contests'],
-      ['영상·미디어본부, 화면 열기', '#/media'],
-      ['커리어·학습본부, 화면 열기', '#/career'],
-      ['정보본부, 화면 열기', '#/intel'],
-      ['일정관리본부, 화면 열기', '#/schedule'],
-      ['비용관리본부, 화면 열기', '#/costs'],
-      ['실익관리본부, 화면 열기', '#/benefits'],
-      ['듀엣 열기(새 탭)', 'https://claude.ai/duet'],
-      ['뮤즈 열기(새 탭)', 'https://muse.ai/'],
+      ['개발부, 화면 열기', '#/projects?division=dev'],
+      ['공모전·전략부, 화면 열기', '#/contests'],
+      ['영상·미디어부, 화면 열기', '#/media'],
+      ['커리어·학습부, 화면 열기', '#/career'],
+      ['정보부, 화면 열기', '#/intel'],
+      ['일정관리부, 화면 열기', '#/schedule'],
+      ['비용관리부, 화면 열기', '#/costs'],
+      ['실익관리부, 화면 열기', '#/benefits'],
     ])
-    for (const link of links) expect(link.querySelector('a, button, input')).toBeNull()
+    expect(screen.getByRole('link', { name: '듀엣 열기(새 탭)' })).toHaveAttribute('href', 'https://claude.ai/duet')
+    expect(screen.getByRole('link', { name: '뮤즈 열기(새 탭)' })).toHaveAttribute('href', 'https://muse.ai/')
+    expect(screen.getByRole('link', { name: '닷츠 열기(새 탭)' })).toHaveAttribute('href', 'https://chatgpt.com/')
+    for (const link of within(screen.getByRole('main')).getAllByRole('link')) expect(link.querySelector('a, button, input')).toBeNull()
   })
 
   it('쿼리로 열면 필터가 켜지고, 칩을 바꾸면 엔트리를 늘리지 않고 주소만 바꾼다', () => {
     open('projects?status=review')
     expect(pressed('상태 필터')).toEqual(['검수·승인 대기'])
-    expect(pressed('본부 필터')).toEqual(['전체'])
+    expect(pressed('부 필터')).toEqual(['전체'])
     expect(screen.getAllByRole('article')).toHaveLength(3)
     const push = vi.spyOn(history, 'pushState')
-    click('공모전·전략본부')
+    click('공모전·전략부')
     expect(location.hash).toBe('#/projects?status=review&division=contest')
     expect(screen.getAllByRole('article')).toHaveLength(2)
     click('공모전')
@@ -890,20 +890,20 @@ describe('개요 링크와 프로젝트 필터', () => {
   })
 })
 
-describe('본부 화면', () => {
+describe('부 화면', () => {
   it.each([
-    ['schedule', '일정관리본부', 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀)'],
-    ['costs', '비용관리본부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
-    ['intel', '정보본부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
-    ['media', '영상·미디어본부', '기획부터 렌더링까지 영상을 만듭니다'],
-    ['career', '커리어·학습본부', '학습 도구와 교육 콘텐츠를 키웁니다'],
-    ['projects?division=dev', '개발본부', '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다'],
-    ['benefits', '실익관리본부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
+    ['schedule', '일정관리부', 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀 · 건강관리팀)'],
+    ['costs', '비용관리부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
+    ['intel', '정보부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
+    ['media', '영상·미디어부', '기획부터 렌더링까지 영상을 만듭니다'],
+    ['career', '커리어·학습부', '학습 도구와 교육 콘텐츠를 키웁니다'],
+    ['projects?division=dev', '개발부', '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다'],
+    ['benefits', '실익관리부', '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다'],
   ])('#/%s는 %s의 이름과 미션을 먼저 적고, 열한 화면으로 가는 링크를 둔다', (path, name, mission) => {
     open(path)
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(name)
     expect(screen.getByText(mission)).toBeVisible()
-    const links = within(screen.getByRole('list', { name: '본부 이동' })).getAllByRole('link')
+    const links = within(screen.getByRole('list', { name: '부 이동' })).getAllByRole('link')
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/benefits', '#/security', '#/qa', '#/legal'])
     expect(links.filter((a) => a.hasAttribute('aria-current')).map((a) => a.getAttribute('aria-label'))).toEqual([name])
   })
@@ -920,9 +920,9 @@ describe('본부 화면', () => {
     unmount()
     render(<App />)
     expect(screen.getByRole('checkbox', { name: '견본 방문 완료 체크' })).toBeChecked()
-    fireEvent.click(screen.getByRole('link', { name: '개요' }))
-    expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('1건')
-    expect(screen.getByRole('link', { name: '일정관리본부, 화면 열기' }).parentElement).toHaveTextContent('다음 일정 D-6')
+    fireEvent.click(screen.getByRole('link', { name: '상황판' }))
+    expect(within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getByRole('link', { name: /D-7 이내 마감 1건/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent('다음 일정 D-6')
   })
 
   it('연결돼 있으면 완료한 것만 KV에도 남기고, 실패해도 화면과 저장은 그대로다', async () => {
@@ -945,8 +945,8 @@ describe('본부 화면', () => {
   })
 
   it.each([
-    ['schedule', '견본 서류 마감 일정 지시', '2026-12-31 견본 서류 마감 준비 ', '일정관리본부'],
-    ['costs', 'Cloudflare 유료 업그레이드 불필요 지시', 'Cloudflare 유료 업그레이드 불필요', '비용관리본부'],
+    ['schedule', '견본 서류 마감 일정 지시', '2026-12-31 견본 서류 마감 준비 ', '일정관리부'],
+    ['costs', 'Cloudflare 유료 업그레이드 불필요 지시', 'Cloudflare 유료 업그레이드 불필요', '비용관리부'],
     ['security', '31개 저장소 Dependabot 알림 활성화 지시', '31개 저장소 Dependabot 알림 활성화', '보안실'],
   ])('#/%s의 [%s]는 글과 담당을 채운 명령창을 열고, 그대로 보낼 수 있다', (tab, button, text, division) => {
     open(tab)
@@ -997,7 +997,7 @@ describe('명령창', () => {
     expect(loadState().state.theme).toBe('dark')
   })
 
-  it('업무 지시는 시각과 본부를 붙여 저장하고, 완료와 삭제를 할 수 있다', () => {
+  it('업무 지시는 시각과 부를 붙여 저장하고, 완료와 삭제를 할 수 있다', () => {
     const { unmount } = open('overview')
     openPanel()
     say('   ')
@@ -1009,7 +1009,7 @@ describe('명령창', () => {
     openPanel()
     const item = screen.getByRole('checkbox', { name: '‘공모전 마감 좀 봐줘’ 완료' }).closest('li')!
     expect(item).toHaveTextContent('2027-01-04 09:00 KST')
-    expect(item).toHaveTextContent('공모전·전략본부')
+    expect(item).toHaveTextContent('공모전·전략부')
     fireEvent.click(within(item).getByRole('checkbox'))
     expect(loadState().state.commands).toMatchObject([{ done: true }])
     expect(screen.getByRole('button', { name: '비서 채팅용 복사' })).toBeDisabled()
@@ -1116,19 +1116,89 @@ describe('명령창', () => {
       expect(location.hash).toBe('#/overview')
     })
 
-    it.each([
-      ['not-allowed', /권한이 꺼져/],
-      ['no-speech', /말소리가 들리지/],
-      ['network', /연결하지 못했어요/],
-      ['그 밖의 오류', /알아듣지 못했어요/],
-    ])('%s 오류는 사유를 알린다', (error, text) => {
+    const fail = async (error: string) => {
       const mic = listen()
-      act(() => {
+      await act(async () => {
         mic.onerror!({ error })
         mic.onend!()
       })
+    }
+    /** 실패한 뒤 마이크를 직접 열어 본 결과와 사이트 권한 */
+    const device = (opened: string | null, state = 'denied') => {
+      const stop = vi.fn()
+      const getUserMedia = vi.fn(async () => {
+        if (opened) throw new DOMException('', opened)
+        return { getTracks: () => [{ stop }] }
+      })
+      vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaDevices: { getUserMedia }, permissions: { query: async () => ({ state }) } }))
+      return { stop, getUserMedia }
+    }
+
+    it.each([
+      ['not-allowed', 'NotAllowedError', 'denied', /^마이크 권한이 꺼져 있어요.*not-allowed \/ NotAllowedError \/ denied/],
+      ['not-allowed', 'NotAllowedError', 'granted', /사이트 권한은 허용인데 기기가 마이크를 막고.*granted/],
+      ['service-not-allowed', null, 'granted', /마이크는 켜지는데.*작동하지 않아요.*service-not-allowed \/ ok \/ granted/],
+      ['audio-capture', 'NotFoundError', 'granted', /마이크를 찾지 못했어요/],
+      ['audio-capture', 'NotReadableError', 'granted', /통화나 녹음 중인 앱/],
+    ])('%s 오류는 마이크를 열어 보고(%s, %s) 까닭과 코드를 알린다', async (error, opened, state, text) => {
+      const { stop } = device(opened, state)
+      await fail(error)
       expect(screen.getByText(text)).toBeVisible()
+      expect(stop).toHaveBeenCalledTimes(opened ? 0 : 1) // 열어 본 마이크는 바로 놓는다.
       expect(screen.getByRole('button', { name: '말하기' })).toBeVisible()
     })
+
+    it.each([
+      ['no-speech', /말소리가 들리지/],
+      ['network', /연결하지 못했어요/],
+      ['aborted', /중간에 멈췄어요/],
+      ['그 밖의 오류', /알아듣지 못했어요/],
+    ])('%s 오류는 마이크를 열지 않고 사유와 코드를 알린다', async (error, text) => {
+      const { getUserMedia } = device(null)
+      await fail(error)
+      expect(screen.getByText(text)).toHaveTextContent(`오류 코드: ${error}`)
+      expect(getUserMedia).not.toHaveBeenCalled()
+    })
+
+    it('말을 시작하기 전에는 마이크를 따로 열지 않고, 확인하는 사이 다시 누르면 늦은 안내를 버린다', async () => {
+      const { getUserMedia } = device(null)
+      const mic = listen()
+      expect(getUserMedia).not.toHaveBeenCalled()
+      let open!: (stream: object) => void
+      getUserMedia.mockImplementation(() => new Promise((resolve) => (open = resolve as typeof open)))
+      act(() => {
+        mic.onerror!({ error: 'not-allowed' })
+        mic.onend!()
+      })
+      expect(screen.getByText(/마이크를 확인하고 있어요/)).toBeVisible()
+      click('말하기')
+      await act(async () => open({ getTracks: () => [] }))
+      click('중지')
+      expect(screen.queryByText(/오류 코드/)).toBeNull()
+    })
+
+    it('음성인식을 시작하다 예외가 나도 화면이 살아 있고 까닭을 알린다', async () => {
+      vi.stubGlobal('webkitSpeechRecognition', class extends Fake {
+        start = vi.fn(() => {
+          throw new DOMException('', 'InvalidStateError')
+        })
+      })
+      open('overview')
+      openPanel()
+      await act(async () => click('말하기'))
+      expect(screen.getByText(/음성인식을 시작하지 못했어요.*오류 코드: start/)).toBeVisible()
+      expect(screen.getByRole('button', { name: '말하기' })).toBeVisible()
+      expect(input()).toBeEnabled()
+    })
   })
+})
+
+it('화면을 그리다 오류가 나면 흰 화면 대신 새로고침을 안내한다', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const Broken = () => {
+    throw new Error('깨짐')
+  }
+  render(<ErrorBoundary><Broken /></ErrorBoundary>)
+  expect(screen.getByRole('alert')).toHaveTextContent('화면을 표시하지 못했어요')
+  expect(screen.getByRole('button', { name: '새로고침' })).toBeVisible()
 })

@@ -1,4 +1,4 @@
-import { ORDER, aiName, type AiId } from './agents'
+import { ORDER, aiName, type LeadId } from './agents'
 import { commandLines } from './commands'
 import { ACTING, DIVISIONS, LAWS, STATUS_LABEL, modeOf } from './data'
 import { cleanText, contestDone, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
@@ -8,13 +8,14 @@ import type { State } from './storage'
 export const DEPUTIES = [
   { id: 'claude', name: '클로드 듀엣', short: '듀엣', url: 'https://claude.ai/duet' },
   { id: 'muse', name: '뮤즈', short: '뮤즈', url: 'https://muse.ai/' },
+  { id: 'dots', name: 'GPT 닷츠', short: '닷츠', url: 'https://chatgpt.com/' },
 ] as const
 
 /**
  * AI에 붙여넣거나 서버 통로로 줄 글. acting이면 총괄 비서실을 이어받는 인수인계문이고, 아니면 맡은 지시만 처리하라는 글이다.
  * 메모는 넣지 않고, 사용자가 쓴 글은 한 줄로 줄여 목록 모양을 지킨다.
  */
-export function handover(state: State, now: number, to: AiId = 'claude', acting = true): string {
+export function handover(state: State, now: number, to: LeadId = 'claude', acting = true): string {
   const projects = mergeProjects(state.projects)
   const active = projects.filter((p) => p.status !== 'done')
   const queue = (state.commands ?? []).filter((c) => !c.done).map((c) => ({ ...c, text: cleanText(c.text, 300) }))
@@ -39,7 +40,7 @@ export function handover(state: State, now: number, to: AiId = 'claude', acting 
       contests.map((c) => line(dday(c.deadline, now).label, cleanText(c.name, 200), formatDeadline(c.deadline), c.tags.join(', '), c.status && cleanText(c.status, 200), c.nextStep && `다음: ${cleanText(c.nextStep, 300)}`)),
     ),
     ...section(
-      '8본부 현황',
+      '8부 현황',
       DIVISIONS.map((d) => {
         const count = (status: string) => projects.filter((p) => p.division === d.id && p.status === status).length
         return `- ${d.name}: 가동 중 ${count('active')}, 검수·승인 대기 ${count('review')}, 완료 ${count('done')}`

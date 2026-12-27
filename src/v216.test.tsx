@@ -10,7 +10,7 @@ const open = (tab = 'overview') => {
   location.hash = `#/${tab}`
   return render(<App />)
 }
-const day = () => within(screen.getByRole('region', { name: '비서실 보고' }))
+const day = () => within(screen.getByRole('region', { name: '최근 보고' }))
 const push = () => within(screen.getByRole('region', { name: 'BY 알림 (Web Push)' }))
 const job = (id: string, more: object = {}) => ({ id, action: 'instruct', at, text: `지시 ${id}`, status: 'done', ...more })
 async function openSigned(tab = 'overview') {
@@ -35,8 +35,13 @@ describe('결과물 미리보기', () => {
     commands = [job('1', { artifacts: [drive, streamed, direct, image, doc, { title: '원문', kind: 'link', url: 'https://example.com/news' }] })]
     server()
     await openSigned()
-    await waitFor(() => expect(day().getByRole('group', { name: '결과물' })).toBeVisible())
-    expect(day().getAllByRole('button').filter((b) => /결과물 열기/.test(b.getAttribute('aria-label') ?? '')).map((b) => b.getAttribute('aria-label'))).toEqual([
+    await waitFor(() => expect(day().getByText('지시 1')).toBeVisible())
+    // 최근 보고 3줄에서는 한 줄만 보이고, 누르면 공통 상세 창에서 결과물을 연다.
+    expect(day().queryByRole('group', { name: '결과물' })).toBeNull()
+    fireEvent.click(day().getByRole('button', { name: '‘지시 1’ 전체 전문 보기' }))
+    const detail = await screen.findByRole('dialog', { name: '지시 1' })
+    await waitFor(() => expect(within(detail).getByRole('group', { name: '결과물' })).toBeVisible())
+    expect(within(detail).getAllByRole('button').filter((b) => /결과물 열기/.test(b.getAttribute('aria-label') ?? '')).map((b) => b.getAttribute('aria-label'))).toEqual([
       '영상 결과물 열기: 북한 미사일 브리프',
       '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)',
       '영상 결과물 열기: 현장 영상',
@@ -44,10 +49,11 @@ describe('결과물 미리보기', () => {
       'PDF 결과물 열기: 보고서 PDF',
       '링크 결과물 열기: 원문',
     ])
+    const top = () => screen.getAllByRole('dialog').at(-1)!
 
     // 허용 목록 밖의 드라이브 영상은 iframe 미리보기 틀을 쓰지 않고 새 창 안내만 남긴다.
-    fireEvent.click(day().getByRole('button', { name: '영상 결과물 열기: 북한 미사일 브리프' }))
-    let dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: '영상 결과물 열기: 북한 미사일 브리프' }))
+    let dialog = await screen.findByRole('dialog', { name: '북한 미사일 브리프' })
     expect(within(dialog).getByRole('heading', { name: '북한 미사일 브리프' })).toBeVisible()
     expect(dialog.querySelector('iframe')).toBeNull()
     expect(within(dialog).getByText(/이 영상은 앱 안에서 바로 재생할 수 없어요/)).toBeVisible()
@@ -55,41 +61,42 @@ describe('결과물 미리보기', () => {
     expect([out.getAttribute('href'), out.getAttribute('target')]).toEqual([drive.url, '_blank'])
     expect(dialog).toHaveTextContent('7.5 MB')
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
 
     // 허용 목록의 드라이브 영상은 같은 사이트 스트림 주소로 네이티브 <video>가 재생한다.
-    fireEvent.click(day().getByRole('button', { name: '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)' }))
-    dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)' }))
+    dialog = await screen.findByRole('dialog', { name: '북한 미사일 최신 현황 브리프 (영상)' })
     expect(dialog.querySelector('iframe')).toBeNull()
     const streamVideo = dialog.querySelector('video')!
     expect([streamVideo.getAttribute('src'), streamVideo.controls, streamVideo.hasAttribute('playsinline'), streamVideo.getAttribute('preload')]).toEqual(['/api/artifact/media?id=1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8', true, true, 'metadata'])
     expect(streamVideo.getAttribute('poster')).toBe('/media/nk-missile-brief-20261227-poster.jpg')
     expect(within(dialog).getByRole('link', { name: '새 창 열기' })).toHaveAttribute('href', streamed.url)
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
 
-    fireEvent.click(day().getByRole('button', { name: '영상 결과물 열기: 현장 영상' }))
-    dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: '영상 결과물 열기: 현장 영상' }))
+    dialog = await screen.findByRole('dialog', { name: '현장 영상' })
     const video = dialog.querySelector('video')!
     expect([video.getAttribute('src'), video.controls, video.hasAttribute('playsinline'), video.getAttribute('preload')]).toEqual(['/api/files/nk.mp4', true, true, 'metadata'])
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
 
-    fireEvent.click(day().getByRole('button', { name: '이미지 결과물 열기: 발사 궤적' }))
-    dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: '이미지 결과물 열기: 발사 궤적' }))
+    dialog = await screen.findByRole('dialog', { name: '발사 궤적' })
     expect(dialog.querySelector('img')!.getAttribute('src')).toBe('https://cdn.example.com/map.png')
     fireEvent.keyDown(dialog, { key: 'Escape' })
     fireEvent(dialog, new Event('close'))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
 
-    fireEvent.click(day().getByRole('button', { name: 'PDF 결과물 열기: 보고서 PDF' }))
-    dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: 'PDF 결과물 열기: 보고서 PDF' }))
+    dialog = await screen.findByRole('dialog', { name: '보고서 PDF' })
     expect(dialog.querySelector('iframe')!.getAttribute('src')).toBe('https://drive.google.com/file/d/doc1/preview')
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
 
-    fireEvent.click(day().getByRole('button', { name: '링크 결과물 열기: 원문' }))
-    dialog = screen.getByRole('dialog')
+    fireEvent.click(within(detail).getByRole('button', { name: '링크 결과물 열기: 원문' }))
+    dialog = await screen.findByRole('dialog', { name: '원문' })
     expect(dialog.querySelector('iframe')).toBeNull()
     expect(within(dialog).getByText(/앱 안 미리보기를 지원하지 않는 주소/)).toBeVisible()
+    expect(top()).toBe(dialog)
   })
 
   it('위험한 주소의 결과물은 그리지 않는다', async () => {
@@ -98,10 +105,13 @@ describe('결과물 미리보기', () => {
     await openSigned()
     await waitFor(() => expect(day().getByText('지시 1')).toBeVisible())
     expect(day().queryByRole('group', { name: '결과물' })).toBeNull()
+    fireEvent.click(day().getByRole('button', { name: '‘지시 1’ 전체 전문 보기' }))
+    const detail = await screen.findByRole('dialog', { name: '지시 1' })
+    expect(within(detail).queryByRole('group', { name: '결과물' })).toBeNull()
   })
 
   it('CEO 명령창에도 서버 기록의 결과물을 보여 준다', async () => {
-    const record = job('r1', { text: '북한 미사일 영상만들어와', note: '[총괄 비서실 · 협업: 정보본부 × 영상·미디어본부] 완성', artifacts: [drive] })
+    const record = job('r1', { text: '북한 미사일 영상만들어와', note: '[총괄 비서실 · 협업: 정보부 × 영상·미디어부] 완성', artifacts: [drive] })
     mockServer(
       async (url) => (url === '/api/commands?limit=100' ? Response.json({ configured: true, commands: [record] }) : Response.json({ configured: true, commands: [] })),
       undefined,
@@ -174,7 +184,7 @@ describe('로그아웃 뒤 남은 구독', () => {
     open()
     await waitFor(() => expect(push().getByText('로그인 필요 (기존 구독 유지)')).toBeVisible())
     expect(push().queryByText('알림 꺼짐')).toBeNull()
-    expect(day().getByText('BY 알림 로그인 필요 (기존 구독 유지)')).toBeVisible()
+    expect(screen.queryByText('BY 알림 로그인 필요 (기존 구독 유지)')).toBeNull() // BY 알림은 이제 상황판 안 ‘BY 알림 (Web Push)’ 카드 한 곳에만 적는다.
     fireEvent.click(push().getByRole('button', { name: '알림 끄기' }))
     await waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce())
     await waitFor(() => expect(push().getByText('알림 꺼짐')).toBeVisible())

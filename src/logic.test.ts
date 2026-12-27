@@ -124,7 +124,7 @@ describe('프로젝트', () => {
     expect(filterProjects(PROJECTS, 'done', '영상')).toEqual([])
   })
 
-  it('본부까지 함께 거른다', () => {
+  it('부까지 함께 거른다', () => {
     expect(filterProjects(PROJECTS, null, null, 'career').map((p) => p.id)).toEqual(['speakflow', 'orbit'])
     expect(filterProjects(PROJECTS, 'active', null, 'dev').map((p) => p.id)).toEqual(['ironfront', 'ceo-hq'])
     expect(filterProjects(PROJECTS, null, '웹앱', 'career').map((p) => p.id)).toEqual(['speakflow'])

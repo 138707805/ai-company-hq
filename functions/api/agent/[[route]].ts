@@ -1,6 +1,6 @@
 // AI마다 따로 받은 연결 코드로 맡은 지시와 현황을 읽고, 결과와 인수인계 메모만 남기는 공통 통로. 지우기, 결제, 제출, 설정, 모드 변경은 없다.
 import { HEARTBEAT_TTL_MS, queueMode, type Duty } from '../../../src/acting'
-import { AIS, headOf, isAi, isAssistant, owners, reportId, type AiId } from '../../../src/agents'
+import { AIS, headOf, isAi, isAssistant, isLead, owners, reportId, type AiId } from '../../../src/agents'
 import { LEGAL_DIRECT, isUrgent } from '../../../src/data'
 import { handover } from '../../../src/handover'
 import { LEGAL_PANELS, doneIn } from '../../../src/legal'
@@ -135,7 +135,7 @@ async function pin(request: Request, env: LiveEnv): Promise<Response> {
   const { HQ_DB: db } = env
   if (!db) return json({ error: 'db_missing' }, 501)
   const { ai } = accepted.body
-  if (ai !== null && !isAi(ai)) return json({ error: 'invalid_agent' }, 400)
+  if (ai !== null && !isLead(ai)) return json({ error: 'invalid_agent' }, 400)
   await run(db, ai ? ["INSERT OR REPLACE INTO acting_override (id, ai, at) VALUES ('now', ?1, ?2)", ai, new Date(now).toISOString()] : ['DELETE FROM acting_override'])
   const { acting, auto, transitions }: LiveActing = await settle(db, now)
   return json({ ok: true, acting, auto, transitions })

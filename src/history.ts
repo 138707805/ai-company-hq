@@ -12,8 +12,10 @@ export interface Filter {
 export interface Route extends Filter {
   tab: TabId
 }
-/** 뒤로가기가 돌아오는 화면. 개요가 맨 아래, 조직도가 그 위이고, 나머지 화면은 그 위에 하나만 놓인다. */
-export type Root = Extract<TabId, 'overview' | 'org'>
+/** 뒤로가기가 돌아오는 화면. 첫 화면인 채팅이 맨 아래, 상황판(개요)이 그 위, 조직도가 그 위이고, 나머지 화면은 그 위에 하나만 놓인다. */
+export type Root = Extract<TabId, 'chat' | 'overview' | 'org'>
+const ROOTS: readonly Root[] = ['chat', 'overview', 'org']
+const isRoot = (tab: TabId): tab is Root => (ROOTS as readonly TabId[]).includes(tab)
 /** 히스토리 엔트리 하나. layer는 그 엔트리에서 열려 있는 편집기·모달의 수, base는 그 아래에 깔린 루트들이다. */
 export interface Entry extends Route {
   layer: number
@@ -48,7 +50,7 @@ function parseFilter(hash: string): Filter {
 }
 
 const OWN_TAB: Partial<Record<UnitId, TabId>> = { contest: 'contests', media: 'media', career: 'career', intel: 'intel', schedule: 'schedule', cost: 'costs', benefits: 'benefits', security: 'security', qa: 'qa', legal: 'legal' }
-/** 본부의 일을 볼 수 있는 화면. 개발본부만 프로젝트 보드를 쓰고 나머지는 자기 화면이 있다. */
+/** 부의 일을 볼 수 있는 화면. 개발부만 프로젝트 보드를 쓰고 나머지는 자기 화면이 있다. */
 export const divisionRoute = (id: UnitId): Route => (OWN_TAB[id] ? { tab: OWN_TAB[id] } : { tab: 'projects', division: id as DivisionId })
 
 /** 맡은 프로젝트가 없는 곳의 예전 주소(`#/projects?division=intel`)는 빈 보드 대신 자기 화면으로 잇는다. */
@@ -61,14 +63,14 @@ function movedTab(hash: string) {
 export function readEntry(hash: string, state: Partial<Pick<Entry, 'layer' | 'base'>> | null): Entry {
   const { layer = 0, base = [] } = state ?? {}
   const moved = movedTab(hash)
-  return moved ? { tab: moved, layer, base } : { tab: parseHash(hash) ?? 'overview', layer, base, ...parseFilter(hash) }
+  return moved ? { tab: moved, layer, base } : { tab: parseHash(hash) ?? 'chat', layer, base, ...parseFilter(hash) }
 }
 
-/** 옮겨 갈 화면 아래에 남길 루트들 */
+/** 옮겨 갈 화면 아래에 남길 루트들. 채팅(첫 화면) → 상황판 → 조직도 순서로만 겹쳐 쌓인다. */
 function baseFor(now: Entry, to: TabId): Root[] {
-  const roots = now.tab === 'overview' || now.tab === 'org' ? [...now.base, now.tab] : now.base
-  if (to === 'overview') return []
-  return to === 'org' ? roots.filter((root) => root === 'overview') : roots
+  const roots = isRoot(now.tab) ? [...now.base, now.tab] : now.base
+  const upTo = ROOTS.indexOf(to as Root)
+  return upTo < 0 ? roots : roots.filter((root) => ROOTS.indexOf(root) < upTo)
 }
 
 /** 지금 엔트리를 화면 상태에 맞추는 다음 한 단계. 이미 맞으면 null. */
@@ -78,7 +80,7 @@ export function nextStep(now: Entry, want: Omit<Entry, 'base'>): Step | null {
     const extra = now.base.length + now.layer - base.length // 새 화면의 자리보다 위에 쌓인 엔트리 수
     if (extra > 0) return { go: -extra }
     const entry = { ...want, layer: 0, base }
-    return extra ? { push: entry } : { replace: entry } // 루트에서 들어갈 때만 한 칸 늘고, 본부끼리는 바꿔 쓴다.
+    return extra ? { push: entry } : { replace: entry } // 루트에서 들어갈 때만 한 칸 늘고, 부끼리는 바꿔 쓴다.
   }
   const { base } = now
   // 필터만 다르면 맨 아래 엔트리를 바꿔 쓴다. 편집기 엔트리는 그 위에 다시 쌓는다.

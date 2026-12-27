@@ -1,20 +1,20 @@
-// 본부 안 실무 파트의 패널에 채우는 자료. ops.ts와 같은 날(MEASURED) 맞췄고, 확인하지 못한 값은 ‘미확인’으로 적는다.
+// 부 안 실무 파트의 패널에 채우는 자료. ops.ts와 같은 날(MEASURED) 맞췄고, 확인하지 못한 값은 ‘미확인’으로 적는다.
 import { rangeText, sortAwards } from './award'
 import { APPS, CONTESTS, type PartOf } from './data'
 import { COST, type Order } from './ops'
 
 const UNKNOWN = '미확인'
 
-// 개발본부
+// 개발부
 
 /** 개발 프로젝트의 배포 현황. 버전과 상태는 프로젝트 보드를, 저장소와 라이브 주소는 APPS를 따른다. */
 export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.21.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.22.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
-/** 배포한 앱을 지키는 개발본부 산하 팀 */
+/** 배포한 앱을 지키는 개발부 산하 팀 */
 export const MAINTENANCE = {
   name: '유지보수팀' satisfies PartOf<'dev'>,
   roles: [
@@ -33,7 +33,7 @@ export const STATUS_PAGES = [
   ['Vercel', 'https://www.vercel-status.com/'],
 ] as const
 
-// 공모전·전략본부
+// 공모전·전략부
 
 /** 공모전 화면의 목록에는 없지만 준비 중인 출전 후보 */
 export const CANDIDATES: Order[] = [
@@ -52,7 +52,7 @@ export const DOCS = [
 /** 자체 추정 입상 확률을 높은 순서로. 주최 쪽이 낸 값이 아니다. */
 export const ODDS = sortAwards('odds')
 
-// 영상·미디어본부
+// 영상·미디어부
 
 /** video는 제작 파이프라인(VIDEOS)의 id다. */
 export const SCRIPTS: { name: string; note: string; video?: string }[] = [
@@ -75,7 +75,7 @@ export const WATERMARK = 'Veo 40×22px 워터마크 금지'
 /** Veo 3.1 Lite로 한 번 만들 때 드는 크레딧 */
 export const VEO_COST = 10
 
-// 커리어·학습본부
+// 커리어·학습부
 
 /** 블라인드 PDF로 내기 전에 확인할 것 */
 export const BLIND_CHECKS = [
@@ -87,7 +87,7 @@ export const BLIND_CHECKS = [
   { id: 'pdf', name: '공개 페이지 주소 대신 블라인드 PDF로 제출한다' },
 ] as const
 
-// 정보본부
+// 정보부
 
 /** 실무 파트가 보는 공개 피드 묶음(OSINT_GROUPS의 id) */
 export const FEEDS_OF: Record<PartOf<'intel'>, readonly string[]> = {
@@ -133,7 +133,7 @@ export const INTEL_TEAMS: { name: PartOf<'intel'>; role: string; output: string;
 ]
 export const INTEL_BOUNDS = '100% 공개 출처만 · 방어 한정 — 비공개·기밀 자료, 실제 작전·운용 실무 자료, 비공개·상업 정찰 영상, 선제 공격·역공격·사이버전은 다루지 않습니다.'
 
-// 일정관리본부
+// 일정관리부
 
 /** 등록해 둔 자동 예약. 이 앱이 실행하는 것은 아니다. */
 export const AUTOMATIONS: Order[] = [
@@ -146,7 +146,7 @@ export const AUTOMATIONS: Order[] = [
   { name: '모두의AI 답변 확인', note: '8시간마다' },
 ]
 
-// 비용관리본부
+// 비용관리부
 
 /** 기한이 지나면 사라지거나 멈추는 것 */
 export const EXPIRIES: Order[] = [
@@ -154,7 +154,7 @@ export const EXPIRIES: Order[] = [
   { name: 'Fable 초기화권', note: '2027-03-09 만료', at: COST.claude.fable },
 ]
 
-// 실익관리본부
+// 실익관리부
 
 /** 아직 실측하지 못한 혜택. 대표가 확인한 값만 채운다. */
 export const UNCHECKED: { part: PartOf<'benefits'>; name: string; note: string }[] = [
@@ -176,5 +176,5 @@ export const PRIZES: Order[] = sortAwards('odds')
 /** 예하 마케팅팀이 지킬 선 */
 export const MARKETING_RULES = [
   { title: '재직 중(겸직 안전선)', body: '수익·영업·판매는 하지 않습니다. 시장조사, 타깃·가격 가설, 무료 콘텐츠 기획, 앱 소개·랜딩 카피 초안만 준비합니다.' },
-  { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어본부와 연계합니다.' },
+  { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어부와 연계합니다.' },
 ] as const

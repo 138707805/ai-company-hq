@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { TOKEN, go, test } from './fixtures'
+import { TOKEN, go, test, openBoardDetails } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
 
@@ -23,7 +23,8 @@ test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결�
       },
     })
   })
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   const live = page.getByRole('region', { name: '실시간 현황' })
   await expect(live).toContainText('연결 전')
   expect(calls).toEqual([])
@@ -47,6 +48,7 @@ test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결�
   await page.reload()
   await expect(page.locator('#project-ironfront')).toContainText('100%')
   await go(page, 'overview')
+  await openBoardDetails(page)
   // 켜 뒀던 기기는 로그인 쿠키가 살아 있으면 새로 열어도 스스로 다시 연결한다(2.16).
   await expect(live).toContainText('마지막으로 받은 시각')
   await expect(live.getByLabel('CEO 토큰')).toHaveCount(0)
@@ -62,7 +64,8 @@ test('여러 AI: 한 지시를 두 AI에 맡기면 결과를 나란히 보고, �
     await route.fulfill({ json: { rev: ++rev, at, items: [...items], events: [], agents: [{ id: 'claude', seen: at }], checks: [] } })
   })
   await page.route('**/api/agent/key', (route) => route.fulfill({ json: { ok: true, code: 'f'.repeat(64) } }))
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   const panel = page.getByRole('dialog', { name: 'CEO 명령창' })
   await panel.getByRole('checkbox', { name: '클로드 듀엣' }).check()

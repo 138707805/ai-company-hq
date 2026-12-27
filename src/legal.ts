@@ -6,11 +6,28 @@ import { LEGAL_DIRECT, type PartOf, type UnitId } from './data'
 export const LEGAL_DISCLAIMER = 'AI 법무 실무 보조이며 변호사 자격이 없습니다. 공식 법적 효력·소송 대리·실제 고소/고발장 제출 대리는 불가합니다.'
 export const DRAFT_NOTICE = '변호사 확인 전 초안'
 
+/**
+ * 법무실 0원 법률 허브(2026-12-27 CEO 확정).
+ * 법제처 국가법령정보센터 무료 오픈 API는 준비 상태만 적고, 로톡은 무료 공개 검색·상담 직행 링크만 둔다.
+ * 슈퍼로이어 MCP는 유료 구독 전용이라 0원 모드에서 제외한다.
+ */
+export const LAW_OPEN_API = {
+  name: '법제처 국가법령정보센터 무료 오픈 API',
+  status: '연동 준비됨 (미연결)',
+  note: '법령·자치법규·판례를 공식 무료 API로 조회하도록 연결할 준비만 된 상태입니다. 법제처 OC 인증값(LAW_OPEN_API_OC)을 등록하면 서버에서 바로 연결합니다.',
+  url: 'https://open.law.go.kr/',
+} as const
+export const LEGAL_HUB_LINKS = [
+  { name: '로톡 무료 공개 검색·상담', url: 'https://www.lawtalk.co.kr/', note: '변호사·분야별 공개 정보와 상담 신청 창구로 바로 갑니다(로톡 첫 화면에서 검색·상담)' },
+  { name: '국가법령정보센터', url: 'https://www.law.go.kr/', note: '법령·판례·행정규칙 원문 확인' },
+  { name: '대한법률구조공단 132', url: 'https://www.klac.or.kr/', note: '무료 법률 상담 창구' },
+] as const
+
 export interface LegalCheck {
   id: string
   name: string
   note: string
-  /** 관련 지시를 가리는 낱말과 본부. 릴레이가 그 지시의 결재 전에 이 항목의 확인을 요구한다. */
+  /** 관련 지시를 가리는 낱말과 부. 릴레이가 그 지시의 결재 전에 이 항목의 확인을 요구한다. */
   words: RegExp
   units?: readonly UnitId[]
 }
@@ -74,7 +91,7 @@ export const LEGAL_PANELS: Record<PartOf<'legal'>, LegalPanel> = {
 export const LEGAL_CHECKS = LEGAL_DIRECT.parts.flatMap((part) => LEGAL_PANELS[part].checks)
 export const doneIn = (checks: LegalCheck[], done: string[] = []) => checks.filter((c) => done.includes(c.id)).length
 
-/** 그 지시를 결재하기 전에 확인할 항목. 낱말이나 담당 본부로 고르고, 법무실이 맡았는데 고른 것이 없으면 모두 본다. */
+/** 그 지시를 결재하기 전에 확인할 항목. 낱말이나 담당 부로 고르고, 법무실이 맡았는데 고른 것이 없으면 모두 본다. */
 export function relatedChecks({ text, division }: Pick<Command, 'text' | 'division'>): LegalCheck[] {
   const words = text.normalize('NFC').toLowerCase()
   const found = LEGAL_CHECKS.filter((c) => c.words.test(words) || c.units?.some((id) => id === division))

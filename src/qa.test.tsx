@@ -71,7 +71,7 @@ describe('검수 규칙', () => {
     expect(qaWaiting(rejected('cell-scientist-v3', '수치'), {})).toHaveLength(0)
   })
 
-  it('반려 문구는 맡은 본부에만 붙고, 여러 건이면 수를 함께 적는다', () => {
+  it('반려 문구는 맡은 부에만 붙고, 여러 건이면 수를 함께 적는다', () => {
     const one = rejected('sangju-v3', '서식 여백')
     expect([rejection(one, 'contest'), rejection(one, 'media'), rejection(undefined, 'contest')]).toEqual(['반려: 서식 여백', undefined, undefined])
     expect(rejection({ requests: [], marks: { ...one.marks, ...rejected('orbit-scientist', '출처 누락').marks } }, 'contest')).toBe('반려 2건: 출처 누락')
@@ -136,7 +136,7 @@ describe('검수 기록의 저장', () => {
   it.each<[string, unknown]>([
     ['배열', []],
     ['요청이 없는 기록', { marks: {} }],
-    ['모르는 본부', { requests: [{ ...extra, division: 'zzz' }], marks: {} }],
+    ['모르는 부', { requests: [{ ...extra, division: 'zzz' }], marks: {} }],
     ['근거를 끼워 넣은 요청', { requests: [{ ...extra, proof: { rule: ['ok', {}] } }], marks: {} }],
     ['모르는 게이트', { requests: [], marks: { a: { gates: ['x'] } } }],
     ['게이트를 덜 채운 통과', { requests: [], marks: { a: { gates: ['rule', 'facts', 'look'], verdict: 'pass', at } } }],
@@ -302,14 +302,14 @@ describe('검수실 화면', () => {
   it('이력은 끝난 열한 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.15.00원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보본부 Claude · PR #29 · main 7861177 배포단위 1187/1187 · E2E 357/357 · 라이브 15/15개발본부 · 2026-12-27 11:42 KST · 검수실(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.15.00원 Web Push(BY 알림) · 홈 최상단 비서실 보고 · AI 업무 게시판 반영 수리 · 정보부 Claude · PR #29 · main 7861177 배포단위 1187/1187 · E2E 357/357 · 라이브 15/15개발부 · 2026-12-27 11:42 KST · 검수실(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())
     vi.setSystemTime(now + 60_000)
     await reject(DAESUNG, '자막 여백')
     expect(log()).toHaveLength(QA_HISTORY.length + 2)
-    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상영상·미디어본부 · 2026-12-25 17:11 KST · 검수실(피클)`)
+    expect(log()[0]).toHaveTextContent(`반려${DAESUNG}반려: 자막 여백D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상영상·미디어부 · 2026-12-25 17:11 KST · 검수실(피클)`)
     expect(log()[1]).toHaveTextContent(`통과${CELL}CEO 결재(승인 대기)금지어·소속 문구 0건 · 블라인드 유지pytest 35/35`)
     unmount()
     open('qa')
@@ -330,7 +330,7 @@ describe('검수실 화면', () => {
     expect(log()[0]).toHaveTextContent(`반려: ${reason}`)
     expect(document.querySelector('nav .count')).toHaveTextContent(/^5 대기 5건$/)
     await go('조직도')
-    expect(cell('공모전·전략본부')).toHaveTextContent(`반려: ${reason}`)
+    expect(cell('공모전·전략부')).toHaveTextContent(`반려: ${reason}`)
   })
 
   it('‘직접 입력’ 칩은 반려하지 않고 입력칸에 초점을 둔다', () => {
@@ -343,7 +343,7 @@ describe('검수실 화면', () => {
     expect(loadState().state.qa).toBeUndefined()
   })
 
-  it('통과하면 시각과 결재 대기를 적고, 연결 프로젝트와 조직도, 본부 보고를 함께 바꾼다', async () => {
+  it('통과하면 시각과 결재 대기를 적고, 연결 프로젝트와 조직도, 부 보고를 함께 바꾼다', async () => {
     saveKey('projects', { sangju: { status: 'active' } })
     open('qa')
     const name = '상주 삼백야 v3 서식2·3'
@@ -356,7 +356,7 @@ describe('검수실 화면', () => {
     expect(loadState().state.projects.sangju.status).toBe('review')
     await go('조직도')
     expect(cell('검수실')).toHaveTextContent('검수 큐 5건 승인 대기 1')
-    expect(cell('공모전·전략본부')).toHaveTextContent('승인 대기 2')
+    expect(cell('공모전·전략부')).toHaveTextContent('승인 대기 2')
     await go('공모전')
     expect(within(screen.getByRole('list', { name: '검수 결과' })).getByRole('listitem')).toHaveTextContent(`${name} CEO 결재 승인 대기`)
 
@@ -367,7 +367,7 @@ describe('검수실 화면', () => {
     expect(cell('검수실')).not.toHaveTextContent('승인 대기')
   })
 
-  it('반려는 사유가 있어야 하고, 본부 화면과 조직도에 배지로 뜨며, 결재 대기이던 프로젝트를 내린다', async () => {
+  it('반려는 사유가 있어야 하고, 부 화면과 조직도에 배지로 뜨며, 결재 대기이던 프로젝트를 내린다', async () => {
     open('qa')
     click(`${CELL} 반려`)
     const box = screen.getByLabelText(/^반려 사유/)
@@ -385,18 +385,18 @@ describe('검수실 화면', () => {
     expect(card(CELL).getByText('반려: 출처 2건 누락')).toBeVisible()
     expect(loadState().state.projects['cell-scientist'].status).toBe('active')
     await go('조직도')
-    expect(cell('공모전·전략본부')).toHaveTextContent('승인 대기 1반려: 출처 2건 누락')
-    expect(cell('영상·미디어본부')).not.toHaveTextContent('반려')
+    expect(cell('공모전·전략부')).toHaveTextContent('승인 대기 1반려: 출처 2건 누락')
+    expect(cell('영상·미디어부')).not.toHaveTextContent('반려')
     await go('공모전')
     expect(screen.getByRole('list', { name: '검수 결과' })).toHaveTextContent(`${CELL} 반려: 출처 2건 누락`)
-    await go('영상·미디어본부')
+    await go('영상·미디어부')
     expect(screen.queryByRole('list', { name: '검수 결과' })).toBeNull()
   })
 
-  it('영상 항목의 반려는 영상·미디어본부에 뜬다', async () => {
+  it('영상 항목의 반려는 영상·미디어부에 뜬다', async () => {
     open('qa')
     await reject(YUNCHO, '음량 미달')
-    await go('영상·미디어본부')
+    await go('영상·미디어부')
     expect(screen.getByRole('list', { name: '검수 결과' })).toHaveTextContent(`${YUNCHO} 반려: 음량 미달`)
   })
 

@@ -11,6 +11,7 @@ import { focusSoon } from './focus'
 import Icon from './Icon'
 import { BUSY, OFFLINE, UNAUTHORIZED, assistOf, signedIn, type Assist, type Reply } from './kv'
 import { kstMinute, toggle } from './logic'
+import { micProblem } from './mic'
 import { DISPATCH_TITLE } from './dispatch'
 import { LOGIN_NOTE, LoginForm, LoginState } from './Login'
 import Modal from './Modal'
@@ -29,15 +30,6 @@ interface Recognition {
   abort(): void
 }
 type SpeechWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
-
-const DENIED = '마이크 권한이 꺼져 있어요. 브라우저 설정에서 허용하거나 아래에 입력해 주세요.'
-const SPEECH_ERRORS: Record<string, string> = {
-  'not-allowed': DENIED,
-  'service-not-allowed': DENIED,
-  'no-speech': '말소리가 들리지 않았어요. 다시 눌러 말해 주세요.',
-  'audio-capture': '마이크를 찾지 못했어요. 연결을 확인하거나 아래에 입력해 주세요.',
-  network: '브라우저의 음성인식에 연결하지 못했어요. 아래에 입력해 주세요.',
-}
 
 /** 지시 id마다 지금 보내는 중인 전송이나 실패한 전송. error가 없으면 보내는 중이고, 성공하면 지운다. name은 다시 보낼 때 쓸 대상 이름이다. */
 export type Posts = Record<string, { name?: string; error?: string } | undefined>
@@ -129,12 +121,14 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
+  const [problem, setProblem] = useState('') // 마이크 안내. 폰에서도 바로 보이게 버튼 아래에 따로 둔다.
   const [detail, setDetail] = useState<DetailCommand | null>(null)
   const [listening, setListening] = useState(false)
   const [ai, setAi] = useState<TaskAi[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
   const [remote, setRemote] = useState<Map<string, RemoteCommand>>() // 서버의 답을 한 번도 받지 못했으면 없다.
   const turn = useRef(0)
+  const attempt = useRef(0) // 늦게 끝난 마이크 확인이 다음 안내를 덮지 않게 한다.
   const input = useRef<HTMLInputElement>(null)
   const { SpeechRecognition, webkitSpeechRecognition } = window as SpeechWindow
   const Speech = SpeechRecognition ?? webkitSpeechRecognition
@@ -234,6 +228,8 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
   }
 
   async function execute(said: string) {
+    attempt.current++
+    setProblem('')
     if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
     const command = target ? null : screenCommand(said)
     if (command) return run(command)
@@ -249,6 +245,14 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
     if (data) refresh()
   }
 
+  async function explain(error: string) {
+    const mine = ++attempt.current
+    setProblem('마이크를 확인하고 있어요. 권한 창이 뜨면 허용해 주세요.')
+    const text = await micProblem(error)
+    if (mine === attempt.current) setProblem(text)
+  }
+  const onProblem = useEffectEvent((error: string) => void explain(error))
+
   const onFinal = useEffectEvent((said: string) => {
     setListening(false)
     execute(said)
@@ -256,7 +260,13 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
 
   useEffect(() => {
     if (!listening || !Speech) return
-    const recognition = new Speech()
+    let recognition: Recognition
+    try {
+      recognition = new Speech()
+    } catch {
+      setListening(false)
+      return onProblem('start')
+    }
     recognition.lang = 'ko-KR'
     recognition.interimResults = true
     recognition.continuous = false
@@ -275,9 +285,14 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
       // 안드로이드 Chrome은 중간 결과도 confidence가 0인 최종 결과로 보내므로, 그때는 인식이 끝난 뒤 실행한다.
       if (final && last[0].confidence !== 0) finish()
     }
-    recognition.onerror = (e) => setMessage({ text: SPEECH_ERRORS[e.error] ?? '음성을 알아듣지 못했어요. 다시 누르거나 아래에 입력해 주세요.', error: true })
+    recognition.onerror = (e) => onProblem(e.error)
     recognition.onend = () => (final ? finish() : setListening(false))
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      setListening(false)
+      onProblem('start')
+    }
     // 중지를 누르거나 명령창을 닫으면 마이크를 바로 놓는다. 그때까지 들은 글자는 입력칸에 남는다.
     return () => {
       recognition.onresult = recognition.onerror = recognition.onend = null
@@ -340,6 +355,8 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
             <button
               type="button"
               onClick={() => {
+                attempt.current++
+                setProblem('')
                 setMessage(null)
                 if (!listening) setText(prefix)
                 setListening(!listening)
@@ -352,6 +369,11 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           </div>
         ) : (
           <p className="mic">이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요</p>
+        )}
+        {problem && (
+          <p className="command-status error" role="alert">
+            {problem}
+          </p>
         )}
 
         {acting && <p className="acting-note">권한대행 모드 ON. 돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다</p>}

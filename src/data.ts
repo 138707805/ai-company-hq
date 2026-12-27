@@ -14,30 +14,30 @@ export type Tag = (typeof TAGS)[number]
 export const CONTEST_TAGS = ['0원', '승인 필요', '재제출 가능'] as const
 export type ContestTag = (typeof CONTEST_TAGS)[number]
 
-/** 실무 본부 8개. 이름은 직속이 ~실, 실무가 ~본부, 그 산하가 ~팀이다. work와 tool은 총괄 비서실의 배정표다. */
+/** 실무 8부(4×2 대칭). 이름은 직속이 ~실, 실무가 ~부, 그 산하가 ~팀이다. work와 tool은 총괄 비서실의 배정표다. */
 export const DIVISIONS = [
-  { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'], work: '개발·웹앱·게임·PR·유지보수·장애 대응', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'contest', name: '공모전·전략본부', leader: '공모전·전략본부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'media', name: '영상·미디어본부', leader: '영상·미디어본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: '클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)' },
-  { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'intel', name: '정보본부', leader: '정보본부장', short: '정보', role: '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다', parts: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'], work: '공개 OSINT·국제분쟁 징후·공개 지형·재난·CVE', tool: 'Claude (Opus 5.6 엑스트라 · 심층 공개출처 종합 분석) + RSS · Cloudflare Workers AI · Gemini' },
-  { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀)', parts: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀'], work: '일정·교대근무 충돌·마감 알림·예약·장소 탐색', tool: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합 + 스케줄 자동화' },
-  { id: 'cost', name: '비용관리본부', leader: '비용관리본부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
-  { id: 'benefits', name: '실익관리본부', leader: '실익관리본부장', short: '실익', role: '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다', parts: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'], work: '할인·포인트·지원금·무료 혜택·상금 비교', tool: 'Workers AI·캘린더·구독 혜택 추적' },
+  { id: 'dev', name: '개발부', leader: '개발부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'], work: '개발·웹앱·게임·PR·유지보수·장애 대응', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'contest', name: '공모전·전략부', leader: '공모전·전략부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'media', name: '영상·미디어부', leader: '영상·미디어부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: '클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)' },
+  { id: 'career', name: '커리어·학습부', leader: '커리어·학습부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
+  { id: 'intel', name: '정보부', leader: '정보부장', short: '정보', role: '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다', parts: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'], work: '공개 OSINT·국제분쟁 징후·공개 지형·재난·CVE', tool: 'Claude (Opus 5.6 엑스트라 · 심층 공개출처 종합 분석) + RSS · Cloudflare Workers AI · Gemini' },
+  { id: 'schedule', name: '일정관리부', leader: '일정관리부장', short: '일정', role: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀 · 건강관리팀)', parts: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀', '건강관리팀'], work: '일정·교대근무 충돌·마감 알림·예약·장소 탐색·건강검진·병원 일정', tool: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합 + 스케줄 자동화' },
+  { id: 'cost', name: '비용관리부', leader: '비용관리부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
+  { id: 'benefits', name: '실익관리부', leader: '실익관리부장', short: '실익', role: '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다', parts: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'], work: '할인·포인트·지원금·무료 혜택·상금 비교', tool: 'Workers AI·캘린더·구독 혜택 추적' },
 ] as const satisfies readonly Unit[]
-/** 본부가 아니라 총괄 비서실 직속이다. */
+/** 부가 아니라 총괄 비서실 직속이다. */
 export const SECURITY_DIRECT = {
   id: 'security', name: '보안실', leader: '보안실장 (직속)', short: '보안', role: '전 앱·저장소·계정 방어 보안과 로컬 포렌식·암호학 분석, KV 명령 큐 보안 검문을 맡습니다', parts: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문', '원격·인프라'], work: '취약점·시크릿·헤더·포렌식·암호학', tool: '브라우저 100% 로컬 분석',
 } as const satisfies Unit
-/** 보안실과 같은 총괄 비서실 직속. parts는 검수 게이트 다섯 개이고 순서가 qa.ts의 QA_GATES와 같다. ④ 탈AI 게이트는 산하 탈AI·자연스러움 검수팀이 맡아 제작 본부가 셀프 통과할 수 없다. */
+/** 보안실과 같은 총괄 비서실 직속. parts는 검수 게이트 다섯 개이고 순서가 qa.ts의 QA_GATES와 같다. ④ 탈AI 게이트는 산하 탈AI·자연스러움 검수팀이 맡아 제작 부가 셀프 통과할 수 없다. */
 export const QA_DIRECT = {
-  id: 'qa', name: '검수실', leader: '검수실장 (직속)', short: '검수', role: '본부의 결과물을 따로 검수해, 다섯 게이트를 모두 통과한 것만 CEO 결재로 올립니다 (산하 탈AI·자연스러움 검수팀)', parts: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', '탈AI·자연스러움', 'CEO 선승인'], work: '독립 검수·5대 게이트·탈AI·반려', tool: '브라우저 로컬 검수 + KV',
+  id: 'qa', name: '검수실', leader: '검수실장 (직속)', short: '검수', role: '부의 결과물을 따로 검수해, 다섯 게이트를 모두 통과한 것만 CEO 결재로 올립니다 (산하 탈AI·자연스러움 검수팀)', parts: ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', '탈AI·자연스러움', 'CEO 선승인'], work: '독립 검수·5대 게이트·탈AI·반려', tool: '브라우저 로컬 검수 + KV',
 } as const satisfies Unit
-/** 검수실 산하 팀. 독립 직속 검수실 소속이라 제작 본부가 셀프로 통과시킬 수 없다. */
-export const ANTI_AI_TEAM = { unit: 'qa', name: '탈AI·자연스러움 검수팀', reason: '독립 직속 검수실 소속 — 제작 본부 셀프 통과 불가' } as const
-/** 일정관리본부 산하 팀. Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합을 맡는다. */
+/** 검수실 산하 팀. 독립 직속 검수실 소속이라 제작 부가 셀프로 통과시킬 수 없다. */
+export const ANTI_AI_TEAM = { unit: 'qa', name: '탈AI·자연스러움 검수팀', reason: '독립 직속 검수실 소속 — 제작 부 셀프 통과 불가' } as const
+/** 일정관리부 산하 팀. Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합을 맡는다. */
 export const CALENDAR_TEAM = { unit: 'schedule', name: '캘린더 통합팀', tool: 'Google · NAVER · TimeTree(Wonderful 3) 3중 통합', state: 'TimeTree Wonderful 3 웹 세션 연동 완료' } as const
-/** 일정관리본부 산하 팀. 식당·병원·모임 예약, 장소 탐색, 문의·민원 초안, 주문·배송 추적, 외부 연락 준비를 맡는다. 전화·결제·외부 최종 발송·예약 확정은 CEO 선승인이다. */
+/** 일정관리부 산하 팀. 식당·병원·모임 예약, 장소 탐색, 문의·민원 초안, 주문·배송 추적, 외부 연락 준비를 맡는다. 전화·결제·외부 최종 발송·예약 확정은 CEO 선승인이다. */
 export const RESERVATION_TEAM = {
   unit: 'schedule',
   name: '대외협력·예약팀',
@@ -46,21 +46,29 @@ export const RESERVATION_TEAM = {
   state: '0원 조사·초안까지 자동 분류 · 전화·결제·예약 확정은 대표 승인',
   keywords: ['예약', '문의', '식당', '소주', '맛집', '병원', '배송', '주문'],
 } as const
+/** 일정관리부 산하 팀(2026-12-27 CEO 신설). 검진·스케일링·교대근무 컨디션·병원 일정을 맡는다. 삼성 헬스·웨어러블 API는 웹앱 미연결이고, 개인 날짜는 넣지 않는다. */
+export const HEALTH_TEAM = {
+  unit: 'schedule',
+  name: '건강관리팀',
+  role: '국가건강검진·치과 스케일링·교대근무(4주 주기) 컨디션 점검 · 병원 방문 일정 준비',
+  state: '삼성 헬스·웨어러블 API 미연결 · 캘린더·수동 체크 기반',
+  gate: '병원 예약·전화·결제는 대외협력·예약팀과 CEO 선승인 연계',
+} as const
 /** 셋째 직속. parts는 Legal 화면의 파트 버튼이고 순서가 legal.ts의 LEGAL_PANELS와 같다. */
 export const LEGAL_DIRECT = {
   id: 'legal', name: '법무실', leader: '법무실장 (직속)', short: '법무', role: '제출과 배포 전에 복무·겸직, 약관·저작권, 개인정보를 점검하고 분쟁 초안을 돕습니다', parts: ['복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'], work: '복무·겸직·저작권·약관·개인정보·분쟁 초안', tool: '브라우저 100% 로컬 법무 보조',
 } as const satisfies Unit
 export const DIRECTS = [SECURITY_DIRECT, QA_DIRECT, LEGAL_DIRECT] as const
-/** short는 좁은 화면의 ‘본부 이동’에서, leader는 요약 보고와 본부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
+/** short는 좁은 화면의 ‘부 이동’에서, leader는 요약 보고와 부 안 조직도에서 쓰는 이름이다. parts는 그 아래 실무 파트다. */
 interface Unit { id: string; name: string; leader: string; short: string; role: string; parts: readonly string[]; work: string; tool: string }
 export type DivisionId = (typeof DIVISIONS)[number]['id']
-/** 일을 맡는 곳: 본부 8개와 직속 보안실·검수실·법무실 */
+/** 일을 맡는 곳: 부 8개와 직속 보안실·검수실·법무실 */
 export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
-/** 그 본부나 실의 실무 파트 이름 */
+/** 그 부나 실의 실무 파트 이름 */
 export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
-/** 실익관리본부 예하의 휴면 팀. 조직 수와 조직도의 칸에는 넣지 않는다. */
+/** 실익관리부 예하의 휴면 팀. 조직 수와 조직도의 칸에는 넣지 않는다. */
 export const MARKETING = { name: '마케팅팀', state: '예비 · 휴면', reason: '겸직 안전선' } as const
 /** 요약 보고를 올리는 열두 자리 */
 export const LEADERS = [SECRETARIAT, ...UNITS]
@@ -78,11 +86,12 @@ export const MODES = [
   { id: 'claude', head: 'claude', name: '클로드 메인 · 피클 보조 모드', short: '클로드 메인', desc: '무거운 개발·실행은 클로드 코드와 듀엣이 맡고, 피클은 조율·마감·검수만 해 토큰을 아낍니다' },
   { id: 'duet', head: 'claude', name: '듀엣 단독 비상 모드', short: '듀엣 비상', desc: '피클 토큰이 0일 때 씁니다. KV에 연결하면 지시마다 무료 Workers AI가 답하고, 큰일은 클로드 듀엣에 넘깁니다' },
   { id: 'muse', head: 'muse', name: '뮤즈 단독 비상 모드', short: '뮤즈 비상', desc: '피클과 클로드의 토큰이 모두 0일 때 씁니다. 뮤즈를 연결해 두면 AI를 정하지 않은 지시와 앞의 AI가 끝내지 못한 지시를 뮤즈가 맡습니다' },
+  { id: 'dots', head: 'dots', name: 'GPT 닷츠 단독 비상 모드', short: '닷츠 비상', desc: '피클·클로드·뮤즈의 토큰이 모두 0일 때 씁니다. 4순위 GPT 닷츠가 MCP로 지시와 보고를 이어받습니다' },
 ] as const
 export type ModeId = (typeof MODES)[number]['id']
 export const isMode = (v: unknown): v is ModeId => MODES.some((m) => m.id === v)
 /** 피클이 토큰을 다 써 다른 AI가 총괄 비서실을 대신하는 모드 */
-export const isUrgent = (id?: ModeId) => id === 'duet' || id === 'muse'
+export const isUrgent = (id?: ModeId) => id === 'duet' || id === 'muse' || id === 'dots'
 export const modeOf = (id?: ModeId) => MODES.find((m) => m.id === id) ?? MODES[0]
 
 export interface Project {
@@ -290,12 +299,12 @@ export const RULES = [
 export const DAILY = [
   { time: '00:00~04:00', title: '야간 배치', body: '테스트, 렌더링처럼 오래 걸리는 작업을 돌립니다' },
   { time: '08:30', title: '모닝 브리핑', body: '야간 결과, 다가오는 마감, 승인 대기 건을 보고합니다' },
-  { time: '주간·수시', title: '실행', body: '대표 지시와 본부별 작업을 처리합니다' },
+  { time: '주간·수시', title: '실행', body: '대표 지시와 부별 작업을 처리합니다' },
 ]
 
 export const WEEKLY = [
   { time: '일요일', title: '한 주 정리', body: '진행률과 완료 건을 맞추고 다음 마감을 확인합니다' },
-  { time: '월요일', title: '우선순위 확정', body: '이번 주에 끝낼 일과 본부별 담당을 정합니다' },
+  { time: '월요일', title: '우선순위 확정', body: '이번 주에 끝낼 일과 부별 담당을 정합니다' },
 ]
 
 export const CHECKLIST = [

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import Artifacts from '../Artifacts'
 import CommandDetail, { type DetailCommand } from '../CommandDetail'
@@ -6,8 +6,9 @@ import { APPROVAL_NOTICE, chatBubbles, chatMessages, isInstruction, riskyInstruc
 import { assigneeName, classify, toolOf } from '../commands'
 import { remoteCommands, type RemoteCommand } from '../commandStatus'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
-import { kstMinute } from '../logic'
+import { kstMinute, mergeProjects } from '../logic'
 import { LoginForm } from '../Login'
+import { urgentOf } from '../urgent'
 
 /** 켜 둔 화면에서도 서버가 바꾼 상태(부서 보고·완료)를 따라가도록 45초마다, 화면에 돌아올 때 한 번 더 읽는다. */
 const EVERY = 45_000
@@ -15,8 +16,27 @@ const EVERY = 45_000
 const TONE: Record<string, string> = { 대기: 'badge', '진행 중': 'badge review', 완료: 'badge on', '보류 · 승인 필요': 'badge wait' }
 const toneOf = (status?: string) => TONE[status ?? ''] ?? 'badge'
 
+/** 검색어와 겹치는 글자에 <mark>를 씌운다. hit는 전체 검색 결과에서 몇 번째인지(0부터)다. */
+function marked(text: string, needle: string, hits: { start: number; hit: number }[], active: number): ReactNode {
+  if (!needle || !hits.length) return text
+  const out: ReactNode[] = []
+  let at = 0
+  for (const { start, hit } of hits) {
+    if (start < at) continue
+    if (start > at) out.push(text.slice(at, start))
+    out.push(
+      <mark key={`h-${hit}`} data-hit={hit} className={hit === active ? 'hit active' : 'hit'}>
+        {text.slice(start, start + needle.length)}
+      </mark>,
+    )
+    at = start + needle.length
+  }
+  if (at < text.length) out.push(text.slice(at))
+  return out
+}
+
 /** 말풍선 하나. 대표는 오른쪽, 비서실은 왼쪽이고 결과물 버튼도 말풍선 안에 바로 둔다. 지시·보고 말풍선은 누르면 상세 창을 연다. */
-function BubbleItem({ bubble, onOpen }: { bubble: Bubble; onOpen: (detail: DetailCommand) => void }) {
+function BubbleItem({ bubble, onOpen, needle, hits, active }: { bubble: Bubble; onOpen: (detail: DetailCommand) => void; needle: string; hits: { start: number; hit: number }[]; active: number }) {
   const open = bubble.detail ? () => onOpen(bubble.detail!) : undefined
   const onKeyDown = (e: KeyboardEvent) => {
     if (!open || (e.target as HTMLElement).closest('button, a')) return
@@ -26,14 +46,14 @@ function BubbleItem({ bubble, onOpen }: { bubble: Bubble; onOpen: (detail: Detai
     }
   }
   return (
-    <li className={`chat-row ${bubble.side}`} data-kind={bubble.kind}>
+    <li className={`chat-row ${bubble.side}`} data-kind={bubble.kind} data-side={bubble.side}>
       <article className={open ? 'bubble openable' : 'bubble'} aria-label={bubble.side === 'right' ? '대표 말풍선' : '비서실 말풍선'} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={onKeyDown}>
         <p className="bubble-meta">
           <b>{bubble.side === 'right' ? '대표' : (bubble.sender ?? '총괄 비서실')}</b>
           {bubble.status && <span className={toneOf(bubble.status)}>{bubble.status}</span>}
           <time dateTime={bubble.at}>{kstMinute(Date.parse(bubble.at))}</time>
         </p>
-        <p className="bubble-text">{bubble.text}</p>
+        <p className="bubble-text">{marked(bubble.text, needle, hits, active)}</p>
         {bubble.artifacts && bubble.artifacts.length > 0 && <Artifacts artifacts={bubble.artifacts} />}
         {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `Workers AI ${bubble.model ?? ''}`.trim() : bubble.via === 'instant' ? '실행 완료 · 즉시 처리 · 0원 서버' : '규칙 기반 요약 · Workers AI 미사용'}</small>}
         {open && (
@@ -54,7 +74,28 @@ function BubbleItem({ bubble, onOpen }: { bubble: Bubble; onOpen: (detail: Detai
   )
 }
 
-export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
+/** 말풍선마다 검색어에 맞는 위치. 순서는 화면에 그려지는 말풍선 순서다. */
+function findHits(bubbles: Bubble[], needle: string) {
+  const hits: { key: string; start: number }[] = []
+  const byKey = new Map<string, { start: number; hit: number }[]>()
+  if (!needle) return { hits, byKey }
+  for (const b of bubbles) {
+    const lower = b.text.toLowerCase()
+    let from = 0
+    while (from <= lower.length) {
+      const at = lower.indexOf(needle, from)
+      if (at < 0) break
+      const list = byKey.get(b.key) ?? []
+      list.push({ start: at, hit: hits.length })
+      byKey.set(b.key, list)
+      hits.push({ key: b.key, start: at })
+      from = at + needle.length
+    }
+  }
+  return { hits, byKey }
+}
+
+export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
   const signed = signedIn(kv)
   const [messages, setMessages] = useState<ChatMessage[]>()
   const [commands, setCommands] = useState<RemoteCommand[]>([])
@@ -64,7 +105,12 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<DetailCommand | null>(null)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const [nearBottom, setNearBottom] = useState(true)
   const turn = useRef(0)
+  const list = useRef<HTMLOListElement>(null)
+  const end = useRef<HTMLDivElement>(null)
 
   async function load() {
     const mine = ++turn.current
@@ -93,6 +139,62 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
     }
   }, [signed])
 
+  const bubbles = useMemo(() => chatBubbles(commands, messages ?? []), [commands, messages])
+  const needle = query.trim().toLowerCase()
+  const { hits, byKey } = useMemo(() => findHits(bubbles, needle), [bubbles, needle])
+  const activeIndex = hits.length ? Math.min(active, hits.length - 1) : 0
+
+  /** 맨 아래로. smooth면 부드럽게 내려간다. */
+  function toBottom(smooth: boolean) {
+    const behavior = smooth ? 'smooth' : 'auto'
+    end.current?.scrollIntoView?.({ block: 'end', behavior })
+    // 끝 표시 아래에 입력 폼과 저장 안내가 더 있어, 문서 끝까지 내려야 ‘맨 아래로’ 버튼이 사라진다.
+    if (typeof window.scrollTo === 'function' && document.documentElement.scrollHeight > window.innerHeight) window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
+  }
+  // 열릴 때와 새 말풍선이 도착할 때마다 마지막 대화가 보이게 맨 아래로 내린다.
+  const bubbleCount = bubbles.length
+  useEffect(() => {
+    if (bubbleCount > 0) toBottom(false)
+  }, [bubbleCount])
+
+  // 헤더 높이를 CSS 변수로 넘겨 미니 바가 헤더 바로 아래에 붙어 있게 한다.
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>('header.top')
+    if (!header) return
+    const set = () => document.documentElement.style.setProperty('--top-h', `${header.getBoundingClientRect().height}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(set)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
+
+  // 위로 올려 읽는 중이면 ‘맨 아래로’ 버튼을 보여 준다.
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement
+      setNearBottom(doc.scrollHeight - (window.scrollY + window.innerHeight) < 240)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // 검색 결과의 현재 위치로 이동한다.
+  useEffect(() => {
+    if (!needle || !hits.length) return
+    list.current?.querySelector<HTMLElement>(`mark[data-hit="${activeIndex}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [activeIndex, needle, hits.length])
+
+  function search(next: string) {
+    setQuery(next)
+    setActive(0)
+  }
+  function jump(step: number) {
+    if (!hits.length) return
+    setActive((activeIndex + step + hits.length) % hits.length)
+  }
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = text.trim()
@@ -112,7 +214,8 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
     await load()
   }
 
-  const bubbles = chatBubbles(commands, messages ?? [])
+  const urgent = urgentOf(state, now)
+  const activeCount = mergeProjects(state.projects).filter((p) => p.status === 'active').length
   const trimmed = text.trim()
   const hint = !trimmed
     ? ''
@@ -126,6 +229,19 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
 
   return (
     <>
+      <a className="chat-mini" {...link({ tab: 'overview' })} aria-label={`결재 ${urgent.approval} · D-7 ${urgent.due} · 가동 ${activeCount} — 상황판 열기`}>
+        <span>
+          결재 <b>{urgent.approval}</b>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          D-7 <b>{urgent.due}</b>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          가동 <b>{activeCount}</b>
+        </span>
+      </a>
       <div className="head">
         <h2>비서실 채팅</h2>
         {signed && (
@@ -133,7 +249,6 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
             새로고침
           </button>
         )}
-        <p>대표와 비서실이 말풍선으로 바로 주고받습니다. 실행 지시는 지시 큐에 접수돼 부서가 처리하고, 진행·완료 보고와 결과물이 여기 말풍선으로 이어집니다.</p>
       </div>
 
       {!signed ? (
@@ -148,17 +263,56 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
               {error} <button type="button" onClick={() => void load()}>다시 시도</button>
             </p>
           )}
+          <div className="chat-search-wrap">
+            <div className="chat-search" role="search">
+              <input
+                type="search"
+                aria-label="대화 검색"
+                placeholder="대화 내용에서 찾기"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    jump(e.shiftKey ? -1 : 1)
+                  } else if (e.key === 'Escape') {
+                    search('')
+                  }
+                }}
+                maxLength={100}
+                autoComplete="off"
+                enterKeyHint="search"
+              />
+              {needle && (
+                <span className="chat-search-count" role="status" aria-live="polite">
+                  {hits.length ? `${activeIndex + 1}/${hits.length}` : '0건'}
+                </span>
+              )}
+              <button type="button" aria-label="이전 검색 결과" disabled={!hits.length} onClick={() => jump(-1)}>
+                이전
+              </button>
+              <button type="button" aria-label="다음 검색 결과" disabled={!hits.length} onClick={() => jump(1)}>
+                다음
+              </button>
+            </div>
+          </div>
           <section className="card chat-card" aria-label="비서실 채팅 말풍선">
             {bubbles.length ? (
-              <ol className="chat-log" aria-label="비서실 채팅 대화">
+              <ol className="chat-log" aria-label="비서실 채팅 대화" ref={list}>
                 {bubbles.map((b) => (
-                  <BubbleItem key={b.key} bubble={b} onOpen={setDetail} />
+                  <BubbleItem key={b.key} bubble={b} onOpen={setDetail} needle={needle} hits={byKey.get(b.key) ?? []} active={activeIndex} />
                 ))}
               </ol>
             ) : (
               <p className="empty">{messages === undefined ? '대화를 불러오는 중이에요.' : '아직 대화가 없습니다. 아래에 메시지를 보내 보세요.'}</p>
             )}
+            <div ref={end} aria-hidden="true" />
           </section>
+          {!nearBottom && (
+            <button type="button" className="chat-down" aria-label="맨 아래로" onClick={() => toBottom(true)}>
+              ↓ 맨 아래로
+            </button>
+          )}
           <form className="card chat-form" aria-label="비서실 채팅 보내기" onSubmit={send}>
             <label htmlFor="chat-input">메시지</label>
             <div className="chat-send-row">

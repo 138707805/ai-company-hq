@@ -38,17 +38,17 @@ import { UnitNav } from './views/Unit'
 
 /** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
 const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
-  { id: 'overview', bar: '홈', label: '개요', View: Overview },
   { id: 'chat', bar: '채팅', label: '비서실 채팅', View: Chat },
+  { id: 'overview', bar: '상황판', label: '상황판', View: Overview },
   { id: 'org', label: '조직도', View: Org },
   { id: 'projects', bar: '업무', label: '프로젝트', View: Projects },
   { id: 'contests', label: '공모전', View: Contests },
   { id: 'schedule', bar: '일정', label: '일정', View: Schedule },
   { id: 'costs', label: '비용', View: Costs },
-  { id: 'intel', label: '정보본부', View: Intel },
-  { id: 'media', label: '영상·미디어본부', View: Media },
+  { id: 'intel', label: '정보부', View: Intel },
+  { id: 'media', label: '영상·미디어부', View: Media },
   { id: 'career', label: '커리어', View: Career },
-  { id: 'benefits', label: '실익관리본부', View: Benefits },
+  { id: 'benefits', label: '실익관리부', View: Benefits },
   { id: 'security', label: '보안실', View: Security },
   { id: 'qa', bar: '검수', label: '검수실', View: Qa },
   { id: 'legal', label: '법무실', View: Legal },
@@ -413,7 +413,7 @@ export default function App() {
             ))}
           </ul>
         )}
-        {tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
+        {tab !== 'chat' && tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
         <View
           state={state}
           update={update}
@@ -444,7 +444,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 앱을 열 때는 로그인 상태와 새 버전을 확인하고, 로그인했으면 홈의 보고와 알림 상태도 불러옵니다. 로그인해 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다. 스마트폰 알림은 홈과 보안실에서 켜고 끕니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 상황판에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 앱을 열 때는 로그인 상태와 새 버전을 확인하고, 로그인했으면 상황판의 보고와 알림 상태도 불러옵니다. 로그인해 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다. 스마트폰 알림은 상황판과 보안실에서 켜고 끕니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>

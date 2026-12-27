@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('파트 자료', () => {
-  it('문서와 편집본은 검수 큐의 항목을, 정보본부 파트는 있는 피드 묶음을 가리킨다', () => {
+  it('문서와 편집본은 검수 큐의 항목을, 정보부 파트는 있는 피드 묶음을 가리킨다', () => {
     const ids = QA_QUEUE.map((i) => i.id)
     for (const { qa } of [...DOCS, ...CUTS]) expect(ids).toContain(qa)
     expect(RELEASES.map((r) => r.projectId)).toEqual(['ironfront', 'today-space', 'vivi', 'ceo-hq'])
@@ -53,7 +53,7 @@ describe('예하 파트', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('개발본부: 앱/웹과 게임/3D는 태그로 거르고, 테스트/PR/배포는 네 프로젝트의 현황을 보여 준다', () => {
+  it('개발부: 앱/웹과 게임/3D는 태그로 거르고, 테스트/PR/배포는 네 프로젝트의 현황을 보여 준다', () => {
     const releases = () => within(screen.getByRole('list', { name: '테스트·PR·배포 현황' }))
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
@@ -74,7 +74,7 @@ describe('예하 파트', () => {
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
   })
 
-  it('개발본부: 유지보수팀은 역할 네 가지와 보안실과의 분리, 앱 여덟 곳의 상태를 서버를 부르지 않고 보여 준다', () => {
+  it('개발부: 유지보수팀은 역할 네 가지와 보안실과의 분리, 앱 여덟 곳의 상태를 서버를 부르지 않고 보여 준다', () => {
     const fetched = mockServer()
     open('projects?division=dev&tag=게임')
     press('유지보수팀')
@@ -98,7 +98,7 @@ describe('예하 파트', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('다른 본부를 고른 보드에는 개발본부의 패널이 열리지 않고, 파트를 누르면 그 본부의 화면이 이어받는다', () => {
+  it('다른 부를 고른 보드에는 개발부의 패널이 열리지 않고, 파트를 누르면 그 부의 화면이 이어받는다', () => {
     open('projects?division=contest&tag=게임')
     expect(screen.queryByRole('region', { name: /실무 패널$/ })).toBeNull()
     press('모의심사')
@@ -106,7 +106,7 @@ describe('예하 파트', () => {
     expect(screen.getByRole('region', { name: '모의심사 실무 패널' })).toBeVisible()
   })
 
-  it('공모전·전략본부: 후보는 마감순, 문서는 다섯 종, 확률은 공식이 아니라고 밝힌다', () => {
+  it('공모전·전략부: 후보는 마감순, 문서는 다섯 종, 확률은 공식이 아니라고 밝힌다', () => {
     open('contests')
     press('리서치·스캔')
     const targets = rows('출전 후보')
@@ -122,7 +122,7 @@ describe('예하 파트', () => {
     ])
   })
 
-  it('영상·미디어본부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
+  it('영상·미디어부: 콘티, Flow 크레딧, 편집본의 규격과 워터마크 게이트를 나눠 보여 준다', () => {
     open('media')
     press('콘티·대본')
     expect(rows('콘티·대본')).toHaveLength(5)
@@ -138,7 +138,7 @@ describe('예하 파트', () => {
     for (const card of screen.getAllByRole('article')) for (const word of ['길이', '해상도', '용량', '음량', 'Veo 40×22px 워터마크 금지', '크레딧', '검수 요청됨']) expect(card).toHaveTextContent(word)
   })
 
-  it('커리어·학습본부: 블라인드 점검은 저장되고 다시 열어도 남는다', () => {
+  it('커리어·학습부: 블라인드 점검은 저장되고 다시 열어도 남는다', () => {
     const { unmount } = open('career')
     press('SpeakFlow')
     expect(names('article')).toEqual(['SpeakFlow'])
@@ -156,7 +156,7 @@ describe('예하 파트', () => {
     expect(rows('시험·자격증').join()).toMatch(/견본 시험.*오픽 IH/)
   })
 
-  it('일정관리본부: 마감은 끝나지 않은 것만 가까운 순서로, 자동 알림은 등록한 일곱 건을 보여 준다', () => {
+  it('일정관리부: 마감은 끝나지 않은 것만 가까운 순서로, 자동 알림은 등록한 일곱 건을 보여 준다', () => {
     open('schedule')
     press('캘린더·교대')
     expect(screen.getByRole('table')).toBeVisible()
@@ -170,7 +170,7 @@ describe('예하 파트', () => {
     ])
   })
 
-  it('비용관리본부: 파트마다 맡은 카드만 남긴다', () => {
+  it('비용관리부: 파트마다 맡은 카드만 남긴다', () => {
     open('costs')
     press('Claude/API')
     expect(names('article')).toEqual(['Claude Console API', 'Claude Code 웹'])
@@ -205,7 +205,7 @@ describe('예하 파트', () => {
   })
 })
 
-describe('정보본부 파트', () => {
+describe('정보부 파트', () => {
   const titles = () => within(screen.getByRole('region', { name: /^공개 OSINT/ })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   const osint = () => {
     const item = (id: string) => ({ title: `${id} 소식`, url: `https://example.com/${id}`, source: '출처', publishedAt: '2026-12-25T00:00:00Z', summary: '요약' })
@@ -272,7 +272,7 @@ describe('아이콘과 로고', () => {
   })
 })
 
-it('여덟 본부와 세 직속은 모두 실무 파트를 셋 이상 두고, 정보본부는 예하 네 팀을 둔다', () => {
+it('여덟 부와 세 직속은 모두 실무 파트를 셋 이상 두고, 정보부는 예하 네 팀을 둔다', () => {
   expect(UNITS).toHaveLength(DIVISIONS.length + 3)
   for (const u of UNITS) expect(u.parts.length).toBeGreaterThanOrEqual(3)
 })

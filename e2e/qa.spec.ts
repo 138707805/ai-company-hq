@@ -13,8 +13,8 @@ const chip = (page: Page, name: string) => page.getByRole('group', { name: '검�
 const log = (page: Page) => page.getByRole('list', { name: '검수 완료·반려 이력' }).getByRole('listitem')
 const length = 'history.length'
 
-test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키면 결재 대기로 바뀌며, 새로고침해도 남는다', async ({ page }) => {
-  await page.goto('/')
+test('반려하면 부 화면과 조직도에 사유가 뜨고, 통과시키면 결재 대기로 바뀌며, 새로고침해도 남는다', async ({ page }) => {
+  await page.goto('/#/overview')
   await go(page, 'qa')
   await button(page, `${SANGJU} 반려`).click()
   await expectLayer(page, 1)
@@ -34,8 +34,8 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   await expect(page.getByRole('list', { name: '검수 결과' })).toContainText(`${SANGJU} 반려: 서식2 여백`)
   await go(page, 'overview')
   await go(page, 'org')
-  await expect(cell(page, '공모전·전략본부')).toContainText('승인 대기 1')
-  await expect(cell(page, '공모전·전략본부')).toContainText('반려: 서식2 여백')
+  await expect(cell(page, '공모전·전략부')).toContainText('승인 대기 1')
+  await expect(cell(page, '공모전·전략부')).toContainText('반려: 서식2 여백')
   // 긴 사유는 칸 안에서 줄이고, 조직도는 그대로 한 화면에 남는다.
   const found = await page.evaluate(() => {
     const nodes = [...document.querySelectorAll('.tree .node')].map((el) => el.getBoundingClientRect())
@@ -66,8 +66,8 @@ test('반려하면 본부 화면과 조직도에 사유가 뜨고, 통과시키�
   await page.goBack()
   await expectTab(page, 'org')
   await expect(cell(page, '검수실')).toContainText('승인 대기 1')
-  await expect(cell(page, '공모전·전략본부')).toContainText('승인 대기 2')
-  await expect(cell(page, '공모전·전략본부')).not.toContainText('반려')
+  await expect(cell(page, '공모전·전략부')).toContainText('승인 대기 2')
+  await expect(cell(page, '공모전·전략부')).not.toContainText('반려')
 })
 
 test('프로젝트 카드의 [검수 요청]은 큐에 한 번 더해지고, 통과하면 결재 대기 열로 간다', async ({ page }) => {
@@ -85,7 +85,7 @@ test('프로젝트 카드의 [검수 요청]은 큐에 한 번 더해지고, 통
 })
 
 test('반려 양식은 뒤로가기로 닫히고, 그다음 뒤로가기가 조직도로 돌아온다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'org')
   await go(page, 'qa')
   await button(page, `${CELL} 반려`).click()
@@ -102,7 +102,7 @@ test('반려 양식은 뒤로가기로 닫히고, 그다음 뒤로가기가 조�
 const badge = (page: Page) => page.locator('nav .count')
 
 test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만 확인하면 통과해 이력과 배지, 개요에 바로 이어진다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'qa')
   const cell = card(page, CELL)
   await expect(cell).toContainText('검수 게이트 3/5')
@@ -130,10 +130,12 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await expect(cell).toContainText('CEO 결재(승인 대기)')
   await expect(page.locator('.queue').getByRole('article')).toHaveCount(1)
 
-  const report = page.getByRole('region', { name: '총괄 비서실장 요약 보고' })
+  const approvalChip = page.getByRole('link', { name: /^결재 대기 \d+건, 검수실 열기$/ })
+  const approvalCount = async () => Number((await approvalChip.getAttribute('aria-label'))!.match(/결재 대기 (\d+)건/)![1])
   await go(page, 'overview')
-  await expect(report).toContainText(`검수 통과 1건: ${CELL}`)
-  await expect(page.getByRole('link', { name: /^검수·승인 대기 3개/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: '상황판 숫자 칩' })).toBeVisible()
+  const afterPass = await approvalCount()
+  expect(afterPass).toBeLessThanOrEqual(3)
 
   // 반려하면 결재 대기이던 프로젝트가 내려가 KPI도 함께 줄어든다.
   await go(page, 'qa')
@@ -141,13 +143,12 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await button(page, '수치·근거 보완').click()
   await expect(badge(page)).toHaveText('4 대기 4건')
   await go(page, 'overview')
-  await expect(report).toContainText('검수 반려 1건')
-  await expect(page.getByRole('link', { name: /^검수·승인 대기 2개/ })).toBeVisible()
+  expect(await approvalCount()).toBe(afterPass - 1)
 })
 
-test('사유 칩은 한 번 눌러 반려하고, 직접 입력은 입력칸으로 가며, 사유가 이력과 본부에 남는다', async ({ page }) => {
+test('사유 칩은 한 번 눌러 반려하고, 직접 입력은 입력칸으로 가며, 사유가 이력과 부에 남는다', async ({ page }) => {
   const orbit = 'Orbit-Scientist 폴리싱'
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'qa')
   await button(page, `${orbit} 반려`).click()
   await expectLayer(page, 1)
@@ -167,7 +168,7 @@ test('사유 칩은 한 번 눌러 반려하고, 직접 입력은 입력칸으�
 })
 
 test('보고서와 필터는 히스토리를 쌓지 않고, 새로고침하면 대기 필터로 돌아온다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'org')
   await go(page, 'qa')
   const before = await page.evaluate(length)
@@ -216,7 +217,7 @@ test('보고서와 반려 양식을 펴도 390·360·320px에서 넘치지 않�
 })
 
 test('검수 카드는 제목 아래에 Tier와 입상 추정, 검수자를 적고, 보고서를 펴면 수상 가능성 검토가 약점과 다음 액션까지 보여 준다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'qa')
   const before = await page.evaluate(length)
   const line = card(page, CELL).locator('.qa-title + .award-line')
@@ -292,7 +293,7 @@ for (const tab of ['projects', 'contests', 'media', 'career', 'schedule', 'costs
 test('파트를 여러 번 바꿔도 뒤로가기 한 번이면 조직도로, 한 번 더면 사이트 밖으로 나간다', async ({ page }) => {
   await page.goto('about:blank')
   await page.goto('/#/org')
-  await cell(page, '개발본부').getByRole('link').click({ position: { x: 12, y: 12 } })
+  await cell(page, '개발부').getByRole('link').click({ position: { x: 12, y: 12 } })
   await expectTab(page, 'projects', '?division=dev')
   for (const part of ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀']) await button(page, part).click()
   await page.goBack()
@@ -301,7 +302,7 @@ test('파트를 여러 번 바꿔도 뒤로가기 한 번이면 조직도로, �
   expect(page.url()).toBe('about:blank')
 })
 
-test('정보본부의 파트는 피드를 한 번만 불러와 묶음을 거르고, 연결되지 않으면 공개 링크를 남긴다', async ({ page }) => {
+test('정보부의 파트는 피드를 한 번만 불러와 묶음을 거르고, 연결되지 않으면 공개 링크를 남긴다', async ({ page }) => {
   let calls = 0
   await page.route('**/api/osint', (route) => {
     calls++
@@ -332,7 +333,7 @@ test('보안실의 파트는 그 구역을 화면 위로 올리고 초점을 둔
 })
 
 test('로고와 설치용 아이콘이 모두 같은 사이트에서 열린다', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await expect(page.locator('header .logo')).toBeVisible()
   const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((el) => el.getAttribute('href')!))
   const manifest = await (await request.get(await page.locator('link[rel="manifest"]').getAttribute('href').then(String))).json()

@@ -88,8 +88,11 @@ describe('실시간 연결', () => {
   async function connect(token = TOKEN) {
     render(<App />)
     // 로그인한 브라우저에서는 토큰을 다시 넣지 않는다.
-    if (jar.cookie) fireEvent.click(await panel().findByRole('button', { name: '실시간 연결 켜기' }))
-    else logIn(token)
+    if (jar.cookie) {
+      // 이 기기에서 이미 실시간 연결을 켜 뒀으면(wantsLive) 새로 열 때 스스로 켜기도 한다.
+      const button = await panel().findByRole('button', { name: '실시간 연결 켜기' }).catch(() => null)
+      if (button) fireEvent.click(button)
+    } else logIn(token)
     if (token === TOKEN) await connected()
   }
   function logIn(token = TOKEN) {
@@ -111,6 +114,7 @@ describe('실시간 연결', () => {
   }
 
   beforeEach(() => {
+    location.hash = '#/overview' // 실시간 현황은 상황판(상세 현황)에 있다.
     vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.parse('2026-12-25T06:00:00Z') })
     env = { CEO_TOKEN: TOKEN, HQ_DB: fakeD1().db, HQ_KV: { get: async () => null, put: async () => {} } }
     requests = []
@@ -382,7 +386,7 @@ describe('실시간 연결', () => {
     await connect()
     const first = leave()
     await connect()
-    expect(document.querySelector('.mode-on')).toHaveTextContent('듀엣 비상')
+    expect(document.querySelector('.board-more > summary small')).toHaveTextContent('듀엣 비상')
     expect(loadState().state).toMatchObject({ acting: true, reports: full.reports, ownApps: full.ownApps, legal: full.legal, relay: full.relay, handoff: full.handoff })
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
     act(() => save({ commands: [order('bb')] }))
@@ -391,7 +395,7 @@ describe('실시간 연결', () => {
     await waitFor(() => expect(requests.at(-1)!.changes).toEqual(expect.arrayContaining([['command:a', null], ['relay:a', null], ['report:a/muse', null], ['report:a/gpt', null], ['mode:now', '{"id":"muse"}']])))
     leave(first)
     await connect()
-    expect(document.querySelector('.mode-on')).toHaveTextContent('뮤즈 비상')
+    expect(document.querySelector('.board-more > summary small')).toHaveTextContent('뮤즈 비상')
     expect(loadState().state.reports).toEqual([])
   })
 })

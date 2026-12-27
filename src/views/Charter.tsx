@@ -34,7 +34,7 @@ export default function Charter({ state, update, now }: ViewProps) {
     <>
       <div className="head">
         <h2>5대 절대 헌법</h2>
-        <p>모든 본부가 같은 기준으로 일합니다.</p>
+        <p>모든 부가 같은 기준으로 일합니다.</p>
       </div>
       <ol className="laws">
         {LAWS.map((law, i) => (

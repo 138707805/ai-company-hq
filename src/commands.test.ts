@@ -18,7 +18,7 @@ describe('화면 명령', () => {
     ['개요', '#/overview'],
     ['조직도', '#/org'],
     ['조직도 크게 보기', '#/org'],
-    ['정보본부', '#/intel'],
+    ['정보부', '#/intel'],
     ['보안실', '#/security'],
     ['검수실', '#/qa'],
     ['검수실 열어줘', '#/qa'],
@@ -26,21 +26,21 @@ describe('화면 명령', () => {
     ['법무 열어줘', '#/legal'],
     ['법무실 직속 화면 보여줘', '#/legal'],
     ['정보보안센터', '#/security'],
-    ['일정관리본부', '#/schedule'],
+    ['일정관리부', '#/schedule'],
     ['일정', '#/schedule'],
-    ['비용관리본부', '#/costs'],
+    ['비용관리부', '#/costs'],
     ['업무 분배', '#/org'],
     ['업무 분배표', '#/org'],
     ['전 부서 업무 분배표 보여줘', '#/org'],
     ['비용', '#/costs'],
-    ['개발본부', '#/projects?division=dev'],
-    ['커리어·학습본부', '#/career'],
-    ['커리어본부', '#/career'],
-    ['학습본부', '#/career'],
-    ['공모전·전략본부', '#/contests'],
-    ['영상·미디어본부', '#/media'],
-    ['미디어본부', '#/media'],
-    ['영상제작본부', '#/media'],
+    ['개발부', '#/projects?division=dev'],
+    ['커리어·학습부', '#/career'],
+    ['커리어부', '#/career'],
+    ['학습부', '#/career'],
+    ['공모전·전략부', '#/contests'],
+    ['영상·미디어부', '#/media'],
+    ['미디어부', '#/media'],
+    ['영상제작부', '#/media'],
     ['승인 대기', '#/projects?status=review'],
     ['가동 중', '#/projects?status=active'],
     ['완료', '#/projects?status=done'],
@@ -55,10 +55,10 @@ describe('화면 명령', () => {
     ['검수팀 열어줘', '#/qa'],
     ['법무팀', '#/legal'],
     ['정보센터', '#/intel'],
-    ['영상제작본부', '#/media'],
-    ['영상·미디어제작본부', '#/media'],
-    ['미디어본부', '#/media'],
-    ['토큰·API 비용관리본부', '#/costs'],
+    ['영상제작부', '#/media'],
+    ['영상·미디어제작부', '#/media'],
+    ['미디어부', '#/media'],
+    ['토큰·API 비용관리부', '#/costs'],
   ])('2.11까지의 이름 “%s”도 %s로 간다', (text, want) => expect(run(text)).toBe(want))
 
   it.each([
@@ -75,12 +75,12 @@ describe('화면 명령', () => {
     ['정보 센터 화면 보여줘', '#/intel'],
     ['보안 센터로 이동해 주세요', '#/security'],
     ['보안 탭 열어줘', '#/security'],
-    ['일정 관리 본부 화면 보여줘', '#/schedule'],
-    ['토큰 API 비용관리본부 열어줘', '#/costs'],
+    ['일정 관리 부 화면 보여줘', '#/schedule'],
+    ['토큰 API 비용관리부 열어줘', '#/costs'],
     ['정보 보안 센터 열어봐', '#/security'],
     ['검수·승인 대기 목록 보여줘', '#/projects?status=review'],
     ['가동 중인 프로젝트만 보여줘', '#/projects?status=active'],
-    ['개발본부 완료된 프로젝트 보여줘요', '#/projects?status=done&division=dev'],
+    ['개발부 완료된 프로젝트 보여줘요', '#/projects?status=done&division=dev'],
     ['다크 모드로 바꿔', 'dark'],
     ['화면을 다크 모드로 바꿔 주세요.', 'dark'],
     ['바꿔줘 라이트 모드로', 'light'],
@@ -89,11 +89,11 @@ describe('화면 명령', () => {
 
   it.each([
     '공모전 마감 좀 봐줘', '프로젝트 보고해줘', '프로젝트 정리해줘', '영상 만들어줘', '헌법 바꿔줘', '프로젝트 승인해줘', '마감 확인',
-    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보본부 보안실 열어줘', '보안실 완료', '법무 검토해줘', '검수실 법무실 열어줘', '보안 점검해줘', '일정 정리해줘', '일정 추가해줘', '커리어 상담해줘', '토큰 API 비용관리본부 완료된 프로젝트 보여줘', '가동 중 완료', '화면', '열어줘', '', '?!',
+    'IRONFRONT 프로젝트 완료', '다크모드 버그 고쳐줘', '다크모드 라이트모드', '프로젝트랑 공모전 열어줘', '공모전 완료', '정보부 보안실 열어줘', '보안실 완료', '법무 검토해줘', '검수실 법무실 열어줘', '보안 점검해줘', '일정 정리해줘', '일정 추가해줘', '커리어 상담해줘', '토큰 API 비용관리부 완료된 프로젝트 보여줘', '가동 중 완료', '화면', '열어줘', '', '?!',
   ])('“%s”은 화면 명령이 아니다', (text) => expect(run(text)).toBeNull())
 })
 
-describe('본부 분류', () => {
+describe('부 분류', () => {
   it.each([
     ['로그인 버그 고쳐줘', 'dev'],
     ['공모전 마감 좀 봐줘', 'contest'],
@@ -109,7 +109,7 @@ describe('본부 분류', () => {
     ['보안 뉴스 모아줘', 'intel'],
     ['OSINT 자료 정리해줘', 'intel'],
     ['정책 바뀐 것 정리해줘', 'intel'],
-    ['정보본부에 자료 부탁해', 'intel'],
+    ['정보부에 자료 부탁해', 'intel'],
     ['제안서 요약해줘', 'contest'],
     ['검수실에 넘겨줘', 'qa'],
     ['반려 사유 정리해줘', 'qa'],
@@ -161,8 +161,8 @@ describe('본부 분류', () => {
     for (const d of DISPATCH) for (const word of d.keywords) expect(classify(word), `${d.no} ${word}`).toBe(d.unit)
   })
 
-  it('본부 이름을 붙이고, 없으면 미분류로 적는다', () => {
-    expect(divisionName('contest')).toBe('공모전·전략본부')
+  it('부 이름을 붙이고, 없으면 미분류로 적는다', () => {
+    expect(divisionName('contest')).toBe('공모전·전략부')
     expect(divisionName(null)).toBe('미분류')
   })
 })
@@ -206,7 +206,7 @@ describe('업무 지시 기록', () => {
   const now = Date.parse('2027-01-04T09:00:00+09:00')
   const log = addCommand(addCommand([], ' 제안서 초안 써줘 ', now), '점심 메뉴 골라줘', now)
 
-  it('ISO 시각과 담당 본부를 붙여 뒤에 더한다', () => {
+  it('ISO 시각과 담당 부를 붙여 뒤에 더한다', () => {
     expect(log).toMatchObject<Partial<Command>[]>([
       { at: '2027-01-04T00:00:00.000Z', text: '제안서 초안 써줘', division: 'contest', tool: 'Claude Code Opus 5.6 엑스트라', done: false },
       { text: '점심 메뉴 골라줘', division: null, done: false },
@@ -223,10 +223,10 @@ describe('업무 지시 기록', () => {
 
   it('비서 채팅에 붙여넣을 글을 한국 시간으로 만든다', () => {
     expect(copyText(toggleCommand(log, log[1].id))).toBe(
-      '[범용 비서실 업무 지시 2건]\n1. [공모전·전략본부 · Claude Code Opus 5.6 엑스트라] 제안서 초안 써줘 (2027-01-04 09:00 KST)\n2. [완료] [미분류] 점심 메뉴 골라줘 (2027-01-04 09:00 KST)',
+      '[범용 비서실 업무 지시 2건]\n1. [공모전·전략부 · Claude Code Opus 5.6 엑스트라] 제안서 초안 써줘 (2027-01-04 09:00 KST)\n2. [완료] [미분류] 점심 메뉴 골라줘 (2027-01-04 09:00 KST)',
     )
   })
-  it('대상을 정한 지시는 낱말과 상관없이 그 본부와 프로젝트로 남긴다', () => {
+  it('대상을 정한 지시는 낱말과 상관없이 그 부와 프로젝트로 남긴다', () => {
     const [saved] = addCommand([], '[IRONFRONT] 광고 영상 만들어줘', now, { name: 'IRONFRONT', division: 'dev', projectId: 'ironfront' })
     expect(saved).toMatchObject({ division: 'dev', tool: 'Claude Code Opus 5.6 엑스트라', projectId: 'ironfront' })
   })

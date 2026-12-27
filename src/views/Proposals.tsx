@@ -165,7 +165,7 @@ export default function Proposals({ state, now, kv, setKv, connect, announce }: 
                 </div>
                 <div>
                   <label htmlFor="proposal-dept">담당 부서</label>
-                  <input id="proposal-dept" value={dept} onChange={(e) => setDept(e.target.value)} maxLength={60} placeholder="예: 일정관리본부" />
+                  <input id="proposal-dept" value={dept} onChange={(e) => setDept(e.target.value)} maxLength={60} placeholder="예: 일정관리부" />
                 </div>
               </div>
               <label htmlFor="proposal-summary">요약</label>
@@ -218,7 +218,7 @@ export default function Proposals({ state, now, kv, setKv, connect, announce }: 
 
           <section className="card proposal-monitor" aria-labelledby="monitor-title">
             <h3 id="monitor-title">부서별 가동률·최근 응답 상태</h3>
-            <p className="note">본부 화면의 현재 가동 지표와, 서버 명령 기록에서 최근 지시의 완료율·마지막 응답입니다. 지시가 없으면 기록 없음으로 적습니다.</p>
+            <p className="note">부 화면의 현재 가동 지표와, 서버 명령 기록에서 최근 지시의 완료율·마지막 응답입니다. 지시가 없으면 기록 없음으로 적습니다.</p>
             <ul className="monitor-list" aria-label="부서별 모니터링">
               {monitor.map((m) => (
                 <li key={m.id}>
