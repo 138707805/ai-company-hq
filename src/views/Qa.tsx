@@ -5,7 +5,9 @@ import { divisionName } from '../commands'
 import { QA_DIRECT, STATUS_LABEL, type PartOf } from '../data'
 import { focusSoon } from '../focus'
 import { divisionRoute } from '../history'
-import { cleanText, kstMinute, mergeProjects, toggle } from '../logic'
+import { cleanText, kstMinute, mergeContests, mergeProjects, toggle } from '../logic'
+import { gateFor } from '../gates'
+import GateBadges from '../GateBadges'
 import { useBackClose } from '../navigation'
 import { CARRIED } from '../ops'
 import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
@@ -162,6 +164,7 @@ export default function Qa(props: ViewProps) {
   const open = items.filter(isOpen)
   const waiting = qaWaiting(state.qa, state.projects)
   const projects = mergeProjects(state.projects)
+  const contests = mergeContests(state.contests)
   const commands = (state.commands ?? []).toReversed()
   const listed = (id: typeof filter) => items.filter((i) => !id || (i.verdict ?? 'open') === id)
 
@@ -215,6 +218,7 @@ export default function Qa(props: ViewProps) {
           {pending && !item.gates.includes('ceo') && <span className="badge wait">CEO 선승인 대기</span>}
           {waiting.some((i) => i.id === item.id) && <span className="badge wait">CEO 결재(승인 대기)</span>}
           {order && <span className="badge">릴레이 {RELAY[relayOf(order, state).stage - 1]}</span>}
+          <GateBadges gate={gateFor(item.id, contests)} label={`${item.name} 승인 게이트`} />
         </div>
         <AwardLine item={item} />
         <p>{item.note}</p>

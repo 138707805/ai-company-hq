@@ -103,23 +103,23 @@ test('첫 화면에서 겹치거나 잘리는 글이 없다', async ({ page }, i
   }
 })
 
-test('넓은 화면은 왼쪽 사이드바에 15개 화면이 다 보이고, 모바일은 탭바에 링크 넷과 더보기만 둔다', async ({ page }, info) => {
+test('넓은 화면은 왼쪽 사이드바에 16개 화면이 다 보이고, 모바일은 탭바에 링크 다섯과 더보기만 둔다', async ({ page }, info) => {
   await page.goto('/')
   const links = page.getByRole('navigation').getByRole('link')
   const [nav, main] = [(await page.getByRole('navigation').boundingBox())!, (await page.getByRole('main').boundingBox())!]
   if (info.project.name === 'desktop') {
-    await expect(links).toHaveCount(15)
+    await expect(links).toHaveCount(16)
     for (const [i, [name]] of Object.values(TITLES).entries()) await expect(links.nth(i)).toHaveAccessibleName(name)
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
     expect(nav.x + nav.width).toBeLessThanOrEqual(main.x)
   } else {
-    await expect(links).toHaveCount(4)
+    await expect(links).toHaveCount(5)
     await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(1)
     expect(nav.y + nav.height).toBe(844)
   }
 })
 
-test('768px부터는 15개 탭과 글자가 있는 명령 버튼을 두고, 하단 탭바의 것은 하나도 나오지 않는다', async ({ page }) => {
+test('768px부터는 16개 탭과 글자가 있는 명령 버튼을 두고, 하단 탭바의 것은 하나도 나오지 않는다', async ({ page }) => {
   await page.goto('/#/contests')
   for (const width of [768, 1199, 1200, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -128,7 +128,7 @@ test('768px부터는 15개 탭과 글자가 있는 명령 버튼을 두고, 하�
     await expect(links).toHaveText(Object.values(TITLES).map(([name]) => name), { useInnerText: true })
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
     const tops = await links.evaluateAll((all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size)
-    expect(tops, String(width)).toBe(width < 1200 ? 1 : 15)
+    expect(tops, String(width)).toBe(width < 1200 ? 1 : 16)
     await expect(nav.getByRole('button')).toHaveCount(0)
     for (const mobile of ['.narrow', '.count', '.work']) for (const el of await page.locator(mobile).all()) await expect(el).toBeHidden()
     const command = page.getByRole('banner').getByRole('button', { name: '명령창 열기', exact: true })

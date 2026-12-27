@@ -51,8 +51,15 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               <b>{SECRETARIAT.name}</b>
               {children}
             </div>
-            <ul className="direct">{DIRECTS.map((d) => unit(d.id))}</ul>
-            <ul className="branches">{DIVISIONS.map((d) => unit(d.id))}</ul>
+            {/* 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 직속)를 다른 섹션으로 나눈다. 검수실 아래로 본부 연결선이 이어지지 않는다. */}
+            <div className="org-group direct-group" role="group" aria-label="직속 3실 · 독립 참모 (총괄 비서실 직속)">
+              <p className="tree-caption"><span>직속 3실 · 독립 참모</span> <small>총괄 비서실 직속</small></p>
+              <ul className="direct">{DIRECTS.map((d) => unit(d.id))}</ul>
+            </div>
+            <div className="org-group branch-group" role="group" aria-label="실무 8본부 (총괄 비서실 직속)">
+              <p className="tree-caption"><span>실무 8본부</span> <small>총괄 비서실 직속 · 검수실 산하 아님</small></p>
+              <ul className="branches">{DIVISIONS.map((d) => unit(d.id))}</ul>
+            </div>
           </li>
         </ul>
       </li>

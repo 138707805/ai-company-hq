@@ -55,7 +55,7 @@ export const login = (token: string) => auth('login', { token })
 export const logout = () => auth('logout', {})
 export const session = () => auth('session')
 
-type Path = 'state' | 'osint' | 'command' | 'commands?limit=5' | 'commands?action=instruct&limit=5' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
+type Path = 'state' | 'osint' | 'command' | 'chat' | 'commands?limit=5' | 'commands?action=instruct&limit=5' | 'commands?action=instruct&limit=60' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
 /**
  * 같은 오리진의 /api만 부른다. 버튼을 눌렀을 때와, 로그인한 채로 홈이나 보안실을 열었을 때만 쓴다. body가 있으면 POST(또는 method), 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
@@ -63,7 +63,7 @@ type Path = 'state' | 'osint' | 'command' | 'commands?limit=5' | 'commands?actio
 export async function api(path: Path, token?: string, body?: object, method: 'POST' | 'DELETE' = 'POST'): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
-      signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : 10_000), // 자동 대행은 서버가 무료 AI 둘을 8초씩 기다릴 수 있다.
+      signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : path === 'chat' ? 15_000 : 10_000), // 자동 대행은 무료 AI 둘을 8초씩, 채팅 즉석 응대는 무료 AI를 8초까지 기다릴 수 있다.
       headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && { 'Content-Type': 'application/json' }) },
       ...(body && { method, body: JSON.stringify(body) }),
     })

@@ -16,6 +16,8 @@ export interface RemoteCommand {
   ai?: string[]
   /** 맡은 본부의 id. 정하지 못한 지시에는 없다. */
   division?: string
+  /** 상태가 마지막으로 바뀐 시각(ISO). 상태를 바꾼 적이 없는 지시에는 없다. */
+  updatedAt?: string
 }
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -38,7 +40,8 @@ export const remoteCommands = (list: unknown) =>
       const [text, division] = [cleanText(c.text, 2000), cleanText(c.division, 40)]
       const artifacts = cleanArtifacts(c.artifacts)
       const ai = Array.isArray(c.ai) ? c.ai.filter((x): x is string => typeof x === 'string').slice(0, 3) : []
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }) }] as const] : []
+      const updatedAt = cleanText(c.updatedAt, 40)
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
     }),
   )
 

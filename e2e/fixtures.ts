@@ -1,6 +1,6 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 
-export const VERSION = '2.17.0'
+export const VERSION = '2.18.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -60,6 +60,7 @@ export const test = base.extend<{ auth: void; clean: void }>({
 /** 탭의 이름과 화면의 첫 제목 */
 export const TITLES = {
   overview: ['개요', '개요'],
+  chat: ['비서실 채팅', '비서실 채팅'],
   org: ['조직도', '조직도'],
   projects: ['프로젝트', '실시간 프로젝트 보드'],
   contests: ['공모전', '공모전·전략본부'],
@@ -78,7 +79,7 @@ export const TITLES = {
 export type Tab = keyof typeof TITLES
 
 /** 좁은 화면의 하단 탭과 업무 칩의 이름. 여기에 없는 화면은 더보기 시트에 있다. */
-const BAR: Partial<Record<Tab, RegExp>> = { overview: /^홈$/, projects: /^업무$/, schedule: /^일정$/, qa: /^검수( 대기 \d+건)?$/ }
+const BAR: Partial<Record<Tab, RegExp>> = { overview: /^홈$/, chat: /^채팅$/, projects: /^업무$/, schedule: /^일정$/, qa: /^검수( 대기 \d+건)?$/ }
 export const CHIPS = { projects: '프로젝트', contests: '공모전', media: '미디어', career: '커리어' } as const
 
 export const chips = (page: Page) => page.getByRole('main').getByRole('list', { name: '업무 화면 전환' })

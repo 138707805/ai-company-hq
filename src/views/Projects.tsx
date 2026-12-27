@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import { APPS, APPS_CHECKED, DIVISIONS, PROJECTS, STATUSES, STATUS_LABEL, TAGS, type DivisionId, type Project, type Status, type Tag } from '../data'
 import { focusSoon } from '../focus'
+import { gateFor } from '../gates'
+import GateBadges from '../GateBadges'
 import { divisionRoute, type Filter } from '../history'
 import Icon from '../Icon'
-import { clampProgress, filterProjects, mergeProjects, type Decision } from '../logic'
+import { clampProgress, filterProjects, mergeContests, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
 import { MAINTENANCE, RELEASES, STATUS_PAGES } from '../parts'
 import { At, reach } from './Live'
@@ -139,6 +141,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
+  const contests = mergeContests(state.contests)
   const shown = filterProjects(mergeProjects(state.projects), status, tag, division)
   const [untagged, setUntagged] = useState<string | null>(null) // 태그로 거르지 않는 파트
   const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (tag ? null : untagged)) : null
@@ -295,6 +298,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
                       {p.name} {p.version && <small>{p.version}</small>}
                     </h4>
                     <p>{p.desc}</p>
+                    <GateBadges gate={p.status === 'review' ? gateFor(p.id, contests) : null} label={`${p.name} 승인 게이트`} />
                     <div className="progress">
                       <Bar label={p.name} value={p.progress} />
                       <b>{p.progress}%</b>
@@ -328,6 +332,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
                 <th scope="row">
                   {p.name} {p.version && <small>{p.version}</small>}
                   <p>{p.desc}</p>
+                  <GateBadges gate={p.status === 'review' ? gateFor(p.id, contests) : null} label={`${p.name} 승인 게이트`} />
                 </th>
                 <td>
                   <span className={`badge ${p.status}`}>{STATUS_LABEL[p.status]}</span>

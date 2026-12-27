@@ -3,6 +3,8 @@ import type { ViewProps } from '../App'
 import { AWARDS, ESTIMATE, OVERALL, queueId, rangeText, sortAwards, tierMix, type Award, type AwardSort } from '../award'
 import { CONTEST_STATUSES, CONTEST_TAGS, type Contest, type ContestTag, type PartOf } from '../data'
 import { focusSoon } from '../focus'
+import { gateFor } from '../gates'
+import GateBadges from '../GateBadges'
 import { contestDone, dday, formatDeadline, isDeadline, mergeContests, sortContests, toggleContest } from '../logic'
 import { useBackClose } from '../navigation'
 import { leftOf, type Order } from '../ops'
@@ -156,7 +158,7 @@ function QaState({ award, qa, gates }: { award: Award; qa: ViewProps['state']['q
 
 const SORTS: [AwardSort, string][] = [['odds', '확률순'], ['due', '마감순'], ['tier', 'Tier순']]
 
-function Portfolio({ qa, sort, onSort }: { qa: ViewProps['state']['qa']; sort: AwardSort; onSort: (sort: AwardSort) => void }) {
+function Portfolio({ qa, contests, sort, onSort }: { qa: ViewProps['state']['qa']; contests: Contest[]; sort: AwardSort; onSort: (sort: AwardSort) => void }) {
   return (
     <section className="card portfolio" aria-label="포트폴리오 수상 기대값">
       <h2>포트폴리오 수상 기대값</h2>
@@ -178,6 +180,7 @@ function Portfolio({ qa, sort, onSort }: { qa: ViewProps['state']['qa']; sort: A
         {sortAwards(sort).map((a) => (
           <li key={a.id}>
             <b>{a.name}</b>
+            <GateBadges gate={gateFor(a.contestId ?? a.id, contests)} label={`${a.name} 승인 게이트`} />
             <Odds name={a.name} award={a}>
               <Tier tier={a.tier} />
             </Odds>
@@ -199,7 +202,8 @@ export default function Contests(props: ViewProps) {
   const [editing, setEditing] = useState<string | null>(null)
   const [sort, setSort] = useState<AwardSort>('odds')
   const saved = state.contests
-  const all = sortContests(mergeContests(saved), now)
+  const merged = mergeContests(saved)
+  const all = sortContests(merged, now)
   const open = all.filter((c) => !contestDone(c, saved.done))
   const done = all.filter((c) => contestDone(c, saved.done))
   const targets: Order[] = [...open.map((c) => ({ name: c.name, at: c.deadline, note: [c.host, c.stage].filter(Boolean).join(' · ') })), ...CANDIDATES.filter((o) => !all.some((c) => c.name === o.name))]
@@ -254,6 +258,7 @@ export default function Contests(props: ViewProps) {
             </ul>
           )}
         </div>
+        <GateBadges gate={gateFor(c.id, all)} label={`${c.name} 승인 게이트`} />
         <div className="contest-actions">
           <label className="check">
             <input type="checkbox" checked={finished} aria-label={`${c.name} 완료`} onChange={() => toggleDone(c)} />
@@ -325,7 +330,7 @@ export default function Contests(props: ViewProps) {
       />
       {!part && (
         <>
-          {!editing && <Portfolio qa={state.qa} sort={sort} onSort={setSort} />}
+          {!editing && <Portfolio qa={state.qa} contests={merged} sort={sort} onSort={setSort} />}
           <ul className="legend" aria-label="배지 색 기준">
             <li><span className="badge red">D-7 이내</span></li>
             <li><span className="badge yellow">D-14 이내</span></li>

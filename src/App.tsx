@@ -19,6 +19,7 @@ import { useLive, wantsLive, type LiveControl } from './useLive'
 import Benefits from './views/Benefits'
 import Career from './views/Career'
 import Charter from './views/Charter'
+import Chat from './views/Chat'
 import Contests from './views/Contests'
 import Costs from './views/Costs'
 import Intel from './views/Intel'
@@ -36,6 +37,7 @@ import { UnitNav } from './views/Unit'
 /** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
 const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
   { id: 'overview', bar: '홈', label: '개요', View: Overview },
+  { id: 'chat', bar: '채팅', label: '비서실 채팅', View: Chat },
   { id: 'org', label: '조직도', View: Org },
   { id: 'projects', bar: '업무', label: '프로젝트', View: Projects },
   { id: 'contests', label: '공모전', View: Contests },

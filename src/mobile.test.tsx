@@ -27,23 +27,24 @@ beforeEach(() => {
 })
 
 describe('하단 탭바', () => {
-  it('좁은 화면에는 링크 넷과 더보기 버튼만 두고, 나머지 열한 화면은 넓은 화면에만 둔다', () => {
+  it('좁은 화면에는 링크 다섯과 더보기 버튼만 두고, 나머지 열한 화면은 넓은 화면에만 둔다', () => {
     open('overview')
     expect(bar().map((el) => [el.tagName, el.getAttribute('href'), nameOf(el)?.replace(/6 대기 6건$/, '')])).toEqual([
       ['A', '#/overview', '홈'],
+      ['A', '#/chat', '채팅'],
       ['A', '#/projects', '업무'],
       ['A', '#/schedule', '일정'],
       ['A', '#/qa', '검수'],
       ['BUTTON', null, '더보기'],
     ])
-    expect(within(nav()).getAllByRole('link').map((a) => a.matches('.more'))).toEqual([false, true, false, true, false, true, true, true, true, true, true, false, true, true, true])
+    expect(within(nav()).getAllByRole('link').map((a) => a.matches('.more'))).toEqual([false, false, true, false, true, false, true, true, true, true, true, true, false, true, true, true])
     expect(more()).toHaveAttribute('aria-haspopup', 'dialog')
     expect(more()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('넓은 화면의 이름은 열다섯 개다', () => {
+  it('넓은 화면의 이름은 열여섯 개다', () => {
     open('overview')
-    const names = ['개요', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '헌법·SOP']
+    const names = ['개요', '비서실 채팅', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '헌법·SOP']
     for (const [i, link] of within(nav()).getAllByRole('link').entries()) expect(link).toHaveAccessibleName(names[i])
     expect(within(nav()).queryByRole('button')).toBeNull()
   })
@@ -51,7 +52,7 @@ describe('하단 탭바', () => {
   it.each([
     [['projects', 'contests', 'media', 'career'], '업무'],
     [['org', 'diagnosis', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter'], '더보기'],
-    [['overview', 'schedule', 'qa'], null],
+    [['overview', 'chat', 'schedule', 'qa'], null],
   ])('#/%s에서는 %s 탭도 활성이다', (tabs, active) => {
     for (const tab of tabs) {
       const { unmount } = open(tab)
@@ -105,7 +106,7 @@ describe('업무 칩', () => {
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
   })
 
-  it.each(['overview', 'org', 'schedule', 'costs', 'intel', 'security', 'qa', 'legal', 'charter'])('#/%s에는 없다', (tab) => {
+  it.each(['overview', 'chat', 'org', 'schedule', 'costs', 'intel', 'security', 'qa', 'legal', 'charter'])('#/%s에는 없다', (tab) => {
     open(tab)
     expect(chips()).toBeNull()
   })
@@ -173,8 +174,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.17.0이다', () => {
+it('버전은 2.18.0이다', () => {
   open('overview')
-  expect(version).toBe('2.17.0')
-  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.17.0')
+  expect(version).toBe('2.18.0')
+  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.18.0')
 })
