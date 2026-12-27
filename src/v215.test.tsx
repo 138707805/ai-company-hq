@@ -281,7 +281,7 @@ describe('BY 알림 카드', () => {
     reply = () => Response.json({ error: 'unauthorized' }, { status: 401 })
     press('테스트 알림 보내기')
     await said(/로그인이 필요합니다/)
-    expect(push().getByText('로그인하면 이 기기의 알림을 켜고 상태를 볼 수 있어요.')).toBeVisible()
+    await waitFor(() => expect(push().getByText(/로그인하면 이 기기의 알림을 켜고 상태를 볼 수 있어요\./)).toBeVisible()) // 앞 시험이 남긴 구독이 있으면 뒤에 '이 기기에 남은 구독은…' 문장이 붙는다.
   })
 
   it('보안실에서 로그인하면 바로 상태를 확인한다', async () => {
