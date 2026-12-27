@@ -1289,8 +1289,8 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 @media (min-width: 1200px) { .chat-mini { top: 0; } }
 
 /* 대화내용 키워드 검색 바: 검색어 + 현재/전체 + 이전/다음 */
-.chat-search-wrap { position: sticky; top: calc(var(--top-h, 0px) + 46px); z-index: 5; margin-bottom: 8px; background: var(--bg); padding-block: 2px; }
-@media (min-width: 1200px) { .chat-search-wrap { top: 46px; } }
+.chat-search-wrap { position: sticky; top: calc(var(--top-h, 0px) + 40px); z-index: 5; margin-bottom: 8px; background: var(--bg); padding-block: 6px; }
+@media (min-width: 1200px) { .chat-search-wrap { top: 40px; } }
 .chat-search { display: flex; align-items: center; gap: 6px; }
 .chat-search input { flex: 1 1 auto; min-width: 0; }
 .chat-search button { flex: none; min-height: 40px; padding: 0 10px; font-size: 0.8125rem; }
