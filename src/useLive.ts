@@ -228,7 +228,9 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     pin: async (ai) => {
       const { data, error } = await pinActing(token, ai)
       if (!data) return announce(error!, true)
-      setLive((l) => ({ ...l, duty: readActing(data) }))
+      const duty = readActing(data)
+      if (duty) rememberDuty(duty) // 새로고침해도 바뀐 총괄을 첫 화면부터 보여 준다.
+      setLive((l) => ({ ...l, duty: duty ?? l.duty }))
       announce(ai ? `총괄을 ${aiName(ai)}로 고정했습니다. 풀 때까지 신호가 끊겨도 바뀌지 않습니다.` : '고정을 풀었습니다. 신호가 있는 가장 높은 순위가 총괄을 맡습니다.')
     },
     call: async (path, body) => {

@@ -14,7 +14,7 @@ import { COST, LIMITS, MEASURED } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { urgentOf } from '../urgent'
-import { ActingNow, ActingRules, PowerTable, dutyOf, headLabel } from './Acting'
+import { ActingNow, ActingPicker, ActingRules, PowerTable, dutyOf, headLabel } from './Acting'
 import { NoteText } from './Agents'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
@@ -151,6 +151,7 @@ export default function Overview(props: ViewProps) {
             <div className="card plate">
               <AutoTriage {...props} />
             </div>
+            <ActingPicker {...props} />
             <div className="card acting-board" role="group" aria-label="권한대행 서열과 자동 복귀">
               <h3>권한대행 서열과 자동 복귀</h3>
               <p><ActingNow state={state} live={live} now={now} /></p>

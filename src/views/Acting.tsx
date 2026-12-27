@@ -2,6 +2,7 @@ import { HEARTBEAT_TTL_MS, REASONS, actingOf, queueMode, rankOf, type Duty } fro
 import { BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKS, RANKED, SEALED, SEALED_LABEL, aiName, headOf } from '../agents'
 import type { ViewProps } from '../App'
 import { modeOf } from '../data'
+import { signedIn } from '../kv'
 import type { LiveActing } from '../live'
 import { kstMinute } from '../logic'
 
@@ -96,6 +97,50 @@ export const PowerTable = () => (
     </tbody>
   </table>
 )
+
+/** 권한대행 설정 화면의 ‘총괄 AI 직접 선택’. 채팅을 거치지 않고 앱 화면에서 POST /api/agent/acting을 바로 부른다.
+ * AI를 누르면 그 AI로 수동 고정(auto: false), ‘자동 교대 ON’을 누르면 {ai: null}로 고정을 풀어 자동 교대로 되돌린다. */
+export function ActingPicker(props: ViewProps) {
+  const { live, kv } = props
+  const { acting, auto } = dutyOf(props)
+  const signed = signedIn(kv)
+  const known = Boolean(live.duty)
+  const pick = (id: LiveActing['acting'] | null) => {
+    if (signed) void live.pin(id)
+  }
+  return (
+    <div className="card acting-board acting-picker" role="group" aria-label="총괄 AI 직접 선택">
+      <h3>
+        총괄 AI 직접 선택 <small>자동 교대 {auto ? 'ON' : 'OFF'}</small>
+      </h3>
+      <p className="note">
+        누르면 채팅 없이 바로 <code>POST /api/agent/acting</code>으로 총괄을 고정합니다. ‘자동 교대 ON’은 고정을 풀어 신호가 살아 있는 가장 높은 순위가 총괄을 맡게 합니다. 바뀐 총괄은 헤더 배지·조직도·인수인계 패킷(<code>/api/handover</code>)에 바로 반영됩니다.
+      </p>
+      <div className="form-actions acting-pick" role="group" aria-label="총괄 AI 고정 버튼">
+        {RANKS.map((a) => {
+          const on = !auto && acting === a.id
+          return (
+            <button key={a.id} type="button" className={on ? 'primary' : undefined} aria-pressed={on} disabled={!signed} onClick={() => pick(a.id)}>
+              {a.name} ({a.rank}순위)
+            </button>
+          )
+        })}
+        <button type="button" className={auto ? 'primary' : undefined} aria-pressed={auto} disabled={!signed} onClick={() => pick(null)}>
+          자동 교대 ON
+        </button>
+      </div>
+      <p className="acting-picker-now" role="status">
+        {known
+          ? auto
+            ? `지금: 자동 교대 ON — 신호가 있는 가장 높은 순위가 총괄합니다 (지금 ${aiName(acting)} · ${rankOf(acting)}순위).`
+            : `지금: 자동 교대 OFF — ${aiName(acting)} (${rankOf(acting)}순위) 수동 고정. 풀려면 ‘자동 교대 ON’을 누르세요.`
+          : signed
+            ? '지금 총괄은 실시간 연결을 켜면 확인합니다. 고정은 지금 눌러도 됩니다.'
+            : '로그인하면 앱 설정 화면에서 총괄 AI를 직접 고르고 자동 교대로 되돌릴 수 있어요.'}
+      </p>
+    </div>
+  )
+}
 
 /** 실시간 연결을 켠 동안의 지금 총괄, 최근 전환, 수동 고정 */
 export default function ActingPanel(props: ViewProps) {

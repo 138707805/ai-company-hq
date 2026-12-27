@@ -11,6 +11,7 @@ import { LoginForm } from '../Login'
 import { ProviderChain } from '../ProviderStatus'
 import { providerName } from '../providers'
 import { useProviders } from '../useProviders'
+import { usePush } from '../push'
 import { urgentOf } from '../urgent'
 
 /** 켜 둔 화면에서도 서버가 바꾼 상태(부서 보고·완료)를 따라가도록 45초마다, 화면에 돌아올 때 한 번 더 읽는다. */
@@ -101,6 +102,9 @@ function findHits(bubbles: Bubble[], needle: string) {
 export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
   const signed = signedIn(kv)
   const providers = useProviders(kv)
+  const push = usePush({ kv, setKv })
+  // 폰 푸시 구독이 0대이고 서버가 알림을 보낼 수 있을 때만, 채팅 홈 맨 위에 1줄로 ‘켜기’를 권유한다.
+  const nudge = signed && push.configured === true && push.count === 0 && !push.on
   const [messages, setMessages] = useState<ChatMessage[]>()
   const [commands, setCommands] = useState<RemoteCommand[]>([])
   const [error, setError] = useState<string>()
@@ -254,6 +258,20 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
           </button>
         )}
       </div>
+
+      {nudge && (
+        <div className="push-nudge" role="region" aria-label="잠금화면 완료 알림 안내">
+          <span>잠금화면 완료 알림 받기 ·</span>
+          <button type="button" className="push-nudge-on" aria-busy={push.busy} onClick={push.enable}>
+            켜기
+          </button>
+          {push.message?.text && (
+            <span role="status" className={push.message.error ? 'push-nudge-msg error' : 'push-nudge-msg'}>
+              {push.message.text}
+            </span>
+          )}
+        </div>
+      )}
 
       {!signed ? (
         <div className="card stack">

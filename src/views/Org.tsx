@@ -3,7 +3,7 @@ import type { ViewProps } from '../App'
 import { DIRECTS, DIVISIONS, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import type { Heartbeat } from '../acting'
-import { OrgAiBadges, OrgAiLegend, OrgTeamChips } from '../OrgStaff'
+import { OrgAiBadges, OrgAiLegend, OrgTeamChips, OrgTools } from '../OrgStaff'
 import { unitMetrics } from '../ops'
 import { rejection } from '../qa'
 import { useProviders } from '../useProviders'
@@ -36,6 +36,7 @@ export function OrgTree({ state, now, link, agents, kv, children }: Pick<ViewPro
           </span>
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <OrgTeamChips id={id} name={name} />
+          <OrgTools id={id} name={name} />
           <OrgAiBadges id={id} name={name} agents={agents} providers={providers} />
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
         </div>
@@ -77,7 +78,7 @@ export default function Org({ state, update, announce, now, link, live, kv }: Vi
       <div className="head">
         <h2>조직도</h2>
         <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
-        <p>칸을 누르면 그 부 화면으로 갑니다. 칸 아래 알약 칩이 산하 팀, 색 배지가 담당 AI입니다. 로그인하면 0원 AI의 서버 등록 상태를 배지에 반영합니다.</p>
+        <p>칸을 누르면 그 부 화면으로 갑니다. 칸 아래 알약 칩이 산하 팀, 작은 태그가 실제 사용 도구, 색 배지가 담당 AI입니다. 로그인하면 0원 AI의 서버 등록 상태를 배지에 반영합니다.</p>
       </div>
       <OrgTree state={state} now={now} link={link} agents={live.agents} kv={kv}>
         <a className="cover" {...link({ tab: 'overview' })} aria-label={`${SECRETARIAT.name}, 개요 화면 열기`} />

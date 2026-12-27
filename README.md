@@ -2,7 +2,18 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.24.0`
+- 버전: `2.25.0`
+
+## 2.25에서 바뀐 것
+
+- **피클 ↔ 범용 비서실 단일 동기화 미러 `POST /api/command/mirror`**: `Authorization: Bearer <CEO_TOKEN>`만 받습니다(로그인 쿠키 불가). `{ externalId, text?, status?, division?, tool?, note?, artifacts?, ai? }`로 같은 일을 `externalId` 기준 **멱등 upsert**합니다 — 같은 id(`ext:<externalId>`)로 다시 부르면 행이 늘지 않고 그 건만 바뀝니다. `status`는 `running`·`done`·`blocked` 셋만 받고, `artifacts`는 `https://` 또는 같은 사이트 `/` 경로만 허용합니다(최대 8개). 채팅(AI 폴백)을 부르지 않고 `HQ_KV` `commands` → 홈 `최근 보고` → `AI 업무 게시판`(D1 `command:`·`relay:`·`report:`) → `GET /api/handover`의 `inProgress`에 **정확히 1건**으로 바로 반영합니다. 미러 전용 한도는 IP당 1분 30회입니다.
+- **권한대행 설정의 `총괄 AI 직접 선택` + `자동 교대 ON` 버튼**: 채팅을 거치지 않고 앱 설정 화면에서 `피클 (1순위)`·`클로드 듀엣 (2순위)`·`뮤즈 (3순위)`·`GPT 닷츠 (4순위)`를 눌러 바로 수동 고정(`auto: false`)하고, `자동 교대 ON`으로 `{ "ai": null }`을 보내 자동 교대로 되돌립니다. 기존 `POST /api/agent/acting`을 그대로 쓰므로 바뀐 총괄이 헤더 배지·조직도·`/api/handover`에 즉시 반영되고, 마지막 확인한 총괄은 기기에도 기억됩니다.
+- **조직도 `실제 사용 도구` 태그**: `ai-company/ORG.md`의 `## 부서별 실제 사용 도구`를 11개 실·부 카드와 부 상세 머리말에 작은 태그로 적습니다(예: 개발부 `GitHub`·`Cloudflare Pages/Workers/KV/D1`·`Playwright`·`TypeScript`, 일정관리부 `Google Calendar`·`NAVER Calendar`·`TimeTree (Wonderful 3)`·`Maps`).
+- **채팅 홈의 `잠금화면 완료 알림 받기 · 켜기` 1줄**: 폰 푸시 구독이 `0대`이고 서버가 알림을 보낼 수 있을 때만(로그인 상태) 채팅 홈 맨 위에 슬림한 1줄로 뜨고, 구독이 생기면 자동으로 숨습니다.
+- **모바일 390px 터치 편의**: 채팅 검색 버튼 등 남아 있던 40px 버튼을 44px로 올리고, 새 버튼도 최소 44px · 가로 넘침 0을 지킵니다.
+- 버전 `2.25.0` 범프(package.json·sw.js·헤더·MCP·README).
+
+## 2.24에서 바뀐 것
 - 라이브 URL: <https://ai-company-hq-3y8.pages.dev>
 
 ## 2.24에서 바뀐 것
@@ -1003,7 +1014,7 @@ curl -sS -X POST https://ai-company-hq-3y8.pages.dev/mcp \
 2. 배포합니다. `wrangler.toml`이 있으면 이 파일이 Pages 설정의 원본이 됩니다. 대시보드에만 있는 바인딩과 일반 변수는 빠지므로, 처음 배포하기 전에 `npx wrangler pages download config ai-company-hq`로 지금 설정과 견줘 보세요.
 3. 보안실의 `CEO 토큰`에 같은 값을 넣고 `로그인`한 뒤 `지금 동기화`를 누릅니다. 지시만 보낼 때는 [명령창에서 바로](#서버로-보내기) 로그인해도 됩니다.
 
-로그인은 이 브라우저에서 [30일 동안 이어집니다](#로그인-유지). 연결된 동안에는 승인, 보류, 업무 지시, 일정 완료, 검수 요청과 판정, 운영 모드도 서버에 남깁니다. 아래 주소는 버튼을 눌렀을 때 부릅니다. 스스로 부르는 것은 앱을 열 때의 `/api/auth/session` 한 번과, 로그인한 채 홈을 열 때의 `/api/commands?limit=5`와 `/api/push/status`, 보안실을 열 때의 `/api/push/status`, 명령창을 열 때의 [처리 상태](#처리-상태)뿐입니다. 연결하지 못하면 로컬 모드라고 알린 뒤 브라우저 저장은 계속합니다.
+로그인은 이 브라우저에서 [30일 동안 이어집니다](#로그인-유지). 연결된 동안에는 승인, 보류, 업무 지시, 일정 완료, 검수 요청과 판정, 운영 모드도 서버에 남깁니다. 아래 주소는 버튼을 눌렀을 때 부릅니다. 스스로 부르는 것은 앱을 열 때의 `/api/auth/session` 한 번과, 로그인한 채 홈을 열 때의 `/api/commands?limit=5`와 `/api/push/status`, 보안실을 열 때의 `/api/push/status`, 채팅 화면을 열 때의 `/api/push/status`(알림 권유 1줄), 명령창을 열 때의 [처리 상태](#처리-상태)뿐입니다. 연결하지 못하면 로컬 모드라고 알린 뒤 브라우저 저장은 계속합니다.
 
 | 주소 | 하는 일 | 응답 |
 | --- | --- | --- |
@@ -1013,6 +1024,7 @@ curl -sS -X POST https://ai-company-hq-3y8.pages.dev/mcp \
 | `POST /api/command` | [로그인 쿠키나 `Authorization: Bearer` 토큰](#로그인-유지)이 필요합니다. `approve`, `hold`, `instruct`, `check`(일정 완료, `itemId`와 `name`), `qa`(검수 판정, `itemId`·`name`·`division`·`verdict`·`reason`), `qa_request`(검수 요청, `itemId`·`name`·`division`)는 `hq:commands`에 최신 200건까지, `mode`는 두 곳 모두에, `sync`는 `hq:state`에 저장합니다. `instruct`는 항상 `status: "queued"`로 저장하고, `mode: "assist"`를 붙이면 `assist`에 조언도 담아 줍니다 | 200, 400(형식·2,000자 초과, `verdict`가 `pass`·`reject`가 아니거나 반려에 사유가 없을 때), 401, 403(다른 오리진), 413(32KB 초과), 429(IP마다 1분 30회 초과) |
 | `GET /api/commands` | 같은 인증이 필요합니다. `hq:commands`를 최신순으로 돌려줍니다. `?status=queued`처럼 한 상태만, `?action=instruct`처럼 한 종류만, `?pending=1`로 `done`·`cancelled`·`rejected`를 뺀 것만 고르고, 함께 쓸 수 있습니다. `?limit=N`은 기본 50, 최대 200입니다. `status`가 없는 예전 항목은 `queued`로 봅니다. 항목의 `artifacts`와 `note` 전문도 돌려줍니다. 아무것도 쓰지 않습니다 | `{ configured, commands }`, 400(`invalid_status`·`invalid_action`), 401, 429 |
 | `POST /api/command/status` | 같은 인증과 제한을 씁니다. `{ id, status, note?, artifacts? }`로 그 항목의 `status`(`queued`·`running`·`done`·`blocked`), `note`(2,200자까지, 줄바꿈 유지, 접두가 없으면 `[부서]`를 붙임), `artifacts`(최대 8개), `updatedAt`을 바꿉니다. `note`를 빼면 예전 메모를 둡니다. D1이 있으면 [게시판의 단계와 보고](#게시판과-맞추기)도 맞추고, `done`·`blocked`로 바뀌면 BY 알림을 보냅니다 | `{ configured, ok, command }`, 400(`missing_field`·`invalid_status`·`invalid_note`·`invalid_artifacts`), 401, 404(`not_found`), 413, 429 |
+| `POST /api/command/mirror` | `Authorization: Bearer` CEO 토큰만 받습니다(쿠키 불가). `{ externalId, text?, status?, division?, tool?, note?, artifacts?, ai? }`로 피클이 실행 중인 일을 `externalId` 기준 멱등 upsert합니다. `status`는 `running`·`done`·`blocked`, `artifacts`는 https 또는 같은 사이트 `/` 경로(최대 8개). KV `commands` → 홈 `최근 보고` → D1 `AI 업무 게시판` → `/api/handover` `inProgress`에 정확히 1건으로 반영하고, 채팅(AI 폴백)은 부르지 않습니다 | `{ configured, ok, created, command }`, 400(`invalid_external_id`·`invalid_status`·`missing_field`·`invalid_division`·`invalid_ai`·`invalid_artifacts`·`secret_in_body`), 401, 403, 413, 429(미러 한도 IP당 1분 30회) |
 | `GET /api/files/<키>` | R2 바인딩 `HQ_FILES`가 있을 때만 열립니다. 로그인 쿠키나 Bearer가 필요하고, `Range` 요청으로 영상 일부를 먼저 내줍니다(`HEAD`도 지원). 바인딩이 없으면 404 `files_not_configured` | 파일 본문(200/206), 400(`invalid_key`), 401, 404, 416 |
 | `POST /api/ask` | 같은 인증과 제한을 씁니다. 저장된 현황과 `text`로 1~3줄 답을 만들고, 아무것도 저장하지 않습니다. `text`가 있으면 `hq:osint`의 제목도 묶음마다 5건까지 함께 봅니다. 없으면 현황만 브리핑합니다 | `{ configured, assist: { ok, model, text } }`, AI를 쓰지 못하면 `{ ok: false, fallback: true, text }` |
 | `GET /api/state` | 같은 인증이 필요합니다. 마지막으로 동기화한 현황과 운영 모드, 그 시각과 부별 신선도를 돌려줍니다 | `{ configured, state, updatedAt, freshness }`, 401, 429 |
