@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { expectLayer, expectTab, go, test } from './fixtures'
+import { API, TOKEN, expectLayer, expectTab, go, sessionOf, test } from './fixtures'
 
-const TOKEN = 'e2e-only-value'
 const LOCAL = '폰에만 저장됨 (서버 미전송)'
 const now = Date.parse('2026-12-27T06:00:00+09:00')
 const iso = (minutes: number) => new Date(now + minutes * 60_000).toISOString()
@@ -20,14 +19,14 @@ async function open(page: Page, saved: object[]) {
   await page.getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toBeVisible()
 }
-/** 메모리에만 쌓는 가짜 서버. deny에 든 글은 거절하고, 틀린 토큰에는 연결 확인만 형식 오류로 답한다. */
+/** 메모리에만 쌓는 가짜 서버. deny에 든 글은 거절한다. 화면은 토큰 없이 로그인 쿠키로만 부른다. */
 async function serve(page: Page) {
   const api = { calls: [] as string[], bodies: [] as Record<string, unknown>[], commands: [] as object[], deny: new Set<string>() }
-  await page.route('**/api/**', async (route) => {
+  await page.route(API, async (route) => {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
     api.calls.push(`${request.method()} ${pathname}${search}`)
-    expect(request.headers().authorization).toBe(`Bearer ${TOKEN}`)
+    expect([request.headers().authorization, Boolean(await sessionOf(page.context()))]).toEqual([undefined, true])
     if (pathname === '/api/commands') return route.fulfill({ json: { configured: true, commands: api.commands } })
     if (pathname !== '/api/command') return route.fulfill({ json: { configured: true, state: null, updatedAt: null } })
     const body = request.postDataJSON()
@@ -103,28 +102,28 @@ test('명령창은 한 줄기로 한 번만 그리고, 스크롤해도 헤더와
   await expectTab(page, 'overview')
 })
 
-test('연결하기 전에는 폰에만 저장됐다고 알리고, 토큰 칸을 펴도 서버를 부르지 않는다', async ({ page }, info) => {
+test('로그인하기 전에는 폰에만 저장됐다고 알리고, 토큰 칸을 펴도 서버를 부르지 않는다', async ({ page }, info) => {
   if (info.project.name === 'android') await page.setViewportSize({ width: 390, height: 700 })
   const api = await serve(page)
   await open(page, [command('1', '아직 안 보낸 일', -2)])
   const dialog = panel(page)
   await expect(dialog.getByRole('group', { name: '서버 연결' })).toContainText(LOCAL)
-  await expect(dialog.getByRole('group', { name: '서버 연결' })).toContainText('보안상 앱을 다시 열면 토큰이 메모리에서 지워져요')
+  await expect(dialog.getByRole('group', { name: '서버 연결' })).toContainText('한 번 로그인하면 이 브라우저에서 30일 동안 유지돼요. 토큰은 저장하지 않아요')
   await expect(row(page, '아직 안 보낸 일')).toContainText(LOCAL)
   await expect(page.getByText('정적 웹앱이라')).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: '비서 채팅용 복사' })).toBeEnabled()
   await expect(dialog.getByLabel('화면 명령 또는 업무 지시')).toBeInViewport({ ratio: 1 })
-  await press(page, '토큰 연결')
+  await press(page, '로그인')
   const field = dialog.getByLabel('CEO 토큰')
   await expect(field).toBeFocused()
   await expect(field).toHaveAttribute('type', 'password')
   await expect(field).toHaveAttribute('autocomplete', 'off')
   for (const target of await dialog.getByRole('group', { name: '서버 연결' }).locator('button, input').all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await press(page, '연결') // 비워 두면 브라우저가 막는다.
+  await press(page, '로그인') // 비워 두면 브라우저가 막는다.
   expect(api.calls).toEqual([])
 })
 
-test('창을 닫지 않고 토큰으로 연결해, 미전송 지시를 오래된 순으로 올리고 실패한 것은 재전송한다', async ({ page }, info) => {
+test('창을 닫지 않고 로그인해, 미전송 지시를 오래된 순으로 올리고 실패한 것은 재전송한다', async ({ page }, info) => {
   if (info.project.name === 'android') await page.setViewportSize({ width: 390, height: 700 })
   const api = await serve(page)
   api.deny.add('막히는 일')
@@ -132,7 +131,7 @@ test('창을 닫지 않고 토큰으로 연결해, 미전송 지시를 오래된
   const dialog = panel(page)
   const link = dialog.getByRole('group', { name: '서버 연결' })
   const length = await page.evaluate(() => history.length)
-  await press(page, '토큰 연결')
+  await press(page, '로그인')
   await dialog.getByLabel('CEO 토큰').fill(TOKEN)
   await page.keyboard.press('Enter')
   await expect(link).toContainText('서버 연결됨 · 새 지시 바로 전송')
@@ -141,7 +140,7 @@ test('창을 닫지 않고 토큰으로 연결해, 미전송 지시를 오래된
   const send = dialog.getByRole('button', { name: '미전송 지시 서버로 보내기' })
   await expect(send).toBeInViewport({ ratio: 1 })
   expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  expect(api.calls).toEqual(['GET /api/state', 'GET /api/commands?limit=100']) // 연결만으로는 아무것도 보내지 않는다.
+  expect(api.calls).toEqual(['GET /api/commands?limit=100']) // 로그인만으로는 아무것도 보내지 않는다.
   // 토큰은 뒤에 깔린 개요의 입력칸까지 포함해 어디에도 속성으로 남지 않는다.
   expect(await page.evaluate(() => JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(TOKEN)
 
@@ -179,11 +178,11 @@ test('창을 닫지 않고 토큰으로 연결해, 미전송 지시를 오래된
   await expectLayer(page, 1)
   expect(await page.evaluate(() => history.length)).toBe(length)
 
-  // 새로 열면 토큰은 사라지고 지시와 id는 남는다.
+  // 새로 열어도 로그인과 지시, id가 남는다.
   await page.reload()
   await page.getByRole('button', { name: '명령창 열기' }).click()
-  await expect(link).toContainText(LOCAL)
-  await expect(row(page, '바로 올라갈 일')).toContainText('서버 전송됨 · 연결하면 상태 표시')
+  await expect(link).toContainText('서버 연결됨 · 새 지시 바로 전송')
+  await expect(row(page, '바로 올라갈 일')).toContainText('서버 전송됨 · KV 대기')
 })
 
 test('유지보수팀: 조직도와 업무 분배표에 있고, 개발본부에서 누르면 역할과 분리 원칙, 앱 여덟 곳을 보여 준다', async ({ page }, info) => {

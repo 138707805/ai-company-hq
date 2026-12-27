@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { expectLayer, expectTab, go, openSettings, test } from './fixtures'
+import { API, TOKEN, expectLayer, expectTab, go, logIn, openSettings, sessionOf, test } from './fixtures'
 
 // 의존성을 늘리지 않으려고 Node 타입 대신 쓰는 만큼만 적는다.
 declare const Buffer: { from(text: string, encoding?: string): { toString(encoding: string): string } }
@@ -8,24 +8,23 @@ const panel = (page: Page) => page.getByRole('dialog', { name: 'CEO 명령창' }
 const input = (page: Page) => page.getByLabel('화면 명령 또는 업무 지시')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const inside = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-type Call = { method: string; path: string; body: unknown; token?: string }
+type Call = { method: string; path: string; body: unknown }
 
 /** 가짜 서버. 부른 내용을 모아 돌려준다. */
 async function serve(page: Page, answer: (path: string) => object = () => ({ configured: true, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' })) {
   const calls: Call[] = []
-  await page.route('**/api/**', async (route) => {
+  await page.route(API, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    const token = request.headers().authorization
-    calls.push({ method: request.method(), path, body: request.postDataJSON(), token })
+    calls.push({ method: request.method(), path, body: request.postDataJSON() })
     const json = answer(path)
-    // 서버처럼 KV가 있으면 현황을 읽을 때도 토큰을 요구한다.
-    await route.fulfill(path === '/api/state' && !token && !('configured' in json && !json.configured) ? { status: 401, json: { error: 'unauthorized' } } : { json })
+    // 서버처럼 KV가 있으면 현황을 읽을 때도 로그인을 요구한다.
+    await route.fulfill(path === '/api/state' && !(await sessionOf(page.context())) && !('configured' in json && !json.configured) ? { status: 401, json: { error: 'unauthorized' } } : { json })
   })
   return calls
 }
 
-test('모든 화면을 둘러봐도 /api를 저절로 부르지 않는다', async ({ page }) => {
+test('모든 화면을 둘러봐도 로그인 확인 말고는 /api를 저절로 부르지 않는다', async ({ page }) => {
   const calls = await serve(page)
   await page.goto('/')
   for (const tab of ['projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter', 'overview'] as const) {
@@ -54,7 +53,7 @@ test('보안실은 앱 여덟 개를 보여 주고, 직접 지시로 명령창�
   await expectTab(page, 'security')
 })
 
-test('KV가 없으면 로컬 모드로 알리고, 연결되면 현황과 결재를 보내며 토큰은 남기지 않는다', async ({ page }) => {
+test('KV가 없으면 로컬 모드로 알리고, 로그인하면 현황과 결재를 보내며 토큰은 남기지 않고 새로 열어도 연결돼 있다', async ({ page }) => {
   let configured = false
   const calls = await serve(page, () => (configured ? { configured, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' } : { configured }))
   await page.goto('/#/security')
@@ -64,13 +63,11 @@ test('KV가 없으면 로컬 모드로 알리고, 연결되면 현황과 결재�
   await expect(card).toContainText('KV 미연결 · 로컬 모드')
 
   configured = true
-  const secret = 'e2e-only-value'
-  await page.getByLabel('CEO 토큰').fill(secret)
+  await logIn(page)
   await page.getByLabel('토큰 잔여량(선택)').fill('Claude 62%')
   await button(page, '지금 동기화').click()
-  await expect(card).toContainText('KV 연결됨')
   await expect(card).toContainText('현황을 동기화했습니다 2026-12-25 09:00 KST')
-  expect(calls.at(-1)).toMatchObject({ method: 'POST', path: '/api/command', token: `Bearer ${secret}`, body: { action: 'sync', state: { tokens: 'Claude 62%' } } })
+  expect(calls.at(-1)).toMatchObject({ method: 'POST', path: '/api/command', body: { action: 'sync', state: { tokens: 'Claude 62%' } } })
 
   await go(page, 'projects')
   await button(page, 'IRONFRONT 보류').click()
@@ -82,11 +79,11 @@ test('KV가 없으면 로컬 모드로 알리고, 연결되면 현황과 결재�
   expect(calls.findLast((c) => c.method === 'POST')?.body).toMatchObject({ action: 'instruct', projectId: 'ironfront', text: '[IRONFRONT] 버그 고쳐줘', division: 'dev' })
   await button(page, '명령창 닫기').click()
 
-  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(secret)
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(TOKEN)
   await page.reload()
   await go(page, 'security')
-  await expect(page.getByLabel('CEO 토큰')).toHaveValue('')
-  await expect(card).toContainText('KV 미연결 · 로컬 모드')
+  await expect(card).toContainText('KV 연결됨')
+  await expect(page.getByLabel('CEO 토큰')).toHaveCount(0)
 })
 
 test('해시를 계산해 견주고, 파일의 해시도 같은 값을 낸다', async ({ page }) => {
@@ -360,7 +357,7 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   }))
   await page.goto('/#/security')
   const card = page.getByRole('region', { name: 'KV 직결 현황' })
-  await page.getByLabel('CEO 토큰').fill('e2e-only-value')
+  await logIn(page)
   await button(page, '연결 확인').click()
   await expect(mark(page)).toContainText('클로드 메인')
   await button(page, '현황 브리핑').click()
@@ -374,7 +371,7 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   await input(page).fill('버그 고쳐줘')
   await input(page).press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('첫 줄 조언')
-  const pressed = calls.filter((c) => c.path !== '/api/commands') // 토큰이 있으면 명령창이 처리 상태도 따로 읽는다.
+  const pressed = calls.filter((c) => c.path !== '/api/commands') // 로그인했으면 명령창이 처리 상태도 따로 읽는다.
   expect(pressed.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
   expect(pressed.map((c) => c.path)).toEqual(['/api/state', '/api/ask', '/api/command', '/api/command'])
 })

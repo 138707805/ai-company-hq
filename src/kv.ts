@@ -1,27 +1,70 @@
-import { useCallback } from 'react'
 import { isRecord } from './logic'
 
-/** KV 연결 상태. 토큰은 이 값(React 메모리)에만 두고 저장하거나 내보내지 않는다. */
+/** 로그인과 KV 연결 상태. 로그인은 화면이 읽을 수 없는 쿠키로 남으므로 token은 늘 비어 있다. */
 export interface Kv {
+  /** 마지막으로 부른 서버와 KV가 답했다. */
   connected: boolean
   token: string
+  /** 30일 로그인 쿠키가 있다. 오프라인이면 connected 없이 이것만 남는다. */
+  session?: boolean
+  /** 로그인이 끝나는 시각(ISO) */
+  expiresAt?: string
 }
+export const SIGNED_OUT: Kv = { connected: false, token: '', session: false, expiresAt: undefined }
 export const OFFLINE = 'KV가 연결되지 않아 로컬 모드로 동작합니다'
-export const UNAUTHORIZED = 'CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요'
+export const UNAUTHORIZED = '로그인이 필요합니다. CEO 토큰으로 로그인해 주세요'
+const WRONG_TOKEN = 'CEO 토큰이 맞지 않습니다. 다시 확인해 주세요'
 export const BUSY = '요청이 많아 잠시 막혔습니다. 1분 뒤에 다시 해 주세요'
 
 export type Reply = { data: Record<string, unknown>; error?: undefined } | { data?: undefined; error: string }
 
+/** 서버를 부른 결과로 연결 표시를 어떻게 바꿀지. 401이면 로그인이 풀린 것이다. */
+export const linkAfter = (error?: string): Partial<Kv> => (error === UNAUTHORIZED ? SIGNED_OUT : error === OFFLINE ? { connected: false } : error ? {} : { connected: true })
+/** 로그인했는지. 연결이 잠깐 끊겨도 토큰을 다시 묻지 않는다. */
+export const signedIn = ({ connected, session }: Kv) => connected || Boolean(session)
+
+const DAY = 86_400_000
+export function loginLabel(expiresAt: string | undefined, now: number) {
+  const left = Date.parse(expiresAt ?? '') - now
+  return `로그인됨 (${left < DAY ? '1일 미만 남음' : left <= 29 * DAY ? `${Math.ceil(left / DAY)}일 남음` : '30일 유지'})`
+}
+
+export interface Session {
+  authenticated: boolean
+  expiresAt?: string
+  /** 서버에 배포된 앱의 버전 */
+  version?: string
+}
+/** 토큰은 로그인할 때 본문으로 한 번만 보낸다. 그 뒤로는 브라우저가 쿠키를 붙인다. */
+async function auth(path: 'login' | 'logout' | 'session', body?: object): Promise<{ data: Session; error?: undefined } | { data?: undefined; error: string }> {
+  try {
+    const response = await fetch(`/api/auth/${path}`, {
+      signal: AbortSignal.timeout(10_000),
+      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    })
+    const data: unknown = await response.json()
+    if (response.status === 401) return { error: WRONG_TOKEN }
+    if (response.status === 429) return { error: BUSY }
+    if (response.ok && isRecord(data) && typeof data.authenticated === 'boolean') return { data: data as unknown as Session }
+  } catch {
+    // 연결 실패, 시간 초과, JSON이 아닌 응답은 모두 미연결이다.
+  }
+  return { error: OFFLINE }
+}
+export const login = (token: string) => auth('login', { token })
+export const logout = () => auth('logout', {})
+export const session = () => auth('session')
+
 /**
- * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다. body가 있으면 POST, 없으면 GET이다.
+ * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다. body가 있으면 POST, 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
  */
 export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=100' | 'ask' | 'agent/auto-triage', token?: string, body?: object): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
       signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : 10_000), // 자동 대행은 서버가 무료 AI 둘을 8초씩 기다릴 수 있다.
-      ...(token && { headers: { Authorization: `Bearer ${token}` } }),
-      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }),
+      headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { method: 'POST', body: JSON.stringify(body) }),
     })
     const data: unknown = await response.json()
     if (response.status === 401) return { error: UNAUTHORIZED }
@@ -34,12 +77,6 @@ export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=
   }
   return { error: OFFLINE }
 }
-
-/** 토큰 입력칸의 ref. value나 defaultValue로 주면 React가 토큰을 DOM 속성(outerHTML)에도 적으므로 칸의 값만 채운다. */
-export const useTokenField = (token: string) =>
-  useCallback((input: HTMLInputElement | null) => {
-    if (input && input.value !== token) input.value = token
-  }, [token])
 
 export interface Assist {
   text: string

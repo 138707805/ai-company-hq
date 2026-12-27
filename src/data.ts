@@ -94,7 +94,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 4편', version: 'D v2', desc: 'AI로 만든 광고 영상 4편(D v2 · C v1 · A v4 · B v3) · 최종 QA FAIL 0건', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 6차 제출 완료 · Tier 3 종료', tags: ['공모전'], division: 'contest', status: 'done', progress: 100 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.13', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.14', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

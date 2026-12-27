@@ -5,6 +5,7 @@ import App from './App'
 import { NO_EVENT, WEBHOOK_URL, setupOf, signalOf, storeLabel, ttlLabel } from './diagnose'
 import type { LiveEvent } from './live'
 import { SYNC, loadState } from './storage'
+import { TOKEN, jar, mockServer } from './test-session'
 
 const now = Date.parse('2026-12-25T06:00:00Z')
 const ago = (ms: number) => new Date(now - ms).toISOString()
@@ -40,14 +41,14 @@ describe('진단 문구', () => {
 })
 
 describe('연결 진단 카드', () => {
-  const TOKEN = 'test-only-value'
+  let server: ReturnType<typeof mockServer>
   let live: () => Response | Promise<Response>
   let state: () => Response
   const reply = (more: object = {}) => Response.json({ rev: 3, at: ago(0), items: [], events: [], agents: [], checks: [], acting: 'pickle', auto: true, transitions: [], ...more })
   const card = () => within(screen.getByRole('article', { name: '연결 진단' }))
   const row = (name: string) => card().getByText(name).parentElement!
   const again = () => card().getByRole('button', { name: '진단 다시 돌리기' })
-  const calls = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === path)
+  const calls = (path: string) => server.mock.calls.filter(([url]) => url === path)
   async function connect() {
     render(<App />)
     fireEvent.change(screen.getByLabelText('CEO 토큰'), { target: { value: TOKEN } })
@@ -60,16 +61,16 @@ describe('연결 진단 카드', () => {
     location.hash = ''
     live = () => reply()
     state = () => Response.json({ configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z' })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => (url !== '/api/state' ? live() : new Headers(init?.headers).get('Authorization') === `Bearer ${TOKEN}` ? state() : Response.json({ error: 'unauthorized' }, { status: 401 })))
+    server = mockServer(async (url) => (url !== '/api/state' ? live() : jar.cookie ? state() : Response.json({ error: 'unauthorized' }, { status: 401 })))
   })
 
   it('연결하기 전에는 항목마다 연결이 필요하다고 적고, 서버를 부르지 않는다', () => {
     render(<App />)
     expect(card().getAllByText('연결 필요')).toHaveLength(7)
     expect(again()).toBeDisabled()
-    expect(again()).toHaveAccessibleDescription('CEO 토큰으로 연결한 뒤에 돌릴 수 있습니다.')
+    expect(again()).toHaveAccessibleDescription('실시간 연결을 켠 뒤에 돌릴 수 있습니다.')
     expect(card().queryByText('아직 설정이 남았어요')).toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(server).not.toHaveBeenCalled()
   })
 
   it('연결하면 응답과 신호를 적고, KV는 진단을 돌릴 때만 부르며, 아무것도 쓰지 않는다', async () => {

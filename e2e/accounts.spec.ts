@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test'
-import { test } from './fixtures'
+import { API, test } from './fixtures'
 
-test('계정 점검표와 직접 추가한 앱은 새로고침해도 남고, /api를 부르지 않고, 화면을 넘치지 않는다', async ({ page }) => {
+test('계정 점검표와 직접 추가한 앱은 새로고침해도 남고, 로그인 확인 말고는 /api를 부르지 않고, 화면을 넘치지 않는다', async ({ page }) => {
   const calls: string[] = []
-  await page.route('**/api/**', (route) => (calls.push(route.request().url()), route.abort()))
+  await page.route(API, (route) => (calls.push(route.request().url()), route.abort()))
   await page.goto('/#/security')
   const github = page.getByRole('article', { name: 'GitHub 계정' })
   await github.getByLabel(/2단계 인증/).check()

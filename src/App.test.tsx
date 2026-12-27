@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { APPS, PROJECTS } from './data'
 import { DEFAULTS, PREFIX, exportJson, loadState } from './storage'
+import { TOKEN, logIn, mockServer } from './test-session'
 
 const open = (tab: string) => {
   location.hash = `#/${tab}`
@@ -22,7 +23,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByText('v2.13.0')).toBeVisible()
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.14.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.14.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.14.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -570,20 +573,12 @@ describe('운영 모드와 듀엣 인수인계', () => {
 })
 
 describe('보안실과 KV', () => {
-  const SECRET = 'test-only-value'
   const reply = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
   const mode = () => document.querySelector('.kv-mode')!
   const sent = (call: unknown[]) => ({ url: call[0], auth: (call[1] as RequestInit).headers, body: JSON.parse(String((call[1] as RequestInit).body)) })
   /** 마지막으로 보낸 것. 지시를 보낸 뒤에는 처리 상태를 다시 읽으므로 GET은 건너뛴다. */
   const lastSent = (fetched: ReturnType<typeof mockFetch>) => sent(fetched.mock.calls.findLast(([, init]) => init?.body)!)
-  /** 토큰을 넣고 동기화해 연결한다. */
-  async function connect(fetched: ReturnType<typeof mockFetch>) {
-    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: SECRET } })
-    click('지금 동기화')
-    await screen.findByText('KV 연결됨')
-    fetched.mockClear()
-  }
-  const mockFetch = (answer: () => Response = () => reply({ configured: true, ok: true, updatedAt: '2027-01-04T00:00:00.000Z' })) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer())
+  const mockFetch = (answer: () => Response = () => reply({ configured: true, ok: true, updatedAt: '2027-01-04T00:00:00.000Z' })) => mockServer(async () => answer())
 
   it('앱 여덟 개의 점검 배지와 바로가기, 직접 지시를 보여 주고, 확인하지 못한 것은 그대로 적는다', () => {
     const fetched = mockFetch()
@@ -617,30 +612,35 @@ describe('보안실과 KV', () => {
     expect(loadState().state.projects.ironfront).toEqual({ status: 'review' })
   })
 
-  it('동기화는 현황을 보내고, 토큰은 저장하거나 내보내지 않으며 새로 열면 사라진다', async () => {
+  it('동기화는 로그인 쿠키로 현황을 보내고, 토큰은 저장하거나 내보내지 않으며, 새로 열어도 로그인한 상태다', async () => {
     const fetched = mockFetch()
     const { unmount } = open('security')
-    expect(screen.getByLabelText(/CEO 토큰/)).toHaveAttribute('type', 'password')
-    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: SECRET } })
+    const field = screen.getByLabelText<HTMLInputElement>('CEO 토큰')
+    expect(field).toHaveAttribute('type', 'password')
+    await logIn()
+    expect(field.value).toBe('')
+    expect(fetched).not.toHaveBeenCalled() // 로그인만 하고 현황은 보내지 않는다.
     fireEvent.change(screen.getByLabelText(/토큰 잔여량/), { target: { value: 'Claude 62%' } })
     click('지금 동기화')
     expect(await screen.findByText('현황을 동기화했습니다 2027-01-04 09:00 KST')).toBeVisible()
     expect(mode()).toHaveTextContent('KV 연결됨')
     const { url, auth, body } = sent(fetched.mock.calls[0])
-    expect([url, auth]).toEqual(['/api/command', { 'Content-Type': 'application/json', Authorization: `Bearer ${SECRET}` }])
+    expect([url, auth]).toEqual(['/api/command', { 'Content-Type': 'application/json' }])
     expect(body).toMatchObject({ action: 'sync', state: { active: expect.any(Array), done: expect.any(Array), deadlines: expect.any(Array), tokens: 'Claude 62%' } })
     const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, exportJson(loadState().state, 0), document.documentElement.outerHTML])
-    expect(stored).not.toContain(SECRET)
+    expect(stored).not.toContain(TOKEN)
     unmount()
     render(<App />)
-    expect(screen.getByLabelText(/CEO 토큰/)).toHaveValue('')
-    expect(mode()).toHaveTextContent('KV 미연결')
+    expect(await screen.findByText('KV 연결됨')).toBeVisible()
+    expect(screen.queryByLabelText('CEO 토큰')).toBeNull()
+    expect(screen.getByText('로그인됨 (30일 유지)')).toBeVisible()
   })
 
   it('연결 확인은 다른 기기에서 바꾼 운영 모드를 가져오고, 모르는 값은 무시한다', async () => {
     let saved: object = { updatedAt: '2027-01-04T00:00:00.000Z', mode: 'claude' }
     mockFetch(() => reply({ configured: true, state: saved }))
     open('security')
+    await logIn()
     click('연결 확인')
     expect(await screen.findByText('마지막 동기화 2027-01-04 09:00 KST · 운영 모드를 KV에 맞춰 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다')).toBeVisible()
     expect(loadState().state.mode).toBe('claude')
@@ -650,27 +650,33 @@ describe('보안실과 KV', () => {
     expect(loadState().state.mode).toBe('claude')
   })
 
-  it('연결 확인은 토큰을 서버에서 검증해, 맞을 때만 연결로 치고 틀리거나 비었으면 앞선 연결도 푼다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) =>
-      new Headers(init?.headers).get('Authorization') === `Bearer ${SECRET}` ? reply({ configured: true, state: {}, updatedAt: '2027-01-04T00:00:00.000Z' }) : reply({ error: 'unauthorized' }, 401))
+  it('로그인은 토큰이 맞을 때만 되고, 로그인하지 않았거나 풀렸으면 연결 확인이 앞선 연결도 푼다', async () => {
+    let valid = false
+    const fetched = mockServer(async () => (valid ? reply({ configured: true, state: {}, updatedAt: '2027-01-04T00:00:00.000Z' }) : reply({ error: 'unauthorized' }, 401)))
     open('security')
-    const check = async (token: string, text: string | RegExp) => {
+    const check = async (text: string | RegExp) => {
       fetched.mockClear()
-      fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: token } })
       click('연결 확인')
       await screen.findByText(text)
-      expect(fetched.mock.calls).toEqual([['/api/state', { signal: expect.any(AbortSignal), ...(token && { headers: { Authorization: `Bearer ${token}` } }) }]])
+      expect(fetched.mock.calls).toEqual([['/api/state', { signal: expect.any(AbortSignal), headers: {} }]]) // 로그인 쿠키는 브라우저가 붙인다.
     }
-    for (const wrong of ['test-webhook-value', '']) {
-      await check(wrong, 'CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요')
-      expect(mode()).toHaveTextContent('KV 미연결 · 로컬 모드')
-      expect(mode()).not.toHaveTextContent(/KV 연결됨|동기화/)
-      await check(SECRET, '아직 동기화한 현황이 없습니다')
-      expect(mode()).toHaveTextContent('KV 연결됨')
-    }
-    // 연결된 뒤에 토큰을 틀리게 바꾸면 연결을 푼다.
-    await check('test-webhook-value', /CEO 토큰이 맞지 않습니다/)
+    await check('로그인이 필요합니다. CEO 토큰으로 로그인해 주세요')
+    fireEvent.change(screen.getByLabelText('CEO 토큰'), { target: { value: 'test-webhook-value' } })
+    fetched.mockClear()
+    click('로그인')
+    expect(await screen.findByText('CEO 토큰이 맞지 않습니다. 다시 확인해 주세요')).toBeVisible()
+    expect(fetched).not.toHaveBeenCalled()
+    expect(mode()).toHaveTextContent('KV 미연결 · 로컬 모드')
+    expect(mode()).not.toHaveTextContent(/KV 연결됨|동기화/)
+    await logIn()
+    valid = true
+    await check('아직 동기화한 현황이 없습니다')
+    expect(mode()).toHaveTextContent('KV 연결됨')
+    // 서버에서 로그인이 풀리면 연결과 로그인 표시를 함께 푼다.
+    valid = false
+    await check(/로그인이 필요합니다/)
     expect(mode()).toHaveTextContent('KV 미연결')
+    expect(screen.getByLabelText('CEO 토큰')).toBeVisible()
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
     fetched.mockClear()
     click('IRONFRONT 보류')
@@ -681,6 +687,7 @@ describe('보안실과 KV', () => {
     let assist: object = { ok: true, model: '@cf/test', text: '첫 줄\n<b>둘째</b>' }
     const fetched = mockFetch(() => reply({ configured: true, assist }))
     open('security')
+    await logIn()
     click('현황 브리핑')
     expect(await screen.findByText('Workers AI @cf/test · 마지막으로 동기화한 현황 기준')).toBeVisible()
     expect(document.querySelector('.kv .assist')).toHaveTextContent('첫 줄 <b>둘째</b>') // 태그로 그리지 않는다.
@@ -693,7 +700,7 @@ describe('보안실과 KV', () => {
 
   it.each([
     ['연결되지 않으면', () => reply({ configured: false }), 'KV가 연결되지 않아 로컬 모드로 동작합니다'],
-    ['토큰이 틀리면', () => reply({ error: 'unauthorized' }, 401), /CEO 토큰이 맞지 않습니다/],
+    ['로그인하지 않았으면', () => reply({ error: 'unauthorized' }, 401), /로그인이 필요합니다/],
   ])('현황 브리핑은 %s 사유와 함께 이 브라우저의 현황을 규칙으로 요약한다', async (_, answer, text) => {
     mockFetch(answer)
     open('security')
@@ -706,7 +713,7 @@ describe('보안실과 KV', () => {
   it('연결된 동안 운영 모드를 KV에도 남기고, 비상 모드의 지시에는 AI의 답을 함께 보여 준다', async () => {
     const fetched = mockFetch(() => reply({ configured: true, ok: true, assist: { ok: true, model: '@cf/test', text: '바로 시작하세요' } }))
     open('security')
-    await connect(fetched)
+    await logIn()
     fireEvent.click(screen.getByRole('link', { name: '개요' }))
     const instruct = async (text: string) => {
       click('명령창 열기')
@@ -730,11 +737,11 @@ describe('보안실과 KV', () => {
     expect(loadState().state.mode).toBe('lead')
   })
 
-  it('토큰이 틀리면 사유를 알리고 연결로 치지 않는다', async () => {
+  it('로그인하지 않았으면 사유를 알리고 연결로 치지 않는다', async () => {
     mockFetch(() => reply({ error: 'unauthorized' }, 401))
     open('security')
     click('지금 동기화')
-    expect(await screen.findByText(/CEO 토큰이 맞지 않습니다/)).toBeVisible()
+    expect(await screen.findByText(/로그인이 필요합니다/)).toBeVisible()
     expect(mode()).toHaveTextContent('KV 미연결')
   })
 
@@ -742,7 +749,7 @@ describe('보안실과 KV', () => {
     const fetched = mockFetch()
     localStorage.setItem(`${PREFIX}projects`, JSON.stringify({ ironfront: { status: 'review' } }))
     open('security')
-    await connect(fetched)
+    await logIn()
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
     const base = { projectId: 'ironfront', name: 'IRONFRONT', division: 'dev' }
     click('IRONFRONT 승인')
@@ -769,7 +776,7 @@ describe('보안실과 KV', () => {
 
 describe('정보본부', () => {
   it('공개 피드는 버튼을 눌러야 부르고, 미연결이면 공개 링크와 샘플을 보여 준다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }))
+    const fetched = mockServer(async () => new Response('', { status: 404 }))
     open('intel')
     const view = within(screen.getByRole('region', { name: '공개 OSINT 4묶음' }))
     expect(view.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['보안·CVE', 'AI·빅테크·오픈소스', '공개 우주·항공·기상', '국제안보·외교 보도'])
@@ -790,8 +797,8 @@ describe('정보본부', () => {
     expect(screen.getAllByText('모아 둔 소식이 없습니다.')).toHaveLength(3)
   })
 
-  it('즉시 요약은 토큰이 없으면 서버를 부르지 않고 안내한다', () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+  it('즉시 요약은 로그인하지 않았으면 서버를 부르지 않고 안내한다', () => {
+    const fetched = mockServer()
     open('intel')
     click('즉시 요약 요청')
     const view = within(screen.getByRole('region', { name: '즉시 요약' }))
@@ -801,11 +808,11 @@ describe('정보본부', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('보안실에서 넣은 토큰으로 정한 문장을 보내고, AI의 답과 대신한 요약을 그대로 보여 준다', async () => {
+  it('보안실에서 로그인하면 정한 문장을 보내고, AI의 답과 대신한 요약을 그대로 보여 준다', async () => {
     const answers = [{ ok: true, model: 'test', text: '첫 줄\n둘째 줄' }, { ok: false, fallback: true, text: '진행 중 2건입니다' }]
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ configured: true, assist: answers.shift() }))
+    const fetched = mockServer(async () => Response.json({ configured: true, assist: answers.shift() }))
     open('security')
-    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: 'test-only-value' } })
+    await logIn()
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '정보본부' }))
     expect(fetched).not.toHaveBeenCalled()
     const status = within(screen.getByRole('region', { name: '즉시 요약' })).getByRole('status')
@@ -813,7 +820,7 @@ describe('정보본부', () => {
     await vi.waitFor(() => expect(status).toHaveTextContent('첫 줄 둘째 줄'))
     const [url, init] = fetched.mock.calls[0]
     expect([url, init!.method, JSON.parse(String(init!.body))]).toEqual(['/api/ask', 'POST', { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }])
-    expect(init!.headers).toMatchObject({ Authorization: 'Bearer test-only-value' })
+    expect(init!.headers).toEqual({ 'Content-Type': 'application/json' })
     click('즉시 요약 요청')
     await vi.waitFor(() => expect(status).toHaveTextContent('진행 중 2건입니다'))
     expect(status).toHaveTextContent('규칙')
@@ -914,11 +921,11 @@ describe('본부 화면', () => {
 
   it('연결돼 있으면 완료한 것만 KV에도 남기고, 실패해도 화면과 저장은 그대로다', async () => {
     const answers = [Response.json({ configured: true, ok: true }), Response.json({ error: 'storage_failed' }, { status: 503 })]
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!)
+    const fetched = mockServer(async () => answers.shift()!)
     open('security')
-    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: 'test-only-value' } })
+    await logIn()
     click('지금 동기화')
-    await screen.findByText('KV 연결됨')
+    await screen.findByText(/^현황을 동기화했습니다/)
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '일정' }))
     const box = screen.getByRole('checkbox', { name: '대학원 등록 기간 완료 체크' })
     fireEvent.click(box)

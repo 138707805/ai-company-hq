@@ -8,6 +8,7 @@ import { OSINT_GROUPS } from './osint'
 import { CUTS, DOCS, FEEDS_OF, MAINTENANCE, RELEASES, STATUS_PAGES } from './parts'
 import { QA_QUEUE } from './qa'
 import { loadState } from './storage'
+import { mockServer } from './test-session'
 
 const open = (path: string) => {
   location.hash = `#/${path}`
@@ -55,24 +56,24 @@ describe('예하 파트', () => {
     const titles = () => releases().getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.trim())
     open('projects?division=dev')
     press('앱/웹')
-    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.13'], ['범용 비서실', '오늘우주']])
+    expect([titles(), names('article')]).toEqual([['오늘우주', '범용 비서실 v2.14'], ['범용 비서실', '오늘우주']])
     expect(new URLSearchParams(location.hash.split('?')[1]).get('tag')).toBe('웹앱')
     press('게임/3D')
     expect([titles(), names('article')]).toEqual([['IRONFRONT v0.5.0', '비비의 찻잎 언덕 v6'], ['IRONFRONT', '비비의 찻잎 언덕']])
     press('테스트/PR/배포')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.13'])
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '오늘우주', '비비의 찻잎 언덕 v6', '범용 비서실 v2.14'])
     const card = within(releases().getAllByRole('listitem')[0])
     expect(card.getByText('테스트').parentElement).toHaveTextContent('미확인') // 확인하지 못한 값을 지어내지 않는다.
     expect(card.getByRole('link', { name: 'IRONFRONT PR 목록(새 탭)' })).toHaveAttribute('href', expect.stringMatching(/\/pulls$/))
     press('가동 중')
-    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.13']) // 보드의 상태 필터도 함께 따른다.
+    expect(titles()).toEqual(['IRONFRONT v0.5.0', '범용 비서실 v2.14']) // 보드의 상태 필터도 함께 따른다.
     press('전체 보기')
     expect(location.hash).toBe('#/projects?status=active&division=dev')
     expect(names('article')).toEqual(['IRONFRONT', '범용 비서실'])
   })
 
   it('개발본부: 유지보수팀은 역할 네 가지와 보안실과의 분리, 앱 여덟 곳의 상태를 서버를 부르지 않고 보여 준다', () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     open('projects?division=dev&tag=게임')
     press('유지보수팀')
     expect(location.hash).toBe('#/projects?division=dev') // 앞서 고른 태그를 풀어 보드를 거르지 않는다.
@@ -189,7 +190,7 @@ describe('예하 파트', () => {
   })
 
   it('보안실의 시크릿 탐지는 브라우저 안에서만 찾고, 찾은 값은 가려서 보여 준다', () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     open('security')
     const card = within(screen.getByRole('article', { name: '텍스트 시크릿 탐지' }))
     const value = `ghp_${'a1'.repeat(18)}`
@@ -210,7 +211,7 @@ describe('정보본부 파트', () => {
   }
 
   it('처음 누를 때 한 번만 불러오고, 파트에 맞는 묶음만 남긴다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => osint())
+    const fetched = mockServer(async () => osint())
     open('intel')
     expect(fetched).not.toHaveBeenCalled()
     press('사이버방어팀')
@@ -230,7 +231,7 @@ describe('정보본부 파트', () => {
   })
 
   it('불러오지 못하면 사유와 그 묶음의 공개 피드 링크를 보여 주고, 파트를 바꿔도 다시 부르지 않는다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { throw new TypeError('failed') })
+    const fetched = mockServer(async () => { throw new TypeError('failed') })
     open('intel')
     press('OSINT팀')
     expect(screen.getByText('불러오는 중입니다')).toBeVisible()

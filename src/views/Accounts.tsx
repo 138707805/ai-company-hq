@@ -145,7 +145,7 @@ export function MoreApps({ state, update, ask, announce, instruct, now }: Pick<V
             <button type="submit">모두 추가</button>
           </form>
         </details>
-        <small id="own-app-hint">내보낸 JSON 파일에 넣지 않고 AI에게도 보내지 않습니다. 개요에서 실시간 연결을 켜면 서버 DB에도 저장해, CEO 토큰을 넣은 기기에서만 함께 보입니다. 비밀번호나 키는 적지 마세요.</small>
+        <small id="own-app-hint">내보낸 JSON 파일에 넣지 않고 AI에게도 보내지 않습니다. 개요에서 실시간 연결을 켜면 서버 DB에도 저장해, 로그인한 기기에서만 함께 보입니다. 비밀번호나 키는 적지 마세요.</small>
       </div>
     </section>
   )

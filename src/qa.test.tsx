@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { DEFAULTS, PREFIX, exportJson, loadState, parseImport, saveKey, type State } from './storage'
+import { logIn, mockServer } from './test-session'
 import { QA_DIRECT } from './data'
 import { reportOf, unitMetrics } from './ops'
 import { MAX_REASON, QA_GATES, QA_HISTORY, QA_QUEUE, REJECT_PRESETS, checkGate, isCleared, isQa, judged, qaItems, qaLog, qaWaiting, rejection, requested, statusAfter, type QaState } from './qa'
@@ -76,9 +77,10 @@ describe('검수 규칙', () => {
     expect(rejection({ requests: [], marks: { ...one.marks, ...rejected('orbit-scientist', '출처 누락').marks } }, 'contest')).toBe('반려 2건: 출처 누락')
   })
 
-  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 아홉 건을 잇는다', () => {
+  it('이력은 저장된 판정을 최근 것부터 놓고, 그 아래에 끝난 검수 열 건을 잇는다', () => {
     expect(qaLog()).toEqual(QA_HISTORY)
     expect(QA_HISTORY.map((l) => [l.name, l.division, l.verdict, l.at])).toEqual([
+      ['범용 비서실 v2.13.0', 'dev', 'pass', '2026-12-27 08:59'],
       ['범용 비서실 v2.12.0', 'dev', 'pass', '2026-12-27 04:55'],
       ['범용 비서실 v2.11.0', 'dev', 'pass', '2026-12-27 00:25'],
       ['범용 비서실 v2.10.0', 'dev', 'pass', '2026-12-26 23:21'],
@@ -294,10 +296,10 @@ describe('검수실 화면', () => {
     expect(screen.queryByLabelText(/^반려 사유/)).toBeNull()
   })
 
-  it('이력은 끝난 아홉 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
+  it('이력은 끝난 열 건에서 시작해 판정할 때마다 맨 위에 더하고, 새로 열어도 남으며, 재검수하면 빠진다', async () => {
     const { unmount } = open('qa')
     expect(log().map((li) => li.querySelector('b')!.textContent)).toEqual(QA_HISTORY.map((l) => l.name))
-    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.12.0실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포단위 1042/1042 · E2E 325/325 · 라이브 18/18개발본부 · 2026-12-27 04:55 KST · 검수실(피클)')
+    expect(log()[0]).toHaveTextContent('통과범용 비서실 v2.13.0명령창 모바일 중복 렌더 수리 · 서버 전송 상태·1탭 토큰 연결 · 개발본부 유지보수팀 · PR #27 · main ea54b07 배포단위 1066/1066 · E2E 333/333 · 라이브 20/20개발본부 · 2026-12-27 08:59 KST · 검수실(피클)')
     check(CELL)
     click(`${CELL} 검수 통과`)
     await vi.waitFor(() => expect(log()[0]).toHaveFocus())
@@ -427,11 +429,9 @@ describe('검수실 화면', () => {
   })
 
   it('KV에 연결돼 있으면 요청과 판정을 서버에도 남긴다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ configured: true, ok: true }))
+    const fetched = mockServer(async () => Response.json({ configured: true, ok: true }))
     open('security')
-    fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: 'test-only-value' } })
-    click('지금 동기화')
-    await screen.findByText('KV 연결됨')
+    await logIn()
     await go('검수실')
     show('전체')
     await reject(CELL, '출처 누락')
@@ -441,8 +441,8 @@ describe('검수실 화면', () => {
     await settled()
     await go('프로젝트')
     click('IRONFRONT 검수 요청')
-    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(5))
-    expect(fetched.mock.calls.slice(1).map((c) => JSON.parse(String(c[1]!.body)))).toEqual([
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(4))
+    expect(fetched.mock.calls.map((c) => JSON.parse(String(c[1]!.body)))).toEqual([
       { action: 'qa', itemId: 'cell-scientist-v3', name: CELL, division: 'contest', verdict: 'reject', reason: '출처 누락' },
       { action: 'qa_request', itemId: 'cell-scientist-v3', name: CELL, division: 'contest' },
       { action: 'qa', itemId: 'daesung-ad', name: DAESUNG, division: 'media', verdict: 'reject', reason: '수치·근거 보완' },

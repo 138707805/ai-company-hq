@@ -1,10 +1,10 @@
-import type { FormEvent } from 'react'
 import type { ViewProps } from '../App'
 import AutoTriage from '../AutoTriage'
 import { focusSoon } from '../focus'
-import { useTokenField } from '../kv'
+import { signedIn } from '../kv'
 import { WATCHED, type LiveCheck, type LiveEvent } from '../live'
 import { kstMinute } from '../logic'
+import { LoginForm, LoginState } from '../Login'
 import ActingPanel from './Acting'
 import Agents from './Agents'
 import Diagnosis from './Diagnosis'
@@ -22,14 +22,12 @@ export const At = ({ iso, label }: { iso: string; label: string }) => (
 )
 export const reach = ({ status }: LiveCheck) => (status >= 200 && status < 400 ? ['on', '접속됨'] : ['warn', status ? `응답 ${status}` : '응답 없음'])
 
-/** 서버에서 실제로 받은 값만 보여 주는 구역. 연결하기 전에는 토큰을 넣는 칸만 있다. */
+/** 서버에서 실제로 받은 값만 보여 주는 구역. 연결하기 전에는 로그인하거나 연결을 켜는 칸만 있다. */
 export default function LiveBoard(props: ViewProps) {
-  const { kv, live } = props
+  const { kv, live, now, connect, logout, announce } = props
   const { on, at, error, clash, events, checks } = live
-  const field = useTokenField(kv.token)
-  function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    live.start(String(new FormData(event.currentTarget).get('token')).trim())
+  const start = () => {
+    live.start('')
     focusSoon('live-title') // 누른 버튼은 화면에서 사라진다.
   }
   const settle = (side: 'server' | 'mine') => {
@@ -48,6 +46,21 @@ export default function LiveBoard(props: ViewProps) {
         <span className={on && at && !error ? 'badge on' : clash || error ? 'badge warn' : 'badge'}>{on ? (error ? '다시 연결하는 중' : at ? '연결됨' : '연결하는 중') : clash ? '멈춤' : '연결 전'}</span>
         <p>{at ? <><At iso={at} label="마지막으로 받은 시각" />. 이 구역은 서버에서 실제로 받은 값이고, 날짜가 적힌 다른 현황은 손으로 적은 스냅샷입니다.</> : '연결하면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버에 저장해 폰과 PC가 같은 상태를 봅니다.'}</p>
       </div>
+      {signedIn(kv) && (
+        <div className="card">
+          <LoginState
+            kv={kv}
+            now={now}
+            logout={logout}
+            onLogout={() => {
+              announce('로그아웃했습니다.')
+              focusSoon('live-title')
+            }}
+          >
+            {!on && !clash && <button type="button" className="primary" onClick={start}>실시간 연결 켜기</button>}
+          </LoginState>
+        </div>
+      )}
       <div className="card">
         <AutoTriage {...props} />
       </div>
@@ -62,14 +75,12 @@ export default function LiveBoard(props: ViewProps) {
         </div>
       ) : !on ? (
         <>
-          <form className="card" aria-label="실시간 연결" onSubmit={connect}>
-            <label>
-              CEO 토큰
-              <input ref={field} type="password" name="token" required autoComplete="current-password" />
-            </label>
-            <button type="submit" className="primary">연결</button>
-            <p className="note">토큰은 이 탭의 메모리에만 두고, 새로고침하면 다시 넣어야 합니다. 공모전 메모와 출전 전략은 서버로 보내지 않습니다.</p>
-          </form>
+          {!signedIn(kv) && (
+            <div className="card">
+              <LoginForm id="live-token" label="실시간 연결" submit="연결" connect={connect} onLogin={start} />
+              <p className="note">공모전 메모와 출전 전략은 서버로 보내지 않습니다.</p>
+            </div>
+          )}
           <Diagnosis {...props} />
         </>
       ) : (

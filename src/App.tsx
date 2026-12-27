@@ -6,7 +6,7 @@ import ConfirmDialog from './ConfirmDialog'
 import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
-import { api, OFFLINE, UNAUTHORIZED, type Kv, type Reply } from './kv'
+import { api, linkAfter, login, logout as endSession, session, SIGNED_OUT, UNAUTHORIZED, type Kv, type Reply } from './kv'
 import { decided, kstDate, mergeProjects, toggle, toggleContest, type Decision } from './logic'
 import Icon, { Logo } from './Icon'
 import MoreSheet from './MoreSheet'
@@ -81,6 +81,10 @@ export interface ViewProps {
   setMode: (id: ModeId) => void
   kv: Kv
   setKv: (change: Partial<Kv>) => void
+  /** CEO 토큰으로 로그인한다. 비워 부르면 이 브라우저의 로그인 쿠키를 다시 확인한다. 실패하면 사유를 준다. */
+  connect: (token: string) => Promise<string | undefined>
+  /** 로그인 쿠키를 지우고 연결을 끊는다. 실패하면 사유를 준다. */
+  logout: () => Promise<string | undefined>
   live: LiveControl
 }
 
@@ -99,7 +103,8 @@ export default function App() {
   const [question, setQuestion] = useState<{ text: string; action: () => void } | null>(null)
   const [commanding, setCommanding] = useState<{ target?: Target } | null>(null)
   const [more, setMore] = useState(false)
-  const [kv, setKvState] = useState<Kv>({ connected: false, token: '' })
+  const [kv, setKvState] = useState(SIGNED_OUT)
+  const [newer, setNewer] = useState<string>() // 서버에 이 화면과 다른 버전이 배포돼 있으면 그 버전
   const [posts, setPosts] = useState<Posts>({}) // 명령창을 닫았다 열어도 보내는 중인 지시를 또 보내지 않게 여기에 둔다.
   const fileInput = useRef<HTMLInputElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -165,22 +170,44 @@ export default function App() {
     },
   })
 
-  const setKv: ViewProps['setKv'] = (change) => setKvState((k) => ({ ...k, ...change }))
+  // 로그아웃한 뒤에 늦게 온 답이 연결을 되살리지 않게, 로그인하지 않았으면 연결로 치지 않는다.
+  const setKv: ViewProps['setKv'] = (change) =>
+    setKvState((k) => {
+      const next = { ...k, ...change }
+      return { ...next, connected: next.connected && Boolean(next.session) }
+    })
   async function record(body: object): Promise<Reply> {
-    const { token } = kv
-    const reply = await api('command', token, body)
-    const connected = reply.data ? true : reply.error === OFFLINE || reply.error === UNAUTHORIZED ? false : undefined
-    // 기다리는 동안 토큰을 바꿨으면 예전 토큰의 결과로 연결 상태를 바꾸지 않는다.
-    if (connected !== undefined) setKvState((k) => (k.token === token ? { ...k, connected } : k))
+    const reply = await api('command', kv.token, body)
+    setKv(linkAfter(reply.error))
     return reply
   }
-  /** 명령창에서 넣은 토큰을 서버에서 확인해, 맞을 때만 메모리에 두고 연결로 친다. 비웠으면 메모리에 남은 토큰을 다시 확인한다. */
-  async function connect(typed: string) {
-    const token = typed || kv.token
-    const { error } = await api('state', token)
-    if (!error) setKv({ connected: true, token })
-    return error
+  async function loadCommands() {
+    const reply = await api('commands?limit=100', kv.token)
+    if (reply.error === UNAUTHORIZED) setKv(SIGNED_OUT)
+    return reply
   }
+  const connect: ViewProps['connect'] = async (typed) => {
+    const { data, error } = await (typed ? login(typed) : session())
+    if (!data) return error
+    if (data.version && data.version !== version) setNewer(data.version)
+    if (data.authenticated) setKv({ connected: true, token: '', session: true, expiresAt: data.expiresAt })
+    else if (kv.session) setKv(SIGNED_OUT) // 앱을 열 때의 확인이 늦게 와도 그사이에 한 로그인을 풀지 않는다.
+    return data.authenticated ? undefined : UNAUTHORIZED
+  }
+  const logout: ViewProps['logout'] = async () => {
+    const { error } = await endSession()
+    if (error) return `로그아웃하지 못했습니다. ${error}` // 쿠키는 서버만 지울 수 있어 로그인한 상태로 둔다.
+    setKv(SIGNED_OUT)
+    live.stop()
+    return undefined
+  }
+  const restore = useEffectEvent(() => void (kv.connected || connect('')))
+  useEffect(() => {
+    const onOnline = () => restore() // 오프라인에서 연 화면은 연결되면 다시 확인한다.
+    onOnline()
+    addEventListener('online', onOnline)
+    return () => removeEventListener('online', onOnline)
+  }, [])
   /** 화면에서 이미 바꾼 일을 KV에도 남긴다. 실패했을 때만 알린다. */
   function report(body: object, notice: { text: string; held?: Project }) {
     if (!kv.connected) return
@@ -188,7 +215,7 @@ export default function App() {
   }
 
   const announce: ViewProps['announce'] = (text, error) => setNotice({ text, error })
-  const live = useLive({ state, token: kv.token, setToken: (token) => setKv({ token }), update, announce, backup: exportFile })
+  const live = useLive({ state, token: kv.token, setToken: (token) => setKv({ token }), expire: () => setKv(SIGNED_OUT), update, announce, backup: exportFile })
 
   function setStatus(p: Project, to: Status, action: Decision, notice: { text: string; held?: Project }) {
     if (update('projects', { ...state.projects, [p.id]: { ...state.projects[p.id], status: to } })) setNotice(notice)
@@ -286,14 +313,17 @@ export default function App() {
   }
 
   function resetAll() {
-    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.', () => {
+    ask('이 브라우저에 저장된 모든 변경 내용을 지울까요? 되돌릴 수 없으니 필요하면 먼저 내보내세요. 계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.', async () => {
       const cleared = clearState()
       setState(DEFAULTS)
-      setKv({ connected: false, token: '' })
       live.stop()
       setNotice(cleared ? { text: '모든 데이터를 초기화했습니다.' } : { text: '브라우저 저장소를 지우지 못했습니다.', error: true })
+      const failed = kv.session && (await logout())
+      if (failed) announce(failed, true)
     })
   }
+
+  const shown = notice ?? (newer ? { text: `새 버전 v${newer}가 있어요`, error: false, held: undefined } : null)
 
   return (
     <>
@@ -316,6 +346,7 @@ export default function App() {
           <p className={`badge mode-now ${isUrgent(state.mode) ? 'warn' : ''}`}>
             <span className="sr">운영 모드</span> {modeOf(state.mode).short}
           </p>
+          <span className="badge" role="img" aria-label={`앱 버전 v${version}`} data-testid="app-version">v{version}</span>
         </div>
         <button type="button" className="theme" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
@@ -387,6 +418,8 @@ export default function App() {
           setMode={setMode}
           kv={kv}
           setKv={setKv}
+          connect={connect}
+          logout={logout}
           live={live}
         />
       </main>
@@ -397,7 +430,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 보안실이나 명령창에서 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 개요에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 앱을 열 때는 로그인 상태와 새 버전만 한 번 확인하고, 로그인해 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>
@@ -407,16 +440,17 @@ export default function App() {
         </details>
       </footer>
 
-      <div className="notice" role={notice?.error ? 'alert' : 'status'}>
-        {notice && (
-          <p className={notice.error ? 'error' : undefined}>
-            <span>{notice.text}</span>
-            {notice.held && (
-              <button type="button" className="undo" onClick={() => undoHold(notice.held!)}>
+      <div className="notice" role={shown?.error ? 'alert' : 'status'}>
+        {shown && (
+          <p className={shown.error ? 'error' : undefined}>
+            <span>{shown.text}</span>
+            {shown.held && (
+              <button type="button" className="undo" onClick={() => undoHold(shown.held!)}>
                 되돌리기
               </button>
             )}
-            <button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기">
+            {!notice && <button type="button" className="undo" onClick={() => location.reload()}>새로고침</button>}
+            <button type="button" onClick={() => (notice ? setNotice(null) : setNewer(undefined))} aria-label="알림 닫기">
               <Icon name="close" />
             </button>
           </p>
@@ -433,11 +467,13 @@ export default function App() {
           target={commanding.target}
           acting={state.acting}
           kv={kv}
+          now={now}
           connect={connect}
+          logout={logout}
           posts={posts}
           setPosts={setPosts}
           send={(body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body)}
-          load={kv.connected && kv.token ? () => api('commands?limit=100', kv.token) : undefined}
+          load={kv.connected ? loadCommands : undefined}
           link={link}
           onClose={() => setCommanding(null)}
         />

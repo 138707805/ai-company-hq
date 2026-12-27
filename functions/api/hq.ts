@@ -24,7 +24,9 @@ const OSINT = 'hq:osint'
 const MAX_BODY = 32 * 1024
 export const MAX_TEXT = 2000
 export const MAX_COMMANDS = 200
-const RATE = { limit: 30, windowMs: 60_000 }
+const RATE = { name: 'all', limit: 30, windowMs: 60_000 }
+/** 토큰을 하나씩 넣어 맞혀 보지 못하게 로그인은 더 좁게 센다. */
+export const LOGIN_RATE = { name: 'login', limit: 10, windowMs: 10 * 60_000 }
 /** 지시의 처리 상태. 앞의 네 개만 `/api/command/status`로 바꿀 수 있다. */
 const SETTABLE = ['queued', 'running', 'done', 'blocked']
 const STATUSES = [...SETTABLE, 'cancelled', 'rejected']
@@ -83,19 +85,64 @@ export async function synced(kv: KV): Promise<[saved: unknown, updatedAt: string
 }
 
 /** 두 해시의 모든 바이트를 견줘, 어디까지 맞았는지가 걸린 시간으로 새지 않게 한다. */
-async function sameSecret(a: string, b: string) {
-  const [x, y] = await Promise.all([a, b].map(async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))))
+export async function sameSecret(a: string, b: string) {
+  const [x, y] = await Promise.all([a, b].map(async (s) => new Uint8Array(await sha256(s))))
   return x.reduce((diff, byte, i) => diff | (byte ^ y[i]), 0) === 0
+}
+const sha256 = (text: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+
+/** 로그인을 기억하는 쿠키. 서버에는 아무것도 저장하지 않고, `v1.<끝나는 초>.<무작위 값>.<서명>`의 서명만 다시 계산해 본다. */
+const COOKIE = 'hq_session'
+const SESSION_SECONDS = 30 * 24 * 60 * 60
+/** 서명의 마지막 글자는 남는 두 비트가 0인 것만 받아, 한 세션에 쿠키 글이 하나만 맞게 한다. */
+const SESSION = /^(v1\.(\d{10})\.[0-9a-f]{32})\.([\w-]{42}[AEIMQUYcgkosw048])$/
+
+/** 서명 키를 CEO_TOKEN에서 만들므로, 그 값을 바꾸면 모든 기기가 로그아웃된다. */
+const sessionKey = async (secret: string) => crypto.subtle.importKey('raw', await sha256(`hq-session-v1|${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+
+/** 30일짜리 세션 값과 그것이 끝나는 시각(초) */
+export async function signSession(secret: string, now: number) {
+  const expires = Math.floor(now / 1000) + SESSION_SECONDS
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const body = `v1.${expires}.${nonce}`
+  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', await sessionKey(secret), new TextEncoder().encode(body)))
+  return { value: `${body}.${btoa(String.fromCharCode(...signature)).replaceAll('+', '-').replaceAll('/', '_').replace('=', '')}`, expires }
+}
+
+/** 형식, 만료, 서명을 차례로 보고, 맞으면 끝나는 시각(초)을 준다. */
+export async function verifySession(secret: string, value: string | undefined, now: number) {
+  const [, body, expires, signature] = SESSION.exec(value ?? '') ?? []
+  if (!secret || !body || Number(expires) * 1000 <= now) return null
+  const bytes = Uint8Array.from(atob(signature.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+  return (await crypto.subtle.verify('HMAC', await sessionKey(secret), bytes, new TextEncoder().encode(body))) ? Number(expires) : null
+}
+
+/** 같은 이름이 여럿이면 첫 값만 본다. */
+export const sessionCookie = (request: Request) =>
+  (request.headers.get('Cookie') ?? '').split(';').map((pair) => pair.trim()).find((pair) => pair.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
+/** 빈 값을 주면 쿠키를 지운다. */
+export const setSession = (value: string) => ({ 'Set-Cookie': `${COOKIE}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${value ? SESSION_SECONDS : 0}` })
+/** 화면에 적을 만료 시각과 남은 날(올림) */
+export const remaining = (expires: number, now: number) => ({ expiresAt: new Date(expires * 1000).toISOString(), daysLeft: Math.ceil((expires * 1000 - now) / 86_400_000) })
+
+/** CEO 토큰(Bearer)이나 로그인 쿠키가 맞는지 본다. 서버에 CEO_TOKEN이 없으면 둘 다 받지 않는다. */
+export async function identify(request: Request, { CEO_TOKEN }: Env, now: number): Promise<{ method: 'bearer' } | { method: 'cookie'; expires: number } | null> {
+  if (!CEO_TOKEN) return null
+  const token = bearer(request)
+  if (token && (await sameSecret(token, CEO_TOKEN))) return { method: 'bearer' }
+  const expires = await verifySession(CEO_TOKEN, sessionCookie(request), now)
+  return expires ? { method: 'cookie', expires } : null
 }
 
 // shortcut: 실행 중인 인스턴스 안에서만 센다. KV로 세면 하루 1,000번인 무료 쓰기를 공격자가 써 버린다. 엄격한 한도가 필요하면 Cloudflare Rate Limiting 규칙을 쓴다.
-const hits = new Map<string, { since: number; count: number }>()
+const hits = new Map<string, { until: number; count: number }>()
 /** 한도를 넘었으면 기다릴 초를, 아니면 0을 돌려준다. */
-function overLimit(ip: string, now: number) {
-  for (const [key, hit] of hits) if (now - hit.since >= RATE.windowMs) hits.delete(key)
-  const hit = hits.get(ip) ?? { since: now, count: 0 }
-  hits.set(ip, { ...hit, count: hit.count + 1 })
-  return hit.count >= RATE.limit ? Math.ceil((hit.since + RATE.windowMs - now) / 1000) : 0
+function overLimit(ip: string, now: number, { name, limit, windowMs }: typeof RATE) {
+  for (const [key, hit] of hits) if (now >= hit.until) hits.delete(key)
+  const key = `${name} ${ip}`
+  const hit = hits.get(key) ?? { until: now + windowMs, count: 0 }
+  hits.set(key, { ...hit, count: hit.count + 1 })
+  return hit.count >= limit ? Math.ceil((hit.until - now) / 1000) : 0
 }
 
 const rows = <F extends string>(list: unknown, fields: readonly F[]) =>
@@ -179,15 +226,14 @@ async function headlines(kv: KV) {
   return feed ? `\n공개 소식 제목: ${JSON.stringify(Object.fromEntries(OSINT_GROUPS.map((g) => [g.title, feed.groups[g.id].slice(0, 5).map((i) => i.title)])))}` : ''
 }
 
-/** KV 연결, 요청 한도, 토큰을 차례로 본다. 걸리면 그대로 돌려줄 응답을 준다. */
+/** KV 연결, 요청 한도, 토큰이나 로그인 쿠키를 차례로 본다. 걸리면 그대로 돌려줄 응답을 준다. */
 async function authorize(request: Request, env: Env, now: number): Promise<Response | { kv: KV; token: string }> {
   const kv = env.HQ_KV
   if (!kv) return json({ configured: false })
   const wait = limited(request, now)
   if (wait) return wait
-  const token = bearer(request)
-  if (!env.CEO_TOKEN || !token || !(await sameSecret(token, env.CEO_TOKEN))) return json({ error: 'unauthorized' }, 401)
-  return { kv, token }
+  if (!env.CEO_TOKEN || !(await identify(request, env, now))) return json({ error: 'unauthorized' }, 401)
+  return { kv, token: env.CEO_TOKEN }
 }
 
 /** authorize에 이어 본문까지 본다. */
@@ -199,20 +245,20 @@ export async function accept(request: Request, env: Env, now: number): Promise<R
   return body instanceof Response ? body : { kv, body }
 }
 
-export function limited(request: Request, now: number) {
-  const wait = overLimit(request.headers.get('CF-Connecting-IP') ?? 'unknown', now)
+export function limited(request: Request, now: number, rate = RATE) {
+  const wait = overLimit(request.headers.get('CF-Connecting-IP') ?? 'unknown', now, rate)
   return wait ? json({ error: 'rate_limited' }, 429, { 'Retry-After': String(wait) }) : null
 }
 export const bearer = (request: Request) => /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
 
-/** 크기와 형식을 보고 본문을 돌려준다. 걸리면 그대로 돌려줄 응답을 준다. */
-export async function readBody(request: Request, token: string): Promise<Response | Record<string, unknown>> {
-  if (Number(request.headers.get('Content-Length')) > MAX_BODY) return json({ error: 'body_too_large' }, 413)
+/** 크기와 형식을 보고 본문을 돌려준다. 걸리면 그대로 돌려줄 응답을 준다. token이 null인 것은 본문으로 토큰을 받는 로그인뿐이다. */
+export async function readBody(request: Request, token: string | null, max = MAX_BODY): Promise<Response | Record<string, unknown>> {
+  if (Number(request.headers.get('Content-Length')) > max) return json({ error: 'body_too_large' }, 413)
   const raw = await request.arrayBuffer()
-  if (raw.byteLength > MAX_BODY) return json({ error: 'body_too_large' }, 413)
+  if (raw.byteLength > max) return json({ error: 'body_too_large' }, 413)
   const source = new TextDecoder().decode(raw)
   // 토큰을 다른 칸에 잘못 넣어도 KV, AI, /api/state 응답으로 새지 않게 한다.
-  if (source.includes(token)) return json({ error: 'secret_in_body' }, 400)
+  if (token !== null && source.includes(token)) return json({ error: 'secret_in_body' }, 400)
   let body: unknown
   try {
     body = JSON.parse(source)

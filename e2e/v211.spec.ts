@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { TITLES, go, test, type Tab } from './fixtures'
+import { API, TITLES, TOKEN, go, logIn, test, type Tab } from './fixtures'
 
-const TOKEN = 'e2e-only-value'
 const NAMES = ['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
@@ -118,10 +117,10 @@ test('정보본부는 네 팀과 다루지 않는 것을, 보안실은 콘솔 �
   await expect(page.locator('main h2').first()).toHaveText('법무실')
 })
 
-refused('서버 자동 대행은 토큰이 없으면 잠겨 있고, 연결하면 누를 때만 부르며, 401이면 이유를 알리고 푼다', async ({ page }) => {
+refused('서버 자동 대행은 로그인하지 않으면 잠겨 있고, 로그인하면 누를 때만 부르며, 401이면 이유를 알리고 푼다', async ({ page }) => {
   const calls: { path: string; body: unknown; token?: string }[] = []
   let ok = true
-  await page.route('**/api/**', async (route) => {
+  await page.route(API, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     calls.push({ path, body: request.postDataJSON(), token: request.headers().authorization })
@@ -141,19 +140,19 @@ refused('서버 자동 대행은 토큰이 없으면 잠겨 있고, 연결하면
   expect((await run.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
   await go(page, 'security')
-  await region(page, 'KV 직결 현황').getByLabel('CEO 토큰').fill(TOKEN)
+  await logIn(page)
   await button(page, '연결 확인').click()
-  await expect(page.getByText('KV 연결됨')).toBeVisible()
+  await expect(region(page, 'KV 직결 현황').getByRole('status')).toContainText('아직 동기화한 현황이 없습니다')
   await go(page, 'overview')
   await expect(triage.locator('.badge')).toHaveText('준비')
   expect(calls.map((c) => c.path)).toEqual(['/api/state']) // 화면을 여는 것만으로는 부르지 않는다.
   await run.click()
   await expect(page.locator('.notice')).toContainText('서버 자동 대행: 대기 3건 · 차단 1 · 초안 2')
-  expect(calls.at(-1)).toEqual({ path: '/api/agent/auto-triage', body: { force: true }, token: `Bearer ${TOKEN}` })
+  expect(calls.at(-1)).toEqual({ path: '/api/agent/auto-triage', body: { force: true }, token: undefined })
 
   ok = false
   await run.click()
-  await expect(page.locator('.notice')).toContainText('CEO 토큰이 맞지 않습니다')
+  await expect(page.locator('.notice')).toContainText('로그인이 필요합니다')
   await expect(triage.locator('.badge')).toHaveText('대기')
   expect(calls).toHaveLength(3)
   // 대표가 직접 넣는 비밀번호 칸 말고는 어디에도 남지 않는다.

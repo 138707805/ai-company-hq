@@ -1,7 +1,40 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+
+export const VERSION = '2.14.0'
+export const TOKEN = 'e2e-only-value'
+/** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
+export const API = /\/api\/(?!auth\/)/
+/** 로그인 쿠키. 화면의 스크립트는 읽지 못한다. */
+export const sessionOf = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === 'hq_session')
+
+/** 로그인만 하는 가짜 서버. 앱은 열릴 때마다 로그인 상태를 묻는다. 쿠키의 값은 만료 시각(초)이다. */
+async function serveAuth(context: BrowserContext) {
+  await context.route('**/api/auth/*', async (route) => {
+    const cookie = (value: string | number, age: number) => ({ 'Set-Cookie': `hq_session=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${age}` })
+    const signed = (expires: number) => ({ authenticated: true, expiresAt: new Date(expires * 1000).toISOString(), version: VERSION })
+    const path = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (path === 'logout') return route.fulfill({ headers: cookie('', 0), json: { ok: true, authenticated: false } })
+    if (path === 'session') {
+      const session = await sessionOf(context)
+      return route.fulfill({ json: session ? signed(Number(session.value)) : { authenticated: false, version: VERSION } })
+    }
+    if (route.request().postDataJSON().token !== TOKEN) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
+    const expires = Math.floor(Date.now() / 1000) + 2_592_000
+    return route.fulfill({ headers: cookie(expires, 2_592_000), json: { ok: true, ...signed(expires) } })
+  })
+}
 
 /** 모든 테스트에서 콘솔 오류, 실패한 요청, 외부 요청이 없는지 함께 검사한다. */
-export const test = base.extend<{ clean: void }>({
+export const test = base.extend<{ auth: void; clean: void }>({
+  auth: [
+    async ({ context, page }, use) => {
+      await serveAuth(context)
+      await use()
+      // 답을 만들다 테스트가 끝나도 다음 테스트의 오류로 남지 않게 한다.
+      await Promise.all([context, page].map((on) => on.unrouteAll({ behavior: 'ignoreErrors' })))
+    },
+    { auto: true },
+  ],
   clean: [
     async ({ page, baseURL }, use) => {
       const problems: string[] = []
@@ -58,6 +91,14 @@ export async function go(page: Page, tab: Tab) {
   await moreButton(page).click()
   await sheet(page).getByRole('link', { name: TITLES[tab][0], exact: true }).click()
   await expect(sheet(page)).toBeHidden()
+}
+
+/** 보안실의 KV 카드에서 로그인한다. */
+export async function logIn(page: Page) {
+  const card = page.getByRole('region', { name: 'KV 직결 현황' })
+  await card.getByLabel('CEO 토큰').fill(TOKEN)
+  await card.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(card).toContainText('KV 연결됨')
 }
 
 /** 화면 맨 아래의 저장 안내·설정을 편다. 화면을 옮기거나 새로고침하면 다시 접힌다. */
