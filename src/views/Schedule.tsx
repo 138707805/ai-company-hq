@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
-import { CALENDAR_TEAM, type PartOf } from '../data'
+import { CALENDAR_TEAM, RESERVATION_TEAM, type PartOf } from '../data'
 import { kstDate } from '../logic'
 import { SHIFT_LABEL, agenda, coversDate, formatAt, shiftCycle, upcoming, type Shift } from '../ops'
 import { AUTOMATIONS } from '../parts'
-import { Orders, UnitHead, When, usePart } from './Unit'
+import { Facts, Orders, UnitHead, When, usePart } from './Unit'
 
 const WEEK = ['월', '화', '수', '목', '금', '토', '일']
 
@@ -120,18 +120,41 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
         part={part}
         onPart={setPart}
         panel={
-          part !== '자동 알림' || (
+          part === '자동 알림' ? (
             <>
               <p className="note">등록해 둔 자동 예약 {AUTOMATIONS.length}건입니다. 이 화면은 목록만 보여 주고 실행하지는 않습니다.</p>
               <Orders label="자동 예약" items={AUTOMATIONS} now={now} onOrder={({ name }) => instruct({ name, division: 'schedule', text: `자동 예약 ‘${name}’ ` })} />
             </>
-          )
+          ) : part === RESERVATION_TEAM.name ? (
+            <>
+              <Facts
+                rows={[
+                  ['역할', RESERVATION_TEAM.role],
+                  ['자동 분류 낱말', RESERVATION_TEAM.keywords.join(' · ')],
+                  ['상태', RESERVATION_TEAM.state],
+                  ['선승인 게이트 (RULES 제4조)', RESERVATION_TEAM.gate],
+                ]}
+              />
+              <p className="note">장소 탐색·문의/민원 문구 초안·주문/배송 추적은 0원으로 준비합니다. 전화 발신·돈 결제·외부 최종 발송·예약 확정은 대표 승인을 받은 뒤에만 진행합니다.</p>
+              <div className="form-actions">
+                <button type="button" aria-label="장소 탐색 지시" onClick={() => instruct({ name: RESERVATION_TEAM.name, division: 'schedule', text: '근처 저녁 식당 찾아서 예약 문의 문구 초안 만들어 줘 ' })}>
+                  장소 탐색 지시
+                </button>
+                <button type="button" aria-label="배송 추적 지시" onClick={() => instruct({ name: RESERVATION_TEAM.name, division: 'schedule', text: '주문한 배송 상태 확인해 줘 ' })}>
+                  배송 추적 지시
+                </button>
+              </div>
+            </>
+          ) : part ? (
+            true
+          ) : undefined
         }
       >
-        <span className="badge">산하 {CALENDAR_TEAM.name}</span> <span className="badge">{CALENDAR_TEAM.tool}</span>
+        <span className="badge">산하 {CALENDAR_TEAM.name}</span> <span className="badge">{CALENDAR_TEAM.tool}</span>{' '}
+        <span className="badge">산하 {RESERVATION_TEAM.name}</span>
       </UnitHead>
       {part === '캘린더·교대' && shifts}
-      {part !== '자동 알림' && plans}
+      {part !== '자동 알림' && part !== RESERVATION_TEAM.name && plans}
       {!part && shifts}
     </>
   )

@@ -1,5 +1,5 @@
 import { aiName, type TaskAi } from './agents'
-import { UNITS, type UnitId } from './data'
+import { RESERVATION_TEAM, UNITS, type UnitId } from './data'
 import { DISPATCH } from './dispatch'
 import { divisionRoute, sameRoute, type Route } from './history'
 import { kstMinute } from './logic'
@@ -103,7 +103,8 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|유지보수|장애|패치|에러|\brender\b|\bpr\b/],
   // 2.0부터 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
   ['intel', /우주|재난|기상|지진|태풍|호우|폭설|산불|미세먼지|지형|분쟁|징후|드론/],
-  ['schedule', /일정|캘린더|스케줄|알림/],
+  // 일정관리본부 산하 대외협력·예약팀이 맡는 예약·장소 탐색·문의·주문/배송. 뜻이 분명한 낱말만 둔다.
+  ['schedule', /일정|캘린더|스케줄|알림|예약|문의|식당|소주|맛집|병원|배송|주문/],
   ['cost', /토큰|한도|비용|요금|0원/],
   ['qa', /검수|반려|게이트|품질|금지어|워터마크/],
   ['benefits', /할인|쿠폰|적립|포인트|멤버십|혜택|지원금|학비|감면|상금|만료|초기화권|복지포인트/],
@@ -117,6 +118,13 @@ export function classify(input: string): UnitId | null {
 }
 const unit = (id: UnitId | null) => UNITS.find((u) => u.id === id)
 export const divisionName = (id: UnitId | null) => unit(id)?.name ?? '미분류'
+/** 일정관리본부 가운데 예약·장소·문의 일은 산하 대외협력·예약팀이 맡는다. */
+const RESERVATION = new RegExp(RESERVATION_TEAM.keywords.join('|'))
+export const teamOf = (id: UnitId | null | undefined, text: string): string | undefined => (id === 'schedule' && RESERVATION.test(text) ? RESERVATION_TEAM.name : undefined)
+/** 담당 표기. 일정관리본부의 예약·장소·문의 일은 산하 팀까지 붙인다. */
+export const assigneeName = (id: UnitId | null | undefined, text: string): string => [divisionName(id ?? null), teamOf(id, text)].filter(Boolean).join(' · ')
+/** 상세 창에서는 담당이 비어 있을 때 ‘미분류’ 대신 ‘자동 분류 대기’로 적는다. */
+export const assignLabel = (id: UnitId | null | undefined, text = ''): string => (id ? assigneeName(id, text) : '자동 분류 대기')
 
 /** 담당과 도구를 배정표에서 찾는다. 도구는 담당을 정하지 못하면 없다. */
 export function assign(text: string): { division: UnitId | null; tool?: string } {

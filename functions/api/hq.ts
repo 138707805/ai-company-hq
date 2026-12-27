@@ -1,14 +1,29 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
-import { isAis, type TaskAi } from '../../src/agents'
+import { HEARTBEAT_TTL_MS } from '../../src/acting'
+import { AIS, MCP_AIS, isAis, type TaskAi } from '../../src/agents'
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { APPROVAL_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, type ChatMessage } from '../../src/chat'
 import { classify, toolOf } from '../../src/commands'
 import { MODES, UNITS, isMode } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
+import { checkHealth, healthSummary, isHealthCheck } from '../../src/health'
 import { brief, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
-import { isVerdict } from '../../src/qa'
+import {
+  MAX_PROPOSALS,
+  PROPOSALS_KEY,
+  SEED_PROPOSALS,
+  cleanProposal,
+  cleanProposals,
+  isProposalCategory,
+  isProposalImpact,
+  isProposalStatus,
+  proposalCounts,
+  proposalSummary,
+  type Proposal,
+} from '../../src/proposals'
+import { isOpen, isVerdict, qaItems, type QaItem, type QaMark } from '../../src/qa'
 import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
 import { pushAll, APP, noticeTitle } from './notify'
 
@@ -518,11 +533,89 @@ function chatCounts(log: unknown): ChatCounts {
   const of = (status: string) => list.filter((c) => (typeof c.status === 'string' ? c.status : 'queued') === status).length
   return { queued: of('queued'), running: of('running'), done: of('done'), blocked: of('blocked') }
 }
-function ruleChat(counts: ChatCounts, summary: string, question: string) {
+function ruleChat(counts: ChatCounts, summary: string, question: string, live: ChatLive) {
   const unit = UNITS.find((u) => question.includes(u.name) || question.includes(u.short))
   const lines = summary.split('\n')
   const head = `규칙 기반 요약입니다(Workers AI 미사용). 지시 대기 ${counts.queued}건 · 진행 중 ${counts.running}건 · 완료 ${counts.done}건${counts.blocked ? ` · 보류 ${counts.blocked}건` : ''}입니다.`
-  return [head, unit ? `${unit.name}: ${unit.role}` : lines[0], unit ? lines[0] : (lines[1] ?? lines[2] ?? '')].filter(Boolean).join('\n')
+  if (unit) return [head, `${unit.name}: ${unit.role}`, lines[0]].filter(Boolean).join('\n') // 부서 질문은 세 줄까지
+  const extra = `제안·개선함: ${proposalSummary(live.proposals)} · AI 연결: ${live.aiLine} · 검수실 대기 ${live.qaWaiting === null ? '확인 불가(D1 미연결)' : `${live.qaWaiting}건`}`
+  const tail = /(제안|개선|현황|상태|ai|검수|대기|연결|요약|브리핑|헬스|점검)/i.test(question) ? [extra] : []
+  return [head, lines[0], lines[1] ?? lines[2] ?? '', ...tail].filter(Boolean).join('\n')
+}
+
+/** 제안·개선함의 지금 목록. KV가 비어 있으면 초기 시드에서 시작한다. */
+export async function proposalsOf(kv: KV): Promise<Proposal[]> {
+  const stored = await read(kv, PROPOSALS_KEY)
+  return stored === null ? SEED_PROPOSALS : cleanProposals(stored)
+}
+
+/** 피클·듀엣·뮤즈·닷츠·어사이드의 연결 상태 한 줄. D1에 접속 기록(seen)이 있을 때만 연결로 적는다. */
+export function aiStatusLine(agents: { id?: unknown; seen?: unknown }[], now: number): string {
+  const seenOf = (id: string) => {
+    const found = agents.find((a) => a.id === id)
+    return typeof found?.seen === 'string' && !Number.isNaN(Date.parse(found.seen)) ? found.seen : null
+  }
+  const ago = (seen: string) => {
+    const m = Math.max(0, Math.floor((now - Date.parse(seen)) / 60_000))
+    return m < 1 ? '방금' : `${m}분 전`
+  }
+  const parts = AIS.map((ai) => {
+    const seen = seenOf(ai.id)
+    if (!seen) return `${ai.name} 신호 없음`
+    return now - Date.parse(seen) <= HEARTBEAT_TTL_MS ? `${ai.name} 연결(${ago(seen)})` : `${ai.name} 신호 끊김(${ago(seen)})`
+  })
+  // brief 순서에 맞춰 닷츠 → 어사이드.
+  for (const ai of [MCP_AIS[1], MCP_AIS[0]]) {
+    const seen = seenOf(ai.id)
+    parts.push(seen ? `${ai.name} 연결(${ago(seen)})` : `${ai.name} 미연결`)
+  }
+  return parts.join(' · ')
+}
+
+type ChatLive = { proposals: Proposal[]; aiLine: string; qaWaiting: number | null }
+
+/** 채팅 즉석 응대에 넣을 실시간 컨텍스트. D1이 없거나 실패하면 확인 불가로 정직하게 적는다. */
+async function chatLive(env: Env, kv: KV, now: number): Promise<ChatLive> {
+  const proposals = await proposalsOf(kv).catch(() => SEED_PROPOSALS)
+  let agents: { id?: unknown; seen?: unknown }[] = []
+  let qaWaiting: number | null = null
+  if (env.HQ_DB) {
+    try {
+      const [rows] = await env.HQ_DB.batch([env.HQ_DB.prepare('SELECT id, seen FROM agents')])
+      agents = rows.results
+    } catch {
+      agents = []
+    }
+    try {
+      const [reqRows, markRows] = await env.HQ_DB.batch([
+        env.HQ_DB.prepare("SELECT key, value FROM items WHERE key LIKE 'request:%' AND value IS NOT NULL"),
+        env.HQ_DB.prepare("SELECT key, value FROM items WHERE key LIKE 'mark:%' AND value IS NOT NULL"),
+      ])
+      const requests: QaItem[] = []
+      for (const row of reqRows.results) {
+        try {
+          const parsed: unknown = JSON.parse(String(row.value))
+          if (isRecord(parsed) && typeof parsed.id === 'string' && typeof parsed.name === 'string') requests.push(parsed as unknown as QaItem)
+        } catch {
+          // 깨진 항목은 없는 것으로 본다.
+        }
+      }
+      const marks: Record<string, QaMark> = {}
+      for (const row of markRows.results) {
+        try {
+          const parsed: unknown = JSON.parse(String(row.value))
+          const id = String(row.key ?? '').slice('mark:'.length)
+          if (id && isRecord(parsed)) marks[id] = parsed as unknown as QaMark
+        } catch {
+          // 깨진 항목은 없는 것으로 본다.
+        }
+      }
+      qaWaiting = qaItems({ requests, marks }).filter(isOpen).length
+    } catch {
+      qaWaiting = null
+    }
+  }
+  return { proposals, aiLine: aiStatusLine(agents, now), qaWaiting }
 }
 
 /** 최근 비서실 채팅. 로그인했으면 KV(`hq:chat`)에 남은 최근 60건을 오래된 순으로 준다. 아무것도 쓰지 않는다. */
@@ -535,7 +628,9 @@ async function chatLog(request: Request, env: Env): Promise<Response> {
 /**
  * 비서실 채팅에 온 말 한 건을 처리한다.
  * - 결제·전화·외부 발송·삭제·최종 제출은 직접 실행하지 않고 승인 필요 안내만 남긴다.
+ * - 배포 앱 헬스 체크처럼 0원 서버가 바로 확인할 수 있는 점검은 즉시 실행해 결과 말풍선을 돌려준다.
  * - 실행 지시(instruct:true 또는 실행 말투)는 hq:commands에 실제 queued 지시를 넣고 접수 말풍선을 남긴다.
+ *   (GitHub 즉시 트리거는 저장소에 워크플로·토큰이 있을 때만 연결되어 있고, 없으면 15분 자동 수거 대기라고 정직하게 적는다.)
  * - 질문은 Workers AI 무료 바인딩이 있으면 1~3줄로 즉석 응대하고, 없거나 실패하면 규칙 기반 요약으로 답한다.
  */
 async function chatPost(request: Request, env: Env): Promise<Response> {
@@ -555,21 +650,29 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
   // 1. 돈·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않는다.
   if (riskyIntent(text)) return save({ id: crypto.randomUUID(), at, role: 'secretary', kind: 'approval', text: APPROVAL_NOTICE }, { instruction: false })
 
-  // 2. 실행 지시는 hq:commands에 queued 지시로 넣는다. 부서·도구는 명령창과 같은 규칙으로 정한다.
+  // 2. 0원 서버가 바로 실행할 수 있는 점검(배포 앱 9곳 헬스 체크)은 즉시 실행해 결과 말풍선을 돌려준다.
+  if (body.instruct !== true && isHealthCheck(text)) {
+    const results = await checkHealth(new URL(request.url).origin)
+    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'instant', text: healthSummary(results, now) }
+    return save(reply, { instruction: false, instant: true })
+  }
+
+  // 3. 실행 지시는 hq:commands에 queued 지시로 넣는다. 부서·도구는 명령창과 같은 규칙으로 정한다.
   if (body.instruct === true || isInstruction(text)) {
     const division = classify(text)
     const entry = { id: crypto.randomUUID(), at, action: 'instruct', status: 'queued', projectId: '', name: '', division: division ?? '', tool: toolOf(division) ?? '', text }
     const log = await read(kv, COMMANDS)
     await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
-    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: 'instruct', commandId: entry.id, text: instructAck(division) }
-    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null })
+    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: 'instruct', commandId: entry.id, text: instructAck(division, text) }
+    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, trigger: 'queue' })
   }
 
-  // 3. 질문에는 짧게 답한다. Workers AI가 없거나 실패하면 규칙 기반 요약으로 폴백한다.
+  // 4. 질문에는 짧게 답한다. Workers AI가 없거나 실패하면 규칙 기반 요약으로 폴백한다.
   const saved = await read(kv, STATE).catch(() => null)
   const facts = board(isRecord(saved) ? saved : {})
   const summary = brief(facts, now)
   const counts = chatCounts(await read(kv, COMMANDS))
+  const live = await chatLive(env, kv, now)
   let advice: { ok: boolean; model?: string; text: string } | null = null
   if (env.AI) {
     const log = await read(kv, COMMANDS)
@@ -577,6 +680,9 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
     const context = [
       `지금: ${kstMinute(now)} KST`,
       `지시: 대기 ${counts.queued} · 진행 중 ${counts.running} · 완료 ${counts.done} · 보류 ${counts.blocked}`,
+      `제안·개선함: ${proposalSummary(live.proposals)}`,
+      `AI 연결: ${live.aiLine}`,
+      `검수실 대기: ${live.qaWaiting === null ? '확인 불가(D1 미연결)' : `${live.qaWaiting}건`}`,
       `최근 지시: ${JSON.stringify(recent)}`,
       `현황 요약: ${summary}`,
       `현황: ${JSON.stringify({ active: facts.active.slice(0, 20), deadlines: facts.deadlines.slice(0, 10) })}`,
@@ -587,8 +693,56 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
   }
   const reply: ChatMessage = advice
     ? { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'ai', model: cleanText(advice.model, 80), text: advice.text }
-    : { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'rule', text: ruleChat(counts, summary, text) }
-  return save(reply, { instruction: false })
+    : { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'rule', text: ruleChat(counts, summary, text, live) }
+  return save(reply, { instruction: false, trigger: 'instant' })
+}
+
+/** 제안·개선함 목록을 읽는다. 인증 필수. 아무것도 쓰지 않는다. */
+async function proposalsGet(request: Request, env: Env): Promise<Response> {
+  const allowed = await authorize(request, env, Date.now())
+  if (allowed instanceof Response) return allowed
+  const list = await proposalsOf(allowed.kv)
+  return json({ configured: true, proposals: list, counts: proposalCounts(list), summary: proposalSummary(list) })
+}
+
+/** 제안 하나를 새로 더하거나(id 없이 title) 상태를 채택·보류·완료로 바꾼다(id와 status). */
+async function proposalsPost(request: Request, env: Env): Promise<Response> {
+  const now = Date.now()
+  const accepted = await accept(request, env, now)
+  if (accepted instanceof Response) return accepted
+  const { kv, body } = accepted
+  const stored = await read(kv, PROPOSALS_KEY)
+  const list = stored === null ? [...SEED_PROPOSALS] : cleanProposals(stored)
+  const at = new Date(now).toISOString()
+  if (body.id !== undefined) {
+    const id = cleanText(body.id, 80)
+    if (!id) return json({ error: 'missing_field' }, 400)
+    if (!isProposalStatus(body.status)) return json({ error: 'invalid_status' }, 400)
+    const index = list.findIndex((p) => p.id === id)
+    if (index < 0) return json({ error: 'not_found' }, 404)
+    const updated: Proposal = { ...list[index], status: body.status, updatedAt: at }
+    list[index] = updated
+    await kv.put(PROPOSALS_KEY, JSON.stringify(list.slice(-MAX_PROPOSALS)))
+    return json({ configured: true, ok: true, proposal: updated, proposals: list, counts: proposalCounts(list), summary: proposalSummary(list) })
+  }
+  const title = cleanText(body.title, 120)
+  if (!title) return json({ error: 'missing_field' }, 400)
+  if (body.category !== undefined && !isProposalCategory(body.category)) return json({ error: 'invalid_category' }, 400)
+  if (body.impact !== undefined && !isProposalImpact(body.impact)) return json({ error: 'invalid_impact' }, 400)
+  const entry = cleanProposal({
+    id: crypto.randomUUID(),
+    title,
+    category: body.category ?? '조직',
+    dept: cleanText(body.dept, 60) || '총괄 비서실',
+    impact: body.impact ?? '보통',
+    summary: cleanText(body.summary, 600),
+    status: '제안',
+    createdAt: at,
+    updatedAt: at,
+  })!
+  const next = [...list, entry].slice(-MAX_PROPOSALS)
+  await kv.put(PROPOSALS_KEY, JSON.stringify(next))
+  return json({ configured: true, ok: true, proposal: entry, proposals: next, counts: proposalCounts(next), summary: proposalSummary(next) })
 }
 
 async function osint(_: Request, { HQ_KV }: Env) {
@@ -611,6 +765,8 @@ const ROUTES: Route[] = [
   ['/api/commands', 'GET', commands],
   ['/api/chat', 'GET', chatLog],
   ['/api/chat', 'POST', chatPost],
+  ['/api/proposals', 'GET', proposalsGet],
+  ['/api/proposals', 'POST', proposalsPost],
   ['/api/ask', 'POST', ask],
   ['/api/state', 'GET', state],
   ['/api/osint', 'GET', osint],

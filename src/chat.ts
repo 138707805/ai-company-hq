@@ -1,7 +1,7 @@
 // 비서실 채팅: 대표와 비서실이 말풍선으로 주고받는 대화의 공통 규칙. 화면(views/Chat.tsx)과 서버(functions/api/hq.ts)가 함께 쓴다.
 import type { Artifact } from './artifact'
 import type { RemoteCommand } from './commandStatus'
-import { divisionName } from './commands'
+import { assignLabel, divisionName } from './commands'
 import type { UnitId } from './data'
 import { cleanText, isRecord } from './logic'
 import { memoOf, senderOf } from './sender'
@@ -20,8 +20,8 @@ export interface ChatMessage {
   text: string
   /** 이 말풍선이 만든 지시(hq:commands)의 id. 지시에서 다시 그릴 때는 같은 id의 말풍선을 건너뛴다. */
   commandId?: string
-  /** 즉석 응대의 출처. ai는 Workers AI, rule은 규칙 기반 요약이다. */
-  via?: 'ai' | 'rule'
+  /** 즉석 응대의 출처. ai는 Workers AI, rule은 규칙 기반 요약, instant는 0원 서버가 바로 실행·점검한 결과다. */
+  via?: 'ai' | 'rule' | 'instant'
   model?: string
 }
 
@@ -41,7 +41,7 @@ export const isChatMessage = (v: unknown): v is ChatMessage =>
   v.text.length > 0 &&
   v.text.length <= 2000 &&
   (v.commandId === undefined || isShort(v.commandId, 80)) &&
-  (v.via === undefined || v.via === 'ai' || v.via === 'rule') &&
+  (v.via === undefined || v.via === 'ai' || v.via === 'rule' || v.via === 'instant') &&
   (v.model === undefined || (typeof v.model === 'string' && v.model.length <= 80))
 
 /** 대화 목록을 다듬어 최근 60건만 돌려준다. 목록이 아니면 빈 목록이다. */
@@ -75,8 +75,8 @@ const RISKY = /(결제|송금|입금|이체|전화|발송|메일|문자|카톡|�
 export const riskyIntent = (input: string) => RISKY.test(input)
 export const APPROVAL_NOTICE = '승인 필요 · 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 바로 실행하지 않습니다. 대표님 승인을 받은 뒤 진행합니다.'
 
-/** 지시를 접수했을 때 남기는 말풍선 글. */
-export const instructAck = (division?: string | null) => `지시 접수됨 · ${divisionName((division || null) as UnitId | null)} 처리 대기 (최대 15분 내 자동 수거)`
+/** 지시를 접수했을 때 남기는 말풍선 글. 즉시 실행 트리거가 없으므로 15분 자동 수거 대기라고 정직하게 적는다. */
+export const instructAck = (division?: string | null, text = '') => `지시 접수됨 · ${assignLabel((division || null) as UnitId | null, text)} · 15분 자동 수거 대기`
 
 export const statusLabel: Record<string, string> = { queued: '대기', running: '진행 중', done: '완료', blocked: '보류 · 승인 필요', cancelled: '취소', rejected: '반려' }
 
@@ -93,8 +93,10 @@ export interface Bubble {
   status?: string
   department?: string
   artifacts?: Artifact[]
-  via?: 'ai' | 'rule'
+  via?: 'ai' | 'rule' | 'instant'
   model?: string
+  /** 이 말풍선이 이어진 명령·보고. 누르면 상세 창(타임라인·전문·결과물)을 연다. */
+  detail?: RemoteCommand
 }
 
 const unitName = (division?: string) => (division ? divisionName(division as UnitId) : '미분류')
@@ -103,12 +105,12 @@ const replyOf = (c: RemoteCommand, at: string): Bubble => {
   const note = c.note ?? ''
   const sender = senderOf({ note, division: c.division })
   const memo = memoOf(note)
-  const base = { key, at, side: 'left' as const, sender, department: unitName(c.division) }
+  const base = { key, at, side: 'left' as const, sender, department: unitName(c.division), detail: c }
   if (c.status === 'done') return { ...base, kind: 'report', status: statusLabel.done, text: memo || '완료되었습니다.', ...(c.artifacts?.length && { artifacts: c.artifacts }) }
   if (c.status === 'blocked') return { ...base, kind: 'report', status: statusLabel.blocked, text: memo || '보류되었습니다. 대표 승인이 필요합니다.', ...(c.artifacts?.length && { artifacts: c.artifacts }) }
   if (c.status === 'running') return { ...base, kind: 'report', status: statusLabel.running, text: memo || `${unitName(c.division)}에서 처리 중입니다.` }
   if (c.status === 'cancelled' || c.status === 'rejected') return { ...base, kind: 'report', status: statusLabel[c.status], text: memo || (c.status === 'cancelled' ? '취소된 지시입니다.' : '반려된 지시입니다.') }
-  return { ...base, kind: 'instruct', status: statusLabel.queued, text: instructAck(c.division) }
+  return { ...base, kind: 'instruct', status: statusLabel.queued, text: instructAck(c.division, c.text) }
 }
 
 /**
@@ -121,7 +123,7 @@ export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[]):
   const known = new Set<string>()
   for (const c of commands) {
     known.add(c.id)
-    bubbles.push({ key: `c-${c.id}-q`, at: c.at, side: 'right', kind: 'question', text: c.text })
+    bubbles.push({ key: `c-${c.id}-q`, at: c.at, side: 'right', kind: 'question', text: c.text, detail: c })
     bubbles.push(replyOf(c, c.updatedAt ?? c.at))
   }
   for (const m of messages) {

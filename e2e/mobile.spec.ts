@@ -108,7 +108,7 @@ test.describe('하단 탭바와 더보기', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     const strong = () => nav(page).locator('a:visible, button:visible').evaluateAll((all) => all.flatMap((el, i) => (getComputedStyle(el).fontWeight === '700' && getComputedStyle(el).color === 'rgb(24, 24, 27)' ? [i] : [])))
-    const HOME: Record<string, number> = { overview: 0, chat: 1, schedule: 3, qa: 4, org: 5, diagnosis: 5, security: 5, legal: 5, intel: 5, costs: 5, benefits: 5, charter: 5 }
+    const HOME: Record<string, number> = { overview: 0, chat: 1, schedule: 3, qa: 4, org: 5, diagnosis: 5, proposals: 5, security: 5, legal: 5, intel: 5, costs: 5, benefits: 5, charter: 5 }
     for (const tab of Object.keys(TITLES) as Tab[]) {
       await go(page, tab)
       await expect.poll(strong, tab).toEqual([HOME[tab] ?? 2])
@@ -163,9 +163,9 @@ test.describe('하단 탭바와 더보기', () => {
     }
   })
 
-  test('더보기 시트의 여덟 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
+  test('더보기 시트의 아홉 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
     await page.goto('/')
-    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['security', '보안실'], ['legal', '법무실'], ['intel', '정보본부'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
+    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['proposals', '제안·개선함'], ['security', '보안실'], ['legal', '법무실'], ['intel', '정보본부'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
       await moreButton(page).tap()
       await expectLayer(page, 1)
       const row = sheet(page).getByRole('link', { name, exact: true })
@@ -197,7 +197,7 @@ test.describe('하단 탭바와 더보기', () => {
       expect(await sheet(page).evaluate((el) => el.contains(document.activeElement))).toBe(true)
       await expect(moreButton(page)).toHaveAttribute('aria-expanded', 'true')
       const rows = sheet(page).getByRole('listitem').locator('a, button')
-      await expect(rows).toHaveCount(9)
+      await expect(rows).toHaveCount(10)
       for (const row of await rows.all()) {
         await row.scrollIntoViewIfNeeded()
         await row.click({ trial: true })

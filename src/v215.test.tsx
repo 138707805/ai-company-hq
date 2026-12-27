@@ -83,10 +83,10 @@ describe('홈 맨 위의 비서실 보고', () => {
     await openSigned('overview')
     await waitFor(() => expect(jobs()).toHaveLength(4))
     expect(jobs()).toEqual([
-      '[정보본부] 완료 2026-12-27 10:23지시 1오늘 날씨는 맑음',
-      '[보안실] 처리 중 2026-12-27 10:23지시 2',
-      '[총괄 비서실] 대기 2026-12-27 10:23지시 3',
-      '[총괄 비서실 · 협업: 정보본부 × 개발본부] 보류 2026-12-27 10:23지시 4확인이 필요해요',
+      '[정보본부] 완료 2026-12-27 10:23지시 1오늘 날씨는 맑음전체 전문 보기',
+      '[보안실] 처리 중 2026-12-27 10:23지시 2전체 전문 보기',
+      '[총괄 비서실] 대기 2026-12-27 10:23지시 3전체 전문 보기',
+      '[총괄 비서실 · 협업: 정보본부 × 개발본부] 보류 2026-12-27 10:23지시 4확인이 필요해요전체 전문 보기',
     ])
     expect(day().getByTitle('오늘 날씨는 맑음')).toBeVisible()
     expect(asked().map(([, init]) => [init?.method, init?.headers])).toEqual([[undefined, {}]]) // 토큰 없이 쿠키로만 부른다.
@@ -94,7 +94,7 @@ describe('홈 맨 위의 비서실 보고', () => {
 
     commands = [job('9', { note: '새 결과' })]
     fireEvent.click(day().getByRole('button', { name: '새로고침' }))
-    await waitFor(() => expect(jobs()).toEqual(['[총괄 비서실] 완료 2026-12-27 10:23지시 9새 결과']))
+    await waitFor(() => expect(jobs()).toEqual(['[총괄 비서실] 완료 2026-12-27 10:23지시 9새 결과전체 전문 보기']))
     expect(asked()).toHaveLength(2)
   })
 

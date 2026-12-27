@@ -1,6 +1,6 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 
-export const VERSION = '2.19.0'
+export const VERSION = '2.20.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -74,6 +74,7 @@ export const TITLES = {
   qa: ['검수실', '검수실'],
   legal: ['법무실', '법무실'],
   diagnosis: ['조직진단', '조직진단'],
+  proposals: ['제안·개선함', '제안·개선함'],
   charter: ['헌법·SOP', '5대 절대 헌법'],
 } as const
 export type Tab = keyof typeof TITLES

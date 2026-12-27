@@ -29,6 +29,7 @@ import Org from './views/Org'
 import OrgDiagnosis from './views/OrgDiagnosis'
 import Overview from './views/Overview'
 import Projects from './views/Projects'
+import Proposals from './views/Proposals'
 import Qa from './views/Qa'
 import Schedule from './views/Schedule'
 import Security from './views/Security'
@@ -51,11 +52,12 @@ const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) =
   { id: 'qa', bar: '검수', label: '검수실', View: Qa },
   { id: 'legal', label: '법무실', View: Legal },
   { id: 'diagnosis', label: '조직진단', View: OrgDiagnosis },
+  { id: 'proposals', label: '제안·개선함', View: Proposals },
   { id: 'charter', label: '헌법·SOP', View: Charter },
 ]
 const labelOf = (id: TabId) => TABS.find((t) => t.id === id)!.label
 const WORK: TabId[] = ['projects', 'contests', 'media', 'career']
-const MORE: TabId[] = ['org', 'diagnosis', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter']
+const MORE: TabId[] = ['org', 'diagnosis', 'proposals', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter']
 
 export interface ViewProps {
   state: State
@@ -486,6 +488,7 @@ export default function App() {
           send={(body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body)}
           load={kv.connected ? loadCommands : undefined}
           link={link}
+          navigate={navigate}
           onClose={() => setCommanding(null)}
         />
       )}

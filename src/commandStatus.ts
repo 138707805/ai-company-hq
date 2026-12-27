@@ -16,6 +16,10 @@ export interface RemoteCommand {
   ai?: string[]
   /** 맡은 본부의 id. 정하지 못한 지시에는 없다. */
   division?: string
+  /** 배정한 도구. 없으면 배정표의 기본 도구를 쓴다. */
+  tool?: string
+  /** 프로젝트 이름. 상세 창에 적는다. */
+  name?: string
   /** 상태가 마지막으로 바뀐 시각(ISO). 상태를 바꾼 적이 없는 지시에는 없다. */
   updatedAt?: string
 }
@@ -41,7 +45,9 @@ export const remoteCommands = (list: unknown) =>
       const artifacts = cleanArtifacts(c.artifacts)
       const ai = Array.isArray(c.ai) ? c.ai.filter((x): x is string => typeof x === 'string').slice(0, 3) : []
       const updatedAt = cleanText(c.updatedAt, 40)
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
+      const tool = cleanText(c.tool, 120)
+      const name = cleanText(c.name, 120)
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 300), ...(division && { division }), ...(tool && { tool }), ...(name && { name }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
     }),
   )
 

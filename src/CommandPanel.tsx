@@ -3,7 +3,8 @@ import { version } from '../package.json'
 import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
 import Artifacts from './Artifacts'
-import { addCommand, assign, assignee, copyText, divisionName, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
+import CommandDetail, { type DetailCommand } from './CommandDetail'
+import { addCommand, assign, assignee, assigneeName, copyText, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
 import { isRemoteId, matchCommands, remoteCommands, statusOf, type RemoteCommand } from './commandStatus'
 import { PROJECTS } from './data'
 import { focusSoon } from './focus'
@@ -56,6 +57,8 @@ interface Props extends Pick<ViewProps, 'kv' | 'now' | 'connect' | 'logout'> {
   /** 서버의 명령 기록을 읽는다. 로그인해 KV에 연결했을 때만 있다. */
   load?: () => Promise<Reply>
   link: ViewProps['link']
+  /** 상세 창의 ‘비서실 채팅으로 이어가기’로 화면을 옮길 때 쓴다. */
+  navigate?: ViewProps['navigate']
   onClose: () => void
 }
 
@@ -122,10 +125,11 @@ function ServerLink({ kv, now, connect, logout, onChange, children }: Pick<Props
   )
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, kv, now, connect, logout, posts, setPosts, send, load, link, onClose }: Props) {
+export default function CommandPanel({ log, save, run, ask, target, acting, kv, now, connect, logout, posts, setPosts, send, load, link, navigate, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
+  const [detail, setDetail] = useState<DetailCommand | null>(null)
   const [listening, setListening] = useState(false)
   const [ai, setAi] = useState<TaskAi[]>([])
   const [scope, setScope] = useState<'open' | 'all'>('open')
@@ -146,6 +150,12 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
   // 2.8까지 보낸 지시는 서버의 목록을 봐야 알 수 있어 첫 답을 기다린다. 끝낸 지시는 AI가 다시 하지 않게 뺀다.
   const unsent = load && remote ? log.filter((c) => !c.remoteId && !c.done && !matched.has(c.id) && !sending(c)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []
   const rows = [...log.map((c) => ({ at: c.at, c, r: matched.get(c.id) })), ...rest.map((r) => ({ at: r.at, c: undefined, r }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).toReversed()
+
+  /** 이 항목의 상세 창에 넘길 값. 서버 기록이 있으면 그대로, 폰에만 있는 지시면 접수만 보여 준다. */
+  function detailOf(c: Command | undefined, r: RemoteCommand | undefined): DetailCommand {
+    if (r) return { ...r, division: r.division ?? c?.division ?? undefined, ai: r.ai ?? c?.ai, tool: r.tool ?? c?.tool }
+    return { id: c!.id, at: c!.at, text: c!.text, status: c!.done ? 'done' : 'queued', note: '', ...(c!.division && { division: c!.division }), ...(c!.ai && { ai: c!.ai }), ...(c!.tool && { tool: c!.tool }) }
+  }
 
   useLayoutEffect(() => {
     input.current!.focus()
@@ -356,7 +366,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           <button type="submit" className="primary">실행</button>
         </form>
         <p id="command-assign" className="assign">
-          {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${divisionName(division)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
+          {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${assigneeName(division, text)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
         </p>
         <p className="assign-basis">
           분류 기준:{' '}
@@ -407,10 +417,30 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
             <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
             <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
             {load && <button type="button" onClick={refresh}>상태 새로고침</button>}
+            <a
+              className="live"
+              {...link({ tab: 'chat' })}
+              onClick={(e) => {
+                link({ tab: 'chat' }).onClick(e)
+                onClose()
+              }}
+            >
+              비서실 채팅으로 이어가기
+            </a>
           </div>
           <ul className="command-log">
             {rows.map(({ at, c, r }) => (
-              <li key={c?.id ?? r?.id} id={c && `command-${c.id}`} tabIndex={c && -1}>
+              <li
+                key={c?.id ?? r?.id}
+                id={c && `command-${c.id}`}
+                tabIndex={c && -1}
+                className="command-item"
+                onClick={(e) => {
+                  // 체크박스·삭제·재전송·결과물처럼 자기 일이 있는 버튼은 그대로 두고, 나머지를 누르면 상세를 연다.
+                  if ((e.target as HTMLElement).closest('button, input, label, a')) return
+                  setDetail(detailOf(c, r))
+                }}
+              >
                 {c ? (
                   <>
                     <label className="check">
@@ -427,13 +457,14 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
                   {c && !r && <SendBadge sending={sending(c)} sent={Boolean(c.remoteId)} on={loadable} />}{' '}
                   {c ? (
                     <>
-                      <span className="badge">{divisionName(c.division)}</span>{' '}
+                      <span className="badge">{assigneeName(c.division, c.text)}</span>{' '}
                       {c.ai?.map((id) => <Fragment key={id}><span className="badge">{aiName(id)}</span> </Fragment>)}
                       {(c.tool ?? toolOf(c.division)) && <span className="badge">{c.tool ?? toolOf(c.division)}</span>}
                     </>
                   ) : (
                     <span className="badge">서버 기록</span>
                   )}
+                  <button type="button" className="detail-open" aria-label={`‘${c?.text ?? r?.text}’ 전체 전문 보기`} onClick={() => setDetail(detailOf(c, r))}>전체 전문 보기</button>
                 </p>
                 {c && !r && posts[c.id]?.error && (
                   <p className="send-error">
@@ -449,6 +480,22 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           {!rows.length && <p className="empty">아직 남긴 업무 지시가 없어요.</p>}
         </section>
       </div>
+      {detail && (
+        <CommandDetail
+          key={detail.id + detail.status}
+          item={detail}
+          onClose={() => setDetail(null)}
+          onChat={
+            navigate
+              ? () => {
+                  setDetail(null)
+                  onClose()
+                  navigate({ tab: 'chat' })
+                }
+              : undefined
+          }
+        />
+      )}
     </Modal>
   )
 }

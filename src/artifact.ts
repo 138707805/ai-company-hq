@@ -1,5 +1,6 @@
 // 결과물(영상·이미지·문서·링크)의 모양과 안전한 주소 검사. 서버(functions/api)와 화면이 함께 쓴다.
 import { cleanText, isRecord } from './logic'
+import { streamUrl } from './media'
 
 export const ARTIFACT_KINDS = ['video', 'image', 'pdf', 'doc', 'link'] as const
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number]
@@ -66,8 +67,17 @@ export function embedUrl({ url }: Pick<Artifact, 'url'>): string | null {
   return null
 }
 
-/** <video>로 바로 재생할 수 있는 주소인지. Drive 파일은 미리보기 틀로 재생한다. */
+/**
+ * 앱 안에서 재생할 같은 사이트 스트림 주소. 허용 목록(src/media.ts)에 있는 영상이면
+ * Google Drive 주소로 저장된 옛 결과물도 이 주소로 재생한다. 허용 목록 밖이면 null.
+ */
+export const videoStream = ({ url }: Pick<Artifact, 'url'>): string | null => streamUrl(url)
+
+/** <video>로 바로 재생할 수 있는 주소인지. 허용 목록의 Drive 영상은 같은 사이트 스트림 주소로 재생한다. */
 export function isDirectVideo({ url, mime }: Pick<Artifact, 'url' | 'mime'>): boolean {
+  if (streamUrl(url)) return true
+  const drive = /^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?)/.test(url)
+  if (drive) return false
   if (embedUrl({ url }) && !url.startsWith('/')) return false
   return Boolean(mime?.startsWith('video/')) || /\.(mp4|webm|m3u8|mov)(\?|#|$)/i.test(url)
 }
