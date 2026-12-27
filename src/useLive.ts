@@ -4,27 +4,58 @@ import type { ViewProps } from './App'
 import type { Probe, Probes } from './diagnose'
 import { api } from './kv'
 import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
+import { isRecord } from './logic'
 import { SYNC, loadState, type Key, type State } from './storage'
 
 const EVERY = 30_000
-/** 실시간 연결을 켜 둔 것이 이 기기의 의사인지 기억한다. 로그인했을 때 켰던 기기면 다시 열어도 스스로 켠다. */
+/**
+ * 실시간 연결은 로그인한 세션이면 기본 ON이다. 사용자가 직접 ‘연결 끊기’로 OFF를 눌렀을 때만 `'0'`을 남겨 새로고침·재진입에도 OFF를 지킨다.
+ * (예전에는 켰던 기기만 `'1'`을 남겨 다시 열면 켜졌다. 이제 기본값이 ON이라 `'0'`만 본다.)
+ */
 export const LIVE_PREF = 'ceo-hq.live.v1'
 const wantsLive = () => {
   try {
-    return localStorage.getItem(LIVE_PREF) === '1'
+    return localStorage.getItem(LIVE_PREF) !== '0'
   } catch {
-    return false
+    return true
   }
 }
 const rememberLive = (on: boolean) => {
   try {
     if (on) localStorage.setItem(LIVE_PREF, '1')
-    else localStorage.removeItem(LIVE_PREF)
+    else localStorage.setItem(LIVE_PREF, '0')
   } catch {
     // 저장하지 못해도 이번 화면의 연결은 그대로 쓴다.
   }
 }
 export { wantsLive }
+
+/** 새로고침·재진입 직후 헤더와 조직도가 ‘총괄 미확인’ / ‘실시간 연결을 켜면 확인합니다’로 깜빡이지 않게, 마지막으로 확인한 총괄을 이 기기에만 기억한다. */
+const DUTY_PREF = 'ceo-hq.duty.v1'
+export { DUTY_PREF }
+function cachedDuty(): LiveActing | null {
+  try {
+    const raw = localStorage.getItem(DUTY_PREF)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    return isRecord(parsed) ? readActing(parsed) : null
+  } catch {
+    return null
+  }
+}
+function rememberDuty(duty: LiveActing | null) {
+  try {
+    if (duty) localStorage.setItem(DUTY_PREF, JSON.stringify(duty))
+  } catch {
+    // 저장하지 못해도 이번 화면의 표시는 그대로 쓴다.
+  }
+}
+function forgetDuty() {
+  try {
+    localStorage.removeItem(DUTY_PREF)
+  } catch {
+    // 지우지 못해도 연결 상태는 그대로 쓴다.
+  }
+}
 
 interface Live {
   on: boolean
@@ -41,8 +72,9 @@ interface Live {
 }
 export interface LiveControl extends Live {
   probes: Probes
-  start: (token: string) => void
-  /** 사용자가 끄면 의사도 지운다. keep이면 이번만 멈추고 다음 로그인 때 기억을 살린다. */
+  /** quiet면 ‘실시간 연결을 켰습니다’를 알리지 않는다. 새로고침·재진입 자동 복구 때 쓴다. */
+  start: (token: string, quiet?: boolean) => void
+  /** 사용자가 끄면 OFF를 기억한다(`'0'`). keep이면 이번만 멈추고 기억은 살린다(로그아웃·초기화). */
   stop: (keep?: boolean) => void
   /** 다르게 고친 항목을 어느 쪽에 맞출지 고르고 다시 연결한다. */
   settle: (side: 'server' | 'mine') => void
@@ -77,11 +109,14 @@ interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
 
 /** 연결한 동안 화면이 보일 때만 30초마다, 그리고 항목을 고칠 때마다 서버와 맞춘다. */
 export function useLive({ state, token, setToken, expire, update, announce, backup }: Props): LiveControl {
-  const [live, setLive] = useState(OFF)
+  // 새로고침 직후 첫 화면부터 마지막으로 확인한 총괄을 보여 줘 ‘총괄 미확인’ 깜빡임을 없앤다.
+  const [live, setLive] = useState<Live>(() => ({ ...OFF, duty: cachedDuty() }))
   const [called, setCalled] = useState(0)
   const [probes, setProbes] = useState<Probes>({})
   const busy = useRef<Promise<unknown> | null>(null)
   const choice = useRef<'server' | 'mine' | null>(null)
+  /** 자동 복구(새로고침·재진입)로 켠 것이면 첫 응답이 와도 ‘실시간 연결을 켰습니다’를 알리지 않는다. */
+  const quietStart = useRef(false)
   const halt = (error: string) => {
     setLive((l) => ({ ...l, on: false, error }))
     announce(error, true) // 다른 화면에 있어도 알린다.
@@ -119,7 +154,11 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     } catch {
       return halt('브라우저에 저장하지 못해 실시간 연결을 멈췄습니다. 저장 공간이나 비공개 모드를 확인해 주세요')
     }
-    if (!live.at) announce('실시간 연결을 켰습니다.')
+    if (!live.at) {
+      if (!quietStart.current) announce('실시간 연결을 켰습니다.')
+      quietStart.current = false
+    }
+    rememberDuty(data.duty)
     setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty })
   })
 
@@ -160,15 +199,18 @@ export function useLive({ state, token, setToken, expire, update, announce, back
   return {
     ...live,
     probes,
-    start: (next) => {
+    start: (next, quiet = false) => {
       choice.current = null
+      quietStart.current = quiet
       setProbes({})
       setToken(next)
       rememberLive(true)
-      setLive({ ...OFF, on: true })
+      setLive({ ...OFF, on: true, duty: cachedDuty() })
     },
     stop: (keep) => {
       if (!keep) rememberLive(false)
+      quietStart.current = false
+      forgetDuty()
       setLive(OFF)
     },
     settle: (side) => {
@@ -204,7 +246,10 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       const result: Probes = { live: liveProbe, kv: { ...kvProbe, ...(typeof updatedAt === 'string' && { updatedAt }) } }
       setProbes(result)
       // 항목(items)은 다음 차례의 폴링이 받는다. 여기서는 읽기만 하는 값만 새로 고친다.
-      if (data) setLive((l) => (l.on && l.at ? { ...l, at: data.at, error: undefined, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty } : l))
+      if (data) {
+        if (data.duty) rememberDuty(data.duty)
+        setLive((l) => (l.on && l.at ? { ...l, at: data.at, error: undefined, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty } : l))
+      }
       return result
     },
   }

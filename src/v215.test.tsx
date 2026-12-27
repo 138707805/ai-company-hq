@@ -85,8 +85,8 @@ describe('홈 맨 위의 비서실 보고', () => {
     ])
     expect(day().queryByTitle('오늘 날씨는 맑음')).toBeNull()
     expect(asked().map(([, init]) => [init?.method, init?.headers])).toEqual([[undefined, {}]]) // 토큰 없이 쿠키로만 부른다.
-    // 상황판의 인수인계 패킷·카카오 백업 상태 확인만 따로 부른다(로그인한 채 열 때).
-    expect(rest.mock.calls.map(([url]) => url).sort()).toEqual(['/api/handover', '/api/kakao/callback'])
+    // 상황판의 인수인계 패킷·카카오 백업 상태 확인과 자동 실시간 연결·0원 AI 등록 확인을 따로 부른다(로그인한 채 열 때).
+    expect(rest.mock.calls.map(([url]) => url).sort()).toEqual(['/api/handover', '/api/kakao/callback', '/api/live', '/api/providers'])
 
     commands = [job('9', { note: '새 결과' })]
     fireEvent.click(day().getByRole('button', { name: '새로고침' }))

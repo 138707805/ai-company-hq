@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OPENROUTER_FREE_MODELS, isFreeOpenRouterModel } from '../../src/providers'
 import { CHAT, onRequest, signSession, type Env } from './hq'
 
 const ORIGIN = 'https://hq.example'
@@ -221,5 +222,112 @@ describe('POST /api/chat — 즉석 응대', () => {
     expect(saved).toHaveLength(60)
     expect(saved[0].text).toBe('질문 2')
     expect(saved.at(-1)).toMatchObject({ kind: 'reply', via: 'rule' })
+  })
+})
+
+
+describe('POST /api/chat — 0원 AI 폴백 체인 (Workers AI → Groq → OpenRouter :free → Gemini)', () => {
+  const GROQ = 'https://api.groq.com/openai/v1/chat/completions'
+  const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
+  const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+  const K = { GROQ_API_KEY: 'fake-groq-key-aaaa', OPENROUTER_API_KEY: 'fake-openrouter-key-bbbb', GEMINI_API_KEY: 'fake-gemini-key-cccc' }
+  const chatAnswer = (content: string) => Response.json({ choices: [{ message: { content } }] })
+  const geminiAnswer = (text: string) => Response.json({ status: 'completed', steps: [{ type: 'thought', content: [] }, { type: 'model_output', content: [{ type: 'text', text }] }] })
+  const web = vi.fn<typeof fetch>()
+  const run = vi.fn<(model: string, input: object) => Promise<unknown>>()
+  /** Workers AI가 한도 초과로 실패하는 서버. Groq·OpenRouter·Gemini 키도 함께 있다. */
+  const failingAi = () => ({ ...env, ...K, AI: { run: async () => { throw new Error('한도 초과') } } })
+
+  beforeEach(() => {
+    web.mockReset()
+    web.mockImplementation(async () => new Response('', { status: 500 }))
+    run.mockReset()
+    vi.stubGlobal('fetch', web)
+  })
+  afterEach(() => void vi.unstubAllGlobals())
+  const urlOf = (c: unknown[]) => String(c[0])
+  const bodyOf = (c: unknown[]) => JSON.parse(String((c[1] as RequestInit).body))
+
+  it('Workers AI가 실패하면 Groq 무료로 넘어가고, 어느 AI가 답했는지 provider·model에 남긴다', async () => {
+    web.mockImplementation(async (input) => (String(input) === GROQ ? chatAnswer('Groq가 답했습니다. 둘째 줄.\n셋째 줄\n넷째 줄') : new Response('', { status: 500 })))
+    const response = await send({ text: '오늘 현황 알려 줘' }, {}, failingAi())
+    expect(response.status).toBe(200)
+    const { reply } = await response.json()
+    expect(reply).toMatchObject({ role: 'secretary', kind: 'reply', via: 'ai', provider: 'groq', model: 'openai/gpt-oss-120b', text: 'Groq가 답했습니다. 둘째 줄.\n셋째 줄\n넷째 줄' })
+    expect(web).toHaveBeenCalledOnce()
+    expect(urlOf(web.mock.calls[0])).toBe(GROQ)
+    expect(new Headers((web.mock.calls[0][1] as RequestInit).headers).get('Authorization')).toBe(`Bearer ${K.GROQ_API_KEY}`)
+    expect(bodyOf(web.mock.calls[0])).toMatchObject({ model: 'openai/gpt-oss-120b', max_tokens: 300 })
+    expect(JSON.stringify(web.mock.calls[0][1])).not.toContain(SECRET)
+    expect(chat().at(-1)).toMatchObject({ via: 'ai', provider: 'groq', model: 'openai/gpt-oss-120b' })
+  })
+
+  it('AI 바인딩이 없어도 Groq 키가 있으면 Groq가 바로 답한다', async () => {
+    web.mockImplementation(async () => chatAnswer('Groq가 답했습니다.'))
+    const { reply } = await (await send({ text: '지금 뭐부터 할까?' }, {}, { ...env, ...K })).json()
+    expect(reply).toMatchObject({ via: 'ai', provider: 'groq', text: 'Groq가 답했습니다.' })
+  })
+
+  it('Groq도 실패하면 OpenRouter의 :free 모델만 차례로 부르고, 유료·Venice 모델은 부르지 않는다', async () => {
+    web.mockImplementation(async (input, init) => {
+      const target = String(input)
+      if (target === OPENROUTER) {
+        const { model } = JSON.parse(String(init?.body))
+        if (model === 'google/gemma-4-31b-it:free') return Response.json({ error: { code: 429 } }, { status: 429 })
+        return chatAnswer('OpenRouter가 답했습니다.')
+      }
+      return new Response('', { status: 500 })
+    })
+    const { reply } = await (await send({ text: '지금 뭐부터 할까?' }, {}, failingAi())).json()
+    expect(reply).toMatchObject({ via: 'ai', provider: 'openrouter', model: 'google/gemma-4-26b-a4b-it:free', text: 'OpenRouter가 답했습니다.' })
+    const models = web.mock.calls.filter((c) => urlOf(c) === OPENROUTER).map((c) => bodyOf(c).model)
+    expect(models).toEqual(['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'])
+    for (const m of models) {
+      expect(m.endsWith(':free')).toBe(true)
+      expect(m).not.toMatch(/venice|dolphin/i)
+    }
+    expect(JSON.stringify(web.mock.calls)).not.toMatch(/dolphin-mistral-24b-venice-edition/)
+  })
+
+  it('OpenRouter 0원 가드: :free가 아니거나 Venice 변형 모델이면 부를 수 없다', () => {
+    expect(OPENROUTER_FREE_MODELS.every(isFreeOpenRouterModel)).toBe(true)
+    expect(isFreeOpenRouterModel('google/gemma-4-31b-it:free')).toBe(true)
+    expect(isFreeOpenRouterModel('cognitivecomputations/dolphin-mistral-24b-venice-edition')).toBe(false)
+    expect(isFreeOpenRouterModel('anthropic/claude-opus-5.6')).toBe(false)
+    expect(isFreeOpenRouterModel('google/gemma-4-31b-it')).toBe(false)
+  })
+
+  it('OpenRouter도 실패하면 Gemini 무료 티어에 마지막으로 묻는다(지침·질문만, store: false)', async () => {
+    web.mockImplementation(async (input) => (String(input) === GEMINI ? geminiAnswer('Gemini가 답했습니다.') : new Response('', { status: 429 })))
+    const { reply } = await (await send({ text: '오늘 현황 알려 줘' }, {}, failingAi())).json()
+    expect(reply).toMatchObject({ via: 'ai', provider: 'gemini', model: 'gemini-3.5-flash-lite', text: 'Gemini가 답했습니다.' })
+    const call0 = web.mock.calls.find((c) => urlOf(c) === GEMINI)!
+    expect(new Headers((call0[1] as RequestInit).headers).get('x-goog-api-key')).toBe(K.GEMINI_API_KEY)
+    expect(bodyOf(call0)).toMatchObject({ model: 'gemini-3.5-flash-lite', store: false })
+    expect(bodyOf(call0).system_instruction).toContain('범용 비서실')
+    expect(bodyOf(call0).input).toContain('오늘 현황 알려 줘')
+    expect(JSON.stringify(bodyOf(call0))).not.toContain(SECRET)
+  })
+
+  it('네 곳이 모두 실패하면 규칙 기반 요약으로 정직하게 폴백한다', async () => {
+    const { reply } = await (await send({ text: '오늘 현황 알려 줘' }, {}, failingAi())).json()
+    expect(reply).toMatchObject({ via: 'rule' })
+    expect(reply.text).toContain('규칙 기반 요약입니다(Workers AI 미사용)')
+    // Groq 두 모델 + OpenRouter 두 모델 + Gemini 한 번 = 5번
+    expect(web).toHaveBeenCalledTimes(5)
+    expect(web.mock.calls.map((c) => urlOf(c))).toEqual([GROQ, GROQ, OPENROUTER, OPENROUTER, GEMINI])
+  })
+
+  it('Workers AI가 답하면 Groq·OpenRouter·Gemini는 부르지 않는다 (0원 기본 우선)', async () => {
+    run.mockResolvedValue({ choices: [{ message: { content: 'Workers AI가 답했습니다.' } }] })
+    const { reply } = await (await send({ text: '오늘 현황 알려 줘' }, {}, { ...env, ...K, AI: { run } })).json()
+    expect(reply).toMatchObject({ via: 'ai', provider: 'workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', text: 'Workers AI가 답했습니다.' })
+    expect(web).not.toHaveBeenCalled()
+  })
+
+  it('위험 낱말이 든 질문은 무료 AI 폴백을 부르지 않고 승인 안내만 한다', async () => {
+    const { reply } = await (await send({ text: '이번 달 결제 내역 어때?' }, {}, failingAi())).json()
+    expect(reply).toMatchObject({ kind: 'approval' })
+    expect(web).not.toHaveBeenCalled()
   })
 })

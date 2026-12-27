@@ -6,13 +6,16 @@ import type { Heartbeat } from '../acting'
 import { OrgAiBadges, OrgAiLegend, OrgTeamChips } from '../OrgStaff'
 import { unitMetrics } from '../ops'
 import { rejection } from '../qa'
+import { useProviders } from '../useProviders'
 import { ActingLine } from './Acting'
 import DispatchTable from './Dispatch'
 import { ActingSwitch } from './Unit'
 
 /** 전사 조직도. 개요와 조직도 화면이 함께 쓰고, children은 총괄 비서실 칸에 더 넣을 것이다. */
-export function OrgTree({ state, now, link, agents, children }: Pick<ViewProps, 'state' | 'now' | 'link'> & { agents?: readonly Heartbeat[]; children?: ReactNode }) {
+export function OrgTree({ state, now, link, agents, kv, children }: Pick<ViewProps, 'state' | 'now' | 'link' | 'kv'> & { agents?: readonly Heartbeat[]; children?: ReactNode }) {
   const metrics = unitMetrics(state, now)
+  // 로그인했으면 0원 AI의 서버 등록 여부를 한 번만 읽어 카드 배지에 반영한다.
+  const providers = useProviders(kv)
 
   const unit = (id: UnitId) => {
     const { name } = UNITS.find((u) => u.id === id)!
@@ -33,7 +36,7 @@ export function OrgTree({ state, now, link, agents, children }: Pick<ViewProps, 
           </span>
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <OrgTeamChips id={id} name={name} />
-          <OrgAiBadges id={id} name={name} agents={agents} />
+          <OrgAiBadges id={id} name={name} agents={agents} providers={providers} />
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
         </div>
       </li>
@@ -68,15 +71,15 @@ export function OrgTree({ state, now, link, agents, children }: Pick<ViewProps, 
   )
 }
 
-export default function Org({ state, update, announce, now, link, live }: ViewProps) {
+export default function Org({ state, update, announce, now, link, live, kv }: ViewProps) {
   return (
     <>
       <div className="head">
         <h2>조직도</h2>
         <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
-        <p>칸을 누르면 그 부 화면으로 갑니다. 칸 아래 알약 칩이 산하 팀, 색 배지가 담당 AI입니다.</p>
+        <p>칸을 누르면 그 부 화면으로 갑니다. 칸 아래 알약 칩이 산하 팀, 색 배지가 담당 AI입니다. 로그인하면 0원 AI의 서버 등록 상태를 배지에 반영합니다.</p>
       </div>
-      <OrgTree state={state} now={now} link={link} agents={live.agents}>
+      <OrgTree state={state} now={now} link={link} agents={live.agents} kv={kv}>
         <a className="cover" {...link({ tab: 'overview' })} aria-label={`${SECRETARIAT.name}, 개요 화면 열기`} />
         <ActingSwitch state={state} update={update} announce={announce} />
         <ActingLine state={state} live={live} now={now} />

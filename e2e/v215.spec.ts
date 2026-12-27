@@ -127,7 +127,8 @@ test('게시판의 새로고침은 30초를 기다리지 않고 서버의 단계
   await logIn(page)
   await go(page, 'overview')
   await openBoardDetails(page)
-  await region(page, '실시간 현황').getByRole('button', { name: '실시간 연결 켜기' }).click()
+  // v2.24.0: 로그인 세션이면 스스로 켜진다. 누르지 않아도 /api/live를 부른다.
+  await expect(region(page, '실시간 현황').getByRole('button', { name: '연결 끊기', exact: true })).toBeVisible()
   const board = page.getByRole('article', { name: 'AI 업무 게시판' })
   await expect(board).toContainText('마지막 동기화 2026-12-27 10:30 KST')
   await expect(board).toContainText('AI 보고 아직 없음')
@@ -155,7 +156,7 @@ test('정보부는 담당 AI·도구로 Claude를 적고, 헤더의 버전은 �
   await page.goto('/#/intel')
   await expect(page.getByRole('main')).toContainText(`담당 AI·도구 ${INTEL_TOOL}`)
   await expect(page.getByTestId('app-version')).toHaveText(`v${VERSION}`)
-  expect(VERSION).toBe('2.23.0')
+  expect(VERSION).toBe('2.24.0')
   expect(await over(page)).toBeLessThanOrEqual(0)
 })
 

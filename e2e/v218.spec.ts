@@ -209,7 +209,8 @@ test('어사이드 설명에는 백틱 문자가 그대로 보이지 않고 Auth
   await logIn(page)
   await go(page, 'overview')
   await openBoardDetails(page)
-  await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  // v2.24.0: 로그인 세션이면 스스로 켜진다.
+  await expect(page.getByRole('button', { name: '연결 끊기', exact: true })).toBeVisible()
   const cards = page.getByRole('list', { name: 'MCP 비서 AI' })
   await expect(cards).toBeVisible()
   await expect(cards).toContainText('Custom MCP(HTTP Header Authorization: Bearer <토큰>) 즉시 지원')

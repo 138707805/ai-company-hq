@@ -30,6 +30,9 @@
   --ai-manual-soft: light-dark(#fbf0d2, #2b2414);
   --ai-off: light-dark(#6b6b75, #9a9aa4);
   --ai-off-soft: light-dark(#ececf0, #22222a);
+  /* v2.24.0 독립 연동(서버 시크릿) 0원 AI 배지 색 */
+  --ai-indep: light-dark(#4b3a8f, #b3a1f5);
+  --ai-indep-soft: light-dark(#ece8fb, #1d1a2e);
   --track: light-dark(#e7e7ec, #2b2b31);
   --lift: 0 1px 2px light-dark(rgb(20 20 40 / 0.05), transparent);
   --float: 0 12px 40px light-dark(rgb(20 20 40 / 0.16), rgb(0 0 0 / 0.6));
@@ -504,6 +507,7 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .ai-badge.manual { background: var(--ai-manual-soft); color: var(--ai-manual); }
 .ai-badge.unconnected { background: var(--ai-off-soft); color: var(--ai-off); box-shadow: inset 0 0 0 1px var(--idle); }
 .ai-badge.unconnected .ai-dot { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.ai-badge.independent { background: var(--ai-indep-soft); color: var(--ai-indep); }
 .tree .org-auto { flex-basis: 100%; color: var(--label); font-size: 0.6875rem; line-height: 15px; text-align: center; }
 /* 조직도 화면의 배지 안내 */
 .org-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 24px; padding: 0; color: var(--muted); font-size: 0.8125rem; }
@@ -514,6 +518,7 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .org-legend .ai-dot.tool { color: var(--ai-tool); }
 .org-legend .ai-dot.manual { color: var(--ai-manual); }
 .org-legend .ai-dot.unconnected { color: var(--ai-off); }
+.org-legend .ai-dot.independent { color: var(--ai-indep); }
 /* v2.23.0: 부 상세 화면 머리말 아래 산하 팀 설명과 담당 AI 목록 */
 .unit-staff { flex-basis: 100%; order: 2; display: grid; gap: 6px; min-width: 0; margin-top: 6px; padding: 10px 12px; border-radius: var(--r-s); background: var(--well); text-align: left; }
 .unit-staff-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
@@ -1017,6 +1022,25 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .chat-form > label:first-child { font-size: 0.875rem; font-weight: 600; }
 .chat-send-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chat-send-row input { flex: 1 1 12rem; }
+/* v2.24.0 채팅 아래 0원 AI 폴백 순서 */
+.provider-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; color: var(--label); font-size: 0.75rem; }
+.provider-chain li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 2px 8px; border-radius: 999px; background: var(--fill-2); color: var(--muted); }
+.provider-chain li b { color: var(--label); font-weight: 600; }
+.provider-chain li .provider-chain-name { color: var(--ink); font-weight: 600; }
+.provider-chain li small { font-size: 0.6875rem; }
+.provider-chain li.on { background: var(--ai-indep-soft); color: var(--ai-indep); }
+.provider-chain li.on .provider-chain-name, .provider-chain li.on b { color: var(--ai-indep); }
+.provider-chain li.off { box-shadow: inset 0 0 0 1px var(--idle); }
+.provider-chain li.wait small { opacity: 0.85; }
+.provider-summary { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.provider-chip { padding: 0 7px; border-radius: 7px; background: var(--ai-off-soft); color: var(--ai-off); font-size: 0.6875rem; font-weight: 600; line-height: 20px; }
+.provider-chip.on { background: var(--ai-indep-soft); color: var(--ai-indep); }
+.provider-list .provider-secret { color: var(--label); font-size: 0.75rem; }
+.venice-box { margin-top: 8px; padding: 10px 12px; border-radius: var(--r-s); background: var(--well); }
+.venice-box p { margin: 0 0 6px; }
+.venice-box .note { flex-basis: 100%; }
+.venice-box .live { white-space: normal; overflow-wrap: anywhere; }
+.venice-box { min-width: 0; }
 
 /* 좁은 폰에서는 앱 이름 아래에 운영 모드 배지를 놓아 헤더를 한 줄로 지킨다 */
 @media (max-width: 767px) {

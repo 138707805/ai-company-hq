@@ -52,13 +52,14 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
   })
 
   it('담당 AI를 실제 연결된 AI(연결됨)와 도구·수동·미연결로 정직하게 나눈다', () => {
-    expect(AI_KINDS).toEqual(['connected', 'tool', 'manual', 'unconnected'])
-    expect(AI_KIND_LABEL).toEqual({ connected: '연결됨', tool: '도구', manual: '수동', unconnected: '미연결' })
-    expect(kinds('qa')).toEqual([['GPT 닷츠', 'connected'], ['Workers AI', 'tool'], ['어사이드', 'unconnected']])
+    expect(AI_KINDS).toEqual(['connected', 'independent', 'tool', 'manual', 'unconnected'])
+    expect(AI_KIND_LABEL).toEqual({ connected: '연결됨', independent: '독립 연동', tool: '도구', manual: '수동', unconnected: '미연결' })
+    expect(kinds('qa')).toEqual([['GPT 닷츠', 'connected'], ['Workers AI', 'tool'], ['OpenRouter :free', 'independent'], ['어사이드', 'unconnected']])
     expect(kinds('dev')).toEqual([['Claude Code', 'tool']])
-    expect(kinds('media')).toEqual([['클로드 코드', 'tool'], ['내장 AI', 'tool'], ['Google Flow', 'manual']])
-    expect(kinds('career')).toEqual([['Claude Code', 'tool'], ['피클', 'connected']])
-    expect(kinds('intel')).toEqual([['Claude', 'tool'], ['Workers AI', 'tool'], ['Gemini', 'tool']])
+    expect(kinds('media')).toEqual([['클로드 코드', 'tool'], ['내장 AI', 'tool'], ['Google Flow', 'manual'], ['Groq', 'independent']])
+    expect(kinds('contest')).toEqual([['Claude Code', 'tool'], ['Gamma', 'independent']])
+    expect(kinds('career')).toEqual([['Claude Code', 'tool'], ['피클', 'connected'], ['Gamma', 'independent']])
+    expect(kinds('intel')).toEqual([['Claude', 'tool'], ['Workers AI', 'tool'], ['Gemini', 'independent'], ['Groq', 'independent']])
     expect(kinds('schedule')).toEqual([['피클', 'connected']])
     expect(kinds('benefits')).toEqual([['피클', 'connected'], ['Workers AI', 'tool']])
     // 연결됨으로 적은 AI는 비서 AI 연결 id가 있다
@@ -99,21 +100,25 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
     expect(badges('검수실')).toEqual([
       ['GPT 닷츠', 'connected', '· 연결됨'],
       ['Workers AI', 'tool', '· 도구'],
+      ['OpenRouter :free', 'independent', '· 확인 전'],
       ['어사이드', 'unconnected', '· 미연결'],
     ])
     expect(badges('영상·미디어부')).toEqual([
       ['클로드 코드', 'tool', '· 도구'],
       ['내장 AI', 'tool', '· 도구'],
       ['Google Flow', 'manual', '· 수동'],
+      ['Groq', 'independent', '· 확인 전'],
     ])
     expect(badges('커리어·학습부')).toEqual([
       ['Claude Code', 'tool', '· 도구'],
       ['피클', 'connected', '· 연결됨'],
+      ['Gamma', 'independent', '· 확인 전'],
     ])
     expect(badges('정보부')).toEqual([
       ['Claude', 'tool', '· 도구'],
       ['Workers AI', 'tool', '· 도구'],
-      ['Gemini', 'tool', '· 도구'],
+      ['Gemini', 'independent', '· 확인 전'],
+      ['Groq', 'independent', '· 확인 전'],
     ])
 
     // 열한 실·부 카드 모두에 산하 팀 칸과 담당 AI 배지가 있다
@@ -127,8 +132,9 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
 
     // 배지 색 안내
     const legend = screen.getByRole('list', { name: '담당 AI 배지 안내' })
-    expect(legend.querySelectorAll('li')).toHaveLength(4)
+    expect(legend.querySelectorAll('li')).toHaveLength(5)
     expect(legend).toHaveTextContent('연결됨')
+    expect(legend).toHaveTextContent('독립 연동')
     expect(legend).toHaveTextContent('도구')
     expect(legend).toHaveTextContent('수동')
     expect(legend).toHaveTextContent('미연결')

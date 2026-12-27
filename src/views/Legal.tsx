@@ -8,7 +8,7 @@ import { UnitHead, usePart } from './Unit'
 
 const PARTS = Object.keys(LEGAL_PANELS) as PartOf<'legal'>[]
 
-export default function Legal({ state, update, announce, now, live }: ViewProps) {
+export default function Legal({ state, update, announce, now, live, kv }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'legal'>>()
   const done = state.legal ?? []
 
@@ -90,6 +90,7 @@ export default function Legal({ state, update, announce, now, live }: ViewProps)
         state={state}
         now={now}
         live={live}
+        kv={kv}
         part={part}
         onPart={setPart}
         panel={

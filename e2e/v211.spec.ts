@@ -124,6 +124,9 @@ refused('서버 자동 대행은 로그인하지 않으면 잠겨 있고, 로그
   await page.route(API, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    // v2.24.0: 로그인 세션이면 스스로 도는 자동 호출(실시간 연결·0원 AI 등록 확인)은 명시 요청 기록에서 뺀다.
+    if (path === '/api/live') return route.fulfill({ json: { rev: 0, at: '2026-12-25T00:00:00.000Z', items: [], events: [], agents: [], checks: [], acting: null, auto: true, transitions: [] } })
+    if (path === '/api/providers') return route.fulfill({ json: { configured: true, providers: { 'workers-ai': true, groq: true, openrouter: true, gemini: true, gamma: true } } })
     calls.push({ path, body: request.postDataJSON(), token: request.headers().authorization })
     if (!ok) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     await route.fulfill({

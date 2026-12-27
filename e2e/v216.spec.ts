@@ -109,13 +109,13 @@ test('CEO 명령창에도 서버 기록의 결과물이 보이고, 누르면 앱
   await expect(panel).toBeVisible() // 미리보기를 닫아도 명령창은 그대로다.
 })
 
-test('실시간 연결을 켜 뒀던 기기는 새로 열어도 스스로 켜고, 연결 끊기를 누르면 기억을 지운다', async ({ page }) => {
-  await page.route('**/api/live', (route) => route.fulfill({ json: { rev: 0, items: [], at, events: [], agents: [], checks: [], acting: null } }))
+test('실시간 연결은 로그인 세션이면 기본 ON이라 새로 열어도 스스로 켜지고, 직접 연결 끊기를 누른 기기만 OFF를 기억한다 (v2.24.0)', async ({ page }) => {
+  await page.route('**/api/live', (route) => route.fulfill({ json: { rev: 0, items: [], at, events: [], agents: [], checks: [], acting: null, auto: true, transitions: [] } }))
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
   await openBoardDetails(page)
-  await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  // 누르지 않아도 로그인 세션이면 실시간 연결이 바로 켜진다.
   await expect(page.getByRole('button', { name: '연결 끊기', exact: true })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('ceo-hq.live.v1'))).toBe('1')
 
@@ -125,8 +125,12 @@ test('실시간 연결을 켜 뒀던 기기는 새로 열어도 스스로 켜고
 
   await page.getByRole('button', { name: '연결 끊기', exact: true }).click()
   await expect(page.getByRole('button', { name: '실시간 연결 켜기' })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('ceo-hq.live.v1'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('ceo-hq.live.v1'))).toBe('0') // 직접 끈 OFF를 기억한다.
   await page.reload()
   await openBoardDetails(page)
   await expect(page.getByRole('button', { name: '실시간 연결 켜기' })).toBeVisible()
+  // 직접 켜면 다시 ON으로 기억하고 그때만 잠깐 알린다.
+  await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  await expect(page.locator('.notice')).toContainText('실시간 연결을 켰습니다')
+  expect(await page.evaluate(() => localStorage.getItem('ceo-hq.live.v1'))).toBe('1')
 })

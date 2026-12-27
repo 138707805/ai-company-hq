@@ -202,7 +202,7 @@ export default function Security(props: ViewProps) {
         <h2>보안실</h2>
         <span className="badge">총괄 비서실 직속</span>
         <p>전 앱·저장소·계정을 방어하고, 분석은 브라우저 안에서만 합니다.</p>
-        <UnitStaff id="security" agents={props.live.agents} />
+        <UnitStaff id="security" agents={props.live.agents} kv={props.kv} />
       </div>
       <Report
         id="security"

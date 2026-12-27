@@ -1,7 +1,7 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import { PERSONAL } from '../src/test-personal'
 
-export const VERSION = '2.23.0'
+export const VERSION = '2.24.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -36,6 +36,9 @@ async function serveHome(context: BrowserContext) {
   await context.route('**/api/chat', (route) => route.fulfill({ json: { configured: true, messages: [] } }))
   await context.route('**/api/handover', (route) => route.fulfill({ json: { configured: true, packet: null } }))
   await context.route('**/api/kakao/*', (route) => route.fulfill({ json: { configured: true, appId: '1712942', kakaoConfigured: false, status: '연동 준비됨 (미연결)', ok: true, linked: false } }))
+  // v2.24.0: 로그인 세션이면 스스로 도는 0원 AI 독립 연동 상태 확인과 실시간 연결 자동 ON의 기본 답
+  await context.route('**/api/providers', (route) => route.fulfill({ json: { configured: true, providers: { 'workers-ai': true, groq: true, openrouter: true, gemini: true, gamma: true } } }))
+  await context.route('**/api/live', (route) => route.fulfill({ json: { rev: 0, at: new Date().toISOString(), items: [], events: [], agents: [], checks: [], acting: null, auto: true, transitions: [] } }))
 }
 
 /** 모든 테스트에서 콘솔 오류, 실패한 요청, 외부 요청이 없는지 함께 검사한다. */

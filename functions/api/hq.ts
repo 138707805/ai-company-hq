@@ -27,6 +27,7 @@ import {
 } from '../../src/proposals'
 import { isOpen, isVerdict, qaItems, type QaItem, type QaMark } from '../../src/qa'
 import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
+import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRouterModel, type ChatProvider, type ProviderStatus } from '../../src/providers'
 import { pushAll, APP, noticeTitle } from './notify'
 
 interface KV {
@@ -63,6 +64,11 @@ export interface Env {
   HQ_FILES?: R2Like
   /** GitHub 전체 저장소 조회(/api/repos)에 쓰는 선택 비밀값. 없으면 익명 무료 REST API(시간당 60회)로 부른다. */
   GITHUB_TOKEN?: string
+  /** 0원 무료 AI 4종의 독립 연동 시크릿(Cloudflare Pages production). 값은 응답·로그·화면 어디에도 담지 않는다. */
+  GEMINI_API_KEY?: string
+  GROQ_API_KEY?: string
+  OPENROUTER_API_KEY?: string
+  GAMMA_API_KEY?: string
 }
 
 export const COMMANDS = 'hq:commands'
@@ -255,6 +261,111 @@ export async function askFree(ai: AI, messages: object[]) {
   const advice = await Promise.race([consult(ai, messages), late])
   clearTimeout(timer)
   return advice
+}
+
+/** 남은 무료 AI 폴백에 주는 전체 시간 예산. 화면이 기다리는 시간(src/kv.ts, 15초)보다 짧아야 한다. */
+export const CHAIN_BUDGET = 12_500
+/** 폴백 API AI 한 곳에 주는 시간 */
+export const PROVIDER_TIMEOUT = 4_000
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
+const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+
+export type AskedFree = { ok: true; provider: ChatProvider; model: string; text: string }
+
+/**
+ * 5곳의 등록 여부만 불리언으로 돌려준다. 키 값과 일부 문자도 담지 않는다.
+ * Workers AI는 시크릿이 아니라 바인딩(AI)이 있고, 나머지 네 곳은 Pages production 시크릿이 있는지만 본다.
+ */
+export function providerStatus(env: Env): ProviderStatus {
+  return {
+    'workers-ai': Boolean(env.AI),
+    groq: Boolean(env.GROQ_API_KEY),
+    openrouter: Boolean(env.OPENROUTER_API_KEY),
+    gemini: Boolean(env.GEMINI_API_KEY),
+    gamma: Boolean(env.GAMMA_API_KEY),
+  }
+}
+
+/** GET /api/providers. 인증 필수, 읽기 전용. 4종 시크릿의 등록 여부만 불리언으로 답한다. */
+async function providersGet(request: Request, env: Env): Promise<Response> {
+  const allowed = await authorize(request, env, Date.now())
+  if (allowed instanceof Response) return allowed
+  return json({ configured: true, providers: providerStatus(env) })
+}
+
+/** JSON을 보내고 응답 본문을 돌려준다. 실패·시간 초과는 null. */
+async function postJson(url: string, headers: Record<string, string>, body: object, timeout: number): Promise<unknown> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(Math.max(250, timeout)),
+  })
+  if (!response.ok) return null
+  return response.json().catch(() => null)
+}
+
+/** ② Groq 무료 티어. 앞 모델이 실패하면 다음 모델에 한 번 더 묻는다. */
+async function askGroq(key: string, messages: object[], timeout: number): Promise<AskedFree | null> {
+  for (const model of GROQ_MODELS) {
+    const output = await postJson(GROQ_URL, { Authorization: `Bearer ${key}` }, { model, messages, max_tokens: 300, temperature: 0.2 }, timeout).catch(() => null)
+    const text = answer(output)
+    if (text) return { ok: true, provider: 'groq', model, text }
+  }
+  return null
+}
+
+/** ③ OpenRouter 무료 티어. 0원 모드라 `:free` 모델만 부르고, 유료 모델과 Venice 변형(dolphin-mistral-24b-venice-edition)은 이름이 같아도 건너뛴다. */
+async function askOpenRouter(key: string, messages: object[], timeout: number): Promise<AskedFree | null> {
+  for (const model of OPENROUTER_FREE_MODELS) {
+    if (!isFreeOpenRouterModel(model)) continue
+    const output = await postJson(OPENROUTER_URL, { Authorization: `Bearer ${key}`, 'X-Title': 'ai-company-hq' }, { model, messages, max_tokens: 300 }, timeout).catch(() => null)
+    const text = answer(output)
+    if (text) return { ok: true, provider: 'openrouter', model, text }
+  }
+  return null
+}
+
+/** ④ Gemini 무료 티어. 구글 interactions API에 지침과 질문만 보낸다(store: false). */
+async function askGemini(key: string, messages: object[], timeout: number): Promise<AskedFree | null> {
+  const list = messages.filter(isRecord).map((m) => ({ role: m.role, content: typeof m.content === 'string' ? m.content : '' }))
+  const system = list.filter((m) => m.role === 'system').map((m) => m.content).join('\n')
+  const input = list.filter((m) => m.role !== 'system').map((m) => m.content).join('\n')
+  const body = { model: GEMINI_CHAT_MODEL, ...(system && { system_instruction: system }), input, store: false, generation_config: { max_output_tokens: 300, thinking_level: 'minimal' } }
+  const data = await postJson(GEMINI_CHAT_URL, { 'x-goog-api-key': key, 'Api-Revision': '2026-05-20' }, body, timeout).catch(() => null)
+  const steps = isRecord(data) && data.status === 'completed' && Array.isArray(data.steps) ? data.steps : []
+  const last = steps.findLast((s): s is Record<string, unknown> => isRecord(s) && s.type === 'model_output' && Array.isArray(s.content))
+  const raw = last ? (last.content as unknown[]).map((c) => (isRecord(c) && typeof c.text === 'string' ? c.text : '')).join('') : ''
+  const text = answer({ response: raw })
+  return text ? { ok: true, provider: 'gemini', model: GEMINI_CHAT_MODEL, text } : null
+}
+
+/**
+ * `POST /api/chat` 즉석 응답의 0원 폴백 체인.
+ * ① Workers AI(기본) → ② Groq 무료 → ③ OpenRouter `:free` → ④ Gemini 무료 티어.
+ * 앞이 실패·한도 초과·8초 초과일 때만 다음으로 넘어가고, 전체 예산(CHAIN_BUDGET)을 넘기면 남은 곳을 부르지 않는다. 모두 실패하면 null.
+ */
+export async function askChain(env: Env, messages: object[], now = Date.now()): Promise<AskedFree | null> {
+  const deadline = now + CHAIN_BUDGET
+  const left = () => deadline - Date.now()
+  if (env.AI) {
+    const first = await askFree(env.AI, messages)
+    if (first) return { ok: true, provider: 'workers-ai', model: first.model, text: first.text }
+  }
+  if (env.GROQ_API_KEY && left() >= 300) {
+    const got = await askGroq(env.GROQ_API_KEY, messages, Math.min(PROVIDER_TIMEOUT, left()))
+    if (got) return got
+  }
+  if (env.OPENROUTER_API_KEY && left() >= 300) {
+    const got = await askOpenRouter(env.OPENROUTER_API_KEY, messages, Math.min(PROVIDER_TIMEOUT, left()))
+    if (got) return got
+  }
+  if (env.GEMINI_API_KEY && left() >= 300) {
+    const got = await askGemini(env.GEMINI_API_KEY, messages, Math.min(PROVIDER_TIMEOUT, left()))
+    if (got) return got
+  }
+  return null
 }
 
 /** 무료 모델에 현황과 질문을 보낸다. 바인딩이 없거나 실패하거나 늦으면 규칙 기반 요약을 준다. 던지지 않는다. */
@@ -773,14 +884,14 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
     return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, status: entry.status, trigger: 'queue' })
   }
 
-  // 4. 질문에는 짧게 답한다. Workers AI가 없거나 실패하면 규칙 기반 요약으로 폴백한다.
+  // 4. 질문에는 짧게 답한다. 0원 폴백 체인(Workers AI → Groq → OpenRouter :free → Gemini)이 모두 실패하거나 없으면 규칙 기반 요약으로 폴백한다.
   const saved = await read(kv, STATE).catch(() => null)
   const facts = board(isRecord(saved) ? saved : {})
   const summary = brief(facts, now)
   const counts = chatCounts(await read(kv, COMMANDS))
   const live = await chatLive(env, kv, now)
-  let advice: { ok: boolean; model?: string; text: string } | null = null
-  if (env.AI) {
+  let advice: AskedFree | null = null
+  if (env.AI || env.GROQ_API_KEY || env.OPENROUTER_API_KEY || env.GEMINI_API_KEY) {
     const log = await read(kv, COMMANDS)
     const recent = (Array.isArray(log) ? log : []).filter(isRecord).filter((c) => c.action === 'instruct').slice(-5).map((c) => ({ text: cleanText(c.text, 80), status: typeof c.status === 'string' ? c.status : 'queued' }))
     const context = [
@@ -795,10 +906,10 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
       `부서: ${UNITS.map((u) => u.name).join(', ')}`,
       `질문: ${text}`,
     ].join('\n')
-    advice = await askFree(env.AI, [{ role: 'system', content: CHAT_SYSTEM }, { role: 'user', content: context }])
+    advice = await askChain(env, [{ role: 'system', content: CHAT_SYSTEM }, { role: 'user', content: context }])
   }
   const reply: ChatMessage = advice
-    ? { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'ai', model: cleanText(advice.model, 80), text: advice.text }
+    ? { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'ai', provider: advice.provider, model: cleanText(advice.model, 80), text: advice.text }
     : { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'rule', text: ruleChat(counts, summary, text, live) }
   return save(reply, { instruction: false, trigger: 'instant' })
 }
@@ -873,6 +984,7 @@ const ROUTES: Route[] = [
   ['/api/chat', 'POST', chatPost],
   ['/api/proposals', 'GET', proposalsGet],
   ['/api/proposals', 'POST', proposalsPost],
+  ['/api/providers', 'GET', providersGet],
   ['/api/ask', 'POST', ask],
   ['/api/state', 'GET', state],
   ['/api/osint', 'GET', osint],

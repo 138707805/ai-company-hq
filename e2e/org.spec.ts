@@ -10,13 +10,13 @@ test.beforeEach(async ({ page }) => {
 const NODES = [
   ['CEO (범용)'], ['총괄 비서실'],
   ['보안실', '직속', '조치 완료 6', '원격·인프라팀', '브라우저 로컬 분석', '클로드 듀엣'],
-  ['검수실', '직속', '검수 큐 6건', '탈AI·자연스러움 검수팀', 'GPT 닷츠', 'Workers AI', '어사이드'],
+  ['검수실', '직속', '검수 큐 6건', '탈AI·자연스러움 검수팀', 'GPT 닷츠', 'Workers AI', 'OpenRouter :free', '어사이드'],
   ['법무실', '직속', '점검 0/19', '0원 법률 허브', '브라우저 로컬 분석', '클로드 듀엣'],
   ['개발부', '활성 2', '유지보수팀', 'Claude Code'],
-  ['공모전·전략부', '공모전 3건', '승인 대기 2', '산하 팀 없음 · 부 자체 수행', 'Claude Code'],
-  ['영상·미디어부', '완료 자산 4편', '승인 대기 4', '산하 팀 없음 · 부 자체 수행', '클로드 코드', '내장 AI', 'Google Flow'],
-  ['커리어·학습부', '학습 앱 2·공고 3', '해외 대학원팀', 'Claude Code', '피클'],
-  ['정보부', 'OSINT 4묶음', 'OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀', 'Claude', 'Workers AI', 'Gemini'],
+  ['공모전·전략부', '공모전 3건', '승인 대기 2', '산하 팀 없음 · 부 자체 수행', 'Claude Code', 'Gamma'],
+  ['영상·미디어부', '완료 자산 4편', '승인 대기 4', '산하 팀 없음 · 부 자체 수행', '클로드 코드', '내장 AI', 'Google Flow', 'Groq'],
+  ['커리어·학습부', '학습 앱 2·공고 3', '해외 대학원팀', 'Claude Code', '피클', 'Gamma'],
+  ['정보부', 'OSINT 4묶음', 'OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀', 'Claude', 'Workers AI', 'Gemini', 'Groq'],
   ['일정관리부', '다음 일정 D-1', '캘린더 통합팀', '대외협력·예약팀', '건강관리팀', '피클'],
   ['비용관리부', '$171.78 · −725분', '산하 팀 없음 · 부 자체 수행', 'Workers AI'],
   ['실익관리부', '만료 혜택 2·지원금 2', '마케팅팀 (예비 · 휴면)', '무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적', '피클', 'Workers AI'],
@@ -29,7 +29,7 @@ for (const tab of ['overview', 'org'] as const)
     await expect(nodes).toHaveCount(NODES.length)
     for (const [i, texts] of NODES.entries()) for (const text of texts) await expect(nodes.nth(i)).toContainText(text)
     await expect(page.locator('.tree .team-chip')).toHaveCount(13 + 3) // 산하 팀 13개와 ‘산하 팀 없음’ 3개
-    await expect(page.locator('.tree .ai-badge')).toHaveCount(21)
+    await expect(page.locator('.tree .ai-badge')).toHaveCount(26)
     if (tab === 'overview') await page.getByRole('heading', { name: '조직도' }).evaluate((el) => el.scrollIntoView())
     else expect(await page.evaluate('scrollY')).toBe(0)
 

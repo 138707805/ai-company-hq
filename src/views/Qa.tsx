@@ -276,7 +276,7 @@ export default function Qa(props: ViewProps) {
   const seen = gate ? open.filter((i) => i.gates.includes(gate.id)).length : 0
   return (
     <>
-      <UnitHead id="qa" state={state} now={now} live={props.live} part={part} onPart={setPart} panel={
+      <UnitHead id="qa" state={state} now={now} live={props.live} kv={props.kv} part={part} onPart={setPart} panel={
         gate && (
           <div className="card gate-list">
             <p>

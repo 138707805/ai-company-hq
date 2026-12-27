@@ -25,7 +25,7 @@ async function serve(page: Page) {
   await page.route(API, async (route) => {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
-    api.calls.push(`${request.method()} ${pathname}${search}`)
+    if (!['/api/live', '/api/providers'].includes(pathname)) api.calls.push(`${request.method()} ${pathname}${search}`)
     expect([request.headers().authorization, Boolean(await sessionOf(page.context()))]).toEqual([undefined, true])
     if (pathname === '/api/commands') return route.fulfill({ json: { configured: true, commands: api.commands } })
     if (pathname !== '/api/command') return route.fulfill({ json: { configured: true, state: null, updatedAt: null } })

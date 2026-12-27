@@ -4,6 +4,7 @@ import type { RemoteCommand } from './commandStatus'
 import { assignLabel, divisionName } from './commands'
 import type { UnitId } from './data'
 import { cleanText, isRecord } from './logic'
+import { CHAT_PROVIDERS, type ChatProvider } from './providers'
 import { memoOf, senderOf } from './sender'
 
 /** KV(`hq:chat`)에 남기는 대화의 상한. 무료 저장 용량을 아끼려고 최근 60건만 둔다. */
@@ -20,8 +21,10 @@ export interface ChatMessage {
   text: string
   /** 이 말풍선이 만든 지시(hq:commands)의 id. 지시에서 다시 그릴 때는 같은 id의 말풍선을 건너뛴다. */
   commandId?: string
-  /** 즉석 응대의 출처. ai는 Workers AI, rule은 규칙 기반 요약, instant는 0원 서버가 바로 실행·점검한 결과다. */
+  /** 즉석 응대의 출처. ai는 무료 AI, rule은 규칙 기반 요약, instant는 0원 서버가 바로 실행·점검한 결과다. */
   via?: 'ai' | 'rule' | 'instant'
+  /** 즉석 응대를 답한 0원 AI(폴백 체인). 예전 기록에는 없을 수 있고, 그때는 Workers AI로 본다. */
+  provider?: ChatProvider
   model?: string
 }
 
@@ -42,6 +45,7 @@ export const isChatMessage = (v: unknown): v is ChatMessage =>
   v.text.length <= 2000 &&
   (v.commandId === undefined || isShort(v.commandId, 80)) &&
   (v.via === undefined || v.via === 'ai' || v.via === 'rule' || v.via === 'instant') &&
+  (v.provider === undefined || CHAT_PROVIDERS.includes(v.provider as ChatProvider)) &&
   (v.model === undefined || (typeof v.model === 'string' && v.model.length <= 80))
 
 /** 대화 목록을 다듬어 최근 60건만 돌려준다. 목록이 아니면 빈 목록이다. */
@@ -51,7 +55,7 @@ export function chatMessages(value: unknown): ChatMessage[] {
     .flatMap((m) => {
       const text = cleanText(m.text, 2000)
       return text
-        ? [{ id: m.id, at: m.at, role: m.role, kind: m.kind, text, ...(m.commandId && { commandId: m.commandId }), ...(m.via && { via: m.via }), ...(m.model && { model: cleanText(m.model, 80) }) }]
+        ? [{ id: m.id, at: m.at, role: m.role, kind: m.kind, text, ...(m.commandId && { commandId: m.commandId }), ...(m.via && { via: m.via }), ...(m.provider && { provider: m.provider }), ...(m.model && { model: cleanText(m.model, 80) }) }]
         : []
     })
     .slice(-MAX_CHAT)
@@ -99,6 +103,7 @@ export interface Bubble {
   department?: string
   artifacts?: Artifact[]
   via?: 'ai' | 'rule' | 'instant'
+  provider?: ChatProvider
   model?: string
   /** 이 말풍선이 이어진 명령·보고. 누르면 상세 창(타임라인·전문·결과물)을 연다. */
   detail?: RemoteCommand
@@ -141,6 +146,7 @@ export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[]):
       text: m.text,
       ...(m.role === 'secretary' && { sender: '총괄 비서실' }),
       ...(m.via && { via: m.via }),
+      ...(m.provider && { provider: m.provider }),
       ...(m.model && { model: m.model }),
     })
   }

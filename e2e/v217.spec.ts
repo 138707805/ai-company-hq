@@ -22,7 +22,8 @@ async function openLive(page: Page, agents: { id: string; seen: string | null }[
   await logIn(page)
   await go(page, 'overview')
   await openBoardDetails(page)
-  await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  // v2.24.0: 로그인 세션이면 스스로 켜진다.
+  await expect(live(page).getByRole('button', { name: '연결 끊기', exact: true })).toBeVisible()
   await expect(mcpList(page)).toBeVisible()
 }
 

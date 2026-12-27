@@ -7,7 +7,7 @@ import { MARKETING_RULES, PRIZES, UNCHECKED } from '../parts'
 import { PersonalHint } from './Personal'
 import { Orders, UnitHead, usePart } from './Unit'
 
-export default function Benefits({ state, now, instruct, link, live }: ViewProps) {
+export default function Benefits({ state, now, instruct, link, live, kv }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'benefits'>>()
   const order = ({ name }: Order) => instruct({ name, division: 'benefits' })
   /** 파트를 고르면 그 구역만 남긴다. */
@@ -27,7 +27,7 @@ export default function Benefits({ state, now, instruct, link, live }: ViewProps
 
   return (
     <>
-      <UnitHead id="benefits" state={state} now={now} live={live} part={part} onPart={setPart} panel>
+      <UnitHead id="benefits" state={state} now={now} live={live} kv={kv} part={part} onPart={setPart} panel>
         <span className="badge">{MEASURED} 기준</span>
       </UnitHead>
       {section(

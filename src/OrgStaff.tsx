@@ -1,7 +1,10 @@
 // 조직도 카드와 부 상세 화면이 함께 쓰는 산하 팀 칩과 담당 AI 배지.
 import type { Heartbeat } from './acting'
 import type { UnitId } from './data'
+import type { Kv } from './kv'
 import { AI_KINDS, AI_KIND_HINT, AI_KIND_LABEL, NO_TEAM, ORG_STAFF, aiStateOf, teamLabel, type AiKind, type OrgTeam } from './org'
+import type { ProviderStatus } from './providers'
+import { useProviders } from './useProviders'
 
 /** 산하 팀 알약 칩. 예비·휴면 팀은 점선으로 구분한다. */
 export function TeamChip({ team }: { team: OrgTeam }) {
@@ -35,22 +38,23 @@ export function OrgTeamChips({ id, name }: { id: UnitId; name: string }) {
   )
 }
 
-/** 조직도 카드 안: 담당 AI 배지 묶음. 실시간 연결이 있으면(agents) 실제 신호를 따른다. */
-export function OrgAiBadges({ id, name, agents }: { id: UnitId; name: string; agents?: readonly Heartbeat[] }) {
+/** 조직도 카드 안: 담당 AI 배지 묶음. 실시간 연결이 있으면(agents) 실제 신호를 따르고, 서버 등록 여부(providers)로 0원 AI를 표시한다. */
+export function OrgAiBadges({ id, name, agents, providers }: { id: UnitId; name: string; agents?: readonly Heartbeat[]; providers?: ProviderStatus | null }) {
   const { ais } = ORG_STAFF[id]
   return (
     <div className="ai-badges" role="group" aria-label={`${name} 담당 AI`}>
       {ais.map((ai) => {
-        const state = aiStateOf(ai, agents)
+        const state = aiStateOf(ai, agents, providers ?? null)
         return <AiBadge key={ai.name} name={ai.name} kind={state.kind} label={state.label} note={state.note} />
       })}
     </div>
   )
 }
 
-/** 부 상세 화면 머리말 아래: 산하 팀 설명과 담당 AI 목록을 한눈에 */
-export function UnitStaff({ id, agents }: { id: UnitId; agents?: readonly Heartbeat[] }) {
+/** 부 상세 화면 머리말 아래: 산하 팀 설명과 담당 AI 목록을 한눈에. 로그인했으면 서버 등록 여부를 바로 읽는다. */
+export function UnitStaff({ id, agents, kv }: { id: UnitId; agents?: readonly Heartbeat[]; kv?: Pick<Kv, 'connected' | 'session' | 'token'> }) {
   const { teams, ais, auto } = ORG_STAFF[id]
+  const providers = useProviders(kv)
   return (
     <div className="unit-staff" role="group" aria-label="산하 팀과 담당 AI">
       <div className="unit-staff-row">
@@ -72,7 +76,7 @@ export function UnitStaff({ id, agents }: { id: UnitId; agents?: readonly Heartb
         <span className="unit-staff-label">담당 AI</span>
         <ul className="unit-ai-list" aria-label="담당 AI">
           {ais.map((ai) => {
-            const state = aiStateOf(ai, agents)
+            const state = aiStateOf(ai, agents, providers)
             return (
               <li key={ai.name}>
                 <AiBadge name={ai.name} kind={state.kind} label={state.label} note={state.note} /> <small>{state.note}</small>

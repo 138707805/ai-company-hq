@@ -127,9 +127,9 @@ describe('결과물 미리보기', () => {
   })
 })
 
-describe('실시간 연결 의사 기억', () => {
-  it('켜 뒀던 기기는 로그인 쿠키가 살아 있으면 새로 열어도 스스로 켜고, 연결 끊기를 누르면 의사를 지운다', async () => {
-    localStorage.setItem(LIVE_PREF, '1')
+describe('실시간 연결 의사 기억 (v2.24.0: 로그인 세션이면 기본 ON, 직접 끈 OFF만 기억)', () => {
+  it('로그인 세션이 살아 있으면 새로 열어도 스스로 켜고, 연결 끊기를 누르면 OFF를 기억해 다시 열어도 꺼져 있다', async () => {
+    localStorage.removeItem(LIVE_PREF)
     const lives: string[] = []
     mockServer(
       async (url) => {
@@ -140,16 +140,24 @@ describe('실시간 연결 의사 기억', () => {
       undefined,
       (url) => Response.json(url.startsWith('/api/push/') ? { configured: true, count: 0 } : { configured: true, commands: [] }),
     )
-    await openSigned()
+    const first = await openSigned()
     await waitFor(() => expect(lives.length).toBeGreaterThan(0))
     expect(localStorage.getItem(LIVE_PREF)).toBe('1')
     const stop = await screen.findByRole('button', { name: '연결 끊기' })
     fireEvent.click(stop)
-    expect(localStorage.getItem(LIVE_PREF)).toBeNull()
+    expect(localStorage.getItem(LIVE_PREF)).toBe('0')
+    expect(await screen.findByRole('button', { name: '실시간 연결 켜기' })).toBeVisible()
+    // 직접 OFF로 꺼 둔 기기는 다시 열어도 스스로 켜지 않는다.
+    const before = lives.length
+    first.unmount()
+    await openSigned()
+    await act(async () => {})
+    expect(lives).toEqual(new Array(before).fill('/api/live'))
     expect(await screen.findByRole('button', { name: '실시간 연결 켜기' })).toBeVisible()
   })
 
-  it('기억이 없는 기기는 로그인해도 스스로 켜지 않는다', async () => {
+  it('처음 여는 기기도 로그인 쿠키가 살아 있으면 실시간 연결을 스스로 켜고, 자동 복구 때는 "실시간 연결을 켰습니다"를 알리지 않는다', async () => {
+    localStorage.removeItem(LIVE_PREF)
     const lives: string[] = []
     mockServer(
       async (url) => {
@@ -160,9 +168,8 @@ describe('실시간 연결 의사 기억', () => {
       (url) => Response.json(url.startsWith('/api/push/') ? { configured: true, count: 0 } : { configured: true, commands: [] }),
     )
     await openSigned()
-    await act(async () => {})
-    expect(lives).toEqual([])
-    expect(await screen.findByRole('button', { name: '실시간 연결 켜기' })).toBeVisible()
+    await waitFor(() => expect(lives.length).toBeGreaterThan(0))
+    expect(screen.queryByText('실시간 연결을 켰습니다.')).toBeNull()
   })
 })
 

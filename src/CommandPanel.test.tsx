@@ -37,6 +37,9 @@ beforeEach(() => {
   before = () => {}
   ip++
   server = mockServer(async (url, init) => {
+    // v2.24.0: 로그인한 세션이면 스스로 도는 자동 호출(실시간 연결·0원 AI 등록 확인)은 명시 요청 기록에서 뺀다.
+    if (url === '/api/live') return Response.json({ rev: 0, items: [], at: new Date().toISOString(), events: [], agents: [], checks: [], acting: null })
+    if (url === '/api/providers') return Response.json({ configured: true, providers: { 'workers-ai': false, groq: false, openrouter: false, gemini: false, gamma: false } })
     const headers = new Headers(init?.headers)
     calls.push({ method: init?.method ?? 'GET', path: url, auth: headers.get('Authorization') })
     await before(url)
