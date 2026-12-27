@@ -253,7 +253,7 @@ describe('승인 화면 (GET /oauth/authorize)', () => {
       expect([name, res.status, res.headers.get('location')], name).toEqual([name, 400, null])
       expect(res.headers.get('content-type')).toContain('text/html')
       expect(res.headers.get('x-frame-options')).toBe('DENY')
-      expect(res.headers.get('referrer-policy')).toBe('no-referrer')
+      expect(res.headers.get('referrer-policy')).toBe('same-origin')
     }
   })
 
@@ -302,6 +302,13 @@ describe('승인 화면 (GET /oauth/authorize)', () => {
     expect(html).toContain('type="password" name="token"')
     expect(html).toContain('name="consent"')
     expect(html).not.toContain(TOKEN)
+    // 같은 사이트 양식 POST의 Origin을 살리려고 Referrer-Policy는 same-origin이어야 한다(no-referrer면 브라우저가 Origin: null을 보낸다).
+    expect(res.headers.get('referrer-policy')).toBe('same-origin')
+    // ul은 p 안에 둘 수 없다. 허용 목록은 div.allowed 안에 li로만, '-' 접두사 없이 넣는다.
+    expect(html).toContain('<div class="allowed">')
+    expect(html).not.toContain('<p class="allowed">')
+    expect(html).toMatch(/<li>지시 목록·상태 요약 읽기<\/li>/)
+    expect(html).not.toMatch(/<li>- /)
     // 로그인 세션 쿠키가 있으면 토큰 입력칸 없이 승인 버튼만 보여 준다.
     const signed = await authorizeGet(client.client_id, {}, { Cookie: await cookieOf() })
     const signedHtml = await signed.text()
