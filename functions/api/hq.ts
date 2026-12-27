@@ -10,7 +10,7 @@ import { unitFreshness } from '../../src/freshness'
 import { stable } from '../../src/live'
 import { checkHealth, healthSummary, isHealthCheck } from '../../src/health'
 import { PACKET_KEY, buildHandoverPacket, type HandoverPacket } from '../../src/handoverPacket'
-import { GITHUB_OWNER, REPO_CACHE_MINUTES, summarizeRepos, type RepoBoard, type RepoFailure } from '../../src/repos'
+import { GITHUB_OWNER, REPO_CACHE_MINUTES, REPOS_CACHE_KEY, REPOS_CACHE_TTL_SECONDS, summarizeRepos, type RepoBoard, type RepoFailure } from '../../src/repos'
 import { MAX_NOTE, brief, cleanNote, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
 import {
@@ -871,7 +871,9 @@ async function handoverGet(request: Request, env: Env): Promise<Response> {
   return json({ configured: true, packet: await handoverPacketOf(env, now) })
 }
 
-const REPOS_KEY = 'hq:repos'
+const REPOS_KEY = REPOS_CACHE_KEY
+/** KV에 남는 마지막 성공 스냅샷. fetchedAt(ms)과 그때의 성공 응답을 그대로 담는다. */
+type RepoCache = RepoBoard & { fetchedAt: number }
 /** GitHub가 한도 초과·오류로 답했을 때 숨기지 않고 적는 실패 사유. */
 function githubFailure(res: Response): RepoFailure {
   const remaining = res.headers.get('x-ratelimit-remaining')
@@ -882,27 +884,40 @@ function githubFailure(res: Response): RepoFailure {
   }
   return { ok: false, error: 'github_error', message: `GitHub가 응답하지 않았습니다(${res.status}).`, status: res.status }
 }
+/** KV에서 읽은 값이 마지막 성공 스냅샷 모양인지 확인한다. 깨졌거나 옛 모양이면 캐시가 없는 것으로 본다. */
+function repoCacheOf(raw: unknown): RepoCache | null {
+  if (!isRecord(raw) || raw.ok !== true || typeof raw.fetchedAt !== 'number' || !Number.isFinite(raw.fetchedAt)) return null
+  if (typeof raw.at !== 'string' || !Array.isArray(raw.repos) || !isRecord(raw.totals) || !Array.isArray(raw.openPrs)) return null
+  return raw as unknown as RepoCache
+}
+/** 마지막 성공 스냅샷을 그대로 돌려주되, 캐시에서 왔다는 사실과 갱신 시각을 정직하게 붙인다. */
+function repoFromCache(cache: RepoCache, stale: boolean, extra: Record<string, unknown> = {}) {
+  const { fetchedAt, ...board } = cache
+  return { configured: true, ...board, cached: true, stale, updatedAt: new Date(fetchedAt).toISOString(), ...extra }
+}
 
 /**
  * GET /api/repos. 인증 필수, 읽기 전용. @138707805 전체 공개 저장소(활성/휴면/보관·최근 push·열린 PR)를 0원 GitHub REST API로 조회한다.
- * 결과는 KV(hq:repos)에 10분 동안 캐시하고, 실패·레이트리밋은 그대로 적는다. 비밀값은 응답에 담지 않는다.
+ * 마지막 성공 응답을 KV(hq:repos:cache)에 남겨 60분 안에는 GitHub를 다시 부르지 않고, ?refresh=1이면 강제로 다시 부른다.
+ * GitHub가 403/429·오류·연결 실패로 답해도 이전 성공 스냅샷이 있으면 HTTP 200과 stale: true, rateLimited, retryAt, updatedAt으로 정직하게 보여 준다.
+ * 성공 스냅샷조차 없을 때만 실패 사유를 그대로 적는다. 비밀값은 응답·캐시에 담지 않는다.
  */
 async function reposGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await authorize(request, env, now)
   if (allowed instanceof Response) return allowed
   const { kv } = allowed
-  const cached = await read(kv, REPOS_KEY).catch(() => null)
-  if (isRecord(cached) && typeof cached.at === 'number' && isRecord(cached.board) && now - cached.at < REPO_CACHE_MINUTES * 60_000) {
-    return json({ configured: true, ...cached.board, cached: true })
-  }
+  const refresh = new URL(request.url).searchParams.get('refresh') === '1'
+  const cached = repoCacheOf(await read(kv, REPOS_KEY).catch(() => null))
+  if (cached && !refresh && now - cached.fetchedAt < REPO_CACHE_MINUTES * 60_000) return json(repoFromCache(cached, false))
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'beomyong-hq-repos/1.0', 'X-GitHub-Api-Version': '2022-11-28' }
   if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`
-  let board: RepoBoard | RepoFailure
+  let board: RepoBoard | null = null
+  let failure: RepoFailure | null = null
   try {
     const reposRes = await fetch(`https://api.github.com/users/${GITHUB_OWNER}/repos?per_page=100&sort=pushed&direction=desc&type=owner`, { headers, signal: AbortSignal.timeout(8000) })
     if (!reposRes.ok) {
-      board = githubFailure(reposRes)
+      failure = githubFailure(reposRes)
     } else {
       const rawRepos: unknown = await reposRes.json().catch(() => null)
       // 열린 PR은 저장소마다 묻지 않고 Search 한 번으로 모은다(무료 호출 수 아끼기).
@@ -916,12 +931,19 @@ async function reposGet(request: Request, env: Env): Promise<Response> {
         prNote = '열린 PR 조회에 연결하지 못했습니다.'
       }
       board = { ok: true, at: new Date(now).toISOString(), owner: GITHUB_OWNER, cached: false, ...summarizeRepos(rawRepos, rawPrs, now), ...(prNote && { prNote }) }
-      await kv.put(REPOS_KEY, JSON.stringify({ at: now, board }), { expirationTtl: 3600 }).catch(() => {})
+      await kv.put(REPOS_KEY, JSON.stringify({ fetchedAt: now, ...board }), { expirationTtl: REPOS_CACHE_TTL_SECONDS }).catch(() => {})
     }
   } catch {
-    board = { ok: false, error: 'network', message: 'GitHub에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }
+    failure = { ok: false, error: 'network', message: 'GitHub에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }
   }
-  return json({ configured: true, ...board })
+  if (board) return json({ configured: true, ...board, stale: false, updatedAt: board.at })
+  // 이전 성공 스냅샷이 있으면 403·한도 화면 대신 정직한 stale 캐시를 보여 준다.
+  if (cached && failure) {
+    const rateLimited = failure.error === 'rate_limited'
+    const retryAt = failure.error === 'rate_limited' ? failure.retryAt : undefined
+    return json(repoFromCache(cached, true, { rateLimited, ...(retryAt && { retryAt }), staleReason: failure.error }))
+  }
+  return json({ configured: true, ...failure! })
 }
 
 type ChatLive = { proposals: Proposal[]; aiLine: string; qaWaiting: number | null }

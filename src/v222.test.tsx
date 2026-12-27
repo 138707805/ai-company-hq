@@ -125,7 +125,7 @@ describe('v2.22.0 GitHub 전체 저장소 현황', () => {
     expect(board.openPrs).toEqual([{ repo: 'ai-company-hq', number: 8, title: '열린 PR', url: 'https://github.com/138707805/ai-company-hq/pull/8' }])
     expect(JSON.stringify(board)).not.toContain('javascript:')
     expect(board.repos.find((r) => r.name === 'evil')!.url).toBe('https://github.com/138707805/evil')
-    expect(REPO_CACHE_MINUTES).toBe(10)
+    expect(REPO_CACHE_MINUTES).toBe(60)
   })
 })
 

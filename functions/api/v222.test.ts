@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { onRequest as kakao } from './kakao/[[route]]'
 import { COMMANDS, onRequest, signSession, type Env } from './hq'
+import { REPOS_CACHE_KEY } from '../../src/repos'
 
 const ORIGIN = 'https://hq.example'
 const SECRET = 'test-only-value'
@@ -94,7 +95,7 @@ describe('GitHub 전체 저장소 현황 API (GET /api/repos)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('공개 저장소와 열린 PR을 0원 GitHub REST API로 읽어 활성·휴면·보관과 PR 수를 돌려주고 KV에 10분 캐시한다', async () => {
+  it('공개 저장소와 열린 PR을 0원 GitHub REST API로 읽어 활성·휴면·보관과 PR 수를 돌려주고 KV(hq:repos:cache)에 60분 캐시한다', async () => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
       url.includes('/users/138707805/repos')
         ? Response.json(repos)
@@ -113,32 +114,32 @@ describe('GitHub 전체 저장소 현황 API (GET /api/repos)', () => {
       'https://api.github.com/search/issues?q=user:138707805+is:pr+is:open&per_page=100',
     ])
     expect(String((fetchMock.mock.calls[0][1] as RequestInit).headers)).not.toContain('Authorization')
-    expect(store.has('hq:repos')).toBe(true)
+    expect(store.has(REPOS_CACHE_KEY)).toBe(true)
 
     const again = await (await call('repos', { headers: auth })).json()
     expect(again.cached).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(2) // 캐시에서 돌려줬다.
 
     const withToken = { ...env, GITHUB_TOKEN: 'gh-test-token' }
-    store.delete('hq:repos')
+    store.delete(REPOS_CACHE_KEY)
     await call('repos', { headers: auth }, withToken)
     expect(JSON.stringify((fetchMock.mock.calls[2][1] as RequestInit).headers)).toContain('Bearer gh-test-token')
     expect(JSON.stringify(fetchMock.mock.calls)).toContain('gh-test-token') // 요청 헤더에만 쓰임
   })
 
   it('한도 초과(403/429)는 숨기지 않고 rate_limited와 초기화 시각을 적는다', async () => {
-    store.delete('hq:repos')
+    store.delete(REPOS_CACHE_KEY)
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1798400000' } })))
     const body = await (await call('repos', { headers: auth })).json()
     expect(body.ok).toBe(false)
     expect(body.error).toBe('rate_limited')
     expect(body.retryAt).toBe(new Date(1798400000 * 1000).toISOString())
     expect(body.message).toContain('한도')
-    expect(store.has('hq:repos')).toBe(false)
+    expect(store.has(REPOS_CACHE_KEY)).toBe(false)
   })
 
   it('GitHub에 연결하지 못하면 network 오류로 정직하게 답한다', async () => {
-    store.delete('hq:repos')
+    store.delete(REPOS_CACHE_KEY)
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('failed'))))
     const body = await (await call('repos', { headers: auth })).json()
     expect(body).toMatchObject({ ok: false, error: 'network' })

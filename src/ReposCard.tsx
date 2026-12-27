@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ViewProps } from './App'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from './kv'
 import { isRecord } from './logic'
@@ -13,6 +13,28 @@ const failureOf = (data: Record<string, unknown>): RepoFailure => ({
   ...(typeof data.retryAt === 'string' && { retryAt: data.retryAt }),
 })
 
+/** 마지막 성공 시각을 '방금' 또는 'N분 전'·'N일 전'으로 적는다. 시각을 읽을 수 없으면 null. */
+export function repoAgo(iso: string | undefined, now = Date.now()): string | null {
+  const t = iso ? Date.parse(iso) : NaN
+  if (Number.isNaN(t)) return null
+  const minutes = Math.max(0, Math.floor((now - t) / 60_000))
+  if (minutes < 1) return '방금'
+  if (minutes < 1440) return `${minutes}분 전`
+  return `${Math.floor(minutes / 1440)}일 전`
+}
+
+/** GitHub 캐시 표시를 정직하게 1줄로 적는다. 새로 받은 응답도 갱신 시각을 숨기지 않는다. */
+export function repoFreshness(board: Pick<RepoBoard, 'at' | 'updatedAt' | 'cached' | 'stale' | 'rateLimited' | 'staleReason' | 'retryAt'>, now = Date.now()): string {
+  const ago = repoAgo(board.updatedAt ?? board.at, now)
+  const when = ago ? `마지막 성공: ${ago}` : `마지막 성공: ${board.at.slice(0, 16).replace('T', ' ')} UTC`
+  if (board.stale) {
+    const why = board.rateLimited || board.staleReason === 'rate_limited' ? 'GitHub 한도로 캐시 표시 중' : board.staleReason === 'network' ? 'GitHub 연결 실패로 캐시 표시 중' : 'GitHub 응답 오류로 캐시 표시 중'
+    return `${when} · ${why}${board.retryAt ? ` (한도 초기화 ${new Date(board.retryAt).toISOString().slice(11, 16)} UTC)` : ''}`
+  }
+  if (board.cached) return `캐시에서 표시 중 · ${when}`
+  return `GitHub에서 새로 받음 · ${when}`
+}
+
 /** 개발부·유지보수팀의 GitHub 전체 저장소 현황 카드. 인증했을 때만 부르고, 실패·한도 초과는 숨기지 않는다. */
 export default function ReposCard({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>) {
   const signed = signedIn(kv)
@@ -21,11 +43,14 @@ export default function ReposCard({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [turn, setTurn] = useState(0)
+  const recheck = useRef(false)
 
   async function load() {
+    const force = recheck.current
+    recheck.current = false
     setLoading(true)
     setError(undefined)
-    const { data, error: failed } = await api('repos', kv.token)
+    const { data, error: failed } = await api(force ? 'repos?refresh=1' : 'repos', kv.token)
     setLoading(false)
     if (failed) {
       if (failed === UNAUTHORIZED) setKv(linkAfter(failed))
@@ -74,7 +99,7 @@ export default function ReposCard({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>
     <section className="card stack" aria-labelledby="repos-title">
       <h3 id="repos-title">GitHub 전체 저장소 (@{GITHUB_OWNER})</h3>
       <div className="form-actions">
-        <button type="button" onClick={() => setTurn(turn + 1)} aria-busy={loading}>
+        <button type="button" onClick={() => { recheck.current = true; setTurn(turn + 1) }} aria-busy={loading}>
           {loading ? '불러오는 중' : '새로고침'}
         </button>
         {board && (
@@ -83,6 +108,11 @@ export default function ReposCard({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>
           </span>
         )}
       </div>
+      {board && (
+        <p className="note" data-testid="repos-updated">
+          {repoFreshness(board)}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

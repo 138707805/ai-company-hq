@@ -43,7 +43,7 @@
   color: var(--ink);
   background: var(--bg);
 }
-html { scroll-padding: 72px 0 calc(76px + env(safe-area-inset-bottom)); } /* 초점이 고정 헤더와 하단 탭바에 가리지 않게 */
+html { scroll-padding: 72px 0 calc(88px + env(safe-area-inset-bottom)); } /* 초점이 고정 헤더와 하단 탭바에 가리지 않게 (v2.25.1: 탭바 61px + 여유 27px) */
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
@@ -176,7 +176,7 @@ main > .head:not(:first-child), section > .head { margin-top: 40px; }
 main > .units + .head, main > .units + section > .head { margin-top: 0; }
 
 /* 저장 안내·설정: 평소에는 작은 글자 한 줄이다 */
-footer { max-width: 1200px; margin: 0 auto; padding: 0 16px calc(76px + env(safe-area-inset-bottom)); font-size: 0.8125rem; }
+footer { max-width: 1200px; margin: 0 auto; padding: 0 16px calc(88px + env(safe-area-inset-bottom)); font-size: 0.8125rem; } /* v2.25.1: 모바일 하단 탭바(61px)가 마지막 내용을 가리지 않게 여유 27px */
 footer summary { width: fit-content; color: var(--label); font-size: 0.8125rem; }
 footer summary span { margin-left: 6px; }
 footer details[open] { padding: 4px 16px 16px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
