@@ -281,8 +281,8 @@ button{flex:1 1 140px;min-height:44px;padding:0 16px;border:0;border-radius:10px
 button.primary{background:var(--accent);color:light-dark(#fff,#1a0d0a)}
 small{font-size:.8125rem;color:var(--muted)}
 `
-const page = (title: string, content: string, status = 200) =>
-  new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${PAGE_STYLE}</style></head><body><main>${content}</main></body></html>`, { status, headers: PAGE_HEADERS })
+const page = (title: string, content: string, status = 200, extra: Record<string, string> = {}) =>
+  new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${PAGE_STYLE}</style></head><body><main>${content}</main></body></html>`, { status, headers: { ...PAGE_HEADERS, ...extra } })
 
 function esc(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -378,8 +378,10 @@ async function checkAuth(kv: KV, p: AuthRequest, now: number): Promise<Response 
 function consentPage(input: { client: OAuthClient; scope: string; redirect_uri: string; consent: string; loggedIn: boolean; error?: string }): Response {
   const { client, scope, redirect_uri, consent, loggedIn, error } = input
   let host = redirect_uri
+  let redirectOrigin = ''
   try {
     host = new URL(redirect_uri).host
+    redirectOrigin = new URL(redirect_uri).origin
   } catch {
     // 등록 때 검사했으므로 여기 올 일은 없다.
   }
@@ -412,7 +414,10 @@ ${auth}
 </div>
 </form>
 <small>승인하면 위 돌아갈 주소로 한 번 쓰는 코드가 전달됩니다. 이 화면은 범용 비서실이 직접 내려 줍니다.</small>`
-  return page('범용 비서실 - MCP 앱 연결 승인', content)
+  // 양식 제출(POST)은 'self'로만 받고, 승인 뒤 303 리다이렉트도 브라우저가 form-action으로 검사하므로
+  // 등록된 돌아갈 주소의 origin만 더 허용한다(없으면 Chrome이 리다이렉트를 막는다).
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${redirectOrigin}; frame-ancestors 'none'; base-uri 'none'`
+  return page('범용 비서실 - MCP 앱 연결 승인', content, 200, { 'Content-Security-Policy': csp })
 }
 
 async function authorizeGet(request: Request, env: Env): Promise<Response> {
