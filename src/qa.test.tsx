@@ -198,13 +198,13 @@ beforeEach(() => {
 })
 
 describe('검수실 화면', () => {
-  it('여섯 항목을 보여 주고, 네 게이트를 모두 확인해야 [검수 통과]가 켜지며, 미리 확인된 게이트도 풀 수 있다', () => {
+  it('여섯 항목을 보여 주고, 다섯 게이트를 모두 확인해야 [검수 통과]가 켜지며, 미리 확인된 게이트도 풀 수 있다', () => {
     open('qa')
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(QA_QUEUE.map((i) => i.name))
     const pass = () => screen.getByRole('button', { name: `${CELL} 검수 통과` })
     expect(pass()).toBeDisabled()
     expect(card(CELL).getByText('CEO 선승인 대기')).toBeVisible()
-    expect(card(CELL).getAllByRole('checkbox').map((b) => (b as HTMLInputElement).checked)).toEqual([true, true, true, false])
+    expect(card(CELL).getAllByRole('checkbox').map((b) => (b as HTMLInputElement).checked)).toEqual([true, true, true, false, false])
     check(CELL)
     expect(pass()).toBeEnabled()
     expect(card(CELL).queryByText('CEO 선승인 대기')).toBeNull()
@@ -212,7 +212,7 @@ describe('검수실 화면', () => {
     fireEvent.click(facts)
     expect(facts).not.toBeChecked()
     expect(pass()).toBeDisabled()
-    expect(loadState().state.qa!.marks['cell-scientist-v3'].gates).toEqual(['rule', 'look', 'ceo'])
+    expect(loadState().state.qa!.marks['cell-scientist-v3'].gates).toEqual(['rule', 'look', 'anti', 'ceo'])
     fireEvent.click(facts)
     expect(pass()).toBeEnabled()
     expect(new Set(loadState().state.qa!.marks['cell-scientist-v3'].gates)).toEqual(new Set(all))
@@ -221,13 +221,13 @@ describe('검수실 화면', () => {
   it('게이트마다 실측 근거를 체크박스 이름과 따로 적고, 남은 것은 부분 확인이나 대기로, 실측 전이면 그렇게만 적는다', () => {
     open('qa')
     const proofs = (name: string) => card(name).getAllByRole('checkbox').map((b) => document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent)
-    expect(cards().map((name) => card(name!).getByText(/^검수 게이트/).textContent)).toEqual(['3/4', '3/4', '3/4', '3/4', '2/4', '0/4'].map((n) => `검수 게이트 ${n}`))
-    expect(proofs(CELL)).toEqual(['금지어·소속 문구 0건 · 블라인드 유지', 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01', '공식 6쪽 PDF · 9.5pt/140% · 5장·참고문헌 분리 육안 확인', '대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요'])
-    expect(proofs(DAESUNG)).toEqual(['워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음', '부분 확인: D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상', '4편 규격·CI·고지·각주·워터마크 FAIL 0건', '대기: 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인'])
-    expect(proofs(YUNCHO)).toEqual([undefined, undefined, undefined, undefined])
+    expect(cards().map((name) => card(name!).getByText(/^검수 게이트/).textContent)).toEqual(['3/5', '3/5', '3/5', '3/5', '2/5', '0/5'].map((n) => `검수 게이트 ${n}`))
+    expect(proofs(CELL)).toEqual(['금지어·소속 문구 0건 · 블라인드 유지', 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01', '공식 6쪽 PDF · 9.5pt/140% · 5장·참고문헌 분리 육안 확인', '대기: 문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기', '대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요'])
+    expect(proofs(DAESUNG)).toEqual(['워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음', '부분 확인: D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상', '4편 규격·CI·고지·각주·워터마크 FAIL 0건', '대기: 청취 확인 필요 · TTS 낭독체·컷 리듬 2.5~5초·색 보정 탈AI 검수 대기', '대기: 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인'])
+    expect(proofs(YUNCHO)).toEqual([undefined, undefined, undefined, undefined, undefined])
     expect(card(YUNCHO).getByText('아직 실측 검수 전')).toBeVisible()
     check(CELL)
-    expect(proofs(CELL)[3]).toBe('익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요') // 확인하면 ‘대기’가 떨어진다.
+    expect(proofs(CELL)[4]).toBe('익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요') // 확인하면 ‘대기’가 떨어진다.
   })
 
   it('[보고서 보기]는 카드 안에서 펴고 접히며 히스토리를 쌓지 않고, 실측 근거와 지금의 체크, 판정을 적는다', async () => {
@@ -241,19 +241,20 @@ describe('검수실 화면', () => {
     expect(screen.getByRole('button', { name: `${CELL} 보고서 접기` })).toHaveAttribute('aria-expanded', 'true')
     expect(rows(CELL)).toEqual({
       강점: '금지어·소속 문구 0건 · 블라인드 유지 / pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01 / 공식 6쪽 PDF · 9.5pt/140% · 5장·참고문헌 분리 육안 확인',
-      '약점/리스크': 'CEO 선승인 미완 — 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요',
+      '약점/리스크': '게이트 4 대기(문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기) / CEO 선승인 미완 — 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요',
       '테스트·실측 수치': 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01',
-      '남은 필수 확인': '익명 팀명 확정 / 소속 승인 / 최종 제출 승인 필요',
+      '남은 필수 확인': '문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기 / 익명 팀명 확정 / 소속 승인 / 최종 제출 승인 필요',
       '검수 시각': '2026-12-26 실측',
       검수자: '검수실(피클)',
     })
     expect(rows(DAESUNG)).toMatchObject({
-      '약점/리스크': '게이트 2 부분 확인(D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상) / CEO 선승인 미완 — 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
-      '남은 필수 확인': '수치·출처·테스트 통과(부분 확인) / 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
+      '약점/리스크': '게이트 2 부분 확인(D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상) / 게이트 4 대기(청취 확인 필요 · TTS 낭독체·컷 리듬 2.5~5초·색 보정 탈AI 검수 대기) / CEO 선승인 미완 — 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
+      '남은 필수 확인': '수치·출처·테스트 통과(부분 확인) / 청취 확인 필요 / TTS 낭독체·컷 리듬 2.5~5초·색 보정 탈AI 검수 대기 / 청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인',
+      '청취 확인': '청취 확인 필요 — 귀에 들리는 어색함·발음은 AI가 다 확인하지 못해 대표 청취가 필요합니다',
     })
-    expect(rows(YUNCHO)).toEqual({ '실측 검수': '아직 실측 검수 전', '남은 필수 확인': '4대 게이트 전체' })
+    expect(rows(YUNCHO)).toEqual({ '실측 검수': '아직 실측 검수 전', '남은 필수 확인': '5대 게이트 전체', '청취 확인': '청취 확인 필요 — 귀에 들리는 어색함·발음은 AI가 다 확인하지 못해 대표 청취가 필요합니다' })
     fireEvent.click(screen.getByRole('checkbox', { name: `${CELL} ${QA_GATES[0].name}` }))
-    expect(rows(CELL)['약점/리스크']).toMatch(/^게이트 1 확인 해제\(금지어·소속 문구 0건 · 블라인드 유지\) \/ CEO 선승인 미완/)
+    expect(rows(CELL)['약점/리스크']).toMatch(/^게이트 1 확인 해제\(금지어·소속 문구 0건 · 블라인드 유지\) \/ 게이트 4 대기\(문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기\) \/ CEO 선승인 미완/)
     check(CELL)
     expect(rows(CELL)).toMatchObject({ '약점/리스크': '없음', '남은 필수 확인': '없음' })
     expect(push).not.toHaveBeenCalled()

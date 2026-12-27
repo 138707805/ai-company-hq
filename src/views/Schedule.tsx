@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
-import type { PartOf } from '../data'
+import { CALENDAR_TEAM, type PartOf } from '../data'
 import { kstDate } from '../logic'
 import { SHIFT_LABEL, agenda, coversDate, formatAt, shiftCycle, upcoming, type Shift } from '../ops'
 import { AUTOMATIONS } from '../parts'
@@ -127,7 +127,9 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
             </>
           )
         }
-      />
+      >
+        <span className="badge">산하 {CALENDAR_TEAM.name}</span> <span className="badge">{CALENDAR_TEAM.tool}</span>
+      </UnitHead>
       {part === '캘린더·교대' && shifts}
       {part !== '자동 알림' && plans}
       {!part && shifts}

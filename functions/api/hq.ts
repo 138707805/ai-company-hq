@@ -14,7 +14,10 @@ import { pushAll, APP, noticeTitle } from './notify'
 
 interface KV {
   get(key: string): Promise<string | null>
-  put(key: string, value: string): Promise<void>
+  /** expirationTtl(초)은 Cloudflare KV가 지원한다. 시험의 가짜 KV는 그대로 무시해도 된다. */
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+  /** OAuth 승인 코드를 한 번 쓰고 지울 때 쓴다. */
+  delete?(key: string): Promise<void>
 }
 interface AI {
   run(model: string, input: object): Promise<unknown>

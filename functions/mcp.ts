@@ -1,5 +1,5 @@
 // 0원 공용 원격 MCP 서버(Streamable HTTP, JSON-RPC 2.0). POST /mcp 하나만 연다.
-// 인증은 CEO 토큰 또는 AI 연결 키(Bearer)가 있어야 하고, 도구는 읽기 2개와 보고 기록 1개뿐이다.
+// 인증은 CEO 토큰 · OAuth 2.1 액세스 토큰 · AI 연결 키(Bearer) 셋 다 받고, 도구는 읽기 2개와 보고 기록 1개뿐이다.
 // 삭제·결제·외부 발송·전화·설정 변경 도구는 없다. 다른 AI(어사이드·GPT 닷츠)가 이 주소로 비서실을 읽고 보고한다.
 import pkg from '../package.json'
 import { actingOf, type Heartbeat } from '../src/acting'
@@ -9,6 +9,7 @@ import type { DB } from '../src/boardSync'
 import { isMode, modeOf, type ModeId } from '../src/data'
 import { cleanText, isRecord } from '../src/logic'
 import { COMMANDS, applyCommandStatus, bearer, json, limited, read, readBody as readJsonBody, sameSecret, synced, type Env, type Later } from './api/hq'
+import { verifyAccessToken } from './oauth/[[route]]'
 
 const VERSION = pkg.version
 const SERVER = { name: 'ai-company-hq', title: '범용 비서실 MCP', version: VERSION }
@@ -257,23 +258,40 @@ async function submitReport(args: Record<string, unknown>, env: Env, caller: { a
   return toolResult({ ok: true, reportedBy: aiName(reporter), command: viewCommand(updated) })
 }
 
-/** Authorization: Bearer <CEO 토큰 또는 AI 키>. AI 키는 해시를 D1의 agents에서 찾고, 다녀간 시각(seen)을 남긴다. */
-async function identify(request: Request, env: Env, now: number): Promise<{ token: string; ai: AssistantId | null } | null> {
+/** 불러온 클라이언트. scope가 null이면 CEO 토큰이나 AI 키라서 모든 도구를 쓰고, OAuth 토큰이면 그 토큰의 scope만 쓴다. */
+type Caller = { token: string; ai: AssistantId | null; scope: string | null }
+
+/**
+ * Authorization: Bearer <CEO 토큰 · OAuth 액세스 토큰 · AI 키>.
+ * CEO 토큰이면 scope는 null(모든 도구), OAuth 토큰이면 토큰에 적힌 scope만, AI 키는 해시를 D1의 agents에서 찾고 다녀간 시각(seen)을 남긴다.
+ */
+async function identify(request: Request, env: Env, now: number): Promise<Caller | null> {
   const token = bearer(request)
   if (!token || !env.CEO_TOKEN) return null
-  if (await sameSecret(token, env.CEO_TOKEN)) return { token, ai: null }
+  if (await sameSecret(token, env.CEO_TOKEN)) return { token, ai: null, scope: null }
+  const oauth = await verifyAccessToken(env, token, now)
+  if (oauth) {
+    // OAuth로 승인된 앱(ChatGPT 닷츠·어사이드)이 실제로 부르면 그 AI의 마지막 접속(seen)을 남긴다. 표가 있는 AI만 바뀐다.
+    const ai: AssistantId | null = /chatgpt|닷츠|dots/i.test(oauth.client_name) ? 'dots' : /aside|어사이드/i.test(oauth.client_name) ? 'aside' : null
+    if (ai && env.HQ_DB) {
+      try {
+        await env.HQ_DB.batch([env.HQ_DB.prepare('UPDATE agents SET seen = ?2 WHERE id = ?1 RETURNING id').bind(ai, new Date(now).toISOString())])
+      } catch {
+        // 표가 아직 없으면 접속 표시는 남기지 않는다.
+      }
+    }
+    return { token, ai: null, scope: oauth.scope }
+  }
   const db = env.HQ_DB
   if (!db) return null
   try {
     const [{ results }] = await db.batch([db.prepare('UPDATE agents SET seen = ?2 WHERE hash = ?1 RETURNING id').bind(await sha256(token), new Date(now).toISOString())])
     const id = results?.[0]?.id
-    return typeof id === 'string' && isAssistant(id) ? { token, ai: id } : null
+    return typeof id === 'string' && isAssistant(id) ? { token, ai: id, scope: null } : null
   } catch {
     return null // 표가 아직 없으면 AI 키는 받지 않는다.
   }
 }
-
-type Caller = { token: string; ai: AssistantId | null }
 
 /** JSON-RPC 요청 하나를 처리한다. 결과는 reply(), 오류는 fault()가 만든다. */
 async function rpc(body: Record<string, unknown>, env: Env, caller: Caller, now: number, later?: Later): Promise<Response> {
@@ -298,6 +316,9 @@ async function rpc(body: Record<string, unknown>, env: Env, caller: Caller, now:
     const params = isRecord(body.params) ? body.params : null
     if (!params || typeof params.name !== 'string') return fault(id, -32602, 'Invalid params: name is required')
     if (!Object.hasOwn(mcpTool, params.name)) return fault(id, -32602, `Unknown tool: ${cleanText(params.name, 80)}`)
+    // OAuth 토큰은 받은 scope 안의 도구만 쓴다(CEO 토큰·AI 키는 scope가 null이라 그대로 쓴다).
+    const need = params.name === 'hq_submit_report' ? 'hq.report' : 'hq.read'
+    if (caller.scope !== null && !caller.scope.split(' ').includes(need)) return reply(id, toolResult({ ok: false, error: 'insufficient_scope', message: `이 연결에는 ${need} 권한이 없습니다.` }, true))
     let args: Record<string, unknown> = {}
     if (params.arguments !== undefined) {
       if (!isRecord(params.arguments)) return fault(id, -32602, 'Invalid params: arguments must be an object')
@@ -336,9 +357,11 @@ export async function onRequest({ request, env, waitUntil }: { request: Request;
   const wait = limited(request, now, MCP_RATE)
   if (wait) return wait
   if (!env.HQ_KV) return json({ error: 'not_configured' }, 503)
-  if (!env.CEO_TOKEN) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': 'Bearer realm="ai-company-hq-mcp"' })
+  // 401에는 MCP OAuth 발견 흐름(RFC 9728)대로 보호 자원 메타데이터 주소를 붙인다.
+  const challenge = `Bearer realm="ai-company-hq-mcp", resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="hq.read hq.report"`
+  if (!env.CEO_TOKEN) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': challenge })
   const caller = await identify(request, env, now)
-  if (!caller) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': 'Bearer realm="ai-company-hq-mcp"' })
+  if (!caller) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': challenge })
   // MCP-Protocol-Version 헤더는 initialize 뒤의 요청에 붙는다. 모르는 판이면 400.
   const asked = request.headers.get('MCP-Protocol-Version')
   if (asked !== null && !PROTOCOLS.includes(asked)) return fault(undefined, -32600, 'Unsupported MCP-Protocol-Version', 400)

@@ -4,7 +4,7 @@ import { TOKEN, expectTab, go, test } from './fixtures'
 const at = '2026-12-25T06:00:00.000Z'
 const DISCLAIMER = 'AI 법무 실무 보조이며 변호사 자격이 없습니다. 공식 법적 효력·소송 대리·실제 고소/고발장 제출 대리는 불가합니다.'
 const PARTS = ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안']
-const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '화면·워터마크·양식 육안 확인', '제출/배포 전 CEO 선승인 확인']
+const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '화면·워터마크·양식 육안 확인', '탈AI·자연스러움 기준 통과(제10조)', '제출/배포 전 CEO 선승인 확인']
 const LIMIT = '금융·결제·외부 최종 제출·소속기관 승인·삭제 권한 없음 — 조사·정리·초안·인수인계·보고 보조 한정'
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T15:00:00+09:00')))
@@ -121,7 +121,7 @@ test('자동 릴레이: 게이트·반려·법무가 남으면 결재로 넘어�
   await button(page, `${text} 검수 요청`).click()
   const card = page.getByRole('article', { name: text, exact: true })
   await expect(card).toContainText('릴레이 ④ 검수·법무 검문')
-  await expect(why).toContainText('검수 게이트 0/4만')
+  await expect(why).toContainText('검수 게이트 0/5만')
   for (const gate of GATES) await page.getByRole('checkbox', { name: `${text} ${gate}` }).check()
   await expect(why).not.toContainText('게이트')
   await button(page, `${text} 반려`).click()

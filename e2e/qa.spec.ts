@@ -5,7 +5,7 @@ test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30
 
 const CELL = 'Cell-Scientist v3 폴리싱'
 const SANGJU = '상주 삼백야 v3 서식2·3'
-const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '화면·워터마크·양식 육안 확인', '제출/배포 전 CEO 선승인 확인']
+const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '화면·워터마크·양식 육안 확인', '탈AI·자연스러움 기준 통과(제10조)', '제출/배포 전 CEO 선승인 확인']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const card = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 const cell = (page: Page, name: string) => page.getByRole('list', { name: '전사 조직도' }).locator('.node').filter({ has: page.getByRole('link', { name: `${name}, 화면 열기` }) })
@@ -105,7 +105,7 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   await page.goto('/')
   await go(page, 'qa')
   const cell = card(page, CELL)
-  await expect(cell).toContainText('검수 게이트 3/4')
+  await expect(cell).toContainText('검수 게이트 3/5')
   await expect(cell.getByRole('checkbox', { checked: true })).toHaveCount(3)
   await expect(cell).toContainText('pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01')
   await expect(cell).toContainText('대기: 익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요')
@@ -114,6 +114,7 @@ test('실측을 마친 게이트는 체크된 채로 열리고, CEO 선승인만
   const pass = button(page, `${CELL} 검수 통과`)
   await expect(pass).toBeDisabled()
   await page.getByRole('checkbox', { name: `${CELL} ${GATES[3]}` }).check()
+  await page.getByRole('checkbox', { name: `${CELL} ${GATES[4]}` }).check()
   await pass.click()
 
   await expect(cell).toHaveCount(0)

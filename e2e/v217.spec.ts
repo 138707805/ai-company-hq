@@ -43,7 +43,7 @@ test('AI 연결: 서열 3종 아래에 어사이드·GPT 닷츠 카드가 연동
     await expect(cards.nth(i)).not.toContainText('MCP 연결됨')
   }
   await expect(cards.nth(0)).toContainText('Custom MCP')
-  await expect(cards.nth(1)).toContainText(/OAuth 2\.1 \+ PKCE.*별도 인증/)
+  await expect(cards.nth(1)).toContainText(/OAuth 2\.1 \+ PKCE 지원/)
 
   // MCP URL 복사
   await cards.nth(0).getByRole('button', { name: '어사이드 MCP URL 복사' }).click()

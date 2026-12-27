@@ -163,7 +163,8 @@ export default function Agents(props: ViewProps) {
                 <div>
                   <p>
                     <span className="badge">MCP</span> <b>{title}</b>{' '}
-                    <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>
+                    <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>{' '}
+                    <span className="badge">OAuth 2.1 + PKCE 지원</span>
                   </p>
                   {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /> · {left! >= 0 ? `신호 유효 ${Math.ceil(left! / 60_000)}분 남음` : '신호 끊김'}</small>}
                   <small className="mcp-url">
@@ -171,7 +172,7 @@ export default function Agents(props: ViewProps) {
                     <button type="button" aria-label={`${name} MCP URL 복사`} onClick={() => copy(mcpUrl, 'MCP URL을')}>복사</button>
                   </small>
                   <small><NoteText note={note} /></small>
-                  <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣고 → HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태 읽기와 보고 기록 3개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
+                  <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣습니다. OAuth 2.1 + PKCE면 인증을 OAuth로 두고 브라우저 승인 화면에서 대표 승인, Bearer면 HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태 읽기와 보고 기록 3개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
                 </div>
                 <div className="mcp-actions">
                   <button type="button" aria-label={`${name} MCP 키 ${agent ? '다시 ' : ''}만들기`} onClick={() => (agent ? ask(`${name}의 MCP 키를 다시 만들까요? 지금 쓰는 키는 바로 막힙니다.`, () => void connect(id)) : void connect(id))}>

@@ -10,7 +10,7 @@ import { gateFor } from '../gates'
 import GateBadges from '../GateBadges'
 import { useBackClose } from '../navigation'
 import { CARRIED } from '../ops'
-import { CHECKER, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
+import { CHECKER, LISTEN_BADGE, MAX_REASON, QA_GATES, REJECT_PRESETS, UNMEASURED, checkGate, gateCount, isCleared, isOpen, qaItems, qaLog, qaWaiting, type QaEntry, type Verdict } from '../qa'
 import { RELAY, linkedQa, qaItemOf, relayOf } from '../relay'
 import { RangeBar, Tier } from './Award'
 import { Bar, Chips } from './Projects'
@@ -143,8 +143,9 @@ function QaReport({ item }: { item: QaEntry }) {
         ['테스트·실측 수치', proof.facts[1]],
       ]
     : [['실측 검수', UNMEASURED]]
-  rows.push(['남은 필수 확인', lines(!proof && left.length === QA_GATES.length ? ['4대 게이트 전체'] : todo)])
+  rows.push(['남은 필수 확인', lines(!proof && left.length === QA_GATES.length ? ['5대 게이트 전체'] : todo)])
   if (proof) rows.push(['검수 시각', `${CARRIED} 실측`], ['검수자', CHECKER])
+  if (item.listen) rows.push(['청취 확인', `${LISTEN_BADGE} — 귀에 들리는 어색함·발음은 AI가 다 확인하지 못해 대표 청취가 필요합니다`])
   if (item.verdict) rows.push(['판정', `${verdictOf(item)} · ${judgedKst(item)}`])
   return (
     <section className="qa-report" aria-label={`${item.name} 검수 보고서`}>
@@ -213,6 +214,7 @@ export default function Qa(props: ViewProps) {
         <div className="qa-title">
           <h3>{item.name}</h3>
           {pending && <span className="badge">검수 중</span>}
+          {item.listen && <span className="badge wait">{LISTEN_BADGE}</span>}
           {item.verdict === 'pass' && <span className="badge on">통과</span>}
           {item.verdict === 'reject' && <span className="badge reject">반려</span>}
           {pending && !item.gates.includes('ceo') && <span className="badge wait">CEO 선승인 대기</span>}
@@ -284,7 +286,7 @@ export default function Qa(props: ViewProps) {
           </div>
         )
       }>
-        <span className="badge">총괄 비서실 직속</span>
+        <span className="badge">총괄 비서실 직속</span> <span className="badge">산하 탈AI·자연스러움 검수팀</span>
       </UnitHead>
 
       {!part && (
@@ -292,7 +294,7 @@ export default function Qa(props: ViewProps) {
           <section id="queue" tabIndex={-1} aria-labelledby="queue-title">
             <div className="head">
               <h2 id="queue-title">검수 큐</h2>
-              <p>실측을 마친 게이트는 체크해 두었습니다. 네 게이트를 모두 확인하면 통과시킬 수 있고, 판정은 본부 화면과 조직도, 연결된 프로젝트에 바로 이어집니다.</p>
+              <p>실측을 마친 게이트는 체크해 두었습니다. 다섯 게이트를 모두 확인하면 통과시킬 수 있고, 판정은 본부 화면과 조직도, 연결된 프로젝트에 바로 이어집니다. ④ 탈AI·자연스러움 게이트는 검수실 산하 탈AI·자연스러움 검수팀이 제작 본부와 따로 판정합니다.</p>
             </div>
             <Chips
               label="검수 필터"
@@ -308,7 +310,7 @@ export default function Qa(props: ViewProps) {
           <section aria-labelledby="relay-title">
             <div className="head">
               <h2 id="relay-title">자동 릴레이</h2>
-              <p>지시마다 다섯 단계를 한 번에 하나씩 넘깁니다. 검수 게이트 넷과 관련 법무 체크를 모두 확인하고, 반려와 GPT의 보완·확인 필요가 없어야 CEO 결재로 넘어갑니다. 급하면 사유를 적고 예외로 넘길 수 있습니다.</p>
+              <p>지시마다 다섯 단계를 한 번에 하나씩 넘깁니다. 검수 게이트 다섯과 관련 법무 체크를 모두 확인하고, 반려와 GPT의 보완·확인 필요가 없어야 CEO 결재로 넘어갑니다. 급하면 사유를 적고 예외로 넘길 수 있습니다.</p>
               <AutoRelaySwitch {...props} />
             </div>
             {commands.length ? (

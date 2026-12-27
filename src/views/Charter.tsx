@@ -1,6 +1,6 @@
 import { BRIDGE, SEALED } from '../agents'
 import type { ViewProps } from '../App'
-import { CHECKLIST, DAILY, LAWS, RULES, WEEKLY } from '../data'
+import { CHECKLIST, DAILY, LAW10, LAWS, RULES, WEEKLY } from '../data'
 import { checkedToday, kstDate, toggle } from '../logic'
 import { ActingRules } from './Acting'
 import DispatchTable from './Dispatch'
@@ -57,7 +57,7 @@ export default function Charter({ state, update, now }: ViewProps) {
         <ActingRules />
         <p><b>공통 브릿지</b> 연결한 AI 셋은 같은 통로에서 {BRIDGE.join(', ')}을 똑같이 할 수 있습니다. {SEALED.join(', ')}는 통로에 없습니다.</p>
       </section>
-      <ol className="laws" start={RULES_FROM}>
+      <ol className="laws" start={RULES_FROM} aria-label="운영 원칙(제7~10조)">
         {RULES.map((rule, i) => (
           <li key={rule.title} className="card">
             <h3>
@@ -66,6 +66,60 @@ export default function Charter({ state, update, now }: ViewProps) {
             <p>{rule.body}</p>
           </li>
         ))}
+      </ol>
+      <ol className="laws" start={LAW10.no} aria-label={`제${LAW10.no}조 ${LAW10.title}`}>
+        <li className="card law10" aria-label={`제${LAW10.no}조 ${LAW10.title}`}>
+          <h3>
+            제{LAW10.no}조 {LAW10.title}
+          </h3>
+          <div className="law10-body">
+            <p>
+              <span className="badge">독립 검수 게이트</span> <b>{LAW10.gate}</b>
+            </p>
+            <p>{LAW10.purpose}</p>
+            {LAW10.sections.map((section) => (
+              <section key={section.title} aria-label={section.title}>
+                <h4>{section.title}</h4>
+                {'items' in section ? (
+                  <ul>
+                    {section.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <dl>
+                    <div>
+                      <dt>금지</dt>
+                      <dd>
+                        <ul>
+                          {section.ban.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>필수</dt>
+                      <dd>
+                        <ul>
+                          {section.need.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                    {'honest' in section && (
+                      <div>
+                        <dt>정직 원칙</dt>
+                        <dd>{section.honest}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+              </section>
+            ))}
+          </div>
+        </li>
       </ol>
       <DispatchTable title="업무 분배 매트릭스" />
 

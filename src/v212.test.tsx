@@ -20,6 +20,9 @@ const region = (name: string) => screen.getByRole('region', { name })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 /** 2.11까지의 이름. 붙여 적으면 이 파일도 옛 이름을 쓰는 것이 된다. */
 const OLD = [['보안', '센터'], ['검수', '팀'], ['법무', '팀'], ['정보', '센터'], ['미디어제작', '본부'], ['API 비용', '관리본부']].map((w) => w.join(''))
+/** 2.19에서 신설한 검수실 산하 3계층 팀 이름(~팀 규칙). 옛 1계층 이름과 달리 새 이름이므로 검사에서 뺀다. */
+const NEW_TEAM = ['탈AI·자연스러움 검수', '팀'].join('')
+const withoutNewTeam = (text: string) => text.replaceAll(NEW_TEAM, '')
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now }))
 afterEach(() => void vi.restoreAllMocks())
@@ -40,7 +43,7 @@ describe('실 → 본부 → 팀', () => {
     expect(TAB_IDS).toHaveLength(16)
     for (const tab of TAB_IDS) {
       open(tab)
-      for (const name of OLD) expect(document.body.innerHTML, `${tab} ${name}`).not.toContain(name)
+      for (const name of OLD) expect(withoutNewTeam(document.body.innerHTML), `${tab} ${name}`).not.toContain(name)
       cleanup()
     }
   })
@@ -48,7 +51,7 @@ describe('실 → 본부 → 팀', () => {
   it('소스와 서버 문구에도 옛 이름은 주석 하나 말고 없다', () => {
     const files = import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '/functions/**/*.ts', '!/src/commands.test.ts'], { query: '?raw', import: 'default', eager: true })
     const code = (text: string) => text.replace(/\/\/.*$/gm, '')
-    expect(Object.entries(files).filter(([, text]) => OLD.some((name) => code(text).includes(name))).map(([path]) => path)).toEqual([])
+    expect(Object.entries(files).filter(([, text]) => OLD.some((name) => withoutNewTeam(code(text)).includes(name))).map(([path]) => path)).toEqual([])
   })
 })
 
@@ -181,7 +184,7 @@ describe('2026-12-27의 자료', () => {
   it('조직진단은 열한 곳을 새 근거로 다시 계산한다', () => {
     const org = (id: string) => ORGS.find((o) => o.id === id)!
     expect(ORGS.map((o) => [o.id, o.score])).toEqual([
-      ['security', 80], ['qa', 85], ['legal', 10], ['dev', 95], ['contest', 75], ['media', 75], ['career', 70], ['intel', 50], ['schedule', 70], ['cost', 45], ['benefits', 30],
+      ['security', 80], ['qa', 95], ['legal', 10], ['dev', 95], ['contest', 75], ['media', 75], ['career', 70], ['intel', 50], ['schedule', 70], ['cost', 45], ['benefits', 30],
     ])
     expect(kpiText(kpiOf(ORGS))).toMatch(/^실전 \d+ · 반자동 \d+ · 보강\/주의 \d+$/)
     expect(org('qa').outputs.join()).toContain('범용 비서실 v2.12.0(단위 1042/1042·E2E 325/325·라이브 18/18)')
