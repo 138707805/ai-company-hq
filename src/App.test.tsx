@@ -1,3 +1,4 @@
+import { savePersonal } from './test-personal'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -15,6 +16,7 @@ const openPanel = () => fireEvent.click(within(screen.getByRole('banner')).getBy
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: Date.parse('2027-01-04T09:00:00+09:00') })
+  savePersonal()
 })
 
 describe('헤더와 개요', () => {
@@ -23,11 +25,11 @@ describe('헤더와 개요', () => {
     const kpi = (label: string) => within(screen.getByLabelText('핵심 지표')).getByText(label).parentElement
     expect(kpi('가동 중')).toHaveTextContent('3')
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
-    expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
+    expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 견본 여행, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.20.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.20.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.20.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.21.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.21.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.21.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -36,8 +38,8 @@ describe('헤더와 개요', () => {
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
       'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 예하 탈AI·자연스러움 검수팀', '법무실직속점검 0/19 ', '개발본부활성 2 예하 유지보수팀', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
-      '커리어·학습본부학습 앱 2·공고 5 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 예하 캘린더 통합팀·대외협력·예약팀', '비용관리본부$171.78 · −725분 ',
-      '실익관리본부만료 혜택 3·지원금 5 예하 마케팅팀 (예비 · 휴면)',
+      '커리어·학습본부학습 앱 2·공고 3 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 예하 캘린더 통합팀·대외협력·예약팀', '비용관리본부$171.78 · −725분 ',
+      '실익관리본부만료 혜택 3·지원금 2 예하 마케팅팀 (예비 · 휴면)',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
   })
@@ -59,6 +61,7 @@ describe('헤더와 개요', () => {
   })
 
   it('첫 방문은 시스템 다크 모드를 따르고 저장하지 않는다', () => {
+    localStorage.clear()
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     open('overview')
     vi.unstubAllGlobals()
@@ -503,35 +506,34 @@ describe('AI 배정 미리보기와 권한대행', () => {
 describe('운영 모드와 듀엣 인수인계', () => {
   const badges = () => [document.querySelector('.mode-now')!.textContent, document.querySelector('.mode-on')?.textContent]
 
-  it('피클 총괄로 시작하고, 바꾸면 헤더와 개요의 배지가 따라가며 새로고침해도 남는다', () => {
+  it('피클 총괄로 시작하고, 바꾸면 개요의 운영 모드 배지만 따라가며 새로고침해도 남는다', () => {
     const { unmount } = open('overview')
-    expect(badges()).toEqual(['운영 모드 피클 총괄', '피클 총괄 모드'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 피클 총괄'])
     expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(4)
     fireEvent.click(screen.getByRole('radio', { name: /클로드 메인 · 피클 보조 모드/ }))
-    expect(badges()).toEqual(['운영 모드 클로드 메인', '클로드 메인 · 피클 보조 모드'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 클로드 메인'])
     expect(screen.getByText('운영 모드를 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다.')).toBeVisible()
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).toHaveClass('primary')
     unmount()
     render(<App />)
-    expect(badges()).toEqual(['운영 모드 듀엣 비상', '듀엣 단독 비상 모드'])
+    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 듀엣 비상'])
     expect(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ })).toBeChecked()
     expect(loadState().state.mode).toBe('duet')
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
-    expect(badges()[0]).toBe('운영 모드 듀엣 비상')
+    expect(badges()[0]).toBe('지금 총괄 미확인')
   })
 
-  it('뮤즈 비상 모드에서는 뮤즈가 총괄 비서실이 되고, 뮤즈에게 줄 인수인계문을 복사한다', async () => {
+  it('뮤즈 비상 모드를 골라도 확인 전에는 실제 총괄로 적지 않고, 뮤즈에게 줄 인수인계문을 복사한다', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => {})
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     const tab = vi.spyOn(window, 'open').mockReturnValue(null)
     open('overview')
     const board = document.querySelector('.handover')!
-    expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈. 지금 총괄 비서실은 피클입니다.')
+    expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈. 지금 총괄은 실시간 연결을 켜야 확인합니다.')
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
-    expect(badges()).toEqual(['운영 모드 뮤즈 비상', '뮤즈 단독 비상 모드'])
-    expect(board).toHaveTextContent('지금 총괄 비서실은 뮤즈입니다.')
+    expect(badges()).toEqual(['지금 총괄 미확인', '운영 모드: 뮤즈 비상'])
     expect(screen.getByRole('button', { name: '뮤즈 대행 넘기기' })).toHaveClass('primary')
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     click('뮤즈 대행 넘기기')
@@ -911,16 +913,16 @@ describe('본부 화면', () => {
     const { unmount } = open('schedule')
     expect(within(screen.getByRole('region', { name: '핵심 일정' })).getAllByRole('heading', { level: 3 })).toHaveLength(9)
     expect(screen.getByRole('checkbox', { name: 'GenRank 동네 호명부 마감 완료 체크' })).toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '견본 방문 완료 체크' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '상주시 대표축제 HWPX 마감 완료 체크' }))
     const { schedule, contests } = loadState().state
-    expect([schedule, contests.done]).toEqual([['team-meeting'], ['sangju']])
+    expect([schedule, contests.done]).toEqual([['sample-visit'], ['sangju']])
     unmount()
     render(<App />)
-    expect(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '견본 방문 완료 체크' })).toBeChecked()
     fireEvent.click(screen.getByRole('link', { name: '개요' }))
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('1건')
-    expect(screen.getByRole('link', { name: '일정관리본부, 화면 열기' }).parentElement).toHaveTextContent('다음 일정 D-5')
+    expect(screen.getByRole('link', { name: '일정관리본부, 화면 열기' }).parentElement).toHaveTextContent('다음 일정 D-6')
   })
 
   it('연결돼 있으면 완료한 것만 KV에도 남기고, 실패해도 화면과 저장은 그대로다', async () => {
@@ -931,20 +933,20 @@ describe('본부 화면', () => {
     click('지금 동기화')
     await screen.findByText(/^현황을 동기화했습니다/)
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '일정' }))
-    const box = screen.getByRole('checkbox', { name: '대학원 등록 기간 완료 체크' })
+    const box = screen.getByRole('checkbox', { name: '견본 여행 완료 체크' })
     fireEvent.click(box)
     expect(await screen.findByText(/KV에는 기록하지 못했습니다/)).toBeVisible()
-    expect(JSON.parse(String(fetched.mock.calls[1][1]!.body))).toEqual({ action: 'check', itemId: 'grad-register', name: '대학원 등록 기간' })
+    expect(JSON.parse(String(fetched.mock.calls[1][1]!.body))).toEqual({ action: 'check', itemId: 'sample-trip', name: '견본 여행' })
     expect(box).toBeChecked()
-    expect(loadState().state.schedule).toEqual(['grad-register'])
+    expect(loadState().state.schedule).toEqual(['sample-trip'])
     fireEvent.click(box)
     expect(box).not.toBeChecked()
     expect(fetched).toHaveBeenCalledTimes(2)
   })
 
   it.each([
-    ['schedule', '대학원 원본서류 마감 일정 지시', '2026-12-30 대학원 원본서류 마감 준비 ', '일정관리본부'],
-    ['costs', 'Kk-api-key 비활성 유지 지시', 'Kk-api-key 비활성 유지', '비용관리본부'],
+    ['schedule', '견본 서류 마감 일정 지시', '2026-12-31 견본 서류 마감 준비 ', '일정관리본부'],
+    ['costs', 'Cloudflare 유료 업그레이드 불필요 지시', 'Cloudflare 유료 업그레이드 불필요', '비용관리본부'],
     ['security', '31개 저장소 Dependabot 알림 활성화 지시', '31개 저장소 Dependabot 알림 활성화', '보안실'],
   ])('#/%s의 [%s]는 글과 담당을 채운 명령창을 열고, 그대로 보낼 수 있다', (tab, button, text, division) => {
     open(tab)
@@ -962,14 +964,14 @@ describe('본부 화면', () => {
 
   it('커리어 화면의 [지시]는 이름만 채우고, 할 일을 적어야 저장한다', () => {
     open('career')
-    click('AP Satellite 지시')
+    click('견본 회사 가 지시')
     const box = screen.getByRole('textbox')
-    expect(box).toHaveValue('[AP Satellite] ')
+    expect(box).toHaveValue('[견본 회사 가] ')
     fireEvent.submit(box.closest('form')!)
     expect(loadState().state.commands).toBeUndefined()
-    fireEvent.change(box, { target: { value: '[AP Satellite] 공고 요건 정리' } })
+    fireEvent.change(box, { target: { value: '[견본 회사 가] 공고 요건 정리' } })
     fireEvent.submit(box.closest('form')!)
-    expect(loadState().state.commands).toMatchObject([{ text: '[AP Satellite] 공고 요건 정리', division: 'career' }])
+    expect(loadState().state.commands).toMatchObject([{ text: '[견본 회사 가] 공고 요건 정리', division: 'career' }])
   })
 })
 

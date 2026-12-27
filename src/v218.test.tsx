@@ -139,7 +139,7 @@ describe('비서실 채팅 화면', () => {
     await openSigned('chat')
     await waitFor(() => expect(screen.getByRole('list', { name: '비서실 채팅 대화' })).toBeVisible())
     const input = screen.getByLabelText('메시지')
-    const hint = () => screen.getByText(/질문으로 바로 답해요|실행 지시로 접수돼요|승인 필요 · 결제/)
+    const hint = () => screen.getByText(/질문으로 바로 답해요|실행 지시로 접수돼요|승인 필요 · 결제|보류로 접수돼요/)
     fireEvent.change(input, { target: { value: '오늘 일정 어때?' } })
     expect(hint()).toHaveTextContent('질문으로 바로 답해요')
     fireEvent.click(screen.getByRole('button', { name: '보내기' }))
@@ -156,6 +156,10 @@ describe('비서실 채팅 화면', () => {
     expect(posts[1]).toEqual({ text: '이번 주 일정', instruct: true })
 
     fireEvent.change(input, { target: { value: '카드 결제해 줘' } })
+    expect(hint()).toHaveTextContent('보류로 접수돼요') // 지시로 보내기를 켠 채
+    fireEvent.change(input, { target: { value: '결제 내역 어때?' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: '지시로 보내기' }))
+    if (screen.getByRole<HTMLInputElement>('checkbox', { name: '지시로 보내기' }).checked) fireEvent.click(screen.getByRole('checkbox', { name: '지시로 보내기' }))
     expect(hint()).toHaveTextContent(APPROVAL_NOTICE)
   })
 })

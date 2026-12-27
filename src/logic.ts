@@ -7,6 +7,11 @@ export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v =
 /** 밖에서 온 글에서 제어문자와 글 방향을 뒤집는 문자를 지우고 길이를 줄인다. 글이 아니면 빈 문자열이다. */
 export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim().slice(0, max) : '')
 
+/** 보고 전문의 최대 길이. AI가 올릴 수 있는 2,000자에 앞에 붙는 `[발신자]` 몫을 더했다. 저장·조회·화면이 함께 쓴다. */
+export const MAX_NOTE = 2200
+/** 보고 전문. 줄은 그대로 두고 제어 문자만 없앤다. */
+export const cleanNote = (v: unknown) => (typeof v === 'string' ? v.split('\n').map((line) => cleanText(line, line.length)).join('\n').trim().slice(0, MAX_NOTE) : '')
+
 /** 시각을 KST 날짜(`YYYY-MM-DD`)로 바꾼다. */
 export const kstDate = (now: number) => new Date(now + KST).toISOString().slice(0, 10)
 /** 시각을 KST 분 단위(`YYYY-MM-DD HH:mm`)로 바꾼다. */

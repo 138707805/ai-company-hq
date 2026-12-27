@@ -3,7 +3,7 @@ import { TASK_AIS, reportId, type Report } from './agents'
 import { cleanArtifacts, type Artifact } from './artifact'
 import type { Command } from './commands'
 import { stable } from './live'
-import { cleanText } from './logic'
+import { cleanNote, cleanText } from './logic'
 import { withSenderPrefix } from './sender'
 
 interface Statement {
@@ -49,7 +49,7 @@ export async function syncBoard(db: DB, entry: Record<string, unknown>, now: num
   if (Object.hasOwn(REPORT, status)) {
     const ai = [entry.ai, command.ai].flat().find((id) => TASK_AIS.some((a) => a.id === id)) ?? 'pickle' // 맡길 AI는 게시판에만 있을 때가 많다.
     const division = typeof entry.division === 'string' ? entry.division : command.division
-    const note = cleanText(entry.note, 300)
+    const note = cleanNote(entry.note)
     const artifacts: Artifact[] = cleanArtifacts(entry.artifacts)
     const { state, text } = REPORT[status]
     const memo = withSenderPrefix(note || (status === 'running' ? '' : text || ''), division)

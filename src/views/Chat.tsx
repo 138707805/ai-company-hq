@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type Keybo
 import type { ViewProps } from '../App'
 import Artifacts from '../Artifacts'
 import CommandDetail, { type DetailCommand } from '../CommandDetail'
-import { APPROVAL_NOTICE, chatBubbles, chatMessages, isInstruction, riskyIntent, type Bubble, type ChatMessage } from '../chat'
+import { APPROVAL_NOTICE, chatBubbles, chatMessages, isInstruction, riskyInstruction, riskyIntent, type Bubble, type ChatMessage } from '../chat'
 import { assigneeName, classify, toolOf } from '../commands'
 import { remoteCommands, type RemoteCommand } from '../commandStatus'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
@@ -108,7 +108,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
     }
     setText('')
     const instruction = data?.instruction === true
-    announce(instruction ? '지시를 접수했습니다. 부서가 처리하면 채팅에 보고가 붙습니다.' : '비서실이 답했습니다.')
+    announce(data?.status === 'blocked' ? '보류로 접수했습니다. 대표 승인 전에는 실행하지 않습니다.' : instruction ? '지시를 접수했습니다. 부서가 처리하면 채팅에 보고가 붙습니다.' : '비서실이 답했습니다.')
     await load()
   }
 
@@ -117,7 +117,9 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
   const hint = !trimmed
     ? ''
     : riskyIntent(trimmed)
-      ? APPROVAL_NOTICE
+      ? force || riskyInstruction(trimmed)
+        ? '승인이 필요한 일이라 보류로 접수돼요. 승인 전에는 실행하지 않아요.'
+        : APPROVAL_NOTICE
       : force || isInstruction(trimmed)
         ? `실행 지시로 접수돼요 · 담당: ${assigneeName(classify(trimmed), trimmed)}${toolOf(classify(trimmed)) ? ` · 도구: ${toolOf(classify(trimmed))}` : ''}`
         : '질문으로 바로 답해요. 지시로 보내려면 ‘지시로 보내기’를 체크하세요.'
@@ -170,7 +172,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
               <span>지시로 보내기</span>
             </label>
             <p className="assign" aria-live="polite">{hint}</p>
-            <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고 승인 안내만 남깁니다.</p>
+            <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고, 지시면 보류로 남깁니다.</p>
           </form>
         </>
       )}

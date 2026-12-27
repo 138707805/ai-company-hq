@@ -124,9 +124,8 @@ test('개요는 로그인한 상태에서 토큰 칸 없이 실시간 연결을 
 })
 
 test('버전은 헤더와 명령창, 저장 안내에 보이고, 폰의 헤더는 55px를 지킨다', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('ai-company-hq:v1:mode', JSON.stringify('claude'))) // 이름이 가장 긴 모드
   await page.goto('/')
-  await expect(page.locator('.mode-now')).toContainText('클로드 메인')
+  await expect(page.locator('.mode-now')).toContainText('총괄 미확인') // 배지에 들어가는 가장 긴 글
   const chip = page.getByTestId('app-version')
   for (const width of info.project.name === 'desktop' ? [768, 1024, 1200, 1440] : [320, 360, 390]) {
     await page.setViewportSize({ width, height: 700 })

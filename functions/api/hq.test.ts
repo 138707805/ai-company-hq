@@ -72,8 +72,8 @@ describe('POST /api/command', () => {
   })
 
   it('일정 완료 체크는 일정의 id와 이름만 저장한다', async () => {
-    expect((await post({ action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감', projectId: 'x', text: '무시' })).status).toBe(200)
-    expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'check', itemId: 'grad-documents', name: '대학원 원본서류 마감' }])
+    expect((await post({ action: 'check', itemId: 'sample-paper', name: '견본 서류 마감', projectId: 'x', text: '무시' })).status).toBe(200)
+    expect(commands()).toEqual([{ id: expect.any(String), at: expect.any(String), action: 'check', itemId: 'sample-paper', name: '견본 서류 마감' }])
   })
 
   it('검수 판정과 검수 요청은 허용한 항목만 저장하고, 사유는 다듬어 200자까지만 둔다', async () => {
@@ -118,7 +118,7 @@ describe('POST /api/command', () => {
     ['상속된 이름', { action: 'constructor' }, 'invalid_action'],
     ['빈 지시', { action: 'instruct', text: ' \n ' }, 'missing_field'],
     ['대상 없는 승인', { action: 'approve' }, 'missing_field'],
-    ['대상 없는 완료 체크', { action: 'check', name: '팀 모임', projectId: 'a' }, 'missing_field'],
+    ['대상 없는 완료 체크', { action: 'check', name: '견본 방문', projectId: 'a' }, 'missing_field'],
     ['대상 없는 검수', { action: 'qa', verdict: 'pass', projectId: 'a' }, 'missing_field'],
     ['대상 없는 검수 요청', { action: 'qa_request', name: 'IRONFRONT' }, 'missing_field'],
     ['판정 없는 검수', { action: 'qa', itemId: 'a' }, 'invalid_verdict'],
@@ -210,8 +210,8 @@ describe('GET /api/commands', () => {
     save(kept, { ...kept, id: 'b', status: 'blocked', note: `승인\u0000대기${'가'.repeat(300)}`, updatedAt: `${at}${'0'.repeat(40)}` }, { id: 'c', note: 7, updatedAt: 8 })
     const { commands: [c, b, a] } = await (await list()).json()
     expect(a).toEqual({ ...kept, status: 'queued' })
-    expect(b).toEqual({ ...kept, id: 'b', status: 'blocked', note: expect.stringMatching(/^승인 대기가+$/), updatedAt: expect.stringMatching(/^2026-12-25T06:00:00\.000Z0+$/) })
-    expect([b.note.length, b.updatedAt.length]).toEqual([300, 40])
+    expect(b).toEqual({ ...kept, id: 'b', status: 'blocked', note: `승인 대기${'가'.repeat(300)}`, updatedAt: expect.stringMatching(/^2026-12-25T06:00:00\.000Z0+$/) })
+    expect([b.note.length, b.updatedAt.length]).toEqual([305, 40])
     expect(c).toEqual({ id: 'c', status: 'queued' })
   })
 
@@ -274,16 +274,20 @@ describe('POST /api/command/status', () => {
   it('status, note, updatedAt만 바꾸고 나머지 칸과 다른 항목은 그대로 둔다', async () => {
     const response = await change({ id: 'a', status: 'running', note: ' 시작\n했어요 ', text: '바꿔치기', at: 'x', action: 'approve' })
     expect(response.status).toBe(200)
-    const changed = { ...legacy, status: 'running', note: '[개발본부] 시작 했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
+    const changed = { ...legacy, status: 'running', note: '[개발본부] 시작\n했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
     expect(await response.json()).toEqual({ configured: true, ok: true, command: changed })
     expect(commands()).toEqual([changed, 'x', other])
   })
 
-  it('note를 빼면 예전 note를 두고, 넣으면 300자까지만 남기며, 빈 글이면 지운다', async () => {
+  it('note를 빼면 예전 note를 두고, 넣으면 2,000자까지 줄바꿈째 남기고 더 길면 잘랐다고 적으며, 빈 글이면 지운다', async () => {
     expect((await (await change({ id: 'b', status: 'done' })).json()).command).toMatchObject({ status: 'done', note: '하는 중', text: '다른 지시' })
     expect(commands()[2].updatedAt > at).toBe(true)
-    await change({ id: 'b', status: 'blocked', note: '가'.repeat(500) })
-    expect(commands()[2]).toMatchObject({ status: 'blocked', note: `[총괄 비서실] ${'가'.repeat(300 - '[총괄 비서실] '.length)}` })
+    const long = `첫 줄\n${'가'.repeat(1996)}`
+    await change({ id: 'b', status: 'blocked', note: long })
+    expect(commands()[2]).toMatchObject({ status: 'blocked', note: `[총괄 비서실] ${long}` })
+    await change({ id: 'b', status: 'blocked', note: '가'.repeat(5000) })
+    expect(commands()[2].note).toMatch(/잘랐습니다\)$/)
+    expect(commands()[2].note).toHaveLength(2200)
     await change({ id: 'b', status: 'queued', note: '' })
     expect(commands()[2]).toMatchObject({ status: 'queued', note: '' })
   })

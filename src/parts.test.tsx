@@ -1,3 +1,4 @@
+import { savePersonal } from './test-personal'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -20,6 +21,7 @@ const rows = (list: string) => within(screen.getByRole('list', { name: list })).
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: Date.parse('2026-12-25T17:10:00+09:00') })
+  savePersonal()
 })
 
 describe('파트 자료', () => {
@@ -151,17 +153,17 @@ describe('예하 파트', () => {
     expect(screen.getByRole('checkbox', { name: '사진을 뺐다' })).toBeChecked()
     expect(screen.getByRole('heading', { name: '블라인드 PDF 제출 점검 1/6' })).toBeVisible()
     press('시험·자격')
-    expect(rows('시험·자격증').join()).toMatch(/정보처리기사.*오픽 IH/)
+    expect(rows('시험·자격증').join()).toMatch(/견본 시험.*오픽 IH/)
   })
 
   it('일정관리본부: 마감은 끝나지 않은 것만 가까운 순서로, 자동 알림은 등록한 일곱 건을 보여 준다', () => {
     open('schedule')
     press('캘린더·교대')
     expect(screen.getByRole('table')).toBeVisible()
-    fireEvent.click(screen.getByRole('checkbox', { name: '팀 모임 완료 체크' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '견본 방문 완료 체크' }))
     press('마감 D-Day')
     expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.queryByRole('checkbox', { name: '팀 모임 완료 체크' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: '견본 방문 완료 체크' })).toBeNull()
     press('자동 알림')
     expect(rows('자동 예약').map((r) => r!.replace(/지시$/, ''))).toEqual([
       '아침 브리핑 매일 08:30', '주간 CEO 보고 매주 일 20:00', 'GenRank 6차 재제출 D-11회 · 2026-12-26 07:10 제출 완료로 종료', '새벽 4시 대기 작업 자동 재개 매일 04:05', '범용 비서실 명령큐·PR 자동 감지 15분마다', '지메일 스팸함 감시 8시간마다', '모두의AI 답변 확인 8시간마다',
@@ -172,7 +174,7 @@ describe('예하 파트', () => {
     open('costs')
     press('Claude/API')
     expect(names('article')).toEqual(['Claude Console API', 'Claude Code 웹'])
-    expect(rows('만료 경보').join()).toMatch(/firelee-interview 키 D-5.*프로모션 크레딧 \$19\.84 D-10.*Fable 초기화권 D-74/)
+    expect(rows('만료 경보').join()).toMatch(/sample-key D-4.*프로모션 크레딧 \$19\.84 D-10.*Fable 초기화권 D-74/)
     press('GH Actions')
     expect(names('article')).toEqual(['GitHub Actions'])
     for (const text of ['2,000', 'earth-watch-ai #76', 'satellite-attitude-training #3', '725']) expect(screen.getByRole('article')).toHaveTextContent(text)

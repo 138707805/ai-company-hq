@@ -1,3 +1,4 @@
+import { savePersonal } from './test-personal'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -58,17 +59,18 @@ describe('실 → 본부 → 팀', () => {
 describe('보안실 원격·인프라팀', () => {
   it('일곱째 콘솔은 Chrome 원격 데스크톱이고, 비밀번호나 PIN은 적지 않는다', () => {
     expect(CONSOLES).toHaveLength(7)
-    expect(CONSOLES[6]).toEqual({ name: 'Chrome 원격 데스크톱', status: '온라인', check: 'DESKTOP-0TP4KPU · 본인 Google 계정으로 직접 인증', links: [['원격 데스크톱', 'https://remotedesktop.google.com/access']] })
+    expect(CONSOLES[6]).toEqual({ name: 'Chrome 원격 데스크톱', status: '온라인', check: '본인 Google 계정으로 직접 인증', links: [['원격 데스크톱', 'https://remotedesktop.google.com/access']] })
   })
 
   it('파트 버튼은 콘솔 허브로 초점을 옮기고, 화면을 열어도 아무 곳도 부르지 않는다', async () => {
     const fetched = mockServer()
+    savePersonal()
     open('security')
     press('원격·인프라')
     const hub = region('관리자 콘솔 직행 허브')
     await vi.waitFor(() => expect(hub).toHaveFocus())
     expect(hub).toHaveClass('picked')
-    expect(hub).toHaveTextContent('산하 원격·인프라팀: Chrome 원격 데스크톱(DESKTOP-0TP4KPU)과 GitHub·Cloudflare·Google·Anthropic·Render·Naver Cloud/No-IP 관리자 콘솔 7곳 직행 허브를 관리합니다. 비밀번호·PIN·관리자 키는 웹앱에 저장하지 않으며 각 공식 페이지에서 본인 인증으로 직접 접속합니다.')
+    expect(hub).toHaveTextContent('산하 원격·인프라팀: Chrome 원격 데스크톱(SAMPLE-PC)과 GitHub·Cloudflare·Google·Anthropic·Render·Naver Cloud/No-IP 관리자 콘솔 7곳 직행 허브를 관리합니다. 비밀번호·PIN·관리자 키는 웹앱에 저장하지 않으며 각 공식 페이지에서 본인 인증으로 직접 접속합니다.')
     const link = within(within(hub).getByRole('article', { name: 'Chrome 원격 데스크톱' })).getByRole('link')
     expect(['href', 'target', 'rel'].map((a) => link.getAttribute(a))).toEqual(['https://remotedesktop.google.com/access', '_blank', 'noopener noreferrer'])
     expect(fetched).not.toHaveBeenCalled()

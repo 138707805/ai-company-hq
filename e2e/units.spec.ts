@@ -1,17 +1,20 @@
 import { expect, type Page } from '@playwright/test'
-import { API, CHIPS, TITLES, chips, expectLayer, expectTab, go, logIn, moreButton, test, type Tab } from './fixtures'
+import { API, CHIPS, TITLES, chips, expectLayer, expectTab, fillPersonal, go, logIn, moreButton, test, type Tab } from './fixtures'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const kpi = (page: Page) => page.getByRole('link', { name: /^D-7 이내 마감/ })
 
-test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T15:30:00+09:00')))
+test.beforeEach(async ({ page }) => {
+  await fillPersonal(page)
+  await page.clock.setFixedTime(new Date('2026-12-25T15:30:00+09:00'))
+})
 
 const SCREENS: [Tab, string[]][] = [
-  ['schedule', ['팀 모임', '강추위 주의', 'D-5', '전날 야간근무 주의', '대학원 등록 기간', '야간근무 겹침', '승인 필요', '정보처리기사 필기 원서접수', 'D-24', '종이 원본 보유 · 12/28(월) 오전 익일특급 권장', '28일 교대근무']],
+  ['schedule', ['견본 방문', '우산 챙기기', 'D-6', '견본 여행', '야간근무 겹침', '승인 필요', '견본 시험 원서접수', 'D-25', '견본 원본 준비', '14일 교대근무']],
   ['costs', ['2026-12-27 기준', '2026-12-25 실측', '32%', '27%', '$171.78 / $180 (95%)', '$8.22', '$19.84', '무료 2,000분 100% 소진', '월 −725분', 'd74f9fae', '6.52k / 100k (6.5%)', '152 / 1,000 (15.2%)', '현재 0/50', '0원 사수', '0원 방어 체크리스트']],
-  ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '더 이상 하지 않기로 했습니다', '조치 완료 6건']],
+  ['intel', ['공개 OSINT 4묶음', 'CISA KEV', 'Hugging Face Blog', 'Spaceflight Now 발사 일정', 'BBC World', 'OPCT OS', '설치 비추천', '견본 본문입니다.', '조치 완료 6건']],
   ['media', ['《원이 온다, D-ON!》', '31.875초(956f)', '22.59MB', '−14.6 LUFS', '《물의 전쟁》', '33.000초(990f)', '《둥근 집》', '34.200초(1026f)', '《불을 끄고, 공기를 켜다》', '50.09MB', '최종 QA FAIL 0건', '검수·제출 승인 대기', 'Veo 3.1 Lite', '제작 파이프라인', 'AI 도구 레지스트리']],
-  ['career', ['SpeakFlow v11.0', '585/585', 'Orbit Operations Academy', '221/221', '블라인드 점검 경고', '오픽 IH 독학', '아이옵스', '나라스페이스', '한화시스템/ICT AI 인재Pool', 'D-6', '루미르', 'AP Satellite', 'D-35']],
+  ['career', ['SpeakFlow v11.0', '585/585', 'Orbit Operations Academy', '221/221', '블라인드 점검 경고', '오픽 IH 독학', '견본 회사 가', 'D-12', '견본 회사 나']],
 ]
 for (const [tab, facts] of SCREENS)
   test(`#/${tab}는 개요 카드에서 열리고, 실측 자료를 보여 주며, 뒤로가기로 개요에 돌아온다`, async ({ page }) => {
@@ -44,9 +47,9 @@ test('개요의 D-7 이내 마감은 두 건이다', async ({ page }) => {
 
 test('일정 지시는 날짜와 이름을 채운 명령창을 열고, 닫으면 버튼으로 돌아온다', async ({ page }) => {
   await page.goto('/#/schedule')
-  const opener = button(page, '대학원 원본서류 마감 일정 지시')
+  const opener = button(page, '견본 서류 마감 일정 지시')
   await opener.click()
-  await expect(page.getByLabel('화면 명령 또는 업무 지시')).toHaveValue('2026-12-30 대학원 원본서류 마감 준비 ')
+  await expect(page.getByLabel('화면 명령 또는 업무 지시')).toHaveValue('2026-12-31 견본 서류 마감 준비 ')
   await expect(page.getByRole('dialog')).toContainText('일정관리본부')
   await expectLayer(page, 1)
   await page.goBack()
@@ -56,7 +59,7 @@ test('일정 지시는 날짜와 이름을 채운 명령창을 열고, 닫으면
 
 test('완료 체크는 새로고침해도 남고, 개요 집계와 공모전 화면에 이어진다', async ({ page }) => {
   await page.goto('/#/schedule')
-  const team = page.getByRole('checkbox', { name: '팀 모임 완료 체크' })
+  const team = page.getByRole('checkbox', { name: '견본 방문 완료 체크' })
   await team.check()
   await page.getByRole('checkbox', { name: '상주시 대표축제 HWPX 마감 완료 체크' }).check()
   await expect(page.locator('.notice')).toContainText('일정을 완료로 표시했습니다')
@@ -72,20 +75,20 @@ test('완료 체크는 새로고침해도 남고, 개요 집계와 공모전 화
   await expect(team).not.toBeChecked()
 })
 
-test('교대근무 달력은 오늘과 근무, 일정 점을 보여 주고 4주씩 옮긴다', async ({ page }) => {
+test('교대근무 달력은 오늘과 근무, 일정 점을 보여 주고 한 주기씩 옮긴다', async ({ page }) => {
   await page.goto('/#/schedule')
   const cell = (date: string) => page.locator('.shifts td').filter({ has: page.locator(`time[datetime="${date}"]`) })
-  await expect(page.locator('.shifts td')).toHaveCount(28)
-  await expect(page.locator('.shifts [aria-current="date"]')).toHaveText(/25\s*오늘 주간/)
-  await expect(cell('2026-12-29')).toContainText('야간')
-  await expect(cell('2026-12-30')).toContainText('비번')
-  await expect(cell('2026-12-30').locator('.mark.hot')).toHaveCount(1)
+  await expect(page.locator('.shifts td')).toHaveCount(14)
+  await expect(page.locator('.shifts [aria-current="date"]')).toHaveText(/25\s*오늘 야간/)
+  await expect(cell('2026-12-24')).toContainText('야간')
+  await expect(cell('2026-12-26')).toContainText('비번')
+  await expect(cell('2026-12-26').locator('.mark:not(.hot)')).toHaveCount(1)
+  await button(page, '다음 2주').click()
+  await expect(cell('2026-12-28')).toContainText('주간')
+  await expect(cell('2027-01-01')).toContainText('야간')
   await expect(cell('2027-01-05').locator('.mark.hot')).toHaveCount(1)
-  await button(page, '다음 4주').click()
-  await expect(cell('2027-01-18')).toContainText('주간')
-  await expect(cell('2027-01-26')).toContainText('야간')
   await expect(page.locator('.shifts [aria-current="date"]')).toHaveCount(0)
-  await button(page, '이번 4주').click()
+  await button(page, '이번 2주').click()
   await expect(page.locator('.shifts [aria-current="date"]')).toHaveCount(1)
 })
 

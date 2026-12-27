@@ -27,12 +27,12 @@ const PRIVACY: Pick<LegalCheck, 'words' | 'units'> = { words: /개인정보|라�
 const DISPUTE: Pick<LegalCheck, 'words'> = { words: /(?<![가-힣])고[소발]|형사 ?고[소발]|내용증명|분쟁/ } // commands.ts처럼 ‘광고소재’를 고소로 읽지 않는다.
 
 export const LEGAL_PANELS: Record<PartOf<'legal'>, LegalPanel> = {
-  '공무원 복무·겸직': {
+  '복무·겸직': {
     intro: '허가가 필요한지를 앱이 정하지 않습니다. 확인을 마친 것만 체크하세요.',
-    ask: '소속기관의 복무·감사 담당 부서, 인사혁신처(복무·퇴직 뒤 제한), 국민권익위원회(외부 강의·사례금)',
+    ask: '소속기관의 복무·감사 담당 부서',
     checks: [
-      { id: 'duty-volunteer', name: '무보수 활동의 겸직 허가 기준', note: '1365 봉사는 제외 확정(진행 안 함) · 다른 무보수 일도 정기적이거나 이어지면 겸직 허가 대상인지 확인 필요', words: /봉사|1365|겸직|공직|복무/ },
-      { id: 'duty-retire', name: '퇴직 후 앱 판매 사업의 제한 확인', note: '공직자윤리법의 퇴직 뒤 취업·업무 제한에 걸리는지 사전 확인 필요. 재직 중에 시작하면 영리 업무·겸직 확인도 필요', words: /퇴직|앱 ?판매|창업|겸직|공직|복무/ },
+      { id: 'duty-volunteer', name: '무보수 활동의 겸직 허가 기준', note: '무보수 일도 정기적이거나 이어지면 겸직 허가 대상인지 확인 필요', words: /봉사|겸직|공직|복무/ },
+      { id: 'duty-retire', name: '퇴직 후 앱 판매 사업의 제한 확인', note: '퇴직 뒤 취업·업무 제한에 걸리는지 사전 확인 필요. 재직 중에 시작하면 영리 업무·겸직 확인도 필요', words: /퇴직|앱 ?판매|창업|겸직|공직|복무/ },
       { id: 'duty-contest', name: '공모전 출품의 소속기관 승인 확인', note: '소속기관의 사전 승인과 보안 검토가 필요한지 확인 필요', words: new RegExp(`공모전|출품|${DUTY.source}`), units: ['contest'] },
       { id: 'duty-lecture', name: '외부 강의·자문의 신고 확인', note: '사례금 한도와 사전·사후 신고 대상인지 확인 필요', words: new RegExp(`외부 ?강의|강연|자문|사례금|${DUTY.source}`) },
     ],

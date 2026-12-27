@@ -10,7 +10,7 @@ import { kstMinute, mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
-import { ActingNow, ActingRules, PowerTable, dutyOf } from './Acting'
+import { ActingNow, ActingRules, PowerTable, dutyOf, headLabel } from './Acting'
 import { NoteText } from './Agents'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
@@ -50,7 +50,8 @@ export default function Overview(props: ViewProps) {
     <>
       <div className="head">
         <h2>개요</h2>
-        <p className={`badge mode-on ${urgent ? 'warn' : ''}`}>{mode.name}</p>
+        <p className="badge head-on">{headLabel(props)}</p>
+        <p className={`badge mode-on ${urgent ? 'warn' : ''}`}>운영 모드: {mode.short}</p>
         {acting && <p className="badge warn acting-on">권한대행 모드 ON</p>}
         <Urgent {...props} />
       </div>
@@ -126,7 +127,7 @@ export default function Overview(props: ViewProps) {
         </div>
         <div className={urgent ? 'handover urgent' : 'handover'}>
           <p>
-            권한대행 서열 {AIS.map((a, i) => <span key={a.id}>{i > 0 && ' → '}{a.id === head ? <b>{a.name}</b> : a.name}</span>)}. 지금 총괄 비서실은 {aiName(head)}입니다. {live.on ? '연결한 AI의 신호로 자동으로 정합니다.' : '실시간 연결을 켜면 연결한 AI의 신호로 자동으로 정합니다.'} 연결하지 않은 AI의 토큰이 떨어진 것은 앱이 알 수 없으니, 떨어지면 위에서 모드를 바꾸고 다음 순서에 넘겨 주세요.
+            권한대행 서열 {AIS.map((a, i) => <span key={a.id}>{i > 0 && ' → '}{a.id === head ? <b>{a.name}</b> : a.name}</span>)}. {live.duty ? `지금 총괄 비서실은 ${aiName(head)}입니다.` : '지금 총괄은 실시간 연결을 켜야 확인합니다.'} {live.on ? '연결한 AI의 신호로 자동으로 정합니다.' : '실시간 연결을 켜면 연결한 AI의 신호로 자동으로 정합니다.'} 연결하지 않은 AI의 토큰이 떨어진 것은 앱이 알 수 없으니, 떨어지면 위에서 모드를 바꾸고 다음 순서에 넘겨 주세요.
           </p>
           {DEPUTIES.map((d) => (
             <div key={d.id}>

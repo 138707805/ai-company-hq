@@ -1,7 +1,7 @@
 // 조직진단. 11개 조직의 가동 상태, 기여 점수, 권고를 아래 근거와 기준으로만 계산한다. 화면과 테스트가 함께 쓴다.
 import { DIRECTS, DIVISIONS, type UnitId } from './data'
 import { LEGAL_CHECKS } from './legal'
-import { CONSOLES, COST, GRANTS, SECURITY_DONE } from './ops'
+import { CONSOLES, COST, SECURITY_DONE } from './ops'
 import { QA_QUEUE } from './qa'
 
 /** 근거를 모은 날과 실적을 센 기간 */
@@ -82,7 +82,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
   },
   career: {
     automations: ['클로드 코드', '08:30 아침 브리핑'],
-    outputs: ['SpeakFlow v11(585/585·418/418)', 'Orbit Academy(221/221)', '아주대 정보통신대학원 합격·서류/등록 일정'],
+    outputs: ['SpeakFlow v11(585/585·418/418)', 'Orbit Academy(221/221)', '시험·진학 일정(개인 현황)'],
     verified: 20,
     fresh: 5,
     minus: ['포트폴리오 최근 갱신 미확인'],
@@ -99,7 +99,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
   },
   schedule: {
     automations: ['08:30 아침 브리핑', '일요일 20:00 주간 보고', '15분 감시기'],
-    outputs: ['교대근무 4주 주기 캘린더', '아주대 12/30·등록 1/4~6 일정', '공모전 마감 알림'],
+    outputs: ['근무표 캘린더', '개인 일정(보안실의 개인 현황)', '공모전 마감 알림'],
     verified: 10,
     fresh: 5,
     minus: ['스케줄 실행 기록을 앱에서 확인 못 함'],
@@ -116,10 +116,10 @@ const EVIDENCE: Record<UnitId, Evidence> = {
   },
   benefits: {
     automations: [],
-    outputs: ['만료 임박 무료 혜택 2건', `지원금·학비감면 ${GRANTS.length}건`, '공모전 상금 비교'],
+    outputs: ['만료 임박 무료 혜택 2건', '지원금·학비감면 목록(개인 현황)', '공모전 상금 비교'],
     verified: 10,
     fresh: 5,
-    minus: ['04:10 자동 소진 예약 없음(아침 알림·수동)', '할인·쿠폰·멤버십 미확인', '복지포인트 미청구·소멸 여부 미확인'],
+    minus: ['04:10 자동 소진 예약 없음(아침 알림·수동)', '할인·쿠폰·멤버십 미확인', '포인트 소멸 여부 확인 전'],
     manual: '혜택과 만료일을 대표가 확인해야 채워집니다',
     why: '12-26에 신설돼 아직 받아 낸 혜택이 없고, 할인·멤버십 자료가 비어 있습니다.',
   },

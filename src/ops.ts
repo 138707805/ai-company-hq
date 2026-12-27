@@ -3,6 +3,7 @@ import { LEGAL_DIRECT, MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, typ
 import { LEGAL_CHECKS, LEGAL_PANELS, doneIn } from './legal'
 import { contestDone, dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
 import { OSINT_GROUPS } from './osint'
+import type { Rota } from './personal'
 import { isOpen, qaItems, qaWaiting } from './qa'
 import type { State } from './storage'
 
@@ -53,28 +54,24 @@ export const coversDate = ({ at, end = at }: Span, date: string) => dateOf(at) <
 
 export type Shift = 'day' | 'night' | 'off'
 export const SHIFT_LABEL: Record<Shift, string> = { day: '주간', night: '야간', off: '비번' }
-/** 28일 주기의 첫날(월요일, 주간 첫날) */
-export const SHIFT_START = '2026-12-21'
-export const CYCLE = 28
+const SHIFTS: Record<string, Shift> = { D: 'day', N: 'night', O: 'off' }
 
 /** 날짜가 주기의 며칠째인지(0부터). 기준일보다 앞선 날짜도 같은 주기로 센다. */
-const cycleIndex = (date: string) => ((((Date.parse(date) - Date.parse(SHIFT_START)) / DAY) % CYCLE) + CYCLE) % CYCLE
-/** 0~6일째는 주간, 그 뒤 21일은 비번·야간·비번을 되풀이해 8, 11, …, 26일째가 야간이다. */
-export function shiftOf(date: string): Shift {
-  const i = cycleIndex(date)
-  return i < 7 ? 'day' : i % 3 === 2 ? 'night' : 'off'
-}
-/** 날짜가 든 주기의 28일. offset으로 앞뒤 주기를 고른다. */
-export function shiftCycle(date: string, offset = 0) {
-  const first = addDays(date, offset * CYCLE - cycleIndex(date))
-  return Array.from({ length: CYCLE }, (_, i) => addDays(first, i)).map((d) => ({ date: d, shift: shiftOf(d) }))
+const cycleIndex = (date: string, { start, pattern: { length } }: Rota) => ((((Date.parse(date) - Date.parse(start)) / DAY) % length) + length) % length
+export const shiftOf = (date: string, rota: Rota): Shift => SHIFTS[rota.pattern[cycleIndex(date, rota)]]
+/** 날짜가 든 주기의 모든 날. offset으로 앞뒤 주기를 고른다. */
+export function shiftCycle(date: string, rota: Rota, offset = 0) {
+  const { length } = rota.pattern
+  const first = addDays(date, offset * length - cycleIndex(date, rota))
+  return Array.from({ length }, (_, i) => addDays(first, i)).map((d) => ({ date: d, shift: shiftOf(d, rota) }))
 }
 
 export type Clash = '야간근무 겹침' | '전날 야간근무 주의'
-/** 일정이 야간근무일에 걸리거나, 야간 다음 날 정오까지가 마감이면 겹친 것으로 본다. */
-export function clashOf({ at, end = at }: Span): Clash | null {
-  for (let date = dateOf(at); date <= dateOf(end); date = addDays(date, 1)) if (shiftOf(date) === 'night') return '야간근무 겹침'
-  return shiftOf(addDays(dateOf(end), -1)) === 'night' && closing(end).slice(11) <= '12:00' ? '전날 야간근무 주의' : null
+/** 일정이 야간근무일에 걸리거나, 야간 다음 날 정오까지가 마감이면 겹친 것으로 본다. 근무표를 넣지 않았으면 따지지 않는다. */
+export function clashOf({ at, end = at }: Span, rota?: Rota): Clash | null {
+  if (!rota) return null
+  for (let date = dateOf(at); date <= dateOf(end); date = addDays(date, 1)) if (shiftOf(date, rota) === 'night') return '야간근무 겹침'
+  return shiftOf(addDays(dateOf(end), -1), rota) === 'night' && closing(end).slice(11) <= '12:00' ? '전날 야간근무 주의' : null
 }
 
 // 일정
@@ -90,18 +87,13 @@ export interface Plan extends Span {
   contestId?: string
 }
 
+/** 공모전 마감. 개인 일정은 공개 저장소에 적지 않고 보안실의 개인 현황에서 받는다. */
 export const SCHEDULE: Plan[] = [
-  { id: 'team-meeting', name: '팀 모임', at: '2026-12-26T18:00', note: '강추위 주의' },
-  { id: 'grad-documents', name: '대학원 원본서류 마감', at: '2026-12-30T12:00', note: '종이 원본 보유 · 12/28(월) 오전 익일특급 권장' },
-  { id: 'grad-register', name: '대학원 등록 기간', at: '2027-01-04', end: '2027-01-06' },
   { id: 'cell-scientist', name: 'Cell-Scientist 사전제안서 마감', short: 'Cell-Scientist', at: '2027-01-07T18:00', note: '승인 필요', contestId: 'cell-scientist' },
   { id: 'genrank', name: 'GenRank 동네 호명부 마감', short: 'GenRank', at: '2027-01-11T23:59', contestId: 'genrank' },
   { id: 'sangju', name: '상주시 대표축제 HWPX 마감', short: '상주시', at: '2027-01-15T18:00', contestId: 'sangju' },
-  { id: 'anyang-home', name: '안양역 자취 후보 입주 가능일', short: '안양역 입주', at: '2027-01-16' },
   { id: 'daesung-ad', name: '대성 AI 영상 광고 마감', short: '대성', at: '2027-01-17T23:59', contestId: 'daesung-ad' },
-  { id: 'exam-apply', name: '정보처리기사 필기 원서접수', short: '정보처리기사 필기 접수', at: '2027-01-18T10:00', end: '2027-01-21T18:00' },
 ]
-const plan = (id: string) => SCHEDULE.find((s) => s.id === id)!
 
 export interface AgendaItem extends Plan {
   /** 다음에 챙길 시각. 이 순서로 늘어놓는다. */
@@ -112,7 +104,7 @@ export interface AgendaItem extends Plan {
 }
 
 /** 가까운 순서의 전체 일정. 공모전 화면에서 고치고 지우고 더한 마감도 함께 따른다. */
-export function agenda({ contests, schedule = [] }: Pick<State, 'contests' | 'schedule'>, now: number): AgendaItem[] {
+export function agenda({ contests, schedule = [], personal }: Pick<State, 'contests' | 'schedule' | 'personal'>, now: number): AgendaItem[] {
   const merged = mergeContests(contests)
   const own = SCHEDULE.flatMap((item): Plan[] => {
     if (!item.contestId) return [item]
@@ -120,10 +112,10 @@ export function agenda({ contests, schedule = [] }: Pick<State, 'contests' | 'sc
     return contest ? [{ ...item, at: contest.deadline }] : []
   })
   const added = merged.filter((c) => !SCHEDULE.some((s) => s.contestId === c.id)).map((c): Plan => ({ id: c.id, name: `${c.name} 마감`, short: c.name, at: c.deadline, contestId: c.id }))
-  const items = [...own, ...added].map((item) => ({
+  const items = [...own, ...(personal?.plans ?? []), ...added].map((item) => ({
     ...item,
     ...leftOf(item, now),
-    clash: clashOf(item),
+    clash: clashOf(item, personal?.shift),
     done: item.contestId ? contestDone(merged.find((c) => c.id === item.contestId)!, contests.done) : schedule.includes(item.id),
   }))
   return sortContests(items, now)
@@ -149,7 +141,6 @@ export const COST = {
   // week는 2026-12-27 04:07 claude.ai 사이드바 확인. 목 02:00에 초기화된다.
   claude: { session: 32, week: 27, weekReset: '2026-12-31T02:00', freeReset: '2026-12-25T16:59', promo: '2027-01-04T09:00', fable: '2027-03-09T16:59' },
   console: { spent: 171.78, limit: 180, reset: '2027-01-01T09:00', credit: 19.84, creditUntil: '2027-01-04T19:36' },
-  key: { name: 'firelee-interview', until: '2026-12-30' },
   actions: {
     limit: 2000, used: 2038, reset: '2027-01-01T09:00',
     savings: [{ pr: 'earth-watch-ai #76', minutes: 402 }, { pr: 'satellite-attitude-training #3', minutes: 323 }],
@@ -240,8 +231,6 @@ export const LIMITS = COST_CARDS.flatMap((c) => c.meters ?? []).flatMap(({ brief
 /** part가 없으면 모든 파트가 함께 본다. */
 export const COST_CHECKS: (Order & { part?: PartOf<'cost'> })[] = [
   { name: '결제수단·유료 업그레이드 금지' },
-  { name: 'Kk-api-key 비활성 유지', part: 'Claude/API' },
-  { name: `${COST.key.name} 키 12/30 전 교체(승인 필요)`, at: COST.key.until, part: 'Claude/API' },
   { name: 'Actions 1/1 리셋 후 재소진 방지 PR 머지', at: actions.reset, part: 'GH Actions' },
   { name: 'Cloudflare 유료 업그레이드 불필요', part: 'CF/Flow' },
   { name: '프로모션 크레딧 1/4 만료 전 소진 계획', at: api.creditUntil, part: 'Claude/API' },
@@ -257,19 +246,10 @@ export const PERKS: Order[] = [
   { name: `Google Flow 매일 무료 ${flow.daily}크레딧`, note: '매일 갱신(12-26 17:14 갱신 확인) · Veo 3.1 Lite 10크레딧/생성 · 워터마크 필수' },
   { name: 'Cloudflare Workers AI·KV 무료 한도', note: 'Workers AI 하루 10,000뉴런 · KV 하루 1,000쓰기' },
   { name: 'Gemini API 무료 티어', note: '서버에 GEMINI_API_KEY 있음' },
-  { name: '소속기관 맞춤형 복지포인트', note: '팔로 범계점 학원수강비 청구 가능 · 올해 아직 미청구 · 연말 소멸 여부 미확인, 대표 확인 필요' },
   { name: '무료 전체 초기화권 1회', note: '12-25 16:59 만료로 이미 소멸 · 재발 방지 기록', at: claude.freeReset },
 ]
-const register = plan('grad-register')
-export const GRANTS: Order[] = [
-  { name: '안양시 청년 월세 지원', note: '월 10만 원×10개월=총 100만 원 · 1인 가구 중위소득 120% 이하 · 2027년 3월경 공고 예상' },
-  { name: '안양시 전·월세보증금 대출이자 지원', note: '잔액 연 1% 이내 최대 100만 원 · 중위소득 180% 이하 · 2027년 6~7월경 공고 예상 · 월세 지원과 3년 내 중복 불가' },
-  { name: '청년전용 버팀목전세자금대출', note: '연 2.2~2.9%' },
-  { name: '주거안정 월세대출', note: '우대형 1.3% · 일반형 1.8% · 월 최대 60만 원, 총 1,440만 원' },
-  { name: '취학추천 학비감면', note: '아주대 정보통신대학원 신입학 때만 신청(입학 후 소급 불가) · 원본서류 12-30, 등록 2027-01-04~06 · 등록금 확인 후 판단 · 공직 취학추천 여부 미확인', at: register.at, end: register.end },
-]
 /** 만료가 정해져 있고 아직 남은 무료 혜택 */
-const expiring = (now: number) => PERKS.filter((p) => p.at && !isPast(p, now))
+const expiring = (now: number, own: Order[] = []) => [...PERKS, ...own].filter((p) => p.at && !isPast(p, now))
 
 // 보안
 
@@ -281,7 +261,7 @@ export const CONSOLES: { name: string; status: string; check: string; links: [la
   { name: 'Anthropic/Claude 콘솔', status: `크레딧 $${api.credit} (1/4 만료)`, check: '키 만료일과 월 한도를 봅니다', links: [['콘솔', 'https://console.anthropic.com/']] },
   { name: 'Render 대시보드', status: 'stock-ai 오류 로그 확인', check: 'stock-ai의 오류 로그를 봅니다', links: [['대시보드', 'https://dashboard.render.com/']] },
   { name: 'Naver Cloud / No-IP', status: 'STS 임시 키 공지 확인 · No-IP 0원 방치', check: '쓰고 있는 STS 임시 키가 있는지 봅니다', links: [['Naver Cloud', 'https://console.ncloud.com/'], ['No-IP', 'https://my.noip.com/']] },
-  { name: 'Chrome 원격 데스크톱', status: '온라인', check: 'DESKTOP-0TP4KPU · 본인 Google 계정으로 직접 인증', links: [['원격 데스크톱', 'https://remotedesktop.google.com/access']] },
+  { name: 'Chrome 원격 데스크톱', status: '온라인', check: '본인 Google 계정으로 직접 인증', links: [['원격 데스크톱', 'https://remotedesktop.google.com/access']] },
 ]
 /** 침해가 의심될 때 할 일. 방어와 신고 준비만 적는다. */
 export const INCIDENT_STEPS = [
@@ -310,7 +290,7 @@ export const SECURITY_DONE: Order[] = [
   { name: 'earth-watch-ai 보안 PR 4건 머지·CI 통과', note: '#74 GHSA 8건 보안 패치 · #71 torch · #72 tailwind · #69 Actions' },
   { name: 'Cloudflare Pages 6곳 _headers 적용', note: '위반 0건' },
   { name: 'CEO_TOKEN 시크릿 등록', note: '미인증 POST /api/command 401 차단 검증' },
-  { name: 'CLOUDFLARE_WORKERS_TOKEN 볼트 격리', note: '90일, 2027-03-25 만료', at: '2027-03-25' },
+  { name: 'Cloudflare 토큰 볼트 격리' },
   { name: 'GET /api/state CEO_TOKEN 인증 적용', note: '무인증·오토큰 401 차단 검증' },
   { name: 'GitHub 웹훅 등록', note: '/api/github · Pull requests' },
 ]
@@ -324,7 +304,6 @@ export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿
 
 export const INTEL_NOTES = [
   { title: 'OPCT OS', source: 'CONNECT AI LAB, 2026-12-10 공개', body: '여러 AI·브라우저·PC를 묶는 데스크톱 앱입니다. 단계 쪼개기 철학은 참고하되, 미검증 실행파일에 세션·키를 넘겨야 하고 토큰·전기세 부담이 본인 몫입니다.', verdict: '0원·보안 중시 상황에선 설치 비추천' },
-  { title: '1365 봉사', source: `${CARRIED} 결정`, body: '더 이상 하지 않기로 했습니다. 겸직 기준은 참고로만 남깁니다. 무보수라도 6개월 이상 장기·정기 직무는 겸직 확인 대상입니다.', verdict: '제외 확정' },
   { title: '1차 방어 보안 감사', source: `2026-12-25 감사 · ${CARRIED} 조치`, body: `높음 0건, 조치 완료 ${SECURITY_DONE.length}건, 남은 조치 ${SECURITY_LEFT.length}건입니다.`, verdict: '보안실 참고' },
 ]
 export const SUMMARY_REQUEST = '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.'
@@ -376,25 +355,15 @@ export const CAREER_APPS: CareerApp[] = [
 export const PORTFOLIO = {
   name: 'beomyong-portfolio',
   live: 'https://beomyong-portfolio.pages.dev',
-  warning: '공개 페이지에 출신대학·메일이 노출됩니다. 사진·출신대학 금지 공고에는 블라인드 PDF로 제출하세요.',
+  warning: '블라인드 공고에는 공개 페이지 대신 블라인드 PDF로 제출하세요.',
 }
-const exam = plan('exam-apply')
-export const EXAMS: Order[] = [
-  { name: exam.name, note: '2027-01-18 10:00~01-21 18:00', at: exam.at, end: exam.end },
-  { name: '오픽 IH 독학', note: 'SpeakFlow' },
-]
-export const JOBS: Order[] = [
-  { name: '아이옵스', note: '용인·대전' },
-  { name: '나라스페이스' },
-  { name: '한화시스템/ICT AI 인재Pool', note: '~12/31', at: '2026-12-31' },
-  { name: '루미르' },
-  { name: 'AP Satellite', note: '~1/29', at: '2027-01-29' },
-]
+/** 날짜가 없는 공부 계획. 접수하는 시험은 개인 현황에서 받는다. */
+export const EXAMS: Order[] = [{ name: '오픽 IH 독학', note: 'SpeakFlow' }]
 
 // 조직도
 
 /** 조직도 칸에 적는 핵심 수치 한 줄과, 대표의 결재를 기다리는 수 */
-export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule' | 'qa' | 'legal'>, now: number): Record<UnitId, { text: string; waiting: number }> {
+export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedule' | 'qa' | 'legal' | 'personal'>, now: number): Record<UnitId, { text: string; waiting: number }> {
   const projects = mergeProjects(state.projects)
   const plans = upcoming(agenda(state, now))
   const passed = qaWaiting(state.qa, state.projects)
@@ -406,11 +375,11 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
     dev: { text: `활성 ${projects.filter((p) => p.division === 'dev' && p.status !== 'done').length}`, waiting: waiting('dev') },
     contest: { text: `공모전 ${plans.filter((p) => p.contestId).length}건`, waiting: waiting('contest') },
     media: { text: `완료 자산 ${films.length}편`, waiting: films.filter((a) => assetState(a, state.projects).waiting).length + loose('media') },
-    career: { text: `학습 앱 ${CAREER_APPS.length}·공고 ${JOBS.filter((j) => !isPast(j, now)).length}`, waiting: waiting('career') },
+    career: { text: `학습 앱 ${CAREER_APPS.length}·공고 ${(state.personal?.jobs ?? []).filter((j) => !isPast(j, now)).length}`, waiting: waiting('career') },
     intel: { text: `OSINT ${OSINT_GROUPS.length}묶음`, waiting: waiting('intel') },
     schedule: { text: plans.length ? `다음 일정 ${plans[0].left.label}` : '남은 일정 없음', waiting: waiting('schedule') },
     cost: { text: `$${api.spent} · −${savedMinutes}분`, waiting: waiting('cost') },
-    benefits: { text: `만료 혜택 ${expiring(now).length}·지원금 ${GRANTS.length}`, waiting: waiting('benefits') },
+    benefits: { text: `만료 혜택 ${expiring(now, state.personal?.perks).length}·지원금 ${state.personal?.grants?.length ?? 0}`, waiting: waiting('benefits') },
     security: { text: `조치 완료 ${SECURITY_DONE.length}`, waiting: 0 },
     qa: { text: `검수 큐 ${qaItems(state.qa).filter(isOpen).length}건`, waiting: passed.length },
     legal: { text: `점검 ${doneIn(LEGAL_CHECKS, state.legal)}/${LEGAL_CHECKS.length}`, waiting: 0 },
@@ -432,7 +401,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
 
 /** 본부장·실장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
-export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa' | 'legal'>, now: number) {
+export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa' | 'legal' | 'personal'>, now: number) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length
   const waiting = projects.filter((p) => p.status === 'review' && (id === 'secretary' || p.division === id)).map((p) => p.name)
@@ -443,7 +412,6 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const plans = upcoming(items)
   const next = plans.at(0)
   const clashes = plans.filter((p) => p.clash)
-  const planned = (planId: string) => plans.find((p) => p.id === planId)
   const signed = plans.filter((p) => p.note === '승인 필요')
 
   const mode = modeOf(state.mode)
@@ -456,13 +424,15 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const reviewing = films.filter((a) => assetState(a, state.projects).waiting)
   const titles = (assets: Asset[]) => list(assets.map(nameOf))
 
-  const apply = planned('exam-apply')
-  const jobs = JOBS.filter((j) => !isPast(j, now))
+  const { jobs: found = [], exams = [], perks: own = [], grants = [], keys = [] } = state.personal ?? {}
+  const apply = exams.find((e) => e.at && !isPast(e, now))
+  const jobs = found.filter((j) => !isPast(j, now))
   const dated = jobs.filter((j) => j.at).sort((a, b) => a.at!.localeCompare(b.at!)).at(0)
 
-  const key = remaining(COST.key.until, now)
-  const expired = key.tone === 'past'
-  const perks = expiring(now)
+  const key = keys.find((k) => k.at)
+  const left = key && remaining(key.at!, now)
+  const keyLine = key && `${key.name} ${left!.tone === 'past' ? '만료됨' : `${left!.label} 만료`}`
+  const perks = expiring(now, own)
   const audit: Record<string, string> = Object.fromEntries(SECURITY_AUDIT)
 
   const checks = qaItems(state.qa)
@@ -478,7 +448,7 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
   const lines: Record<LeaderId, [now: string, risk: string, ask: string]> = {
     secretary: [
       join(`가동 중 ${count('active')}`, `검수·승인 대기 ${count('review')}`, `완료 ${count('done')} 프로젝트, D-7 이내 마감 ${countDueSoon(items)}건`, mode !== MODES[0] && `운영 모드 ${mode.short}`),
-      join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, `${COST.key.name} 키 ${expired ? '만료됨' : key.label}`, rejected.length > 0 && `검수 반려 ${rejected.length}건`),
+      join(next && `다음 일정 ${next.left.label} ${nameOf(next)}`, clashes.length > 0 && `야간근무 겹침 ${clashes.length}건`, keyLine, rejected.length > 0 && `검수 반려 ${rejected.length}건`),
       join(waiting.length > 0 && `검수·승인 대기 ${waiting.length}건: ${list(waiting)}`, passed.length > 0 && `검수 통과 ${passed.length}건: ${nameOf(passed[0])}${passed.length > 1 ? ` 외 ${passed.length - 1}건` : ''}`), // 이름은 하나만 적어 폰의 첫 화면을 지킨다.
     ],
     dev: [`활성 프로젝트 ${building.length}개${building.length ? `: ${list(building.map((p) => `${p.name}(${p.progress}%)`))}` : ''}`, held || '검수·승인 대기 0건', decision || NONE],
@@ -494,8 +464,8 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
     ],
     career: [
       `학습 앱 ${CAREER_APPS.length}개: ${list(CAREER_APPS.map((a) => `${[projects.find((p) => p.id === a.projectId)!.name, a.version].filter(Boolean).join(' ')}(${a.tests})`))}`,
-      join(held, apply && `${nameOf(apply)} ${apply.left.label}`, jobs.length > 0 && `이직 공고 ${jobs.length}곳${dated ? `(${dated.name} ${dated.note})` : ''}`, `${PORTFOLIO.name} 블라인드 경고`),
-      join(decision, `${PORTFOLIO.name} 공개 페이지의 출신대학·메일 처리 결정`),
+      join(held, apply && `${nameOf(apply)} ${leftOf({ at: apply.at!, end: apply.end }, now).left.label}`, jobs.length > 0 && `이직 공고 ${jobs.length}곳${dated ? `(${dated.name} ~${Number(dated.at!.slice(5, 7))}/${Number(dated.at!.slice(8, 10))})` : ''}`, `${PORTFOLIO.name} 블라인드 경고`),
+      join(decision, `${PORTFOLIO.name} 공개 페이지의 개인정보 처리 결정`),
     ],
     intel: [`공개 OSINT ${OSINT_GROUPS.length}묶음 · 공개 피드 ${OSINT_GROUPS.flatMap((g) => [...g.feeds]).length}개`, 'hq:osint 수집기 없음 — 즉시 요약은 동기화 현황 기준', NONE],
     schedule: [
@@ -505,13 +475,13 @@ export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests
     ],
     cost: [
       `Claude 5h ${claude.session}%·주간 ${claude.week}% · Console $${api.spent}/$${api.limit}(${spentPercent}%) · Actions ${percent(actions.used, actions.limit)}% 소진`,
-      `${COST.key.name} 키 ${expired ? '만료됨' : `${key.label} 만료`} · 남은 Console 한도 ${apiLeft}`,
-      `${COST.key.name} 키 교체 승인(${expired ? '만료됨' : `${COST.key.until.slice(5).replace('-', '/')} 전`})`,
+      join(keyLine, `남은 Console 한도 ${apiLeft}`),
+      key ? `${key.name} 교체 승인(${left!.tone === 'past' ? '만료됨' : `${key.at!.slice(5, 10).replace('-', '/')} 전`})` : NONE,
     ],
     benefits: [
-      `만료가 정해진 무료 혜택 ${perks.length}건${perks.length ? `(${list(perks.map((p) => `${nameOf(p)} ${leftOf({ at: p.at! }, now).left.label}`))})` : ''} · 지원금·학비감면 ${GRANTS.length}건`,
-      '소속기관 복지포인트 올해 미청구(연말 소멸 여부 미확인) · 할인·쿠폰·멤버십은 실측 전',
-      '복지포인트 청구 여부와 카드·통신·멤버십 포인트 만료일 확인',
+      `만료가 정해진 무료 혜택 ${perks.length}건${perks.length ? `(${list(perks.map((p) => `${nameOf(p)} ${leftOf({ at: p.at! }, now).left.label}`))})` : ''} · 지원금·학비감면 ${grants.length}건`,
+      join(...own.filter((p) => p.ask).map(nameOf), '할인·쿠폰·멤버십은 실측 전'),
+      join(...own.map((p) => p.ask), '카드·통신·멤버십 포인트 만료일 확인'),
     ],
     security: [
       `조치 완료 ${SECURITY_DONE.length}건 · 감사 높음 ${audit['높음']}(보통 ${parseInt(audit['보통'])}·낮음 ${parseInt(audit['낮음'])})`,

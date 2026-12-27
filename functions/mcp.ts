@@ -7,7 +7,7 @@ import { MCP_AIS, aiName, isAi, isAssistant, isTaskAi, type AiId, type Assistant
 import { MAX_ARTIFACTS, cleanArtifacts, type Artifact } from '../src/artifact'
 import type { DB } from '../src/boardSync'
 import { isMode, modeOf, type ModeId } from '../src/data'
-import { cleanText, isRecord } from '../src/logic'
+import { cleanNote, cleanText, isRecord } from '../src/logic'
 import { COMMANDS, applyCommandStatus, bearer, json, limited, read, readBody as readJsonBody, sameSecret, synced, type Env, type Later } from './api/hq'
 import { verifyAccessToken } from './oauth/[[route]]'
 
@@ -70,13 +70,13 @@ const mcpTool = {
     name: 'hq_submit_report',
     title: '지시 보고 기록',
     description:
-      '지시 하나에 진행(running)·완료(done)·보류(blocked) 보고를 기록합니다. 결과 요약 note(2000자 이내)와 결과물 artifacts(최대 8개, https:// 또는 같은 사이트의 / 경로만)를 선택으로 붙입니다. 삭제·결제·외부 발송·전화·설정 변경은 하지 않습니다.',
+      '지시 하나에 진행(running)·완료(done)·보류(blocked) 보고를 기록합니다. 결과 보고 note(2000자 이내)와 결과물 artifacts(최대 8개, https:// 또는 같은 사이트의 / 경로만)를 선택으로 붙입니다. 삭제·결제·외부 발송·전화·설정 변경은 하지 않습니다.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', minLength: 1, maxLength: 200, description: 'hq_list_commands가 돌려준 지시 id' },
         status: { type: 'string', enum: REPORT_STATUSES, description: 'running(진행) · done(완료) · blocked(보류)' },
-        note: { type: 'string', maxLength: MAX_NOTE, description: '보고 요약. 앞에 [AI 이름]이 붙고 300자에서 잘립니다.' },
+        note: { type: 'string', maxLength: MAX_NOTE, description: '보고 전문. 줄바꿈까지 그대로 저장하고 앞에 [AI 이름]이 붙습니다.' },
         artifacts: {
           type: 'array',
           maxItems: MAX_ARTIFACTS,
@@ -114,7 +114,7 @@ const toolResult = (payload: object, error = false) => ({
 /** KV에 쌓인 지시 하나를 화면의 GET /api/commands와 같은 모양으로 추린다. 저장된 다른 칸은 내보내지 않는다. */
 function viewCommand(raw: Record<string, unknown>) {
   const status = typeof raw.status === 'string' && (STATUSES as readonly string[]).includes(raw.status) ? raw.status : 'queued'
-  const memo = cleanText(raw.note, 300)
+  const memo = cleanNote(raw.note)
   const changed = cleanText(raw.updatedAt, 40)
   const files = cleanArtifacts(raw.artifacts)
   return {
@@ -244,7 +244,7 @@ async function submitReport(args: Record<string, unknown>, env: Env, caller: { a
   // 누가 보고했는지: AI 키로 온 요청은 그 AI, CEO 토큰이면 지시에 맡긴 AI(없으면 피클)로 적는다.
   const assigned = Array.isArray(entry.ai) ? entry.ai.find(isTaskAi) : undefined
   const reporter: TaskAi = caller.ai ?? assigned ?? 'pickle'
-  const memo = typeof args.note === 'string' ? cleanText(args.note, MAX_NOTE) : ''
+  const memo = typeof args.note === 'string' ? cleanNote(args.note) : ''
   const note = memo && !/^\s*\[/.test(memo) ? `[${aiName(reporter)}] ${memo}` : memo
   const updated = await applyCommandStatus(
     env,

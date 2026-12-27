@@ -3,12 +3,12 @@ import { HEARTBEAT_TTL_MS } from '../../src/acting'
 import { AIS, MCP_AIS, isAis, type TaskAi } from '../../src/agents'
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
-import { APPROVAL_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, type ChatMessage } from '../../src/chat'
+import { APPROVAL_NOTICE, HELD_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, riskyInstruction, type ChatMessage } from '../../src/chat'
 import { classify, toolOf } from '../../src/commands'
 import { MODES, UNITS, isMode } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { checkHealth, healthSummary, isHealthCheck } from '../../src/health'
-import { brief, cleanText, isRecord, kstMinute } from '../../src/logic'
+import { MAX_NOTE, brief, cleanNote, cleanText, isRecord, kstMinute } from '../../src/logic'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint } from '../../src/osint'
 import {
   MAX_PROPOSALS,
@@ -377,7 +377,7 @@ async function commands(request: Request, env: Env): Promise<Response> {
   const list = (Array.isArray(log) ? log : [])
     .filter(isRecord)
     .map(({ status, note, updatedAt, artifacts, action, ...entry }) => {
-      const [memo, changed] = [cleanText(note, 300), cleanText(updatedAt, 40)]
+      const [memo, changed] = [cleanNote(note), cleanText(updatedAt, 40)]
       const files = cleanArtifacts(artifacts)
       // 2.8까지 저장한 지시에는 status가 없다.
       return { ...entry, ...(typeof action === 'string' && { action }), status: typeof status === 'string' && STATUSES.includes(status) ? status : 'queued', ...(memo && { note: memo }), ...(changed && { updatedAt: changed }), ...(files.length && { artifacts: files }) }
@@ -426,7 +426,7 @@ export async function applyCommandStatus(env: Env, kv: KV, list: unknown[], entr
   const status = patch.status ?? before ?? 'queued'
   const division = typeof entry.division === 'string' ? entry.division : undefined
   Object.assign(entry, { status, updatedAt: new Date(now).toISOString() })
-  if (patch.note !== undefined) entry.note = cleanText(withSenderPrefix(patch.note, division), 300)
+  if (patch.note !== undefined) entry.note = lines(withSenderPrefix(patch.note, division), MAX_NOTE) // 넘치면 잘랐다고 적는다.
   if (patch.artifacts !== undefined) {
     if (patch.artifacts.length) entry.artifacts = patch.artifacts.slice(0, MAX_ARTIFACTS)
     else delete entry.artifacts
@@ -502,7 +502,7 @@ export async function mirrorReport(env: Env, db: DB, commandId: string, report: 
   }
   // 이미 완료로 닫힌 항목은 나중에 온 검수 의견으로 덮지 않는다.
   if (current === 'done') return false
-  const memo = withSenderPrefix(`[${officeOf(report.ai, division)}] ${cleanText(report.text, 300)}`, division)
+  const memo = withSenderPrefix(`[${officeOf(report.ai, division)}] ${report.text ?? ''}`, division)
   await applyCommandStatus(env, kv, list, entry, { status: 'done', note: memo }, now, later)
   return true
 }
@@ -627,7 +627,7 @@ async function chatLog(request: Request, env: Env): Promise<Response> {
 
 /**
  * 비서실 채팅에 온 말 한 건을 처리한다.
- * - 결제·전화·외부 발송·삭제·최종 제출은 직접 실행하지 않고 승인 필요 안내만 남긴다.
+ * - 결제·전화·외부 발송·삭제·최종 제출은 직접 실행하지 않는다. 지시면 hq:commands에 보류(blocked)로 남기고, 질문이면 안내만 한다.
  * - 배포 앱 헬스 체크처럼 0원 서버가 바로 확인할 수 있는 점검은 즉시 실행해 결과 말풍선을 돌려준다.
  * - 실행 지시(instruct:true 또는 실행 말투)는 hq:commands에 실제 queued 지시를 넣고 접수 말풍선을 남긴다.
  *   (GitHub 즉시 트리거는 저장소에 워크플로·토큰이 있을 때만 연결되어 있고, 없으면 15분 자동 수거 대기라고 정직하게 적는다.)
@@ -647,24 +647,25 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
   const save = (reply: ChatMessage, extra: object = {}) =>
     kv.put(CHAT, JSON.stringify([...history, user, reply].slice(-MAX_CHAT))).then(() => json({ configured: true, ok: true, ...extra, reply }))
 
-  // 1. 돈·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않는다.
-  if (riskyIntent(text)) return save({ id: crypto.randomUUID(), at, role: 'secretary', kind: 'approval', text: APPROVAL_NOTICE }, { instruction: false })
+  // 1. 돈·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않는다. 지시면 3에서 보류로 남기고, 질문이면 안내만 한다.
+  const risky = riskyIntent(text)
+  if (risky && body.instruct !== true && !riskyInstruction(text)) return save({ id: crypto.randomUUID(), at, role: 'secretary', kind: 'approval', text: APPROVAL_NOTICE }, { instruction: false })
 
   // 2. 0원 서버가 바로 실행할 수 있는 점검(배포 앱 9곳 헬스 체크)은 즉시 실행해 결과 말풍선을 돌려준다.
-  if (body.instruct !== true && isHealthCheck(text)) {
+  if (!risky && body.instruct !== true && isHealthCheck(text)) {
     const results = await checkHealth(new URL(request.url).origin)
     const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: 'reply', via: 'instant', text: healthSummary(results, now) }
     return save(reply, { instruction: false, instant: true })
   }
 
-  // 3. 실행 지시는 hq:commands에 queued 지시로 넣는다. 부서·도구는 명령창과 같은 규칙으로 정한다.
-  if (body.instruct === true || isInstruction(text)) {
+  // 3. 실행 지시는 hq:commands에 queued 지시로 넣고, 위험 낱말이 있으면 blocked로 넣는다. 부서·도구는 명령창과 같은 규칙으로 정한다.
+  if (risky || body.instruct === true || isInstruction(text)) {
     const division = classify(text)
-    const entry = { id: crypto.randomUUID(), at, action: 'instruct', status: 'queued', projectId: '', name: '', division: division ?? '', tool: toolOf(division) ?? '', text }
+    const entry = { id: crypto.randomUUID(), at, action: 'instruct', status: risky ? 'blocked' : 'queued', projectId: '', name: '', division: division ?? '', tool: toolOf(division) ?? '', text, ...(risky && { note: withSenderPrefix(HELD_NOTICE, division) }) }
     const log = await read(kv, COMMANDS)
     await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
-    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: 'instruct', commandId: entry.id, text: instructAck(division, text) }
-    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, trigger: 'queue' })
+    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: risky ? 'approval' : 'instruct', commandId: entry.id, text: risky ? HELD_NOTICE : instructAck(division, text) }
+    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, status: entry.status, trigger: 'queue' })
   }
 
   // 4. 질문에는 짧게 답한다. Workers AI가 없거나 실패하면 규칙 기반 요약으로 폴백한다.

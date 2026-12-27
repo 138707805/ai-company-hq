@@ -1,5 +1,5 @@
 // 명령·보고 하나의 상세 창. CEO 명령창, 비서실 채팅, 홈 비서실 보고가 모두 이 창을 같은 모양으로 연다.
-// 진행 상태 타임라인, 담당 부서·AI·분류, 잘림 없는 전체 결과 보고 전문(복사 버튼), 결과물(네이티브 <video>)을 보여 준다.
+// 진행 상태 타임라인, 담당 부서·AI·분류, 서버에 저장된 결과 보고 전문(복사 버튼), 결과물(네이티브 <video>)을 보여 준다.
 import { useState } from 'react'
 import { isTaskAi, aiName } from './agents'
 import Artifacts from './Artifacts'
@@ -35,6 +35,9 @@ export interface TimelineStep {
   at?: string
   state: 'done' | 'active' | 'wait'
 }
+
+/** 2.20까지 서버가 메모를 자르던 길이. 잘린 뒷부분은 되살릴 수 없다. */
+const CUT = 300
 
 const CLOSED = ['done', 'blocked', 'cancelled', 'rejected']
 
@@ -100,6 +103,7 @@ export default function CommandDetail({ item, onClose, onChat }: { item: DetailC
             <button type="button" onClick={copy} disabled={!item.note}>보고 복사</button>
           </div>
           {item.note ? <p className="detail-note">{item.note}</p> : <p className="note">아직 결과 보고가 없습니다. 대기 또는 진행 중입니다.</p>}
+          {item.note.length === CUT && <p className="note">이 보고는 이전 버전에서 앞 300자만 저장돼 뒤가 잘렸을 수 있습니다.</p>}
           {copied && (
             <p className={copied === 'ok' ? 'detail-copied' : 'error'} role="status">
               {copied === 'ok' ? '보고를 복사했습니다.' : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.'}

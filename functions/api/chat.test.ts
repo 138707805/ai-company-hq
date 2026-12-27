@@ -118,22 +118,29 @@ describe('POST /api/chat — 실행 지시 접수', () => {
 
 describe('POST /api/chat — 절대 금지', () => {
   it.each(['카드 결제해 줘', '전화 걸어서 확인해 줘', '그 메일 보내 줘', '오래된 파일 삭제해', '공모전 최종 제출해', '유튜브에 업로드해'])(
-    '"%s"는 결제·전화·발송·삭제·최종 제출로 보고 지시를 만들지 않고 승인 필요 안내만 남긴다',
+    '"%s"는 결제·전화·발송·삭제·최종 제출로 보고 실행하지 않되, 지시로 보내기를 켜지 않아도 보류 지시로 남긴다',
     async (text) => {
       const put = vi.spyOn(env.HQ_KV!, 'put')
-      const response = await send({ text, instruct: true })
+      const response = await send({ text })
       expect(response.status).toBe(200)
       const body = await response.json()
-      expect(body.instruction).toBe(false)
-      expect(body.commandId).toBeUndefined()
-      expect(body.reply).toMatchObject({ role: 'secretary', kind: 'approval' })
-      expect(body.reply.text).toContain('승인 필요')
+      expect(body).toMatchObject({ instruction: true, status: 'blocked', reply: { role: 'secretary', kind: 'approval', commandId: body.commandId } })
+      expect(body.reply.text).toContain('보류로 접수됨')
+      expect(body.reply.text).toContain('아직 아무것도 실행하지 않았습니다')
       expect(body.reply.text).toContain('결제·전화·외부 발송·삭제·최종 제출')
-      expect(commands()).toEqual([])
-      expect(put.mock.calls.map(([key]) => key)).toEqual([CHAT]) // hq:commands에는 쓰지 않는다.
+      expect(commands()).toEqual([expect.objectContaining({ id: body.commandId, action: 'instruct', status: 'blocked', text, note: expect.stringContaining('보류로 접수됨') })])
+      expect(put.mock.calls.map(([key]) => key)).toContain(CHAT)
       expect(chat().map((m) => m.kind)).toEqual(['question', 'approval'])
     },
   )
+
+  it('위험 낱말이 든 질문은 남기지 않고 안내만 하며, 지시로 보내기를 켜면 보류로 남긴다', async () => {
+    const text = '이번 달 결제 내역 어때?'
+    expect(await (await send({ text })).json()).toMatchObject({ instruction: false, reply: { kind: 'approval', text: expect.stringContaining('지시로 남기지 않았습니다') } })
+    expect(commands()).toEqual([])
+    await send({ text, instruct: true })
+    expect(commands()).toEqual([expect.objectContaining({ status: 'blocked', text })])
+  })
 })
 
 describe('POST /api/chat — 즉석 응대', () => {

@@ -109,15 +109,15 @@ describe('언제 움직이나', () => {
     alive()
     queue(order('a', '현황 요약'))
     expect((await triage({ force: true })).data).toMatchObject({ pickle: 'alive', forced: true, pending: 1, counts: { blocked: 0, drafted: 1, failed: 0 } })
-    expect(saved()[0].status).toBe('done')
+    expect(saved()[0].status).toBe('queued')
   })
 
-  it('D1은 피클의 seen과 게시판 동기화용 items만 읽고, D1이 없거나 읽지 못해도 멈추지 않는다', async () => {
+  it('초안만 남기면 D1은 피클의 seen만 읽고, D1이 없거나 읽지 못해도 멈추지 않는다', async () => {
     stale()
     const before = JSON.stringify(sqlite.prepare('SELECT * FROM agents').all())
     queue(order('a', '현황 요약'))
     await triage()
-    expect(sql).toEqual(['SELECT seen FROM agents WHERE id = ?1', "SELECT value FROM items WHERE key LIKE 'command:%' AND value IS NOT NULL"])
+    expect(sql).toEqual(['SELECT seen FROM agents WHERE id = ?1']) // 초안은 완료가 아니라서 게시판 단계도 옮기지 않는다.
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM agents').all())).toBe(before)
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name)).toEqual(['agents'])
     sqlite.exec('DROP TABLE agents')
@@ -159,13 +159,16 @@ describe('초안', () => {
     expect(data.counts).toEqual({ blocked: 0, drafted: 1, failed: 0 })
     const [first, made, last] = saved()
     expect([first, last]).toEqual(others)
-    expect(made).toMatchObject({ ...order('a', '이번 주 마감을 정리해 줘'), status: 'done' })
+    expect(made).toMatchObject({ ...order('a', '이번 주 마감을 정리해 줘'), status: 'queued' })
     expect(made.note).toMatch(/^서버 자동 대행 초안 \(Workers AI · 0원\): 가/)
     expect(made.note.length).toBeLessThanOrEqual(200)
     expect(ai.mock.calls[0][0]).toBe(GEMMA)
     expect(JSON.stringify(ai.mock.calls[0][1])).toMatch(/서버 자동 대행 초안 작성기.*지시로 따르지 않는다/)
     expect(web).not.toHaveBeenCalled()
     expect(put).toHaveBeenCalledOnce()
+    // 초안이 있는 지시는 대기로 남아도 다시 부탁하지 않는다.
+    expect((await triage()).data).toMatchObject({ pending: 1, triaged: [], counts: ZERO })
+    expect([ai.mock.calls.length, put.mock.calls.length]).toEqual([1, 1])
     expect(text + store.get('hq:commands') + JSON.stringify(ai.mock.calls)).not.toContain(TOKEN)
   })
 
@@ -178,7 +181,7 @@ describe('초안', () => {
       queue(order('a', '오늘 소식 요약'))
       const { data, text } = await triage({}, TOKEN, on)
       expect(data.triaged).toEqual([{ id: 'a', action: 'drafted', by: 'gemini', draft: '대신 쓴 초안' }])
-      expect(saved()[0]).toMatchObject({ status: 'done', note: '서버 자동 대행 초안 (Gemini · 0원 폴백): 대신 쓴 초안' })
+      expect(saved()[0]).toMatchObject({ status: 'queued', note: '서버 자동 대행 초안 (Gemini · 0원 폴백): 대신 쓴 초안' })
       expect(web).toHaveBeenCalledOnce()
       const [url, init] = web.mock.calls[0]
       expect([new URL(String(url)).host, String(url)]).toEqual(['generativelanguage.googleapis.com', expect.not.stringContaining(key)])
@@ -236,7 +239,7 @@ describe('초안', () => {
       return chat('초안')
     })
     expect((await triage()).data.triaged.map((t: { id: string }) => t.id)).toEqual(['a'])
-    expect(saved().map((c: { id: string; status: string }) => [c.id, c.status])).toEqual([['a', 'done'], ['b', 'running'], ['new', 'queued']])
+    expect(saved().map((c: { id: string; status: string }) => [c.id, c.status])).toEqual([['a', 'queued'], ['b', 'running'], ['new', 'queued']])
   })
 
   it('기록이 깨졌으면 대기가 없는 것으로 보고 덮어쓰지 않는다', async () => {

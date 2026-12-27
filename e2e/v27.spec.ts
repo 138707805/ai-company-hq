@@ -3,7 +3,7 @@ import { TOKEN, expectTab, go, test } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
 const DISCLAIMER = 'AI 법무 실무 보조이며 변호사 자격이 없습니다. 공식 법적 효력·소송 대리·실제 고소/고발장 제출 대리는 불가합니다.'
-const PARTS = ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안']
+const PARTS = ['복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안']
 const GATES = ['규정·금지어 0건', '수치·출처·테스트 통과', '화면·워터마크·양식 육안 확인', '탈AI·자연스러움 기준 통과(제10조)', '제출/배포 전 CEO 선승인 확인']
 const LIMIT = '금융·결제·외부 최종 제출·소속기관 승인·삭제 권한 없음 — 조사·정리·초안·인수인계·보고 보조 한정'
 
@@ -45,7 +45,7 @@ test('법무실: 면책 고지와 3줄 요약 보고, 네 파트의 점검표를
   await button(page, PARTS[0]).click()
   const check = page.getByRole('checkbox', { name: '공모전 출품의 소속기관 승인 확인' })
   await check.check()
-  await expect(report).toContainText('법무 점검 1/19 · 공무원 복무 1/4')
+  await expect(report).toContainText('법무 점검 1/19 · 복무 1/4')
   expect(await page.evaluate('history.length')).toBe(before)
   await page.goBack()
   await expectTab(page, 'overview')
@@ -83,7 +83,7 @@ test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이�
   await expect(tree.getByText('직속', { exact: true })).toHaveCount(3)
   const line = tree.locator('.acting-line')
   await expect(line).toBeInViewport({ ratio: 1 })
-  await expect(line).toContainText('지금 총괄: 피클 (1순위) · 자동 복귀 ON')
+  await expect(line).toContainText('지금 총괄: 확인 전')
   await expect(line).toContainText('1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈')
   await expect(tree.locator('.node').last()).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate('scrollY')).toBe(0)

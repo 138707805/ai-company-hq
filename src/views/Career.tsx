@@ -1,12 +1,13 @@
 import type { ViewProps } from '../App'
 import type { PartOf } from '../data'
 import { toggle } from '../logic'
-import { CAREER_APPS, EXAMS, JOBS, PORTFOLIO, type Order } from '../ops'
+import { CAREER_APPS, EXAMS, PORTFOLIO, type Order } from '../ops'
 import { BLIND_CHECKS } from '../parts'
+import { PersonalHint } from './Personal'
 import { External } from './Projects'
 import { Facts, Orders, UnitHead, usePart } from './Unit'
 
-export default function Career({ state, update, now, instruct }: ViewProps) {
+export default function Career({ state, update, now, instruct, link }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'career'>>()
   const blind = state.blind ?? []
   const cleared = BLIND_CHECKS.filter((c) => blind.includes(c.id)).length
@@ -30,7 +31,7 @@ export default function Career({ state, update, now, instruct }: ViewProps) {
               <h3>
                 블라인드 PDF 제출 점검 <span className={cleared === BLIND_CHECKS.length ? 'badge on' : 'badge warn'}>{cleared}/{BLIND_CHECKS.length}</span>
               </h3>
-              <p>출신대학과 메일이 공개 페이지에 노출돼 있습니다. 블라인드 공고에 내기 전에 모두 확인하세요.</p>
+              <p>블라인드 공고에 내기 전에 모두 확인하세요.</p>
               <ul>
                 {BLIND_CHECKS.map((c) => (
                   <li key={c.id}>
@@ -81,7 +82,7 @@ export default function Career({ state, update, now, instruct }: ViewProps) {
           <div className="head">
             <h2 id="exams-title">시험·자격증</h2>
           </div>
-          <Orders label="시험·자격증" items={EXAMS} now={now} onOrder={order} />
+          <Orders label="시험·자격증" items={[...(state.personal?.exams ?? []), ...EXAMS]} now={now} onOrder={order} />
         </section>
       )}
       {(!part || part === '포트폴리오·이직') && (
@@ -90,7 +91,8 @@ export default function Career({ state, update, now, instruct }: ViewProps) {
             <h2 id="jobs-title">이직 공고 파이프라인</h2>
             <p>날짜가 없는 곳은 마감을 확인하지 못했습니다.</p>
           </div>
-          <Orders label="이직 공고 파이프라인" items={JOBS} now={now} onOrder={order} />
+          <Orders label="이직 공고 파이프라인" items={state.personal?.jobs ?? []} now={now} onOrder={order} />
+          <PersonalHint missing={!state.personal?.jobs} link={link} />
         </section>
       )}
     </>

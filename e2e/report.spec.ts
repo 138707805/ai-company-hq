@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { expectTab, go, test, type Tab } from './fixtures'
+import { expectTab, fillPersonal, go, test, type Tab } from './fixtures'
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:10:00+09:00')))
 
@@ -8,7 +8,7 @@ const NODES: [name: string, tab: Tab, query: string, leader: string, parts: stri
   ['총괄 비서실', 'overview', '', '총괄 비서실장', []],
   ['보안실', 'security', '', '보안실장 (직속)', ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문', '원격·인프라']],
   ['검수실', 'qa', '', '검수실장 (직속)', ['규정·금지어', '수치·출처·테스트', '화면·워터마크·양식', '탈AI·자연스러움', 'CEO 선승인']],
-  ['법무실', 'legal', '', '법무실장 (직속)', ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안']],
+  ['법무실', 'legal', '', '법무실장 (직속)', ['복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안']],
   ['개발본부', 'projects', '?division=dev', '개발본부장 (Claude Code)', ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀']],
   ['공모전·전략본부', 'contests', '', '공모전·전략본부장', ['리서치·스캔', '제안서·HWPX', '모의심사']],
   ['영상·미디어본부', 'media', '', '영상·미디어본부장', ['콘티·대본', 'Google Flow', '편집·믹싱']],
@@ -94,15 +94,16 @@ test('조직도의 권한대행 스위치는 칸의 링크에 가리지 않고, 
 })
 
 test('결재와 완료 체크, 운영 모드가 요약 보고에 바로 이어진다', async ({ page }) => {
+  await fillPersonal(page)
   await page.goto('/#/projects?division=dev')
   await expect(report(page).locator('dd').last()).toHaveText('없음')
   await page.getByRole('button', { name: 'IRONFRONT 보류' }).click()
   await expect(report(page).locator('dd').last()).toHaveText('IRONFRONT 승인·보류 결재')
 
   await page.goto('/#/schedule')
-  await expect(report(page)).toContainText('남은 일정 8건 · 다음 D-1 팀 모임(2026.12.26 18:00)')
-  await page.getByRole('checkbox', { name: '팀 모임 완료 체크' }).check()
-  await expect(report(page)).toContainText('남은 일정 7건 · 다음 D-5 대학원 원본서류 마감')
+  await expect(report(page)).toContainText('남은 일정 8건 · 다음 D-1 견본 방문(2026.12.26 15:00)')
+  await page.getByRole('checkbox', { name: '견본 방문 완료 체크' }).check()
+  await expect(report(page)).toContainText('남은 일정 7건 · 다음 D-6 견본 서류 마감')
 
   await page.goto('/#/contests')
   await page.getByRole('checkbox', { name: 'Cell-Scientist 사전제안서 완료' }).click() // 누르면 완료 목록으로 옮겨져 check()는 확인하지 못한다.

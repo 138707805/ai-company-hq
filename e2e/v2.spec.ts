@@ -321,12 +321,12 @@ test('정보본부에서 공개 피드를 불러오고, 미연결이면 링크�
 
 const mark = (page: Page) => page.locator('.mode-now')
 
-test('운영 모드 세 가지를 바꾸면 헤더와 개요의 배지가 따라가고, 새로고침과 파일로도 이어진다', async ({ page }) => {
+test('운영 모드 세 가지를 바꾸면 개요의 배지가 따라가고, 새로고침과 파일로도 이어진다', async ({ page }) => {
   await page.goto('/')
   for (const [name, short] of [['클로드 메인 · 피클 보조 모드', '클로드 메인'], ['듀엣 단독 비상 모드', '듀엣 비상'], ['피클 총괄 모드', '피클 총괄']]) {
     await page.getByRole('radio', { name }).click()
-    await expect(page.locator('.mode-on')).toHaveText(name)
-    await expect(mark(page)).toContainText(short)
+    await expect(page.locator('.mode-on')).toHaveText(`운영 모드: ${short}`)
+    await expect(mark(page)).toContainText('총괄 미확인') // 고른 모드를 실제 총괄처럼 적지 않는다.
     await expect(mark(page)).toBeInViewport({ ratio: 1 })
     expect(await inside(page)).toBeLessThanOrEqual(0)
   }
@@ -337,17 +337,19 @@ test('운영 모드 세 가지를 바꾸면 헤더와 개요의 배지가 따라
   await expect(page.getByRole('radio', { name: '듀엣 단독 비상 모드' })).toBeChecked()
   await expect(button(page, '클로드 듀엣 대행 넘기기')).toHaveClass('primary')
   await go(page, 'charter')
-  await expect(mark(page)).toContainText('듀엣 비상')
+  await expect(mark(page)).toContainText('총괄 미확인')
 
   await openSettings(page)
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'JSON 내보내기').click()])
   const path = await file.path()
   await page.evaluate(() => localStorage.clear())
   await page.reload()
-  await expect(mark(page)).toContainText('피클 총괄')
+  await go(page, 'overview')
+  await expect(page.locator('.mode-on')).toHaveText('운영 모드: 피클 총괄')
+  await openSettings(page)
   await page.getByTestId('import').setInputFiles(path)
   await button(page, '확인').click()
-  await expect(mark(page)).toContainText('듀엣 비상')
+  await expect(page.locator('.mode-on')).toHaveText('운영 모드: 듀엣 비상')
 })
 
 test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리핑과 비상 모드의 답을 보여 준다', async ({ page }) => {
@@ -359,7 +361,7 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   const card = page.getByRole('region', { name: 'KV 직결 현황' })
   await logIn(page)
   await button(page, '연결 확인').click()
-  await expect(mark(page)).toContainText('클로드 메인')
+  await expect(page.getByText(/운영 모드를 KV에 맞춰 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다/).first()).toBeVisible()
   await button(page, '현황 브리핑').click()
   await expect(card).toContainText('둘째 줄 조언')
   await expect(card).toContainText('Workers AI @cf/test')

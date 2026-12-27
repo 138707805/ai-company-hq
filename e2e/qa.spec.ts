@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { expectLayer, expectTab, go, test, type Tab } from './fixtures'
+import { fillPersonal, expectLayer, expectTab, go, test, type Tab } from './fixtures'
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00')))
 
@@ -268,6 +268,7 @@ const PARTS: [Tab, string, string, string][] = [
 for (const tab of ['projects', 'contests', 'media', 'career', 'schedule', 'costs'] as const)
   test(`#/${tab}의 파트를 누르면 실무 패널이 화면 안에 열리고, 넘치지 않으며, 히스토리는 그대로다`, async ({ page }) => {
     const parts = PARTS.filter(([t]) => t === tab)
+    await fillPersonal(page)
     await page.goto(`/#/${tab}${parts[0][1]}`)
     const before = await page.evaluate(length)
     for (const [, , part, shown] of parts) {

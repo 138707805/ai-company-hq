@@ -1,3 +1,4 @@
+import { PERSONAL, savePersonal } from './test-personal'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -29,8 +30,8 @@ describe('2.11의 자료', () => {
   it('본부는 여덟, 조직은 열하나이고 실익관리본부가 맨 끝이다', () => {
     expect([DIVISIONS.length, UNITS.length, DIVISIONS.at(-1)!.id]).toEqual([8, 11, 'benefits'])
     expect(DIVISIONS.at(-1)).toMatchObject({ name: '실익관리본부', leader: '실익관리본부장', short: '실익' })
-    expect(unitMetrics(DEFAULTS, now).benefits).toEqual({ text: '만료 혜택 2·지원금 5', waiting: 0 })
-    expect(reportOf('benefits', DEFAULTS, now).map((l) => l.text)[0]).toBe('만료가 정해진 무료 혜택 2건(Console 크레딧 D-9·Fable 초기화 D-73) · 지원금·학비감면 5건')
+    expect(unitMetrics(DEFAULTS, now).benefits).toEqual({ text: '만료 혜택 2·지원금 0', waiting: 0 })
+    expect(reportOf('benefits', DEFAULTS, now).map((l) => l.text)[0]).toBe('만료가 정해진 무료 혜택 2건(Console 크레딧 D-9·Fable 초기화 D-73) · 지원금·학비감면 0건')
   })
 
   it('실측값과 검수 이력은 새로 잰 날을 기준으로 하고, 남은 조치는 그대로다', () => {
@@ -56,12 +57,13 @@ describe('2.11의 자료', () => {
 
 describe('실익관리본부', () => {
   it('만료 임박 혜택, 지원금, 상금 비교를 기준일과 함께 적고, 모르는 것은 미확인으로 둔다', () => {
+    savePersonal()
     open('benefits')
     expect(screen.getByRole('heading', { level: 2, name: '실익관리본부' }).parentElement).toHaveTextContent('2026-12-27 기준')
     const perks = region('만료 임박 무료 혜택·초기화권·크레딧')
-    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '연말 소멸 여부 미확인', '04:10 자동 실행 예약은 아직 등록되지 않았습니다']) expect(perks, text).toHaveTextContent(text)
+    for (const text of ['$19.84', '2027-01-04 19:36 KST', 'D-9', 'Fable 초기화', '2027-03-09 16:59 KST', '27%', '50크레딧', '10,000뉴런', '1,000쓰기', 'Gemini API 무료 티어', '이미 소멸', '04:10 자동 실행 예약은 아직 등록되지 않았습니다']) expect(perks, text).toHaveTextContent(text)
     const grants = region('지원금·학비감면')
-    for (const text of ['총 100만 원', '중위소득 120% 이하', '3년 내 중복 불가', '연 2.2~2.9%', '총 1,440만 원', '취학추천 학비감면', '소급 불가', '미확인']) expect(grants, text).toHaveTextContent(text)
+    for (const text of PERSONAL.grants.map((g) => g.name)) expect(grants, text).toHaveTextContent(text)
     const prizes = region('무료 공모전 상금·수상 기대값 비교')
     for (const text of [rangeText(OVERALL.odds), '공식 확률 아님', '확인 필요', '3,000만 원', '300만 원']) expect(prizes, text).toHaveTextContent(text)
     for (const name of ['할인·쿠폰·적립/포인트', '멤버십 혜택']) expect(region(name)).toHaveTextContent(/점검 필요.*미확인/)
@@ -124,7 +126,7 @@ describe('조직진단', () => {
       expect(within(cards[i]).getByRole('progressbar', { name: `${o.name} 기여 점수 진행률` })).toHaveAttribute('aria-valuenow', String(o.score))
     }
     expect(cards.filter((c) => c.textContent!.includes('마케팅팀'))).toEqual([cards.at(-1)])
-    expect(cards.at(-1)).toHaveTextContent('마케팅팀 (예비 · 휴면), 상태 휴면·예비, 사유: 공무원 겸직 안전선')
+    expect(cards.at(-1)).toHaveTextContent('마케팅팀 (예비 · 휴면), 상태 휴면·예비, 사유: 겸직 안전선')
   })
 
   it.each(['org', 'overview'])('#/%s에서 한 번에 연다', (tab) => {
@@ -211,7 +213,7 @@ describe('서버 자동 대행의 규칙', () => {
     expect(draftNote('workers-ai', '짧은 초안')).toEqual({ note: '서버 자동 대행 초안 (Workers AI · 0원): 짧은 초안', draft: '짧은 초안' })
     expect(blockedNote('돈(결제)')).toBe('서버 자동 대행 차단: 돈(결제) · 대표 승인 필요')
     expect(triageLine({ pending: 0, counts: { blocked: 0, drafted: 0, failed: 0 } })).toBe('서버 자동 대행: 대기 0건 · 차단 0 · 초안 0')
-    expect(triageLine({ pending: 5, counts: { blocked: 1, drafted: 2, failed: 1 } })).toBe('서버 자동 대행: 대기 5건 · 차단 1 · 초안 2 · 대기 유지 2(AI 실패 1)')
+    expect(triageLine({ pending: 5, counts: { blocked: 1, drafted: 2, failed: 1 } })).toBe('서버 자동 대행: 대기 5건 · 차단 1 · 초안 2 · 대기 유지 4(AI 실패 1)')
     expect(triageLine({})).toBe('서버 자동 대행: 대기 0건 · 차단 0 · 초안 0')
   })
 })

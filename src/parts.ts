@@ -12,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.20.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.21.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 /** 배포한 앱을 지키는 개발본부 산하 팀 */
 export const MAINTENANCE = {
@@ -116,7 +116,7 @@ export const INTEL_TEAMS: { name: PartOf<'intel'>; role: string; output: string;
   },
   {
     name: '재난정보팀',
-    role: '공공 재난·안전 소식을 살피고 박달동/안양과 이동 경로의 안전을 요약합니다.',
+    role: '공공 재난·안전 소식을 살피고 생활권과 이동 경로의 안전을 요약합니다.',
     output: '재난·안전 알림 요약',
     collects: '기상특보, 지진(기상청/USGS), 호우/태풍/폭설/산불/미세먼지, 공공 재난 알림을 발표 시각과 함께 모읍니다.',
     sources: [['기상청 날씨누리', 'https://www.weather.go.kr'], ['USGS Earthquakes', 'https://earthquake.usgs.gov/'], ['NOAA NWS', 'https://www.weather.gov/'], ['에어코리아', 'https://www.airkorea.or.kr/'], ['재난안전포털', 'https://www.safekorea.go.kr/']],
@@ -150,7 +150,6 @@ export const AUTOMATIONS: Order[] = [
 
 /** 기한이 지나면 사라지거나 멈추는 것 */
 export const EXPIRIES: Order[] = [
-  { name: `${COST.key.name} 키`, note: '교체 시 대표 승인 필요', at: COST.key.until },
   { name: `프로모션 크레딧 $${COST.console.credit}`, note: '만료 전 소진 계획 필요', at: COST.console.creditUntil },
   { name: 'Fable 초기화권', note: '2027-03-09 만료', at: COST.claude.fable },
 ]
@@ -176,6 +175,6 @@ export const PRIZES: Order[] = sortAwards('odds')
   }))
 /** 예하 마케팅팀이 지킬 선 */
 export const MARKETING_RULES = [
-  { title: '재직 중(공무원 겸직 안전선)', body: '수익·영업·판매는 하지 않습니다. 시장조사, 타깃·가격 가설, 무료 콘텐츠 기획, 앱 소개·랜딩 카피 초안만 준비합니다.' },
+  { title: '재직 중(겸직 안전선)', body: '수익·영업·판매는 하지 않습니다. 시장조사, 타깃·가격 가설, 무료 콘텐츠 기획, 앱 소개·랜딩 카피 초안만 준비합니다.' },
   { title: '퇴직·사업자 등록 후', body: '‘실전 가동’으로 전환할 예정입니다. 광고 소재는 영상·미디어본부와 연계합니다.' },
 ] as const

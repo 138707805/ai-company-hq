@@ -72,7 +72,7 @@ test('비서실 채팅: 지시·보고·결과물·대화가 말풍선으로 보
   }
 })
 
-test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 켜면 instruct:true로 보내며, 위험한 말은 승인 안내만 보여 준다', async ({ page }) => {
+test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 켜면 instruct:true로 보내며, 위험한 말은 보류로 접수된다고 알린다', async ({ page }) => {
   const posts: unknown[] = []
   let sent = false
   await page.route('**/api/chat', (route) => {
@@ -119,7 +119,7 @@ test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 �
   await expect(input).toHaveValue('')
 
   await input.fill('카드 결제해 줘')
-  await expect(page.locator('.chat-form .assign')).toContainText('승인 필요 · 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 바로 실행하지 않습니다')
+  await expect(page.locator('.chat-form .assign')).toContainText('보류로 접수돼요')
 })
 
 test('공모전 최종 승인 게이트 배지: Track 2(Cell-Scientist·Orbit-Scientist)는 소속기관 승인 필수·자동 제출 금지로 보인다', async ({ page }, info) => {

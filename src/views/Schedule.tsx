@@ -4,18 +4,20 @@ import { CALENDAR_TEAM, RESERVATION_TEAM, type PartOf } from '../data'
 import { kstDate } from '../logic'
 import { SHIFT_LABEL, agenda, coversDate, formatAt, shiftCycle, upcoming, type Shift } from '../ops'
 import { AUTOMATIONS } from '../parts'
+import { PersonalHint } from './Personal'
 import { Facts, Orders, UnitHead, When, usePart } from './Unit'
 
 const WEEK = ['월', '화', '수', '목', '금', '토', '일']
 
-export default function Schedule({ state, now, check, instruct }: ViewProps) {
+export default function Schedule({ state, now, check, instruct, link }: ViewProps) {
   const [part, setPart] = usePart<PartOf<'schedule'>>()
   const [offset, setOffset] = useState(0)
   const items = agenda(state, now)
   const open = upcoming(items)
   const today = kstDate(now)
-  const cycle = shiftCycle(today, offset)
-  const weeks = [0, 7, 14, 21].map((i) => cycle.slice(i, i + 7))
+  const rota = state.personal?.shift
+  const cycle = rota ? shiftCycle(today, rota, offset) : []
+  const weeks = Array.from({ length: cycle.length / 7 }, (_, i) => cycle.slice(i * 7, i * 7 + 7))
 
   const plans = (
     <section aria-labelledby="plans-title">
@@ -51,17 +53,24 @@ export default function Schedule({ state, now, check, instruct }: ViewProps) {
       </ul>
     </section>
   )
-  const shifts = (
+  const shifts = !rota ? (
     <section aria-labelledby="shifts-title">
       <div className="head">
-        <h2 id="shifts-title">28일 교대근무</h2>
+        <h2 id="shifts-title">교대근무</h2>
+      </div>
+      <PersonalHint missing link={link} />
+    </section>
+  ) : (
+    <section aria-labelledby="shifts-title">
+      <div className="head">
+        <h2 id="shifts-title">{cycle.length}일 교대근무</h2>
         <p>
-          {formatAt(cycle[0].date)} ~ {formatAt(cycle.at(-1)!.date)}. 주간 7일 뒤 야간 1일과 비번 2일을 되풀이합니다.
+          {formatAt(cycle[0].date)} ~ {formatAt(cycle.at(-1)!.date)}
         </p>
         <div className="pager">
-          <button type="button" onClick={() => setOffset(offset - 1)}>이전 4주</button>
-          <button type="button" disabled={!offset} onClick={() => setOffset(0)}>이번 4주</button>
-          <button type="button" onClick={() => setOffset(offset + 1)}>다음 4주</button>
+          <button type="button" onClick={() => setOffset(offset - 1)}>이전 {weeks.length}주</button>
+          <button type="button" disabled={!offset} onClick={() => setOffset(0)}>이번 {weeks.length}주</button>
+          <button type="button" onClick={() => setOffset(offset + 1)}>다음 {weeks.length}주</button>
         </div>
       </div>
       <ul className="legend" aria-label="근무 표시">

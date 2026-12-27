@@ -66,7 +66,7 @@ for (const tab of ['overview', 'org'] as const)
     const phone = info.project.name === 'android'
     await page.goto(`/#/${tab}`)
     const tree = page.getByRole('list', { name: '전사 조직도' })
-    await expect(tree.locator('.node').last()).toContainText('만료 혜택 2·지원금 5')
+    await expect(tree.locator('.node').last()).toContainText('만료 혜택 2·지원금 0')
     await expect(tree).toContainText('$171.78 · −725분')
     await expect(tree).toContainText('완료 자산 4편')
     for (const width of widths(info.project.name)) {

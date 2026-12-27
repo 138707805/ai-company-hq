@@ -154,7 +154,7 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
     for (const key of LOCAL_ONLY) saveKey(key, secret[key])
     open()
     fireEvent.click(screen.getByRole('button', { name: '전체 데이터 초기화', hidden: true }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('계정 점검표와 직접 추가한 앱은 내보낸 파일에 들어가지 않습니다.')
+    expect(screen.getByRole('dialog')).toHaveTextContent('계정 점검표, 직접 추가한 앱, 개인 현황은 내보낸 파일에 들어가지 않습니다.')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
     for (const key of LOCAL_ONLY) expect(localStorage.getItem(PREFIX + key)).toBeNull()
   })
