@@ -387,6 +387,27 @@ pre { max-height: 320px; margin: 0; padding: 14px; overflow: auto; border-radius
 .hero p + p { justify-content: start; gap: 0 6px; margin-block: -2px 8px; font-size: 0.9375rem; }
 .hero strong { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; color: var(--ink); }
 
+/* 비서실 보고: 첫 화면에 다 들어오게 항목마다 두 줄에서 자르고, 전체 글은 title에 둔다 */
+.day { display: grid; gap: 10px; margin-bottom: 12px; font-size: 0.875rem; }
+.day-head { display: flex; align-items: center; gap: 8px; }
+.day-head svg { flex: none; color: var(--label); }
+.day :is(.day-head, .day-login) > :last-child { margin-left: auto; }
+.day-login { display: flex; align-items: center; gap: 12px; }
+.day-login .live { padding-inline: 16px; border-radius: var(--r-s); background: var(--fill); font-weight: 600; }
+.day-jobs li { padding-block: 8px; }
+.day-jobs li + li { border-top: 1px solid var(--line); }
+.day-jobs p { overflow-wrap: anywhere; }
+.day-jobs p + p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.day-jobs .badge { max-width: 100%; border-radius: 10px; line-height: 20px; white-space: normal; }
+.day-jobs time { color: var(--label); font-size: 0.75rem; }
+.day-core { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 8px 12px; border-radius: var(--r-s); background: var(--fill); font-size: 0.8125rem; }
+.day-core > div { display: flex; gap: 6px; min-width: 0; }
+.day-core dt { flex: none; color: var(--label); }
+.day-core dd { min-width: 0; overflow-wrap: anywhere; }
+.day-actions, .push .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.push { margin-bottom: 12px; }
+.push > [role='status']:empty { display: none; }
+
 /* 카드 전체를 덮는 링크 */
 .cover { position: absolute; inset: 0; border-radius: inherit; transition: background-color 0.15s; }
 .cover:hover { background: light-dark(rgb(24 24 48 / 0.03), rgb(255 255 255 / 0.035)); }
@@ -602,6 +623,9 @@ legend { padding: 0; font-weight: 600; }
 .live-board { margin-bottom: 12px; }
 .live-board .tools { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
 .live-board > :is(.form-actions, .tools + .tools) { margin-top: 12px; }
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.board-head > button { margin-left: auto; }
+.board-head > small { flex-basis: 100%; }
 .jobs > li + li { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .jobs { font-size: 0.875rem; overflow-wrap: anywhere; }
 .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; margin-block: 8px; } /* 여러 AI의 결과를 나란히 */

@@ -136,6 +136,7 @@ export interface QaLog {
 }
 /** 이미 끝나 배포까지 한 검수 */
 export const QA_HISTORY: QaLog[] = [
+  { id: 'ceo-hq-v2.14.0', name: '범용 비서실 v2.14.0', division: 'dev', verdict: 'pass', note: '30일 로그인 유지 세션 쿠키 · 구버전 캐시 자동 차단 · 버전 배지 · PR #28 · main fe16954 배포', tests: '단위 1112/1112 · E2E 345/345 · 라이브 13/13', at: '2026-12-27 10:23', by: CHECKER },
   { id: 'ceo-hq-v2.13.0', name: '범용 비서실 v2.13.0', division: 'dev', verdict: 'pass', note: '명령창 모바일 중복 렌더 수리 · 서버 전송 상태·1탭 토큰 연결 · 개발본부 유지보수팀 · PR #27 · main ea54b07 배포', tests: '단위 1066/1066 · E2E 333/333 · 라이브 20/20', at: '2026-12-27 08:59', by: CHECKER },
   { id: 'ceo-hq-v2.12.0', name: '범용 비서실 v2.12.0', division: 'dev', verdict: 'pass', note: '실→본부→팀 명칭 통일 · 보안실 원격·인프라팀 · 정보본부 4팀 · 업무 분배표 · PR #26 · main 30b3413 배포', tests: '단위 1042/1042 · E2E 325/325 · 라이브 18/18', at: '2026-12-27 04:55', by: CHECKER },
   { id: 'ceo-hq-v2.11.0', name: '범용 비서실 v2.11.0', division: 'dev', verdict: 'pass', note: '실익관리본부·4×2 대칭 조직도·정보본부 2팀·관리자 콘솔 허브·조직진단·서버 자동 대행 · PR #25 · main 1554103 배포', tests: '단위 993/993 · E2E 309/309 · 라이브 17/17', at: '2026-12-27 00:25', by: CHECKER },

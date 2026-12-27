@@ -3,7 +3,7 @@ import { expectLayer, expectTab, go, test } from './fixtures'
 
 const panel = (page: Page) => page.getByRole('dialog', { name: 'CEO 명령창' })
 const input = (page: Page) => page.getByLabel('화면 명령 또는 업무 지시')
-const openPanel = (page: Page) => page.getByRole('button', { name: '명령창 열기' }).click()
+const openPanel = (page: Page) => page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
 async function say(page: Page, text: string) {
   await input(page).fill(text)
   await input(page).press('Enter')
@@ -94,7 +94,7 @@ test('업무 지시를 저장하고, 완료하고, 복사하고, 지운다', asy
 test('명령창을 연 채 뒤로가거나 Escape를 누르면 명령창만 닫히고 탭은 그대로다', async ({ page }) => {
   await page.goto('/')
   await go(page, 'contests')
-  const opener = page.getByRole('button', { name: '명령창 열기' })
+  const opener = page.getByRole('banner').getByRole('button', { name: '명령창 열기' })
   const ways = [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.getByRole('button', { name: '명령창 닫기' }).click()]
   for (const close of ways) {
     await opener.click()

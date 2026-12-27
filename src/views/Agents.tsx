@@ -6,6 +6,7 @@ import { divisionName } from '../commands'
 import { focusSoon } from '../focus'
 import { copyPlain } from '../handover'
 import { qaItemOf } from '../relay'
+import { memoOf, senderOf } from '../sender'
 import { dutyOf } from './Acting'
 import { At } from './Live'
 import RelayBar, { AutoRelaySwitch } from './Relay'
@@ -15,11 +16,18 @@ const SHOWN = 10
 const STATES: Record<Report['state'], string> = { doing: '진행 중', done: '보고됨', failed: '실패' }
 const TIMES: Record<Report['state'], string> = { doing: '시작한 시각', done: '보고 받은 시각', failed: '실패한 시각' }
 
+/** 보고 글. 부서 이름(`[정보본부] …`)으로 시작하면 이름만 발신자 칩으로 뗀다. */
+function Memo({ text }: { text: string }) {
+  const memo = memoOf(text)
+  return <p>{memo !== text && <><span className="badge">[{senderOf({ note: text })}]</span> </>}{memo}</p>
+}
+
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
 export default function Agents(props: ViewProps) {
   const { state, live, ask, announce, link, requestQa, now } = props
   const [made, setMade] = useState<{ ai: AiId; code: string } | null>(null)
   const [calling, setCalling] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   const { commands = [], reports = [] } = state
   const { acting, queue } = dutyOf(props)
   const board = commands
@@ -43,12 +51,21 @@ export default function Agents(props: ViewProps) {
     await live.call(path, body)
     setCalling('')
   }
+  async function refresh() {
+    setRefreshing(true)
+    await live.refresh()
+    setRefreshing(false)
+  }
   const copy = async (text: string, what: string) => ((await copyPlain(text)) ? announce(`${what} 복사했습니다.`) : announce('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요', true))
 
   return (
     <div className="tools">
       <article className="card stack" aria-label="AI 업무 게시판">
-        <h3>AI 업무 게시판</h3>
+        <div className="board-head">
+          <h3>AI 업무 게시판</h3>
+          <button type="button" aria-label="AI 업무 게시판 새로고침" aria-busy={refreshing} onClick={() => refreshing || void refresh()}>새로고침</button>
+          <small>{refreshing ? '새로 받는 중입니다' : live.at && <At iso={live.at} label="마지막 동기화" />}</small>
+        </div>
         <p className="note">보고가 오면 GPT가 자동으로 한 번 검수합니다. ‘보완 필요’나 ‘확인 필요’면 CEO 결재 앞에서 막히고, 다시 검수받거나 대표가 사유를 적어 예외로 넘깁니다.</p>
         <AutoRelaySwitch {...props} />
         {board.length ? (
@@ -68,7 +85,7 @@ export default function Agents(props: ViewProps) {
                         <li key={ai}>
                           <b>{aiName(ai)}</b> <span className={r ? `badge ${r.state === 'failed' ? 'warn' : 'on'}` : 'badge'}>{r ? STATES[r.state] : '대기'}</span>
                           {r && <small><At iso={r.at} label={TIMES[r.state]} /></small>}
-                          {r?.text && <p>{r.text}</p>}
+                          {r?.text && <Memo text={r.text} />}
                           {ai === 'gemini' && (!r || r.state === 'failed') && (
                             <button
                               type="button"

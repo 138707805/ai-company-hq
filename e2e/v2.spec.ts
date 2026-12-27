@@ -248,7 +248,7 @@ test('권한대행 토글은 새로고침해도 남고, 명령창에 보류 범�
   await page.reload()
   await expect(toggle).toBeChecked()
   await expect(page.locator('.acting-on')).toHaveText('권한대행 모드 ON')
-  await button(page, '명령창 열기').click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toContainText('돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다')
   await input(page).fill('시크릿 점검해줘')
   await expect(page.locator('#command-assign')).toHaveText('담당: 보안실 · 도구: 브라우저 100% 로컬 분석')
@@ -367,13 +367,13 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   await go(page, 'overview')
   await page.getByRole('radio', { name: '듀엣 단독 비상 모드' }).click()
   await expect.poll(() => calls.at(-1)?.body).toEqual({ action: 'mode', mode: 'duet' })
-  await button(page, '명령창 열기').click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await input(page).fill('버그 고쳐줘')
   await input(page).press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('첫 줄 조언')
-  const pressed = calls.filter((c) => c.path !== '/api/commands') // 로그인했으면 명령창이 처리 상태도 따로 읽는다.
+  const pressed = calls.filter((c) => c.path !== '/api/commands') // 로그인했으면 홈과 명령창이 처리 상태도 따로 읽는다.
   expect(pressed.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
-  expect(pressed.map((c) => c.path)).toEqual(['/api/state', '/api/ask', '/api/command', '/api/command'])
+  expect(pressed.map((c) => c.path)).toEqual(['/api/push/status', '/api/state', '/api/ask', '/api/push/status', '/api/command', '/api/command']) // 알림 상태는 보안실과 홈이 한 번씩 읽는다.
 })
 
 test('KV가 없어도 현황 브리핑은 규칙 기반 요약을 보여 준다', async ({ page }) => {

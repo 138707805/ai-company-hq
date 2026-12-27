@@ -84,7 +84,7 @@ test('개요의 명령창으로 본부를 옮겨 다녀도 엔트리는 하나�
   await page.goto('about:blank')
   await page.goto('/')
   for (const [text, tab] of [['공모전', 'contests'], ['비용', 'costs'], ['보안실', 'security']] as const) {
-    await page.getByRole('button', { name: '명령창 열기' }).click()
+    await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
     await expectLayer(page, 1)
     await page.getByLabel('화면 명령 또는 업무 지시').fill(text)
     await page.getByLabel('화면 명령 또는 업무 지시').press('Enter')

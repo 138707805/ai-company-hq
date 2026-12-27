@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
+import { toolOf } from '../commands'
 import type { PartOf } from '../data'
 import { OFFLINE, api, assistOf, linkAfter, signedIn, type Assist } from '../kv'
 import { kstMinute } from '../logic'
@@ -120,7 +121,9 @@ export default function Intel(props: ViewProps) {
           if (!feeds.message) feeds.load() // 아직 한 번도 부르지 않았을 때만
         }}
         panel
-      />
+      >
+        <p><b>담당 AI·도구</b> {toolOf('intel')}</p>
+      </UnitHead>
       <section aria-labelledby="teams-title">
         <div className="head">
           <h2 id="teams-title">예하 {INTEL_TEAMS.length}팀</h2>

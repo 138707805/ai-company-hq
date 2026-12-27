@@ -52,7 +52,7 @@ refused('연결 확인은 로그인했을 때만 KV 연결됨으로 바뀌고, �
   await page.context().clearCookies() // 연결됐던 뒤에도 로그인이 풀리면 푼다.
   await button(page, '연결 확인').click()
   await rejected()
-  expect(calls).toHaveLength(3) // 한 번 누르면 한 번만 부른다.
+  expect(calls.map((c) => c.path)).toEqual(['/api/state', '/api/push/status', '/api/state', '/api/state']) // 한 번 누르면 한 번만 부르고, 로그인하면 알림 상태를 한 번 읽는다.
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))).not.toMatch(/e2e-only-value|wrong-value/)
 })
 

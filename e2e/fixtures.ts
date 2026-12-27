@@ -1,6 +1,6 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 
-export const VERSION = '2.14.0'
+export const VERSION = '2.15.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -24,11 +24,18 @@ async function serveAuth(context: BrowserContext) {
   })
 }
 
+/** 로그인한 채 홈이나 보안실을 열면 스스로 부르는 두 곳의 기본 답. 테스트가 page.route로 정한 답이 먼저다. */
+async function serveHome(context: BrowserContext) {
+  await context.route('**/api/commands?*', (route) => route.fulfill({ json: { configured: true, commands: [] } }))
+  await context.route('**/api/push/*', (route) => route.fulfill({ json: { configured: false, count: 0 } }))
+}
+
 /** 모든 테스트에서 콘솔 오류, 실패한 요청, 외부 요청이 없는지 함께 검사한다. */
 export const test = base.extend<{ auth: void; clean: void }>({
   auth: [
     async ({ context, page }, use) => {
       await serveAuth(context)
+      await serveHome(context)
       await use()
       // 답을 만들다 테스트가 끝나도 다음 테스트의 오류로 남지 않게 한다.
       await Promise.all([context, page].map((on) => on.unrouteAll({ behavior: 'ignoreErrors' })))
@@ -109,6 +116,9 @@ export async function expectTab(page: Page, tab: Tab, query = '') {
   await expect(page.locator('main h2').first()).toHaveText(query.includes('division=dev') ? '개발본부' : TITLES[tab][1])
   expect(new URL(page.url()).hash).toBe(`#/${tab}${query}`)
 }
+
+/** 홈의 요약 보고가 헤더 아래 카드 간격(8px)만큼 떨어져 놓이게 넘긴다. 그 위에는 비서실 보고가 있다. */
+export const scrollToReport = (page: Page) => page.evaluate(() => scrollBy(0, document.querySelector('.report')!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom - 8))
 
 /** 히스토리에 남은 편집기·모달 엔트리 수가 n이 될 때까지 기다린다. */
 export const expectLayer = (page: Page, n: number) => expect.poll(() => page.evaluate(() => history.state?.layer ?? 0)).toBe(n)

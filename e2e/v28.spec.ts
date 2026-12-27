@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TOKEN, expectTab, go, sessionOf, test } from './fixtures'
+import { TOKEN, expectTab, go, scrollToReport, sessionOf, test } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
 const HOOK = 'https://ai-company-hq-3y8.pages.dev/api/github'
@@ -225,22 +225,24 @@ test('긴급 결재 배너: 세 수를 보이고 그 화면으로 가며, 닫으
 })
 
 for (const now of ['2026-12-25T15:00:00+09:00', '2026-12-27T15:00:00+09:00'])
-  test(`390×700의 첫 화면(${now.slice(0, 10)})에 배너가 세 수를 다 보여도 요약 보고와 KPI 네 칸이 스크롤 없이 보이고, 320px에서도 넘치지 않는다`, async ({ page }) => {
+  test(`390×700의 첫 화면(${now.slice(0, 10)})에 배너가 세 수를 다 보여도 비서실 보고가 스크롤 없이 보이고, 넘기면 요약 보고와 KPI 네 칸이 한 화면에 보이며, 320px에서도 넘치지 않는다`, async ({ page }) => {
     await seed(page)
     await page.clock.setFixedTime(new Date(now))
     await page.setViewportSize({ width: 390, height: 700 })
     await page.goto('/')
     await expect(banner(page).getByRole('link')).toHaveCount(3)
-    const hidden = () =>
-      page.evaluate(() => {
+    const hidden = (selector: string) =>
+      page.evaluate((selector) => {
         const [top, bottom] = [document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('nav')!.getBoundingClientRect().top]
-        return [...document.querySelectorAll('.urgent, .urgent a, .report, .report dl > div, .kpi')].filter((el) => {
+        return [...document.querySelectorAll(selector)].filter((el) => {
           const r = el.getBoundingClientRect()
           return r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth
         }).map((el) => el.className || el.textContent)
-      })
-    expect(await hidden()).toEqual([])
+      }, selector)
+    expect(await hidden('.urgent, .urgent a, .day, .day-core > div, .day :is(a, button)')).toEqual([])
     expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(48) // 한 줄
+    await scrollToReport(page)
+    expect(await hidden('.report, .report dl > div, .kpi')).toEqual([])
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 700 })
       expect(await layout(page), `${width}px`).toEqual(fine)
