@@ -148,7 +148,7 @@ describe('보내기', () => {
     expect([response.status, JSON.parse(text)]).toEqual([200, { configured: true, ok: true, sent: 1, failed: 2, removed: 2, total: 5, from: '정보본부' }])
     for (const secret of ['fcm', keys.p256dh, keys.auth, vapid.VAPID_PRIVATE_KEY!, SECRET]) expect(text).not.toContain(secret)
     expect(saved().map((d) => d.endpoint)).toEqual(['ok-201', 'busy-500', 'down'].map(endpoint))
-    const [url, { method, headers, body }] = sent.mock.calls[0]
+    const [url, { method, headers, body }] = sent.mock.calls.find(([to]) => to === endpoint('ok-201'))! // 동시에 보내므로 순서는 정해져 있지 않다.
     expect([url, method, headers]).toEqual([endpoint('ok-201'), 'POST', { TTL: '60', Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: expect.stringMatching(/^vapid t=[\w-]+\.[\w-]+\.[\w-]{86}, k=/) }])
     expect(String((headers as Record<string, string>).Authorization).endsWith(`k=${vapid.VAPID_PUBLIC_KEY}`)).toBe(true)
     expect([...(body as Uint8Array).slice(16, 21)]).toEqual([0, 0, 16, 0, 65])
