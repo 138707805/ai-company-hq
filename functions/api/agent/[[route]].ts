@@ -1,6 +1,6 @@
 // AI마다 따로 받은 연결 코드로 맡은 지시와 현황을 읽고, 결과와 인수인계 메모만 남기는 공통 통로. 지우기, 결제, 제출, 설정, 모드 변경은 없다.
 import { HEARTBEAT_TTL_MS, queueMode, type Duty } from '../../../src/acting'
-import { AIS, headOf, isAi, owners, reportId, type AiId } from '../../../src/agents'
+import { AIS, headOf, isAi, isAssistant, owners, reportId, type AiId } from '../../../src/agents'
 import { LEGAL_DIRECT, isUrgent } from '../../../src/data'
 import { handover } from '../../../src/handover'
 import { LEGAL_PANELS, doneIn } from '../../../src/legal'
@@ -141,14 +141,14 @@ async function pin(request: Request, env: LiveEnv): Promise<Response> {
   return json({ ok: true, acting, auto, transitions })
 }
 
-/** 대표가 AI의 연결 코드를 만들거나 끊는다. 코드는 이 응답에만 있고 DB에는 해시만 남는다. */
+/** 대표가 AI의 연결 코드를 만들거나 끊는다. 코드는 이 응답에만 있고 DB에는 해시만 남는다. 어사이드·GPT 닷츠의 키는 /mcp 전용이다(이 통로 /api/agent는 서열 3종만 쓴다). */
 async function key(request: Request, env: LiveEnv): Promise<Response> {
   const accepted = await accept(request, env, Date.now())
   if (accepted instanceof Response) return accepted
   const { HQ_DB: db } = env
   if (!db) return json({ error: 'db_missing' }, 501)
   const { ai, on } = accepted.body
-  if (!isAi(ai) || typeof on !== 'boolean') return json({ error: 'invalid_agent' }, 400)
+  if (!isAssistant(ai) || typeof on !== 'boolean') return json({ error: 'invalid_agent' }, 400)
   if (!on) {
     await run(db, ['DELETE FROM agents WHERE id = ?1', ai])
     return json({ ok: true })

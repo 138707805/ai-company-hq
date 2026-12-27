@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { signalLeft } from '../acting'
-import { AIS, MUSE_LIMIT, aiName, guide, owners, taskReports, type AiId, type Report } from '../agents'
+import { AIS, MCP_AIS, MCP_PATH, MUSE_LIMIT, aiName, guide, isMcpAi, mcpGuide, owners, taskReports, type AssistantId, type Report } from '../agents'
 import type { ViewProps } from '../App'
 import Artifacts from '../Artifacts'
 import { divisionName } from '../commands'
@@ -26,7 +26,7 @@ function Memo({ text }: { text: string }) {
 /** 여러 AI가 맡은 지시와 보고, 그리고 AI마다의 연결. 실시간 연결을 켠 동안에만 있다. */
 export default function Agents(props: ViewProps) {
   const { state, live, ask, announce, link, requestQa, now } = props
-  const [made, setMade] = useState<{ ai: AiId; code: string } | null>(null)
+  const [made, setMade] = useState<{ ai: AssistantId; code: string } | null>(null)
   const [calling, setCalling] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const { commands = [], reports = [] } = state
@@ -36,13 +36,13 @@ export default function Agents(props: ViewProps) {
     .filter((c) => !c.done || reports.some((r) => r.command === c.id))
     .slice(0, SHOWN)
 
-  async function connect(ai: AiId) {
+  async function connect(ai: AssistantId) {
     const code = await live.setAgent(ai, true)
     if (!code) return
     setMade({ ai, code })
     focusSoon('agent-code')
   }
-  async function cut(ai: AiId) {
+  async function cut(ai: AssistantId) {
     if ((await live.setAgent(ai, false)) === null) return
     setMade(null)
     announce(`${aiName(ai)} 연결을 끊었습니다. 그 코드로는 더 읽거나 보고할 수 없습니다.`)
@@ -58,6 +58,8 @@ export default function Agents(props: ViewProps) {
     setRefreshing(false)
   }
   const copy = async (text: string, what: string) => ((await copyPlain(text)) ? announce(`${what} 복사했습니다.`) : announce('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요', true))
+  const mcpUrl = `${location.origin}${MCP_PATH}`
+  const madeMcp = made !== null && isMcpAi(made.ai)
 
   return (
     <div className="tools">
@@ -146,16 +148,50 @@ export default function Agents(props: ViewProps) {
             )
           })}
         </ul>
+        <h4 className="mcp-title">MCP로 연결하는 비서 AI 2종 <small>권한대행 서열 밖 · 공용 원격 MCP</small></h4>
+        <ul className="orders mcp-list" aria-label="MCP 비서 AI">
+          {MCP_AIS.map(({ id, name, title, note }) => {
+            const agent = live.agents.find((a) => a.id === id)
+            const left = signalLeft(agent?.seen, now)
+            return (
+              <li key={id} className="mcp-ai">
+                <div>
+                  <p>
+                    <span className="badge">MCP</span> <b>{title}</b>{' '}
+                    <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>
+                  </p>
+                  {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /> · {left! >= 0 ? `신호 유효 ${Math.ceil(left! / 60_000)}분 남음` : '신호 끊김'}</small>}
+                  <small className="mcp-url">
+                    MCP URL: <code>{mcpUrl}</code>
+                    <button type="button" aria-label={`${name} MCP URL 복사`} onClick={() => copy(mcpUrl, 'MCP URL을')}>복사</button>
+                  </small>
+                  <small>{note}</small>
+                  <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣고 → HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태 읽기와 보고 기록 3개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
+                </div>
+                <div className="mcp-actions">
+                  <button type="button" aria-label={`${name} MCP 키 ${agent ? '다시 ' : ''}만들기`} onClick={() => (agent ? ask(`${name}의 MCP 키를 다시 만들까요? 지금 쓰는 키는 바로 막힙니다.`, () => void connect(id)) : void connect(id))}>
+                    {agent ? '새 키' : 'MCP 키 만들기'}
+                  </button>
+                  {agent && <button type="button" aria-label={`${name} 연결 끊기`} onClick={() => ask(`${name}의 MCP 키를 끊을까요? 이미 받은 보고는 남습니다.`, () => void cut(id))}>끊기</button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
         {made && (
           <div className="agent-code">
             <label>
-              {aiName(made.ai)} 연결 코드
+              {aiName(made.ai)} {madeMcp ? 'MCP 키' : '연결 코드'}
               <input id="agent-code" readOnly value={made.code} onFocus={(e) => e.target.select()} />
             </label>
-            <p className="note">지금 한 번만 보입니다. 안내문은 {aiName(made.ai)} 대화에 붙여넣고, 코드는 대화가 아니라 그 AI가 비밀값을 받는 칸에만 넣으세요.</p>
+            <p className="note">
+              {madeMcp
+                ? `지금 한 번만 보입니다. 이 키를 ${aiName(made.ai)}의 MCP 설정 HTTP 헤더 Authorization: Bearer 값에 넣고, 키는 대화에 남기지 마세요.`
+                : `지금 한 번만 보입니다. 안내문은 ${aiName(made.ai)} 대화에 붙여넣고, 코드는 대화가 아니라 그 AI가 비밀값을 받는 칸에만 넣으세요.`}
+            </p>
             <div className="form-actions">
-              <button type="button" className="primary" onClick={() => copy(guide(location.origin), '안내문을')}>안내문 복사</button>
-              <button type="button" onClick={() => copy(made.code, '연결 코드를')}>코드 복사</button>
+              <button type="button" className="primary" onClick={() => copy(isMcpAi(made.ai) ? mcpGuide(location.origin, made.ai) : guide(location.origin), '안내문을')}>안내문 복사</button>
+              <button type="button" onClick={() => copy(made.code, madeMcp ? 'MCP 키를' : '연결 코드를')}>{madeMcp ? '키 복사' : '코드 복사'}</button>
               <button type="button" onClick={() => { setMade(null); focusSoon('live-title') }}>닫기</button>
             </div>
           </div>

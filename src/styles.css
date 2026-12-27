@@ -661,6 +661,16 @@ legend { padding: 0; font-weight: 600; }
 .command-ai .note { flex-basis: 100%; }
 .live-board .orders div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+/* MCP로 연결하는 비서 AI 2종(어사이드·GPT 닷츠). 서열 3종 목록 아래에 따로 둔다. */
+.mcp-title { margin-top: 8px; }
+.mcp-title small { display: block; margin-top: 2px; color: var(--label); font-weight: 500; }
+.live-board .orders li.mcp-ai { flex-direction: column; align-items: stretch; gap: 8px; }
+.mcp-ai p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.mcp-ai .mcp-url { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block: 4px; }
+.mcp-url code, .five-ais code { min-width: 0; padding: 2px 6px; border-radius: 6px; background: var(--fill); font: 0.8125rem/1.5 var(--mono); overflow-wrap: anywhere; word-break: break-all; }
+.live-board .orders .mcp-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 8px; }
+.five-ais .badge { margin-right: 2px; }
+
 /* 연결 진단 */
 .live-board > :is(.diagnosis, .diagnosis + .tools) { margin-top: 12px; }
 .diagnosis .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 24px; }

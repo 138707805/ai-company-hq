@@ -379,7 +379,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
               <span>{a.name}</span>
             </label>
           ))}
-          <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요. Gemini는 공개 자료 조사만 맡고, 거기서 ‘Gemini에 보내기’를 눌러야 구글로 가요.</p>
+          <p className="note">고르지 않으면 총괄 비서실이 맡고, 여럿을 고르면 결과를 나란히 받아요. AI가 직접 가져가는 것은 개요의 실시간 현황에서 연결했을 때뿐이에요. 어사이드·GPT 닷츠는 MCP로 연결한 뒤에 가져가며, 연결 전에는 ‘연동 준비됨 (미연결)’이에요. Gemini는 공개 자료 조사만 맡고, 거기서 ‘Gemini에 보내기’를 눌러야 구글로 가요.</p>
         </fieldset>
         <p className={message?.error ? 'command-status error' : 'command-status'} role="status">
           {listening ? (
