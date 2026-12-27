@@ -16,8 +16,8 @@ export type AiId = (typeof AIS)[number]['id']
  * 연동 준비만 된 상태(미연결)라서 서열에 끼워 넣지 않는다. 연결되기 전에는 거짓으로 연결됐다고 표시하지 않는다.
  */
 export const MCP_AIS = [
-  { id: 'aside', name: '어사이드', short: '어사이드', title: '어사이드 (Aside)', note: 'Custom MCP(HTTP Header Authorization: Bearer <토큰>) 즉시 지원. 서버 주소를 넣고 MCP 키를 Bearer 토큰으로 붙입니다.' },
-  { id: 'dots', name: 'GPT 닷츠', short: 'GPT 닷츠', title: 'GPT 닷츠 (ChatGPT Dots)', note: 'OAuth 2.1 + PKCE를 요구하는 커스텀 MCP 플러그인은 OAuth 2.1 래퍼 또는 연결 시 별도 인증이 필요합니다(이 버전에는 없음). Bearer 헤더를 받는 커스텀 MCP면 지금 주소로 바로 연결됩니다.' },
+  { id: 'aside', name: '어사이드', short: '어사이드', title: '어사이드 (Aside)', note: 'Custom MCP(HTTP Header Authorization: Bearer <토큰>) 즉시 지원. OAuth 2.1 + PKCE도 지원합니다: 어사이드에서 OAuth를 고르면 서버 주소만 넣고 대표 승인 화면에서 승인합니다.' },
+  { id: 'dots', name: 'GPT 닷츠', short: 'GPT 닷츠', title: 'GPT 닷츠 (ChatGPT Dots)', note: 'OAuth 2.1 + PKCE 지원: 커스텀 MCP 플러그인의 인증을 OAuth로 두고 서버 주소만 넣으면 브라우저에서 대표 승인 화면이 열립니다(결제·전화·발송·삭제 권한 없음). Bearer 헤더를 받는 커스텀 MCP면 MCP 키로도 바로 연결됩니다.' },
 ] as const
 export type McpAiId = (typeof MCP_AIS)[number]['id']
 /** 비서 AI 5종: 권한대행 서열 3종(AIS) + MCP로 연결하는 2종(MCP_AIS). 부서는 늘리지 않는다. */

@@ -3,7 +3,7 @@ import { TOKEN, expectTab, go, scrollToReport, sessionOf, test } from './fixture
 
 const at = '2026-12-25T06:00:00.000Z'
 const HOOK = 'https://ai-company-hq-3y8.pages.dev/api/github'
-const GATES = ['rule', 'facts', 'look', 'ceo']
+const GATES = ['rule', 'facts', 'look', 'anti', 'ceo']
 
 /** 지시 셋을 넣어 둔다: 보완 필요(④), 통과 가능에 게이트를 모두 채움(④), 게이트 하나를 남긴 통과 가능(④). */
 const orders = [['fix', '다음 주 일정 정리', '보완 필요\n- 근거가 없습니다'], ['pass', '보고서 다듬기', '통과 가능'], ['last', '발표 순서 정리', '통과 가능']] as const
@@ -13,7 +13,7 @@ const saved = {
   'ai-company-hq:v1:reports': orders.map(([command, , text]) => ({ command, ai: 'gpt', state: 'done', at, text })),
   'ai-company-hq:v1:qa': {
     requests: orders.map(([id, name]) => ({ id: `command-${id}`, name, division: 'schedule', note: '결과 검수' })),
-    marks: { 'command-fix': { gates: ['rule'] }, 'command-pass': { gates: GATES }, 'command-last': { gates: GATES.slice(0, 3) } },
+    marks: { 'command-fix': { gates: ['rule'] }, 'command-pass': { gates: GATES }, 'command-last': { gates: GATES.filter((g) => g !== 'ceo') } },
   },
 }
 
@@ -44,7 +44,7 @@ test('릴레이: GPT가 보완 필요라 하면 ⑤가 잠기고, 사유를 적�
   const bar = relay(page, '다음 주 일정 정리')
   const next = bar.getByRole('button', { name: '‘다음 주 일정 정리’ 다음 단계로' })
   await expect(next).toBeDisabled()
-  await expect(next).toHaveAccessibleDescription(/GPT 검수: 보완 필요 — 보완 후 다시 받거나 사유를 적고 예외 통과하세요.*검수 게이트 1\/4만/)
+  await expect(next).toHaveAccessibleDescription(/GPT 검수: 보완 필요 — 보완 후 다시 받거나 사유를 적고 예외 통과하세요.*검수 게이트 1\/5만/)
   await expect(bar.locator('.held')).toHaveText('④ 검수·법무 검문 막힘')
 
   const force = bar.getByRole('button', { name: '‘다음 주 일정 정리’ 사유 입력 후 강제 예외 통과' })

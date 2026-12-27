@@ -1,4 +1,5 @@
-// 검수실의 4대 게이트와 검수 큐, 판정. 화면, 요약 보고, 저장소 검사, functions/api/hq.ts가 함께 쓴다.
+// 검수실의 5대 독립 검수 게이트와 검수 큐, 판정. 화면, 요약 보고, 저장소 검사, functions/api/hq.ts가 함께 쓴다.
+// ④ 탈AI·자연스러움 게이트(제10조)는 검수실 산하 탈AI·자연스러움 검수팀이 본부와 따로 판정한다.
 import { STATUSES, UNITS, type Status, type UnitId } from './data'
 import { cleanText, isRecord, kstMinute, mergeProjects, type ProjectOverlay } from './logic'
 
@@ -7,6 +8,7 @@ export const QA_GATES = [
   { id: 'rule', name: '규정·금지어 0건' },
   { id: 'facts', name: '수치·출처·테스트 통과' },
   { id: 'look', name: '화면·워터마크·양식 육안 확인' },
+  { id: 'anti', name: '탈AI·자연스러움 기준 통과(제10조)' },
   { id: 'ceo', name: '제출/배포 전 CEO 선승인 확인' },
 ] as const
 export type GateId = (typeof QA_GATES)[number]['id']
@@ -19,6 +21,8 @@ export const MAX_REASON = 200
 export const REJECT_PRESETS = ['디자인/여백 수정', '수치·근거 보완', '보안/규정 재확인']
 export const CHECKER = '검수실(피클)'
 export const UNMEASURED = '아직 실측 검수 전'
+/** 영상·음성은 AI가 미세한 뉘앙스까지 다 듣지 못하므로 보고에 빠뜨리지 않는 정직 배지 */
+export const LISTEN_BADGE = '청취 확인 필요'
 
 /** 게이트의 실측 근거. ok는 확인을 마쳐 처음부터 체크해 두고, part는 일부만 확인했고, wait는 아직 남은 일이다. */
 export type Proof = readonly [state: 'ok' | 'part' | 'wait', text: string]
@@ -33,6 +37,8 @@ export interface QaItem {
   linkedProject?: string
   /** 큐에만 있다. 없으면 아직 실측하지 않은 것이다. */
   proof?: Record<GateId, Proof>
+  /** 영상·음성이라 귀로 들어야 하는 항목. 카드와 보고서에 ‘청취 확인 필요’ 배지를 붙인다. */
+  listen?: boolean
 }
 /** 항목마다 남기는 확인과 판정 */
 export interface QaMark {
@@ -57,33 +63,38 @@ export const QA_QUEUE: QaItem[] = [
     rule: ['ok', '금지어·소속 문구 0건 · 블라인드 유지'],
     facts: ['ok', 'pytest 35/35 · 모의심사 84.5/100 · 순열검정 p<0.01'],
     look: ['ok', '공식 6쪽 PDF · 9.5pt/140% · 5장·참고문헌 분리 육안 확인'],
+    anti: ['wait', '문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기'],
     ceo: ['wait', '익명 팀명 확정 · 소속 승인 · 최종 제출 승인 필요'],
   } },
   { id: 'orbit-scientist', name: 'Orbit-Scientist 폴리싱', division: 'contest', at: '2027-01-07T18:00', note: 'Track 2 공개 예비안 83.5점 · pytest 통과', proof: {
     rule: ['ok', '공개 데이터 전용 · 금지어 0건'],
     facts: ['ok', 'pytest 48/48 · 모의 83.5/100'],
     look: ['ok', '공식 6쪽 PDF 육안 확인'],
+    anti: ['wait', '문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기'],
     ceo: ['wait', '예비안 채택 여부 · 익명 팀명 · 최종 제출 승인'],
   } },
   { id: 'sangju-v3', name: '상주 삼백야 v3 서식2·3', division: 'contest', at: '2027-01-15T18:00', note: '서식2 3쪽 65%·여유 12줄 · 금지어 0건 · 손글씨 서명 대기', linkedProject: 'sangju', proof: {
     rule: ['ok', '금지어 0건'],
     facts: ['ok', '방문객 12만 명 · 예산 11억 원 현실화'],
     look: ['ok', '서식 2 3쪽(여유 12줄) · 서식 3 23쪽 육안 확인'],
+    anti: ['wait', '문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기'],
     ceo: ['wait', '흰 종이 손글씨 서명 사진 1장 · 서식 1/4/5/6 확인'],
   } },
   { id: 'lovefruit-ab', name: '사랑의열매 A·B 폴리싱', division: 'contest', at: '2027-01-15', note: 'A 복지 누락 영수증 82/100 · B 수면 부채 상환소 80/100 · 서명 대기', proof: {
     rule: ['ok', '금지어 0건'],
     facts: ['ok', '모의 82/100 · 80/100 · 출처 검증'],
     look: ['ok', 'A4 정확히 2쪽 양식 폴리싱 완료'],
+    anti: ['wait', '문서 탈AI 검수 전 — 번역투·1~2글자 고립 줄바꿈·템플릿 문구 확인 대기'],
     ceo: ['wait', '흰 종이 손글씨 서명 사진 1장'],
   } },
-  { id: 'daesung-ad', name: '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)', division: 'media', at: '2027-01-17T23:59', note: '4편 최종 QA FAIL 0건 · 제출 패키지 완성 · 청취·상업적 약관 확인 대기', linkedProject: 'daesung-ad', proof: {
+  { id: 'daesung-ad', name: '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)', division: 'media', at: '2027-01-17T23:59', note: '4편 최종 QA FAIL 0건 · 제출 패키지 완성 · 청취·상업적 약관 확인 대기', linkedProject: 'daesung-ad', listen: true, proof: {
     rule: ['ok', '워터마크 0건 · 공식 CI·제품 이미지 반영 · 복수 출품 제한 없음'],
     facts: ['part', 'D v2 81.8 · C v1 81.5 · A v4 77.8 · B v3 76.8 · 1920×1080 30fps · 30초 이상'],
     look: ['ok', '4편 규격·CI·고지·각주·워터마크 FAIL 0건'],
+    anti: ['wait', '청취 확인 필요 · TTS 낭독체·컷 리듬 2.5~5초·색 보정 탈AI 검수 대기'],
     ceo: ['wait', '청취 확인·상업적 약관 확인 후 유튜브 + Google Form 최종 제출 승인'],
   } },
-  { id: 'yuncho-v2', name: '《윤초》 v2 1차', division: 'media', at: '2027-01-30T23:59', note: '스토리리그 AI 예고편 112초 22컷 1차 컷' },
+  { id: 'yuncho-v2', name: '《윤초》 v2 1차', division: 'media', at: '2027-01-30T23:59', note: '스토리리그 AI 예고편 112초 22컷 1차 컷', listen: true },
 ]
 
 export type QaEntry = QaItem & QaMark & { /** 판정 시각. 마감(at)과 이름이 겹쳐 따로 둔다. */ judgedAt?: string }
@@ -162,7 +173,7 @@ export const qaLog = (qa?: QaState): QaLog[] => [
 
 const isText = (v: unknown) => typeof v === 'string'
 const isItem = (v: unknown) =>
-  isRecord(v) && [v.id, v.name, v.note].every(isText) && UNITS.some((u) => u.id === v.division) && v.at === undefined && v.proof === undefined && (v.linkedProject === undefined || isText(v.linkedProject))
+  isRecord(v) && [v.id, v.name, v.note].every(isText) && UNITS.some((u) => u.id === v.division) && v.at === undefined && v.proof === undefined && (v.linkedProject === undefined || isText(v.linkedProject)) && (v.listen === undefined || typeof v.listen === 'boolean')
 const isMark = (v: unknown) =>
   isRecord(v) &&
   Array.isArray(v.gates) &&

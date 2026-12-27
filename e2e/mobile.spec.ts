@@ -265,7 +265,7 @@ for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390,
     await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
     if (judged)
       await page.addInitScript(() => {
-        const [pass, at] = [{ gates: ['rule', 'facts', 'look', 'ceo'], verdict: 'pass' }, '2026-12-25T08:30:00.000Z']
+        const [pass, at] = [{ gates: ['rule', 'facts', 'look', 'anti', 'ceo'], verdict: 'pass' }, '2026-12-25T08:30:00.000Z']
         const marks = { ...Object.fromEntries(['cell-scientist-v3', 'orbit-scientist', 'sangju-v3', 'lovefruit-ab', 'daesung-ad'].map((id) => [id, { ...pass, at }])), 'yuncho-v2': { gates: [], verdict: 'reject', reason: '여백', at } }
         localStorage.setItem('ai-company-hq:v1:qa', JSON.stringify({ requests: [], marks }))
       })

@@ -40,7 +40,7 @@ const EVIDENCE: Record<UnitId, Evidence> = {
     why: '조치는 끝냈지만 감사가 자체 점검이고, 저장소 31개의 취약점 알림이 아직 꺼져 있습니다.',
   },
   qa: {
-    automations: ['4대 게이트', 'Workers AI 보조'],
+    automations: ['5대 게이트', '탈AI·자연스러움 검수팀', 'Workers AI 보조'],
     outputs: ['범용 비서실 v2.12.0(단위 1042/1042·E2E 325/325·라이브 18/18)', '대성 4편 최종 QA FAIL 0건', 'SafeLease 96/96', '오늘우주 184/184', 'SpeakFlow 585/585'],
     verified: 20,
     fresh: 10,

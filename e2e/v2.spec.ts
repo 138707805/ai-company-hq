@@ -188,7 +188,7 @@ test('공모전 화면은 포트폴리오 기대값을 먼저 보여 주고, 정
   await expectTab(page, 'contests')
 
   const card = page.locator('.contest').filter({ has: page.getByRole('heading', { name: 'Cell-Scientist 사전제안서' }) })
-  for (const text of ['Tier 1', '입상 추정 8~15%', '자체 추정 · 공식 확률 아님', '검수 중(게이트 3/4)']) await expect(card.getByText(text, { exact: true })).toBeVisible()
+  for (const text of ['Tier 1', '입상 추정 8~15%', '자체 추정 · 공식 확률 아님', '검수 중(게이트 3/5)']) await expect(card.getByText(text, { exact: true })).toBeVisible()
   await expect(card.getByRole('img', { name: 'Cell-Scientist 사전제안서 입상 추정 확률' })).toBeVisible()
   await expect(page.locator('.contest').filter({ hasText: '대성 AI 광고' })).toContainText('본선 추정 18~28%')
   await go(page, 'qa')

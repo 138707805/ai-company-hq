@@ -179,7 +179,7 @@ describe('공통 브릿지', () => {
       expect(shared).toEqual(all[0].shared)
       expect(shared.deadlines[0].name).not.toBe('팀 모임')
       expect(shared.legal[0].done).toBe(1)
-      expect(shared.qa).toContainEqual(expect.objectContaining({ gates: '2/4', state: 'reject' }))
+      expect(shared.qa).toContainEqual(expect.objectContaining({ gates: '2/5', state: 'reject' }))
     }
   })
 

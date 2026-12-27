@@ -77,7 +77,7 @@ describe('AI 연결: 어사이드·GPT 닷츠 카드', () => {
       expect(row).toHaveTextContent('Authorization: Bearer <MCP 키>')
     }
     expect(rows[0]).toHaveTextContent('Authorization: Bearer <토큰>')
-    expect(rows[1]).toHaveTextContent(/OAuth 2\.1 \+ PKCE.*별도 인증/)
+    expect(rows[1]).toHaveTextContent(/OAuth 2\.1 \+ PKCE 지원/)
     expect(mcpList()).not.toHaveTextContent('MCP 연결됨')
 
     fireEvent.click(within(rows[0] as HTMLElement).getByRole('button', { name: '어사이드 MCP URL 복사' }))

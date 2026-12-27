@@ -51,10 +51,10 @@ describe('결재 앞의 검문', () => {
   const legal = legalOf(command)
   it.each<[string, Partial<State>, RegExp[]]>([
     ['검수 항목이 없음', { legal }, [/^연결된 검수 항목이 없습니다/]],
-    ['게이트가 모자람', { legal, qa: checked(command, 3) }, [/^검수 게이트 3\/4만/]],
+    ['게이트가 모자람', { legal, qa: checked(command, 3) }, [/^검수 게이트 3\/5만/]],
     ['법무가 하나 남음', { legal: legal.slice(1), qa: checked(command) }, [/^법무 체크 1\/2: 공모전 출품의 소속기관 승인 확인 남음$/]],
     ['법무가 모두 남음', { qa: checked(command) }, [/외 1건 남음$/]],
-    ['둘 다 모자람', { qa: checked(command, 0) }, [/^검수 게이트 0\/4/, /^법무 체크 0\/2/]],
+    ['둘 다 모자람', { qa: checked(command, 0) }, [/^검수 게이트 0\/5/, /^법무 체크 0\/2/]],
   ])('%s이면 막는다', (_, change, reasons) => {
     const state = { ...change, relay: at(CHECKPOINT) }
     const now4 = view(command, state)
@@ -305,7 +305,8 @@ describe('#/qa의 자동 릴레이', () => {
     saveKey('autoRelay', true)
     render(<App />)
     expect(current()).toHaveTextContent('④ 검수·법무 검문 막힘')
-    fireEvent.click(within(screen.getByRole('article', { name: '공모전 제안서' })).getByRole('checkbox', { name: `공모전 제안서 ${QA_GATES[3].name}` }))
+    const article = within(screen.getByRole('article', { name: '공모전 제안서' }))
+    for (const gate of QA_GATES.slice(3)) fireEvent.click(article.getByRole('checkbox', { name: `공모전 제안서 ${gate.name}` }))
     expect(current()).toHaveTextContent('⑤ CEO 결재/완료')
   })
 })

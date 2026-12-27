@@ -25,9 +25,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.18.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.18.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.18.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.19.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.19.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.19.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -35,8 +35,8 @@ describe('헤더와 개요', () => {
     open('overview')
     const tree = within(screen.getByRole('region', { name: '조직도' })).getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
-      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 ', '법무실직속점검 0/19 ', '개발본부활성 2 예하 유지보수팀', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
-      '커리어·학습본부학습 앱 2·공고 5 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 ', '비용관리본부$171.78 · −725분 ',
+      'CEO (범용)', '총괄 비서실', '보안실직속조치 완료 6 ', '검수실직속검수 큐 6건 예하 탈AI·자연스러움 검수팀', '법무실직속점검 0/19 ', '개발본부활성 2 예하 유지보수팀', '공모전·전략본부공모전 3건 승인 대기 2', '영상·미디어본부완료 자산 4편 승인 대기 4',
+      '커리어·학습본부학습 앱 2·공고 5 ', '정보본부OSINT 4묶음 ', '일정관리본부다음 일정 D-1 예하 캘린더 통합팀', '비용관리본부$171.78 · −725분 ',
       '실익관리본부만료 혜택 3·지원금 5 예하 마케팅팀 (예비 · 휴면)',
     ])
     expect(within(screen.getByLabelText('핵심 지표')).getByText('D-7 이내 마감').parentElement).toHaveTextContent('2건')
@@ -890,7 +890,7 @@ describe('개요 링크와 프로젝트 필터', () => {
 
 describe('본부 화면', () => {
   it.each([
-    ['schedule', '일정관리본부', '일정과 교대근무 충돌을 살피고 마감을 알립니다'],
+    ['schedule', '일정관리본부', 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀)'],
     ['costs', '비용관리본부', '0원을 지키고 토큰·API 한도와 비용을 추적합니다'],
     ['intel', '정보본부', '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다'],
     ['media', '영상·미디어본부', '기획부터 렌더링까지 영상을 만듭니다'],
