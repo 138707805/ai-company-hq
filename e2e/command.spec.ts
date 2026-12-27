@@ -154,3 +154,27 @@ test('듣는 동안 주홍 점과 안내를 보이고, 들은 말을 입력칸�
   await expect(panel(page)).toBeHidden()
   await expectTab(page, 'media')
 })
+
+test('마이크 오류의 까닭과 코드는 스크롤하지 않아도 다 보인다', async ({ page }) => {
+  await page.addInitScript(() => {
+    class Fake {
+      onerror?: (e: object) => void
+      onend?: () => void
+      start() {
+        setTimeout(() => {
+          this.onerror?.({ error: 'service-not-allowed' })
+          this.onend?.()
+        })
+      }
+      abort() {}
+    }
+    for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, name, { value: Fake })
+    navigator.mediaDevices.getUserMedia = async () => new MediaStream()
+  })
+  await page.goto('/')
+  await openPanel(page)
+  await page.getByRole('button', { name: '말하기' }).click()
+  const problem = panel(page).getByRole('alert')
+  await expect(problem).toContainText('오류 코드: service-not-allowed / ok')
+  await expect(problem).toBeInViewport({ ratio: 1 })
+})

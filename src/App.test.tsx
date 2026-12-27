@@ -2,6 +2,7 @@ import { savePersonal } from './test-personal'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import ErrorBoundary from './ErrorBoundary'
 import { APPS, PROJECTS } from './data'
 import { DEFAULTS, PREFIX, exportJson, loadState } from './storage'
 import { TOKEN, logIn, mockServer } from './test-session'
@@ -27,9 +28,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 견본 여행, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.21.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.21.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.21.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.21.1')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.21.1' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.21.1')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -1116,19 +1117,89 @@ describe('명령창', () => {
       expect(location.hash).toBe('#/overview')
     })
 
-    it.each([
-      ['not-allowed', /권한이 꺼져/],
-      ['no-speech', /말소리가 들리지/],
-      ['network', /연결하지 못했어요/],
-      ['그 밖의 오류', /알아듣지 못했어요/],
-    ])('%s 오류는 사유를 알린다', (error, text) => {
+    const fail = async (error: string) => {
       const mic = listen()
-      act(() => {
+      await act(async () => {
         mic.onerror!({ error })
         mic.onend!()
       })
+    }
+    /** 실패한 뒤 마이크를 직접 열어 본 결과와 사이트 권한 */
+    const device = (opened: string | null, state = 'denied') => {
+      const stop = vi.fn()
+      const getUserMedia = vi.fn(async () => {
+        if (opened) throw new DOMException('', opened)
+        return { getTracks: () => [{ stop }] }
+      })
+      vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaDevices: { getUserMedia }, permissions: { query: async () => ({ state }) } }))
+      return { stop, getUserMedia }
+    }
+
+    it.each([
+      ['not-allowed', 'NotAllowedError', 'denied', /^마이크 권한이 꺼져 있어요.*not-allowed \/ NotAllowedError \/ denied/],
+      ['not-allowed', 'NotAllowedError', 'granted', /사이트 권한은 허용인데 기기가 마이크를 막고.*granted/],
+      ['service-not-allowed', null, 'granted', /마이크는 켜지는데.*작동하지 않아요.*service-not-allowed \/ ok \/ granted/],
+      ['audio-capture', 'NotFoundError', 'granted', /마이크를 찾지 못했어요/],
+      ['audio-capture', 'NotReadableError', 'granted', /통화나 녹음 중인 앱/],
+    ])('%s 오류는 마이크를 열어 보고(%s, %s) 까닭과 코드를 알린다', async (error, opened, state, text) => {
+      const { stop } = device(opened, state)
+      await fail(error)
       expect(screen.getByText(text)).toBeVisible()
+      expect(stop).toHaveBeenCalledTimes(opened ? 0 : 1) // 열어 본 마이크는 바로 놓는다.
       expect(screen.getByRole('button', { name: '말하기' })).toBeVisible()
     })
+
+    it.each([
+      ['no-speech', /말소리가 들리지/],
+      ['network', /연결하지 못했어요/],
+      ['aborted', /중간에 멈췄어요/],
+      ['그 밖의 오류', /알아듣지 못했어요/],
+    ])('%s 오류는 마이크를 열지 않고 사유와 코드를 알린다', async (error, text) => {
+      const { getUserMedia } = device(null)
+      await fail(error)
+      expect(screen.getByText(text)).toHaveTextContent(`오류 코드: ${error}`)
+      expect(getUserMedia).not.toHaveBeenCalled()
+    })
+
+    it('말을 시작하기 전에는 마이크를 따로 열지 않고, 확인하는 사이 다시 누르면 늦은 안내를 버린다', async () => {
+      const { getUserMedia } = device(null)
+      const mic = listen()
+      expect(getUserMedia).not.toHaveBeenCalled()
+      let open!: (stream: object) => void
+      getUserMedia.mockImplementation(() => new Promise((resolve) => (open = resolve as typeof open)))
+      act(() => {
+        mic.onerror!({ error: 'not-allowed' })
+        mic.onend!()
+      })
+      expect(screen.getByText(/마이크를 확인하고 있어요/)).toBeVisible()
+      click('말하기')
+      await act(async () => open({ getTracks: () => [] }))
+      click('중지')
+      expect(screen.queryByText(/오류 코드/)).toBeNull()
+    })
+
+    it('음성인식을 시작하다 예외가 나도 화면이 살아 있고 까닭을 알린다', async () => {
+      vi.stubGlobal('webkitSpeechRecognition', class extends Fake {
+        start = vi.fn(() => {
+          throw new DOMException('', 'InvalidStateError')
+        })
+      })
+      open('overview')
+      openPanel()
+      await act(async () => click('말하기'))
+      expect(screen.getByText(/음성인식을 시작하지 못했어요.*오류 코드: start/)).toBeVisible()
+      expect(screen.getByRole('button', { name: '말하기' })).toBeVisible()
+      expect(input()).toBeEnabled()
+    })
   })
+})
+
+it('화면을 그리다 오류가 나면 흰 화면 대신 새로고침을 안내한다', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const Broken = () => {
+    throw new Error('깨짐')
+  }
+  render(<ErrorBoundary><Broken /></ErrorBoundary>)
+  expect(screen.getByRole('alert')).toHaveTextContent('화면을 표시하지 못했어요')
+  expect(screen.getByRole('button', { name: '새로고침' })).toBeVisible()
 })
