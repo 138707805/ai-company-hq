@@ -6,7 +6,11 @@ export const GITHUB_OWNER = '138707805'
 /** 최근 push가 이 일수 안이면 활성, 180일 안이면 휴면, 그보다 오래되거나 archived면 보관. */
 export const ACTIVE_DAYS = 30
 export const DORMANT_DAYS = 180
-export const REPO_CACHE_MINUTES = 10
+export const REPO_CACHE_MINUTES = 60
+/** 마지막 성공 응답을 두는 KV 키. 60분 안이면 GitHub를 다시 부르지 않고, 한도·오류에는 더 오래된 것도 stale로 보여 준다. */
+export const REPOS_CACHE_KEY = 'hq:repos:cache'
+/** 한 번 성공한 스냅샷은 일주일까지 남겨 GitHub 한도·장애 때 정직한 stale 폴백으로 쓴다. */
+export const REPOS_CACHE_TTL_SECONDS = 7 * 24 * 3600
 
 export type RepoState = '활성' | '휴면' | '보관'
 
@@ -36,6 +40,16 @@ export interface RepoBoard {
   at: string
   owner: string
   cached: boolean
+  /** 캐시로 돌려줄 때 그 스냅샷을 마지막으로 받아 온 시각(ISO). 새로 받은 응답은 at과 같다. */
+  updatedAt?: string
+  /** 60분이 지난 캐시를 GitHub 한도·오류 때문에 그대로 보여 주는 중 */
+  stale?: boolean
+  /** GitHub 한도(403/429) 때문에 마지막 성공 캐시를 보여 주는 중 */
+  rateLimited?: boolean
+  /** GitHub가 알려 준 한도 초기화 시각(ISO). 알려 줄 때만 있다. */
+  retryAt?: string
+  /** stale로 떨어진 이유. 화면이 안내 문구를 고르는 데 쓴다. */
+  staleReason?: RepoFailure['error']
   totals: { total: number; active: number; dormant: number; archived: number; openPrs: number }
   openPrs: OpenPr[]
   repos: RepoInfo[]
