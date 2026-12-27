@@ -62,9 +62,11 @@ const widths = (project: string) => WIDTHS[project as keyof typeof WIDTHS]
 const height = (width: number) => (width < 768 ? 700 : 900)
 
 for (const tab of ['overview', 'org'] as const)
-  test(`#/${tab}의 조직도는 어느 너비에서도 잘리지 않고, 직속은 비서실 아래 가운데에 균등하며, 본부 칸은 높이가 같다`, async ({ page }, info) => {
+  test(`#/${tab}의 조직도는 어느 너비에서도 잘리지 않고, 직속은 비서실 아래 가운데에 균등하며, 부 칸은 높이가 같다`, async ({ page }, info) => {
     const phone = info.project.name === 'android'
     await page.goto(`/#/${tab}`)
+    // 2.22.0 상황판의 조직도는 상세 현황 안에 있어, 좁은 폰에서는 상세 현황을 먼저 편다.
+    if (tab === 'overview' && !(await page.locator('details.board-more').evaluate((el: HTMLDetailsElement) => el.open))) await page.locator('details.board-more > summary').click()
     const tree = page.getByRole('list', { name: '전사 조직도' })
     await expect(tree.locator('.node').last()).toContainText('만료 혜택 2·지원금 0')
     await expect(tree).toContainText('$171.78 · −725분')
@@ -82,7 +84,7 @@ for (const tab of ['overview', 'org'] as const)
         }
       })
       expect(over, String(width)).toBe(0)
-      expect(texts.length).toBeGreaterThanOrEqual(2) // 제목과 붉은 선 안내
+      expect(texts.length).toBeGreaterThanOrEqual(1) // 제목(상황판은 초슬림이라 붉은 선 안내 글이 없다)
       for (const box of [...texts, ...nodes]) {
         expect(box.left, String(width)).toBeGreaterThanOrEqual(0)
         expect(box.right, String(width)).toBeLessThanOrEqual(width)
@@ -108,7 +110,7 @@ for (const tab of ['overview', 'org'] as const)
   })
 
 test('모든 화면이 어느 너비에서도 좌우로 잘리거나 넘치지 않고, 카드 밖으로 글이 새지 않으며, 본문이 가운데에 놓인다', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await page.setViewportSize({ width: widths(info.project.name).at(-1)!, height: 900 })
     await go(page, tab)
@@ -144,10 +146,11 @@ test('글자만 크게 확대해도 메뉴가 화면을 옆으로 밀어 조직�
 })
 
 test('기준일에는 갱신 필요가 어디에도 없고, 끝난 GenRank는 마감에 세지 않는다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   for (const tab of ['overview', 'schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
     await go(page, tab)
-    await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 2026-12-27/ })).toBeVisible()
+    if (tab === 'overview') await expect(page.getByRole('group', { name: '상황판 숫자 칩' })).toBeVisible() // 초슬림 상황판에는 요약 보고 카드가 없다.
+    else await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 2026-12-27/ })).toBeVisible()
     await expect(page.getByText('갱신 필요')).toHaveCount(0)
   }
   await go(page, 'contests')

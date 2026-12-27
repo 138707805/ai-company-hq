@@ -274,7 +274,7 @@ describe('POST /api/command/status', () => {
   it('status, note, updatedAt만 바꾸고 나머지 칸과 다른 항목은 그대로 둔다', async () => {
     const response = await change({ id: 'a', status: 'running', note: ' 시작\n했어요 ', text: '바꿔치기', at: 'x', action: 'approve' })
     expect(response.status).toBe(200)
-    const changed = { ...legacy, status: 'running', note: '[개발본부] 시작\n했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
+    const changed = { ...legacy, status: 'running', note: '[개발부] 시작\n했어요', updatedAt: expect.stringMatching(/^\d{4}-.+Z$/) }
     expect(await response.json()).toEqual({ configured: true, ok: true, command: changed })
     expect(commands()).toEqual([changed, 'x', other])
   })
@@ -374,7 +374,7 @@ describe('GET /api/state', () => {
     })
   })
 
-  it('본부마다 확인한 날과 마지막 동기화 시각, 하루가 지났는지를 준다', async () => {
+  it('부마다 확인한 날과 마지막 동기화 시각, 하루가 지났는지를 준다', async () => {
     store.set('hq:state', JSON.stringify({ updatedAt: '2026-12-25T10:00:00.000Z', active: [] }))
     const at = async (now: string) => {
       vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now))

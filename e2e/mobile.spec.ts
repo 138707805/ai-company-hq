@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, openSettings, scrollToReport, sheet, test, type Tab } from './fixtures'
+import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, openSettings, sheet, test, type Tab } from './fixtures'
 
 const navTop = (page: Page) => page.getByRole('navigation').evaluate((el) => el.getBoundingClientRect().top)
 
@@ -87,7 +87,7 @@ test.describe('하단 탭바와 더보기', () => {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/')
-      const names = ['홈', '채팅', '업무', '일정', '검수 대기 6건', '더보기']
+      const names = ['채팅', '상황판', '업무', '일정', '검수 대기 6건', '더보기']
       const items = nav(page).locator('a:visible, button:visible')
       await expect(items).toHaveCount(6)
       for (const [i, name] of names.entries()) {
@@ -108,14 +108,14 @@ test.describe('하단 탭바와 더보기', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     const strong = () => nav(page).locator('a:visible, button:visible').evaluateAll((all) => all.flatMap((el, i) => (getComputedStyle(el).fontWeight === '700' && getComputedStyle(el).color === 'rgb(24, 24, 27)' ? [i] : [])))
-    const HOME: Record<string, number> = { overview: 0, chat: 1, schedule: 3, qa: 4, org: 5, diagnosis: 5, proposals: 5, security: 5, legal: 5, intel: 5, costs: 5, benefits: 5, charter: 5 }
+    const HOME: Record<string, number> = { chat: 0, overview: 1, schedule: 3, qa: 4, org: 5, diagnosis: 5, proposals: 5, security: 5, legal: 5, intel: 5, costs: 5, benefits: 5, charter: 5 }
     for (const tab of Object.keys(TITLES) as Tab[]) {
       await go(page, tab)
       await expect.poll(strong, tab).toEqual([HOME[tab] ?? 2])
     }
     await go(page, 'overview')
     await moreButton(page).tap()
-    await expect.poll(strong).toEqual([0, 5])
+    await expect.poll(strong).toEqual([1, 5])
   })
 
   test('검수 배지는 검수를 요청하거나 판정하면 바로 바뀐다', async ({ page }) => {
@@ -132,7 +132,7 @@ test.describe('하단 탭바와 더보기', () => {
     await expect(nav(page).getByRole('link', { name: '검수 대기 6건', exact: true })).toBeVisible()
   })
 
-  test('업무 칩으로 네 화면을 오가면 맨 위에서 열리고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
+  test('업무 칩으로 네 화면을 오가면 맨 위에서 열리고, 뒤로가기 한 번이면 채팅 첫 화면이다', async ({ page }) => {
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 700 })
       await page.goto('about:blank')
@@ -159,13 +159,13 @@ test.describe('하단 탭바와 더보기', () => {
       }
       expect(await page.evaluate('history.length')).toBe(before)
       await page.goBack()
-      await expectTab(page, 'overview')
+      await expectTab(page, 'chat')
     }
   })
 
-  test('더보기 시트의 아홉 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 개요다', async ({ page }) => {
+  test('더보기 시트의 아홉 화면은 누르면 열리면서 시트가 닫히고, 뒤로가기 한 번이면 채팅 첫 화면이다', async ({ page }) => {
     await page.goto('/')
-    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['proposals', '제안·개선함'], ['security', '보안실'], ['legal', '법무실'], ['intel', '정보본부'], ['costs', '비용'], ['benefits', '실익관리본부'], ['charter', '헌법·SOP']] as const) {
+    for (const [tab, name] of [['org', '조직도'], ['diagnosis', '조직진단'], ['proposals', '제안·개선함'], ['security', '보안실'], ['legal', '법무실'], ['intel', '정보부'], ['costs', '비용'], ['benefits', '실익관리부'], ['charter', '헌법·SOP']] as const) {
       await moreButton(page).tap()
       await expectLayer(page, 1)
       const row = sheet(page).getByRole('link', { name, exact: true })
@@ -182,7 +182,7 @@ test.describe('하단 탭바와 더보기', () => {
       await expectLayer(page, 0)
       await expectTab(page, tab)
       await page.goBack()
-      await expectTab(page, 'overview')
+      await expectTab(page, 'chat')
     }
   })
 
@@ -211,7 +211,7 @@ test.describe('하단 탭바와 더보기', () => {
     await expect(sheet(page)).toHaveCSS('animation-name', 'none')
   })
 
-  test('뒤로가기와 Escape, 닫기, 바깥 누르기는 시트만 닫고, 그다음 뒤로가기가 개요로 간다', async ({ page }) => {
+  test('뒤로가기와 Escape, 닫기, 바깥 누르기는 시트만 닫고, 그다음 뒤로가기가 채팅 첫 화면으로 간다', async ({ page }) => {
     await page.goto('/')
     await go(page, 'contests')
     const ways = [
@@ -232,7 +232,7 @@ test.describe('하단 탭바와 더보기', () => {
       await expectTab(page, 'contests')
     }
     await page.goBack()
-    await expectTab(page, 'overview')
+    await expectTab(page, 'chat')
   })
 
   test('저장 안내·설정 행은 시트를 닫고 화면 맨 아래의 설정을 펴서 보여 준다', async ({ page }) => {
@@ -255,12 +255,12 @@ test.describe('하단 탭바와 더보기', () => {
     }
     await expectTab(page, 'schedule')
     await page.goBack()
-    await expectTab(page, 'overview')
+    await expectTab(page, 'chat')
   })
 })
 
 for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390, 700, '검수 통과·반려가 쌓인 뒤 ']] as const)
-  test(`${judged ?? ''}${width}×${height}의 첫 화면에 비서실 보고가 스크롤 없이 다 보이고, 넘기면 요약 보고 세 줄과 KPI 네 칸이 한 화면에 다 보인다`, async ({ page }) => {
+  test(`${judged ?? ''}${width}×${height}의 첫 화면은 채팅이고, 상황판에는 숫자 칩 세 개와 최근 보고 3줄이 스크롤 없이 다 보인다`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
     if (judged)
@@ -270,20 +270,20 @@ for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390,
         localStorage.setItem('ai-company-hq:v1:qa', JSON.stringify({ requests: [], marks }))
       })
     await page.goto('/')
-    if (judged) await expect(page.locator('.report')).toContainText('검수 통과 5건: Cell-Scientist v3 폴리싱 외 4건')
-    const report = page.getByRole('region', { name: '총괄 비서실장 요약 보고' })
-    await expect(report.locator('dt')).toHaveText(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
-    await expect(page.locator('.kpi dt')).toHaveText(['가동 중', '검수·승인 대기', 'D-7 이내 마감', '완료'])
-    const look = (selector: string) =>
-      page.evaluate((selector) => {
-        const rect = (el: Element) => el.getBoundingClientRect()
-        const [top, bottom] = [rect(document.querySelector('header')!).bottom, rect(document.querySelector('nav')!).top]
-        const parts = [...document.querySelectorAll(selector)].map(rect)
-        return { parts: parts.length, hidden: parts.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, columns: new Set([...document.querySelectorAll('.kpi')].map((el) => rect(el).left)).size, scroll: scrollY }
-      }, selector)
-    expect(await look('main > .head:first-child h2, .day, .day-core > div, .day :is(a, button)')).toEqual({ parts: 9, hidden: 0, columns: 2, scroll: 0 })
-    await scrollToReport(page)
-    expect(await look('.report, .report dl > div, .kpi')).toMatchObject({ parts: 8, hidden: 0, columns: 2 })
+    await expectTab(page, 'chat')
+    await expect(page.getByRole('link', { name: /— 상황판 열기$/ })).toBeInViewport({ ratio: 1 })
+    await go(page, 'overview')
+    // 초슬림 3단: 중복 배지·긴급 배너·요약 보고·KPI 없이 숫자 칩 3개와 최근 보고 3줄만 먼저 보이고 상세 현황은 접혀 있다.
+    await expect(page.locator('.report, .kpi, .urgent, .mode-on')).toHaveCount(0)
+    await expect(page.locator('main a.board-chip')).toHaveCount(3)
+    await expect(page.locator('details.board-more')).not.toHaveAttribute('open', '')
+    await expect(page.getByRole('region', { name: '최근 보고' }).getByRole('heading', { level: 3 })).toHaveText('최근 보고')
+    const safe = await page.evaluate(() => {
+      const [top, bottom] = [document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('nav')!.getBoundingClientRect().top]
+      const rects = [...document.querySelectorAll('main a.board-chip, main section.day')].map((el) => el.getBoundingClientRect())
+      return { parts: rects.length, hidden: rects.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, scroll: scrollY }
+    })
+    expect(safe).toEqual({ parts: 4, hidden: 0, scroll: 0 })
     expect(await over(page)).toBe(0)
   })
 

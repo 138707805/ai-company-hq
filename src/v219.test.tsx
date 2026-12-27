@@ -85,7 +85,7 @@ describe('v2.19.0 OAuth 2.1 + PKCE 안내', () => {
   })
 })
 
-describe('v2.19.0 검수실 탈AI 게이트·제10조·본부별 전담 AI', () => {
+describe('v2.19.0 검수실 탈AI 게이트·제10조·부별 전담 AI', () => {
   const CELL = 'Cell-Scientist v3 폴리싱'
   const DAESUNG = '대성 AI 광고 4편 (D v2 · C v1 · A v4 · B v3)'
   const YUNCHO = '《윤초》 v2 1차'
@@ -105,7 +105,7 @@ describe('v2.19.0 검수실 탈AI 게이트·제10조·본부별 전담 AI', () 
     for (const item of QA_QUEUE.filter((i) => i.proof)) expect([item.id, item.proof!.anti[0]]).toEqual([item.id, 'wait'])
     expect(QA_QUEUE.filter((i) => i.listen).map((i) => i.id)).toEqual(['daesung-ad', 'yuncho-v2'])
     expect(LISTEN_BADGE).toBe('청취 확인 필요')
-    expect(ANTI_AI_TEAM).toEqual({ unit: 'qa', name: '탈AI·자연스러움 검수팀', reason: '독립 직속 검수실 소속 — 제작 본부 셀프 통과 불가' })
+    expect(ANTI_AI_TEAM).toEqual({ unit: 'qa', name: '탈AI·자연스러움 검수팀', reason: '독립 직속 검수실 소속 — 제작 부 셀프 통과 불가' })
   })
 
   it('검수실 화면: 다섯 게이트를 보여 주고, 영상·음성 검수 항목에 청취 확인 필요 배지를 붙이며 산하 탈AI·자연스러움 검수팀을 적는다', () => {
@@ -117,7 +117,7 @@ describe('v2.19.0 검수실 탈AI 게이트·제10조·본부별 전담 AI', () 
     expect(card(CELL).getByText(/^검수 게이트/)).toHaveTextContent('검수 게이트 3/5')
     expect(card(CELL).getByText(QA_GATES[3].name)).toBeVisible()
     expect(screen.getByRole('heading', { level: 2, name: '검수실' }).parentElement).toHaveTextContent('산하 탈AI·자연스러움 검수팀')
-    expect(screen.getByText(/④ 탈AI·자연스러움 게이트는 검수실 산하 탈AI·자연스러움 검수팀이 제작 본부와 따로 판정합니다/)).toBeVisible()
+    expect(screen.getByText(/④ 탈AI·자연스러움 게이트는 검수실 산하 탈AI·자연스러움 검수팀이 제작 부와 따로 판정합니다/)).toBeVisible()
   })
 
   it('헌법·SOP에 제10조 탈AI(자연스러운 완성도) 의무 기준이 네 갈래(음성·영상·디자인·독립 반려 게이트)로 보인다', () => {
@@ -149,33 +149,33 @@ describe('v2.19.0 검수실 탈AI 게이트·제10조·본부별 전담 AI', () 
     expect(law).toHaveTextContent('필수')
   })
 
-  it('조직도·업무 분배표: 검수실 산하 탈AI·자연스러움 검수팀과 일정관리본부 산하 캘린더 통합팀(Google·NAVER·TimeTree 3중 통합)을 적는다', () => {
+  it('조직도·업무 분배표: 검수실 산하 탈AI·자연스러움 검수팀과 일정관리부 산하 캘린더 통합팀(Google·NAVER·TimeTree 3중 통합)을 적는다', () => {
     open('org')
     const tree = screen.getByRole('list', { name: '전사 조직도' })
     expect(within(tree).getByRole('link', { name: '검수실, 화면 열기' }).parentElement).toHaveTextContent('예하 탈AI·자연스러움 검수팀')
-    expect(within(tree).getByRole('link', { name: '일정관리본부, 화면 열기' }).parentElement).toHaveTextContent('예하 캘린더 통합팀')
+    expect(within(tree).getByRole('link', { name: '일정관리부, 화면 열기' }).parentElement).toHaveTextContent('예하 캘린더 통합팀')
     const dispatch = screen.getByRole('table', { name: DISPATCH_TITLE })
     expect(dispatch).toHaveTextContent('검수실 (탈AI·자연스러움 검수팀)')
     expect(dispatch).toHaveTextContent('5대 게이트 · 탈AI·자연스러움 검수팀 독립 검수(제10조)')
-    expect(dispatch).toHaveTextContent('일정관리본부 (산하 캘린더 통합팀 · 대외협력·예약팀)')
+    expect(dispatch).toHaveTextContent('일정관리부 (산하 캘린더 통합팀 · 대외협력·예약팀)')
     expect(dispatch).toHaveTextContent('Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합')
     expect(DISPATCH.find((d) => d.unit === 'qa')!.owner).toBe('검수실 (탈AI·자연스러움 검수팀)')
     expect(CALENDAR_TEAM.name).toBe('캘린더 통합팀')
   })
 
-  it('본부별 전담 AI 배치 현황: 일곱 본부·실의 담당 AI와 0원 기준 실제 연결·준비 상태를 정직하게 나눠 적는다', () => {
+  it('부별 전담 AI 배치 현황: 일곱 부·실의 담당 AI와 0원 기준 실제 연결·준비 상태를 정직하게 나눠 적는다', () => {
     expect(AI_STAFF).toHaveLength(7)
     const first = open('org')
     const staff = screen.getByRole('region', { name: AI_STAFF_TITLE })
     const rows = [...staff.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('th, td')].map((c) => c.textContent).join(' | '))
     expect(rows).toEqual([
-      '개발본부 | Claude Code | 코딩·PR 전담 | 가동 · 클라우드 세션 (월정액)',
-      '정보본부 | Claude + Gemini(무료 티어) · RSS · Workers AI | 공개 출처 한정 조사·요약 | Workers AI 무료 바인딩 가동 · Gemini는 무료 키 연결 시',
-      '영상·미디어본부 | Google Flow + 내장 AI + ffmpeg | 클립·음성 생성 + 코드 기반 편집·렌더 | 수동 생성 · 자동 API 아님 (Google Flow 일 무료 50크레딧)',
-      '일정 · 실익 · 커리어본부 | 피클 | 메일·캘린더(Google·NAVER·TimeTree)·Drive 직접 접근 | 실시간 자동 연동 · TimeTree(Wonderful 3) 웹 세션 연동',
+      '개발부 | Claude Code | 코딩·PR 전담 | 가동 · 클라우드 세션 (월정액)',
+      '정보부 | Claude + Gemini(무료 티어) · RSS · Workers AI | 공개 출처 한정 조사·요약 | Workers AI 무료 바인딩 가동 · Gemini는 무료 키 연결 시',
+      '영상·미디어부 | Google Flow + 내장 AI + ffmpeg | 클립·음성 생성 + 코드 기반 편집·렌더 | 수동 생성 · 자동 API 아님 (Google Flow 일 무료 50크레딧)',
+      '일정 · 실익 · 커리어부 | 피클 | 메일·캘린더(Google·NAVER·TimeTree)·Drive 직접 접근 | 실시간 자동 연동 · TimeTree(Wonderful 3) 웹 세션 연동',
       '보안실 · 법무실 | 클로드 듀엣 | 코드·약관·리스크 감사 | 수동 연결 코드 · 연결 시에만 동작',
       '검수실 (탈AI·자연스러움 검수팀 포함) | GPT 닷츠 · 어사이드 · 뮤즈 | 만든 AI와 다른 뇌의 교차 검수 | 준비됨(미연결) · 실제 접속 기록(seen)이 있을 때만 연결됨',
-      '비용관리본부 | Cloudflare Workers AI | 0원 집계·브리핑 보조 | 무료 바인딩 · 24시간 상주 배치 없이 브리핑·요청 때 집계',
+      '비용관리부 | Cloudflare Workers AI | 0원 집계·브리핑 보조 | 무료 바인딩 · 24시간 상주 배치 없이 브리핑·요청 때 집계',
     ])
     // 헌법·SOP 화면에도 같은 두 표가 함께 보인다.
     first.unmount()
@@ -183,11 +183,12 @@ describe('v2.19.0 검수실 탈AI 게이트·제10조·본부별 전담 AI', () 
     expect(screen.getByRole('region', { name: AI_STAFF_TITLE })).toBeVisible()
   })
 
-  it('일정관리본부 화면: 산하 캘린더 통합팀과 Google · NAVER · TimeTree(Wonderful 3) 3중 통합을 머리말에 적는다', () => {
+  it('일정관리부 화면: 산하 캘린더 통합팀과 Google · NAVER · TimeTree(Wonderful 3) 3중 통합을 머리말에 적는다', () => {
     open('schedule')
-    const head = screen.getByRole('heading', { level: 2, name: '일정관리본부' }).parentElement!
+    const head = screen.getByRole('heading', { level: 2, name: '일정관리부' }).parentElement!
     expect(head).toHaveTextContent('산하 캘린더 통합팀')
     expect(head).toHaveTextContent('Google · NAVER · TimeTree(Wonderful 3) 3중 통합')
-    expect(head).toHaveTextContent('Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀)')
+    expect(head).toHaveTextContent('Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀 · 건강관리팀)')
+    expect(head).toHaveTextContent('산하 건강관리팀')
   })
 })

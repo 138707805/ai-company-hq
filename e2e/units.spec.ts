@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { API, CHIPS, TITLES, chips, expectLayer, expectTab, fillPersonal, go, logIn, moreButton, test, type Tab } from './fixtures'
+import { API, CHIPS, TITLES, chips, expectLayer, expectTab, fillPersonal, go, logIn, moreButton, openBoardDetails, test, type Tab } from './fixtures'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const kpi = (page: Page) => page.getByRole('link', { name: /^D-7 이내 마감/ })
@@ -18,7 +18,8 @@ const SCREENS: [Tab, string[]][] = [
 ]
 for (const [tab, facts] of SCREENS)
   test(`#/${tab}는 개요 카드에서 열리고, 실측 자료를 보여 주며, 뒤로가기로 개요에 돌아온다`, async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/#/overview')
+    await openBoardDetails(page)
     await page.getByRole('region', { name: '조직도' }).getByRole('link', { name: new RegExp(`^${TITLES[tab][1]}`) }).click()
     await expectTab(page, tab)
     for (const fact of facts) await expect(page.getByText(fact).first()).toBeVisible()
@@ -28,7 +29,7 @@ for (const [tab, facts] of SCREENS)
 
 test('어느 화면에서든 열일곱 화면으로 갈 수 있다. 넓으면 메뉴에서 바로, 좁으면 탭바와 업무 칩, 더보기 시트로 간다', async ({ page }, info) => {
   const wide = info.project.name === 'desktop'
-  await page.goto('/')
+  await page.goto('/#/overview')
   for (const tab of Object.keys(TITLES) as Tab[]) {
     await go(page, tab)
     await expectTab(page, tab)
@@ -41,7 +42,7 @@ test('어느 화면에서든 열일곱 화면으로 갈 수 있다. 넓으면 �
 })
 
 test('개요의 D-7 이내 마감은 두 건이다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await expect(kpi(page)).toHaveAccessibleName(/^D-7 이내 마감 2건/)
 })
 
@@ -50,7 +51,7 @@ test('일정 지시는 날짜와 이름을 채운 명령창을 열고, 닫으면
   const opener = button(page, '견본 서류 마감 일정 지시')
   await opener.click()
   await expect(page.getByLabel('화면 명령 또는 업무 지시')).toHaveValue('2026-12-31 견본 서류 마감 준비 ')
-  await expect(page.getByRole('dialog')).toContainText('일정관리본부')
+  await expect(page.getByRole('dialog')).toContainText('일정관리부')
   await expectLayer(page, 1)
   await page.goBack()
   await expect(opener).toBeFocused()

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TOKEN, expectTab, go, scrollToReport, sessionOf, test } from './fixtures'
+import { TOKEN, expectTab, go, sessionOf, test } from './fixtures'
 import { PERSONAL } from '../src/test-personal'
 
 const at = '2026-12-25T06:00:00.000Z'
@@ -30,6 +30,12 @@ const seed = (page: Page, items: object = saved) =>
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const relay = (page: Page, text: string) => page.getByRole('group', { name: `‘${text}’ 자동 릴레이` })
 const banner = (page: Page) => page.getByRole('region', { name: '긴급 결재' })
+/** 상황판의 상세 현황(좁은 폰에서는 접혀 있다)을 편다. */
+async function openDetails(page: Page) {
+  const details = page.locator('details.board-more')
+  if (!(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
+}
 /** 가로 넘침과 44px보다 작은 누르는 칸 */
 const layout = (page: Page) =>
   page.evaluate(() => ({
@@ -115,11 +121,12 @@ test('연결 진단: 항목마다 상태와 남은 시간을 보이고, 다시 �
     reads.push(route.request().method())
     await route.fulfill({ json: { configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z', freshness: {} } })
   })
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openDetails(page)
   const card = page.getByRole('article', { name: '연결 진단' })
   const row = (name: string) => card.locator('.facts > div').filter({ hasText: name })
   await expect(card.getByRole('heading', { name: '연결·하트비트·웹훅 자가 진단' })).toBeVisible()
-  await expect(card.getByText('연결 필요')).toHaveCount(7)
+  await expect(card.getByText('연결 필요')).toHaveCount(8) // 응답·D1·KV·웹훅 + 4각 교대근무 AI 4종
   await expect(button(page, '진단 다시 돌리기')).toBeDisabled()
   expect([bodies, reads]).toEqual([[], []])
 
@@ -159,79 +166,83 @@ test('연결 진단: 항목마다 상태와 남은 시간을 보이고, 다시 �
   expect(await layout(page)).toEqual(fine)
 })
 
-test('데이터 신선도: 개요와 본부 화면에 기준 날짜를 적고, 하루가 지나면 갱신 필요로 바뀌며, 실시간 값과 섞지 않는다', async ({ page }) => {
+test('데이터 신선도: 부 화면에 기준 날짜를 적고, 하루가 지나면 갱신 필요로 바뀌며, 실시간 값과 섞지 않는다', async ({ page }) => {
   await page.route('**/api/live', (route) => route.fulfill({ json: { rev: 1, at, items: [], events: [], agents: [], checks: [] } }))
-  await page.goto('/')
-  const report = page.locator('main .report').first()
-  const snapshot = report.getByRole('group', { name: /^데이터 기준 / })
-  await expect(snapshot).toHaveText('데이터 기준 2026-12-27')
+  await page.goto('/#/overview')
+  const chips = page.getByRole('group', { name: '상황판 숫자 칩' })
+  await expect(chips.getByRole('link')).toHaveCount(3)
+  await expect(page.locator('main .report')).toHaveCount(0) // 초슬림 상황판에는 손으로 적은 요약 보고가 없다.
   await expect(page.getByText('갱신 필요')).toHaveCount(0)
 
   for (const [now, stale] of [['2026-12-27T23:59:59+09:00', false], ['2026-12-28T00:00:00+09:00', true]] as const) {
     await page.clock.setFixedTime(new Date(now))
-    await page.goto('/')
+    await page.goto('/#/schedule')
     await page.reload()
-    for (const tab of ['overview', 'schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
+    for (const tab of ['schedule', 'costs', 'contests', 'security', 'intel', 'legal'] as const) {
       await go(page, tab)
       await expectTab(page, tab)
+      const snapshot = page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 / })
       await expect(snapshot, tab).toHaveText(`데이터 기준 2026-12-27${stale ? ' 갱신 필요' : ''}`)
       expect((await layout(page)).over, tab).toBe(0)
     }
+    await go(page, 'overview')
+    await expect(chips).toBeVisible()
+    expect((await layout(page)).over, 'overview').toBe(0)
   }
-  await expect(snapshot).toHaveAccessibleName('데이터 기준 2026-12-27, 손으로 적은 값, 1일 지나 갱신 필요')
+
+  await go(page, 'contests')
+  const report = page.locator('main .report').first()
+  await expect(report.getByRole('group', { name: /^데이터 기준 / })).toHaveAccessibleName('데이터 기준 2026-12-27, 손으로 적은 값, 1일 지나 갱신 필요')
 
   await go(page, 'overview')
+  await openDetails(page)
   const live = page.getByRole('region', { name: '실시간 현황' })
   await expect(live.getByText('실시간', { exact: true })).toHaveCount(0)
   await live.getByLabel('CEO 토큰').fill(TOKEN)
   await live.getByRole('button', { name: '연결', exact: true }).click()
   await expect(live.getByText('실시간', { exact: true })).toHaveCount(2) // 실시간 현황과 AI 연결
-  await expect(report.getByText('실시간', { exact: true })).toHaveCount(0)
-  await expect(snapshot).toContainText('갱신 필요')
+  await expect(chips.getByText('실시간', { exact: true })).toHaveCount(0)
+  await expect(chips).not.toContainText('갱신 필요')
 })
 
-test('긴급 결재 배너: 세 수를 보이고 그 화면으로 가며, 닫으면 수치가 바뀔 때까지 숨는다', async ({ page }) => {
+test('상황판 숫자 칩: 세 수를 보이고 그 화면으로 가며, 수치가 바뀌면 칩 숫자도 바로 바뀐다', async ({ page }) => {
   await seed(page)
-  await page.goto('/')
-  const links = banner(page).getByRole('link')
-  await expect(links).toHaveCount(3)
-  const names = await links.evaluateAll((all) => all.map((a) => a.getAttribute('aria-label')))
-  expect(names).toEqual([expect.stringMatching(/^긴급: D-7 이내 마감 [1-9]\d*건, 일정 화면 열기$/), '긴급: 승인 대기 6건, 검수실 화면 열기', '긴급: GPT 보완 필요 1건, 검수실 화면 열기'])
+  await page.goto('/#/overview')
+  const chips = page.getByRole('group', { name: '상황판 숫자 칩' }).getByRole('link')
+  await expect(chips).toHaveCount(3)
+  await expect(banner(page)).toHaveCount(0) // 초슬림 상황판: 중복 긴급 결재 배너를 두지 않는다.
+  const names = await chips.evaluateAll((all) => all.map((a) => a.getAttribute('aria-label')))
+  expect(names).toEqual(['결재 대기 6건, 검수실 열기', expect.stringMatching(/^D-7 이내 마감 [1-9]\d*건, 일정 열기$/), expect.stringMatching(/^가동 중 프로젝트 \d+개, 프로젝트 보드 열기$/)])
   expect(await layout(page)).toEqual(fine)
-  const close = button(page, '긴급 결재 배너 닫기')
-  const box = (await close.boundingBox())!
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
 
-  for (const [i, tab] of (['schedule', 'qa', 'qa'] as const).entries()) {
-    await links.nth(i).click()
-    await expectTab(page, tab)
+  for (const [i, tab, query] of [[0, 'qa', ''], [1, 'schedule', ''], [2, 'projects', '?status=active']] as const) {
+    await chips.nth(i).click()
+    await expectTab(page, tab, query)
     await page.goBack()
     await expectTab(page, 'overview')
+    await expect(chips.nth(i)).toBeInViewport({ ratio: 1 })
   }
 
-  const before = await page.evaluate('history.length')
-  await close.click()
-  await expect(banner(page)).toHaveCount(0)
-  await expect(page.getByRole('main')).toBeFocused()
-  expect(await page.evaluate('history.length')).toBe(before)
-  await page.reload()
-  await expect(page.locator('.kpi')).toHaveCount(4)
-  await expect(banner(page)).toHaveCount(0)
-
-  // 준비된 지시를 결재로 넘기면 승인 대기가 줄어 다시 보인다.
+  // 준비된 지시를 결재로 넘기면 승인 대기가 줄어 숫자 칩이 바로 따라간다.
   await go(page, 'qa')
   await page.getByRole('button', { name: '‘보고서 다듬기’ 다음 단계로' }).click()
   await go(page, 'overview')
-  await expect(banner(page)).toContainText('승인 대기 5건')
+  await expect(chips.nth(0)).toHaveAttribute('aria-label', '결재 대기 5건, 검수실 열기')
 })
 
-for (const now of ['2026-12-25T15:00:00+09:00', '2026-12-27T15:00:00+09:00'])
-  test(`390×700의 첫 화면(${now.slice(0, 10)})에 배너가 세 수를 다 보여도 비서실 보고가 스크롤 없이 보이고, 넘기면 요약 보고와 KPI 네 칸이 한 화면에 보이며, 320px에서도 넘치지 않는다`, async ({ page }) => {
+for (const now of ['2026-12-27T15:00:00+09:00'])
+  test(`390×700의 첫 화면(${now.slice(0, 10)})은 채팅이고, 상황판은 숫자 칩·최근 보고 3줄이 접힌 상세 현황과 함께 스크롤 없이 보이며, 320px에서도 넘치지 않는다`, async ({ page }) => {
     await seed(page)
     await page.clock.setFixedTime(new Date(now))
     await page.setViewportSize({ width: 390, height: 700 })
     await page.goto('/')
-    await expect(banner(page).getByRole('link')).toHaveCount(3)
+    await expectTab(page, 'chat')
+    await expect(page.getByRole('link', { name: /— 상황판 열기$/ })).toBeInViewport({ ratio: 1 })
+
+    await go(page, 'overview')
+    const details = page.locator('details.board-more')
+    await expect(details).not.toHaveAttribute('open', '') // 좁은 폰에서는 상세 현황을 접어 둔다.
+    await expect(page.locator('.report, .kpi, .urgent, .mode-on')).toHaveCount(0)
     const hidden = (selector: string) =>
       page.evaluate((selector) => {
         const [top, bottom] = [document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('nav')!.getBoundingClientRect().top]
@@ -240,10 +251,7 @@ for (const now of ['2026-12-25T15:00:00+09:00', '2026-12-27T15:00:00+09:00'])
           return r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth
         }).map((el) => el.className || el.textContent)
       }, selector)
-    expect(await hidden('.urgent, .urgent a, .day, .day-core > div, .day :is(a, button)')).toEqual([])
-    expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(48) // 한 줄
-    await scrollToReport(page)
-    expect(await hidden('.report, .report dl > div, .kpi')).toEqual([])
+    expect(await hidden('main a.board-chip, .day, .day :is(a, button)')).toEqual([]) // 넘기지 않아도 칩과 최근 보고가 다 보인다.
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 700 })
       expect(await layout(page), `${width}px`).toEqual(fine)

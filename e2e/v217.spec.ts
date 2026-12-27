@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { go, logIn, test } from './fixtures'
+import { go, logIn, openBoardDetails, test } from './fixtures'
 
 const at = '2026-12-27T05:00:00.000Z'
 const WIDTHS = { desktop: [768, 1024, 1440], android: [320, 360, 390] }
@@ -21,6 +21,7 @@ async function openLive(page: Page, agents: { id: string; seen: string | null }[
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
+  await openBoardDetails(page)
   await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
   await expect(mcpList(page)).toBeVisible()
 }
@@ -92,14 +93,17 @@ test('권한대행 설정: 비서 AI 5종 연동 현황을 정직하게 적고, 
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
+  await openBoardDetails(page)
   const group = page.getByRole('group', { name: '비서 AI 5종 연동 현황' })
   const items = group.getByRole('list', { name: '비서 AI 5종' }).locator(':scope > li')
   await expect(items).toHaveCount(5)
   await expect(items.nth(0)).toContainText('1순위 피클 총괄 비서실 실시간 자동 연동')
   await expect(items.nth(1)).toContainText('2순위 클로드 듀엣 (Claude Duet) 수동 연결 코드')
   await expect(items.nth(2)).toContainText('3순위 뮤즈 (Muse) 수동 연결 코드')
-  await expect(items.nth(3)).toContainText('MCP 어사이드 (Aside) 연동 준비됨 (미연결)')
-  await expect(items.nth(4)).toContainText('MCP GPT 닷츠 (ChatGPT Dots) 연동 준비됨 (미연결)')
+  await expect(items.nth(3)).toContainText('4순위 GPT 닷츠 (ChatGPT Dots)')
+  await expect(items.nth(3)).toContainText('연동 준비됨 (미연결)')
+  await expect(items.nth(4)).toContainText('MCP · 서열 밖 어사이드 (Aside)')
+  await expect(items.nth(4)).toContainText('연동 준비됨 (미연결)')
   await expect(group).toContainText(`${new URL(page.url()).origin}/mcp`)
   expect(await group.innerText()).not.toContain('연결됨')
   for (const width of WIDTHS[info.project.name as keyof typeof WIDTHS]) {

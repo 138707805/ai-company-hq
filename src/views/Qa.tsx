@@ -294,7 +294,7 @@ export default function Qa(props: ViewProps) {
           <section id="queue" tabIndex={-1} aria-labelledby="queue-title">
             <div className="head">
               <h2 id="queue-title">검수 큐</h2>
-              <p>실측을 마친 게이트는 체크해 두었습니다. 다섯 게이트를 모두 확인하면 통과시킬 수 있고, 판정은 본부 화면과 조직도, 연결된 프로젝트에 바로 이어집니다. ④ 탈AI·자연스러움 게이트는 검수실 산하 탈AI·자연스러움 검수팀이 제작 본부와 따로 판정합니다.</p>
+              <p>실측을 마친 게이트는 체크해 두었습니다. 다섯 게이트를 모두 확인하면 통과시킬 수 있고, 판정은 부 화면과 조직도, 연결된 프로젝트에 바로 이어집니다. ④ 탈AI·자연스러움 게이트는 검수실 산하 탈AI·자연스러움 검수팀이 제작 부와 따로 판정합니다.</p>
             </div>
             <Chips
               label="검수 필터"

@@ -13,14 +13,14 @@ const texts = (id: LeaderId, change: Partial<State> = {}, at = now) => reportOf(
 
 const TITLES: Record<LeaderId, string> = {
   secretary: '총괄 비서실장',
-  dev: '개발본부장 (Claude Code)',
-  contest: '공모전·전략본부장',
-  media: '영상·미디어본부장',
-  career: '커리어·학습본부장',
-  intel: '정보본부장',
-  schedule: '일정관리본부장',
-  cost: '비용관리본부장',
-  benefits: '실익관리본부장',
+  dev: '개발부장 (Claude Code)',
+  contest: '공모전·전략부장',
+  media: '영상·미디어부장',
+  career: '커리어·학습부장',
+  intel: '정보부장',
+  schedule: '일정관리부장',
+  cost: '비용관리부장',
+  benefits: '실익관리부장',
   security: '보안실장 (직속)',
   qa: '검수실장 (직속)',
   legal: '법무실장 (직속)',
@@ -32,7 +32,7 @@ const PARTS: Record<UnitId, string[]> = {
   media: ['콘티·대본', 'Google Flow', '편집·믹싱'],
   career: ['SpeakFlow', '포트폴리오·이직', '시험·자격'],
   intel: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'],
-  schedule: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀'],
+  schedule: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀', '건강관리팀'],
   cost: ['Claude/API', 'GH Actions', 'CF/Flow'],
   benefits: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'],
   security: ['계정 점검', '헤더·시크릿', 'Dependabot/CVE', '로컬 포렌식', 'KV 검문', '원격·인프라'],
@@ -41,13 +41,13 @@ const PARTS: Record<UnitId, string[]> = {
 }
 
 describe('조직과 책임자', () => {
-  it('비서실, 여덟 본부, 직속 보안실·검수실·법무실의 순서와 책임자 이름을 한 곳에서 정한다', () => {
+  it('비서실, 여덟 부, 직속 보안실·검수실·법무실의 순서와 책임자 이름을 한 곳에서 정한다', () => {
     expect(LEADERS.map((l) => [l.id, l.leader])).toEqual(Object.entries(TITLES))
-    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발본부', '공모전·전략본부', '영상·미디어본부', '커리어·학습본부', '정보본부', '일정관리본부', '비용관리본부', '실익관리본부'])
+    expect(DIVISIONS.map((d) => d.name)).toEqual(['개발부', '공모전·전략부', '영상·미디어부', '커리어·학습부', '정보부', '일정관리부', '비용관리부', '실익관리부'])
     expect(SECURITY_DIRECT.leader).toBe('보안실장 (직속)')
   })
 
-  it('열한 본부·실의 실무 파트를 정한다', () => {
+  it('열한 부·실의 실무 파트를 정한다', () => {
     expect(Object.fromEntries(UNITS.map((u) => [u.id, u.parts]))).toEqual(PARTS)
   })
 })
@@ -71,7 +71,7 @@ describe('요약 보고', () => {
     expect(texts(id)).toEqual(expected)
   })
 
-  it('프로젝트를 승인하거나 보류하면 비서실과 그 본부의 보고가 바뀐다', () => {
+  it('프로젝트를 승인하거나 보류하면 비서실과 그 부의 보고가 바뀐다', () => {
     const projects: State['projects'] = { 'daesung-ad': { status: 'done' }, ironfront: { status: 'review', progress: 50 }, speakflow: { status: 'review' } }
     expect(texts('secretary', { projects })[0]).toContain('가동 중 1 · 검수·승인 대기 4 · 완료 5 프로젝트')
     expect(texts('secretary', { projects })[2]).toBe('검수·승인 대기 4건: IRONFRONT·SpeakFlow·Cell-Scientist·상주시 대표축제 HWPX')
@@ -137,23 +137,29 @@ describe('화면', () => {
     savePersonal()
   })
 
-  it.each<[string, LeaderId]>([
-    ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['benefits', 'benefits'], ['security', 'security'], ['qa', 'qa'], ['legal', 'legal'],
-  ])('#/%s의 제목 아래 첫 요약은 %s의 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
+  it('#/overview(상황판)는 초슬림 3단이라 요약 보고 대신 숫자 칩·최근 보고·상세 현황을 둔다', () => {
+    open('overview')
+    expect(screen.queryByRole('region', { name: /요약 보고$/ })).toBeNull()
+    expect(screen.getByRole('group', { name: '상황판 숫자 칩' })).toBeVisible()
+    expect(screen.getByRole('region', { name: '최근 보고' })).toBeVisible()
+    expect(document.querySelector('details.board-more')).not.toBeNull()
+    expect(screen.getByRole('list', { name: '전사 조직도' })).toBeInTheDocument()
+  })
+
+  it.each<[string, Exclude<LeaderId, 'secretary'>]>([
+    ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['benefits', 'benefits'], ['security', 'security'], ['qa', 'qa'], ['legal', 'legal'],
+  ])('#/%s의 제목 아래 첫 요약은 %s의 보고이고, 부라면 안쪽 조직도가 이어진다', (path, id) => {
     open(path)
     const card = screen.getByRole('region', { name: `${TITLES[id]} 요약 보고` })
-    const above = id === 'secretary' ? screen.getByRole('region', { name: '비서실 보고' }) : card // 홈에서는 비서실 보고가 제목과 요약 보고 사이에 있다.
-    if (id === 'secretary') expect(above.nextElementSibling).toBe(card)
-    expect(above.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
+    expect(card.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
     expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, OWN, now).flatMap((l) => [l.label, l.text]))
     expect(card).toHaveTextContent('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
     const team = screen.queryByRole('list', { name: / 조직도$/ })
-    if (id === 'secretary') return expect(team).toHaveAccessibleName('전사 조직도')
     expect(card.nextElementSibling).toBe(team)
     expect([...team!.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([TITLES[id], ...PARTS[id]])
   })
 
-  it.each(['projects', 'charter', 'org', 'diagnosis'])('본부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
+  it.each(['projects', 'charter', 'org', 'diagnosis'])('부 화면이 아닌 #/%s에는 보고가 없다', (path) => {
     open(path)
     expect(screen.queryByRole('region', { name: /요약 보고$/ })).toBeNull()
   })
@@ -164,19 +170,19 @@ describe('화면', () => {
     expect(screen.getByRole('region', { name: `${TITLES.dev} 요약 보고` })).toHaveTextContent('CEO 결재 요청IRONFRONT 승인·보류 결재')
   })
 
-  it('조직도는 CEO, 총괄 비서실, 직속 보안실·검수실·법무실, 여덟 본부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
+  it('조직도는 CEO, 총괄 비서실, 직속 보안실·검수실·법무실, 여덟 부를 잇고 칸마다 화면으로 가는 링크를 둔다', () => {
     open('org')
-    expect(screen.queryByRole('list', { name: '본부 이동' })).toBeNull()
+    expect(screen.queryByRole('list', { name: '부 이동' })).toBeNull()
     const tree = screen.getByRole('list', { name: '전사 조직도' })
     expect([...tree.querySelectorAll('.node > b')].map((b) => b.textContent)).toEqual(['CEO (범용)', '총괄 비서실', '보안실', '검수실', '법무실', ...DIVISIONS.map((d) => d.name)])
-    expect([...tree.querySelectorAll('.waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부', '영상·미디어본부'])
+    expect([...tree.querySelectorAll('.waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략부', '영상·미디어부'])
     expect(within(tree).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/overview', '#/security', '#/qa', '#/legal', '#/projects?division=dev', '#/contests', '#/media', '#/career', '#/intel', '#/schedule', '#/costs', '#/benefits'])
   })
 
   it('결재가 끝나면 조직도의 승인 대기 배지와 붉은 선이 사라진다', () => {
     localStorage.setItem('ai-company-hq:v1:projects', JSON.stringify({ 'daesung-ad': { status: 'done' } }))
     open('org')
-    expect([...document.querySelectorAll('.tree .waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략본부'])
+    expect([...document.querySelectorAll('.tree .waiting b')].map((b) => b.textContent)).toEqual(['공모전·전략부'])
   })
 
   it('조직도와 개요의 권한대행 스위치는 같은 값을 바꾼다', () => {
@@ -188,7 +194,7 @@ describe('화면', () => {
     expect(screen.getByText('권한대행 모드를 켰습니다.')).toBeVisible()
     expect(location.hash).toBe('#/org')
     expect(loadState().state.acting).toBe(true)
-    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '개요' }))
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '상황판' }))
     expect(toggle()).toBeChecked()
   })
 })

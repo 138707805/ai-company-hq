@@ -92,8 +92,9 @@ describe('JSON-RPC와 MCP 방식', () => {
     const { jsonrpc, id, result } = await res.json()
     expect([jsonrpc, id]).toEqual(['2.0', 1])
     expect(result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ai-company-hq', version } })
-    expect(version).toBe('2.21.0')
+    expect(version).toBe('2.22.0')
     expect(result.instructions).toContain('hq_list_commands')
+    expect(result.instructions).toContain('hq_get_handover')
     expect(JSON.stringify(result)).not.toContain(TOKEN)
     const other = await post(rpc('initialize', { protocolVersion: '9999-12-31' }))
     expect((await other.json()).result.protocolVersion).toBe('2025-06-18')
@@ -109,12 +110,13 @@ describe('JSON-RPC와 MCP 방식', () => {
     expect([bad.status, (await bad.json()).error.code]).toEqual([400, -32600])
   })
 
-  it('tools/list는 안전한 도구 3개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
+  it('tools/list는 안전한 도구 4개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
     const { result } = await (await post(rpc('tools/list'))).json()
-    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_submit_report'])
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report'])
     const by = Object.fromEntries(result.tools.map((t: { name: string }) => [t.name, t]))
     expect(by.hq_list_commands.annotations).toMatchObject({ readOnlyHint: true })
     expect(by.hq_get_status.annotations).toMatchObject({ readOnlyHint: true })
+    expect(by.hq_get_handover.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     expect(by.hq_submit_report.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     for (const tool of result.tools) {
       expect(tool.inputSchema.type).toBe('object')
@@ -200,10 +202,10 @@ describe('도구: 읽기', () => {
     store.set(
       'hq:commands',
       JSON.stringify([
-        instruct('r1', '첫 보고', { status: 'done', note: '[정보본부] 첫째', updatedAt: '2026-12-27T01:00:00.000Z' }),
+        instruct('r1', '첫 보고', { status: 'done', note: '[정보부] 첫째', updatedAt: '2026-12-27T01:00:00.000Z' }),
         instruct('q1', '대기 일'),
         instruct('r2', '둘째 보고', { status: 'done', note: '[어사이드] 둘째', updatedAt: '2026-12-27T03:00:00.000Z' }),
-        instruct('r3', '셋째 보고', { status: 'blocked', note: '[영상·미디어본부] 셋째', updatedAt: '2026-12-27T02:00:00.000Z' }),
+        instruct('r3', '셋째 보고', { status: 'blocked', note: '[영상·미디어부] 셋째', updatedAt: '2026-12-27T02:00:00.000Z' }),
         instruct('r4', '넷째', { status: 'running', note: '넷째' , updatedAt: '2026-12-27T02:30:00.000Z' }),
         instruct('r5', '다섯째', { status: 'done', note: '다섯째', updatedAt: '2026-12-27T02:10:00.000Z' }),
         instruct('r6', '여섯째', { status: 'done', note: '여섯째', updatedAt: '2026-12-27T00:30:00.000Z' }),
@@ -213,7 +215,7 @@ describe('도구: 읽기', () => {
     const on = { ...env, HQ_DB: db }
     const res = await mcp({ request: new Request(`${ORIGIN}/mcp`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.200', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(rpc('tools/call', { name: 'hq_get_status', arguments: {} })) }), env: on })
     const data = await readTool(res)
-    expect(data.payload.version).toBe('2.21.0')
+    expect(data.payload.version).toBe('2.22.0')
     expect(data.payload.acting).toEqual({ ai: 'pickle', name: '피클', auto: true })
     expect(data.payload.counts).toEqual({ queued: 1, running: 1, done: 4, blocked: 1, total: 7 })
     expect(data.payload.recentReports).toHaveLength(5)
@@ -230,6 +232,29 @@ describe('도구: 읽기', () => {
     sqlite.exec(`INSERT OR REPLACE INTO agents (id, hash, seen) VALUES ('claude', '${'1'.repeat(64)}', '${new Date().toISOString()}')`)
     const next = await readTool(await mcp({ request: new Request(`${ORIGIN}/mcp`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.202', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(rpc('tools/call', { name: 'hq_get_status', arguments: {} })) }), env: on }))
     expect(next.payload.acting).toEqual({ ai: 'claude', name: '클로드 듀엣', auto: true })
+  })
+})
+
+describe('도구: 인수인계 패킷(hq_get_handover)', () => {
+  it('읽기 전용으로 4각 교대근무 공유 장부를 돌려주고, 인자 없이만 부르며 KV를 쓰지 않는다', async () => {
+    store.set(
+      'hq:commands',
+      JSON.stringify([
+        instruct('q1', '대기 중인 일'),
+        instruct('d1', '끝난 일', { status: 'done', updatedAt: '2026-12-27T03:00:00.000Z' }),
+      ]),
+    )
+    const before = JSON.stringify([...store.entries()])
+    const data = await readTool(await callTool('hq_get_handover'))
+    expect(data.isError).toBeUndefined()
+    expect(data.payload).toMatchObject({ kind: 'handover-packet', version: 1 })
+    expect(data.payload.rank.map((r: { rank: number; name: string }) => `${r.rank} ${r.name}`)).toEqual(['1 피클', '2 클로드 듀엣', '3 뮤즈', '4 GPT 닷츠'])
+    expect(data.payload.inProgress.map((c: { id: string }) => c.id)).toEqual(['q1'])
+    expect(data.payload.recentDone.map((c: { id: string }) => c.id)).toEqual(['d1'])
+    expect(data.payload.forbidden).toHaveLength(5)
+    expect(data.text).not.toContain(TOKEN)
+    expect(JSON.stringify([...store.entries()])).toBe(before) // 읽기만 한다.
+    expect((await (await callTool('hq_get_handover', { extra: 1 })).json()).error.code).toBe(-32602) // 인자는 받지 않는다.
   })
 })
 
@@ -303,7 +328,7 @@ describe('도구: 보고 기록(hq_submit_report)', () => {
     // 모르는 키와 서열 3종 키도 구분한다.
     expect((await callTool('hq_get_status', {}, 'not-a-key')).status).toBe(401)
     const muse = await keyFor('muse')
-    expect((await readTool(await callTool('hq_get_status', {}, muse))).payload.version).toBe('2.21.0')
+    expect((await readTool(await callTool('hq_get_status', {}, muse))).payload.version).toBe('2.22.0')
   })
 
   it('AI 키로 온 보고는 지시에 맡긴 AI가 아니라 보고한 AI 이름으로 남고, 기존 연결 키의 해시와 같은 규칙으로 찾는다', async () => {

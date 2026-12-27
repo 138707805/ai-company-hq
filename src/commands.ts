@@ -22,7 +22,7 @@ export interface Command {
   remoteId?: string
 }
 
-/** 프로젝트, 앱, 본부 화면의 [지시]로 연 명령창의 대상 */
+/** 프로젝트, 앱, 부 화면의 [지시]로 연 명령창의 대상 */
 export interface Target {
   name: string
   division: UnitId
@@ -31,28 +31,32 @@ export interface Target {
   text?: string
 }
 
-/** 띄어쓰기와 문장부호를 없애 `커리어·학습 본부`와 `커리어학습본부`를 같게 본다. */
-const clean = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '')
+/** 띄어쓰기와 문장부호를 없애 `커리어·학습 부`와 `커리어학습부`를 같게 본다. */
+// 2.22.0에서 실→부로 이름을 바꿨다. 예전 이름(~본부)으로 적어도 같은 부로 잇는다.
+const LEGACY = '본부'
+const clean = (text: string) => text.normalize('NFC').toLowerCase().replaceAll(LEGACY, '부').replace(/[\s\p{P}\p{S}]/gu, '')
 
 /** ‘센터’와 ‘팀’으로 부르던 2.11까지의 이름도 같은 화면으로 잇는다. */
 const SCREENS: [RegExp, Route][] = [
+  [/상황판/, { tab: 'overview' }],
   [/개요/, { tab: 'overview' }],
+  [/(비서실)?채팅/, { tab: 'chat' }],
   [/조직도(크게)?/, { tab: 'org' }],
   [/(전부서)?업무분배(표|매트릭스)?/, { tab: 'org' }],
   [/프로젝트/, { tab: 'projects' }],
-  [/공모전(전략본부)?/, { tab: 'contests' }],
+  [/공모전(전략부)?/, { tab: 'contests' }],
   [/(d7이내)?마감(임박)?/, { tab: 'contests' }],
-  [/(영상)?미디어(제작)?(본부)?|영상(제작)?(본부)?/, divisionRoute('media')],
+  [/(영상)?미디어(제작)?(부)?|영상(제작)?(부)?/, divisionRoute('media')],
   [/헌법(sop)?|sop/, { tab: 'charter' }],
-  [/개발본부/, divisionRoute('dev')],
-  [/커리어(학습)?(본부)?|학습본부/, divisionRoute('career')],
-  [/정보(본부|센터)/, divisionRoute('intel')],
+  [/개발부/, divisionRoute('dev')],
+  [/커리어(학습)?(부)?|학습부/, divisionRoute('career')],
+  [/정보(부|센터)/, divisionRoute('intel')],
   [/(정보)?보안(실|센터)?/, divisionRoute('security')], // 더 예전 이름인 ‘정보보안센터’도 받는다.
   [/검수[실팀](직속)?/, divisionRoute('qa')],
   [/법무[실팀]?(직속)?/, divisionRoute('legal')],
-  [/일정(관리)?(본부)?/, divisionRoute('schedule')],
-  [/(토큰api)?비용(관리)?(본부)?/, divisionRoute('cost')],
-  [/실익(관리)?(본부)?/, divisionRoute('benefits')],
+  [/일정(관리)?(부)?/, divisionRoute('schedule')],
+  [/(토큰api)?비용(관리)?(부)?/, divisionRoute('cost')],
+  [/실익(관리)?(부)?/, divisionRoute('benefits')],
   [/조직진단|진단/, { tab: 'diagnosis' }],
   [/가동중/, { tab: 'projects', status: 'active' }],
   [/(검수)?승인대기(중)?/, { tab: 'projects', status: 'review' }],
@@ -80,17 +84,17 @@ export function screenCommand(input: string): ScreenCommand | null {
   if (themes.length === 1) return { theme: themes[0] }
   const routes = pick(text, SCREENS, SCREEN_WORDS)
   const go: Route = Object.assign({}, ...routes)
-  // ‘가동 중 프로젝트’는 합치고, ‘정보본부 보안실’처럼 한 화면으로 모이지 않으면 화면 명령으로 보지 않는다.
+  // ‘가동 중 프로젝트’는 합치고, ‘정보부 보안실’처럼 한 화면으로 모이지 않으면 화면 명령으로 보지 않는다.
   return routes.length && routes.every((r) => sameRoute({ ...go, ...r }, go)) ? { go } : null
 }
 
-/** 위에서부터 먼저 맞는 곳으로 보낸다. 요약이나 개발 낱말은 다른 본부 일에도 자주 섞이므로 뒤에 둔다. */
+/** 위에서부터 먼저 맞는 곳으로 보낸다. 요약이나 개발 낱말은 다른 부 일에도 자주 섞이므로 뒤에 둔다. */
 const KEYWORDS: [UnitId, RegExp][] = [
   // ‘0원 방어’의 방어나 ‘마감 알림’의 마감이 다른 곳으로 새지 않도록 뜻이 분명한 말만 맨 앞에서 본다.
   ['cost', /비용 ?관리|0원 ?(방어|사수|유지)|(토큰|api) ?(한도|비용|요금|사용량|잔여)/],
   ['schedule', /일정 ?관리|교대 ?근무|근무 ?충돌|마감 ?알림/],
   ['qa', /검수[실팀]|독립 ?검수|테스트 ?게이트/],
-  ['intel', /정보(본부|센터)|뉴스|동향|osint|지구관측|사이버 ?(방어|위협)/],
+  ['intel', /정보(부|센터)|뉴스|동향|osint|지구관측|사이버 ?(방어|위협)/],
   ['security', /보안|취약점|방어|계정|헤더|(접근|접속) ?로그|해킹|유출|시크릿|피싱|의존성|csp|포렌식|암호학/],
   // ‘광고소재’와 ‘광고발행’을 고소·고발로 읽지 않는다.
   ['legal', /법무|저작권|초상권|겸직|공직|개인정보|라이선스|내용증명|약관|(?<![가-힣])고[소발]|형사 ?고[소발]/],
@@ -103,7 +107,7 @@ const KEYWORDS: [UnitId, RegExp][] = [
   ['dev', /개발|코드|코딩|앱|웹|사이트|게임|버그|오류|기능|테스트|빌드|배포|저장소|리팩터링|자동화|유지보수|장애|패치|에러|\brender\b|\bpr\b/],
   // 2.0부터 더한 넓은 낱말. 맨 뒤에 두어 1.1에서 나뉘던 문장의 담당을 바꾸지 않는다.
   ['intel', /우주|재난|기상|지진|태풍|호우|폭설|산불|미세먼지|지형|분쟁|징후|드론/],
-  // 일정관리본부 산하 대외협력·예약팀이 맡는 예약·장소 탐색·문의·주문/배송. 뜻이 분명한 낱말만 둔다.
+  // 일정관리부 산하 대외협력·예약팀이 맡는 예약·장소 탐색·문의·주문/배송. 뜻이 분명한 낱말만 둔다.
   ['schedule', /일정|캘린더|스케줄|알림|예약|문의|식당|소주|맛집|병원|배송|주문/],
   ['cost', /토큰|한도|비용|요금|0원/],
   ['qa', /검수|반려|게이트|품질|금지어|워터마크/],
@@ -111,17 +115,17 @@ const KEYWORDS: [UnitId, RegExp][] = [
 ]
 /** ‘정보 안내’를 ‘보안’으로 읽지 않도록 띄어쓰기는 살려 둔다. */
 export function classify(input: string): UnitId | null {
-  const text = input.normalize('NFC').toLowerCase().replaceAll('장애인', '') // ‘장애인 지원금’을 서비스 장애로 읽지 않는다.
+  const text = input.normalize('NFC').toLowerCase().replaceAll('장애인', '').replaceAll(LEGACY, '부') // ‘장애인 지원금’을 서비스 장애로 읽지 않는다.
   const found = KEYWORDS.find(([, words]) => words.test(text))?.[0]
   // 위의 낱말에 걸리지 않으면 업무 분배표에 적힌 낱말을 그대로 따른다.
   return found ?? DISPATCH.find((d) => d.keywords.some((k) => text.includes(k.toLowerCase())))?.unit ?? null
 }
 const unit = (id: UnitId | null) => UNITS.find((u) => u.id === id)
 export const divisionName = (id: UnitId | null) => unit(id)?.name ?? '미분류'
-/** 일정관리본부 가운데 예약·장소·문의 일은 산하 대외협력·예약팀이 맡는다. */
+/** 일정관리부 가운데 예약·장소·문의 일은 산하 대외협력·예약팀이 맡는다. */
 const RESERVATION = new RegExp(RESERVATION_TEAM.keywords.join('|'))
 export const teamOf = (id: UnitId | null | undefined, text: string): string | undefined => (id === 'schedule' && RESERVATION.test(text) ? RESERVATION_TEAM.name : undefined)
-/** 담당 표기. 일정관리본부의 예약·장소·문의 일은 산하 팀까지 붙인다. */
+/** 담당 표기. 일정관리부의 예약·장소·문의 일은 산하 팀까지 붙인다. */
 export const assigneeName = (id: UnitId | null | undefined, text: string): string => [divisionName(id ?? null), teamOf(id, text)].filter(Boolean).join(' · ')
 /** 상세 창에서는 담당이 비어 있을 때 ‘미분류’ 대신 ‘자동 분류 대기’로 적는다. */
 export const assignLabel = (id: UnitId | null | undefined, text = ''): string => (id ? assigneeName(id, text) : '자동 분류 대기')

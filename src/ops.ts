@@ -1,4 +1,4 @@
-// 본부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
+// 부 화면에 채우는 실측 데이터와 계산. 화면과 테스트가 함께 쓰며, 시각은 모두 KST다.
 import { LEGAL_DIRECT, MODES, PROJECTS, STATUS_LABEL, modeOf, type LeaderId, type PartOf, type UnitId } from './data'
 import { LEGAL_CHECKS, LEGAL_PANELS, doneIn } from './legal'
 import { contestDone, dday, deadlineMs, formatDeadline, mergeContests, mergeProjects, sortContests, type Tone } from './logic'
@@ -300,7 +300,7 @@ export const SECURITY_LEFT: Order[] = [
 ]
 export const SECURITY_AUDIT = [['공개 저장소', '12곳 점검'], ['시크릿', '저장소·라이브 번들 0건'], ['높음', '0건'], ['보통', '4건'], ['낮음', '5건']] as const
 
-// 정보본부
+// 정보부
 
 export const INTEL_NOTES = [
   { title: 'OPCT OS', source: 'CONNECT AI LAB, 2026-12-10 공개', body: '여러 AI·브라우저·PC를 묶는 데스크톱 앱입니다. 단계 쪼개기 철학은 참고하되, 미검증 실행파일에 세션·키를 넘겨야 하고 토큰·전기세 부담이 본인 몫입니다.', verdict: '0원·보안 중시 상황에선 설치 비추천' },
@@ -367,7 +367,7 @@ export function unitMetrics(state: Pick<State, 'projects' | 'contests' | 'schedu
   const projects = mergeProjects(state.projects)
   const plans = upcoming(agenda(state, now))
   const passed = qaWaiting(state.qa, state.projects)
-  /** 연결된 프로젝트 없이 검수를 통과한 것도 그 본부의 결재 대기로 센다. */
+  /** 연결된 프로젝트 없이 검수를 통과한 것도 그 부의 결재 대기로 센다. */
   const loose = (id: UnitId) => passed.filter((i) => i.division === id && !i.linkedProject).length
   const waiting = (id: UnitId) => projects.filter((p) => p.division === id && p.status === 'review').length + loose(id)
   const films = ASSETS.filter((a) => a.projectId)
@@ -400,7 +400,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 /** 챙길 시각을 `2026.12.26 18:00`로 적는다. 시각이 없는 날짜는 날짜만 적는다. */
 const stamp = ({ at, end, deadline }: AgendaItem) => (end && deadline === closing(end) ? end : at).replaceAll('-', '.').replace('T', ' ')
 
-/** 본부장·실장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
+/** 부장·실장이 올리는 세 줄. 저장된 현황과 위의 실측 자료에서만 계산한다. */
 export function reportOf(id: LeaderId, state: Pick<State, 'projects' | 'contests' | 'schedule' | 'mode' | 'qa' | 'legal' | 'personal'>, now: number) {
   const projects = mergeProjects(state.projects)
   const count = (status: string) => projects.filter((p) => p.status === status).length

@@ -1,6 +1,6 @@
 // 연결 진단 카드에 적을 말. 화면(views/Diagnosis.tsx)이 이미 받은 값만으로 계산하고, 서버를 부르는 일은 useLive.ts가 한다.
 import { signalLeft } from './acting'
-import type { AiId } from './agents'
+import type { LeadId } from './agents'
 import { APPS } from './data'
 import type { LiveAgent, LiveEvent } from './live'
 
@@ -30,10 +30,11 @@ export function ttlLabel(left: number | null): string {
   const seconds = Math.floor(left / 1000)
   return `${Math.floor(seconds / 60)}분 ${seconds % 60}초 남음`
 }
-export function signalOf(id: AiId, agents: LiveAgent[], now: number): { label: string; seen: string | null; alive: boolean } {
+export function signalOf(id: LeadId, agents: LiveAgent[], now: number): { label: string; seen: string | null; alive: boolean } {
   const agent = agents.find((a) => a.id === id)
   const left = signalLeft(agent?.seen, now)
-  return { label: agent ? ttlLabel(left) : '코드 미발급', seen: agent?.seen ?? null, alive: left !== null && left >= 0 }
+  // GPT 닷츠는 연결 코드 대신 MCP OAuth로 붙으므로, 기록이 없으면 ‘연결 전’이라고 적는다.
+  return { label: agent ? ttlLabel(left) : id === 'dots' ? '연결 전' : '코드 미발급', seen: agent?.seen ?? null, alive: left !== null && left >= 0 }
 }
 
 /** 아직 남은 설정. 둘 다 끝났으면 null이라 체크리스트를 그리지 않는다. */

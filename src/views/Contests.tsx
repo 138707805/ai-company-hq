@@ -297,7 +297,7 @@ export default function Contests(props: ViewProps) {
   return (
     <>
       <div className="head">
-        <h2>공모전·전략본부</h2>
+        <h2>공모전·전략부</h2>
         <p>무료·온라인 공모전을 최대한 많이 출전합니다. 마감 D-day와 출전 전략을 한 화면에서 봅니다.</p>
         <button type="button" id="edit-new" className="primary"
           onClick={() => {

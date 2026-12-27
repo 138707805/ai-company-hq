@@ -105,7 +105,7 @@ describe('결과물(artifacts)', () => {
     const on = { ...env, HQ_DB: db }
     expect((await hq({ request: new Request(`${ORIGIN}/api/command/status`, { method: 'POST', headers: { 'CF-Connecting-IP': `203.0.113.${ip}`, Authorization: `Bearer ${SECRET}` }, body: JSON.stringify({ id: 'c1', status: 'done', note: '완성', artifacts: [video] }) }), env: on })).status).toBe(200)
     const report = JSON.parse(String((sqlite.prepare("SELECT value FROM items WHERE key = 'report:l1/pickle'").all())[0].value))
-    expect(report).toMatchObject({ command: 'l1', ai: 'pickle', state: 'done', text: '[영상·미디어본부] 완성', artifacts: [video] })
+    expect(report).toMatchObject({ command: 'l1', ai: 'pickle', state: 'done', text: '[영상·미디어부] 완성', artifacts: [video] })
   })
 })
 
@@ -164,9 +164,9 @@ describe('AI 보고를 KV에도 비춘다(mirrorReport)', () => {
     expect(await mirrorReport(env, db, 'l1', { ai: 'pickle', state: 'doing' }, Date.now())).toBe(true)
     expect(log()[0].status).toBe('running')
     expect(await mirrorReport(env, db, 'l1', { ai: 'pickle', state: 'done', text: '영상 완성' }, Date.now())).toBe(true)
-    expect(log()[0]).toMatchObject({ status: 'done', note: '[영상·미디어본부] 영상 완성' })
+    expect(log()[0]).toMatchObject({ status: 'done', note: '[영상·미디어부] 영상 완성' })
     expect(await mirrorReport(env, db, 'l1', { ai: 'gpt', state: 'done', text: '통과 가능\n- 좋음' }, Date.now())).toBe(false)
-    expect(log()[0].note).toBe('[영상·미디어본부] 영상 완성')
+    expect(log()[0].note).toBe('[영상·미디어부] 영상 완성')
   })
   it('이어진 KV 항목이 없으면 아무것도 바꾸지 않는다', async () => {
     const db = setup()
@@ -211,14 +211,14 @@ describe('선택 파일 보관함 /api/files', () => {
 
 it('알림 제목은 발신자 머리를 겹치지 않게 한 번만 붙인다', () => {
   expect(noticeTitle('범용 비서실', '범용 비서실')).toBe('범용 비서실')
-  expect(noticeTitle('오늘 날씨', '정보본부')).toBe('[정보본부] 오늘 날씨')
-  expect(noticeTitle('[법무실] 확인', '정보본부')).toBe('[법무실] 확인')
+  expect(noticeTitle('오늘 날씨', '정보부')).toBe('[정보부] 오늘 날씨')
+  expect(noticeTitle('[법무실] 확인', '정보부')).toBe('[법무실] 확인')
   expect(noticeTitle('범용 비서실', '보안실')).toBe('[보안실] 범용 비서실')
 })
 
 it('applyCommandStatus는 KV 목록을 통째로 저장하고 상태를 돌려준다', async () => {
   const list = [instruct('x1', '일')]
   const out = await applyCommandStatus(env, kv, list, list[0], { status: 'running', note: '시작' }, Date.now())
-  expect(out).toMatchObject({ status: 'running', note: '[영상·미디어본부] 시작' })
-  expect(log()[0].note).toBe('[영상·미디어본부] 시작')
+  expect(out).toMatchObject({ status: 'running', note: '[영상·미디어부] 시작' })
+  expect(log()[0].note).toBe('[영상·미디어부] 시작')
 })

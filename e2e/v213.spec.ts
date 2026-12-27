@@ -15,7 +15,7 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 /** 저장된 지시를 두고 개요에서 명령창을 연다. */
 async function open(page: Page, saved: object[]) {
   await page.addInitScript((commands) => localStorage.getItem('ceo-hq.commands.v1') ?? localStorage.setItem('ceo-hq.commands.v1', JSON.stringify(commands)), saved)
-  await page.goto('/')
+  await page.goto('/#/overview')
   await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toBeVisible()
 }
@@ -140,7 +140,7 @@ test('창을 닫지 않고 로그인해, 미전송 지시를 오래된 순으로
   const send = dialog.getByRole('button', { name: '미전송 지시 서버로 보내기' })
   await expect(send).toBeInViewport({ ratio: 1 })
   expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  expect(api.calls).toEqual(['GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100']) // 로그인만으로는 읽기만 하고 아무것도 보내지 않는다.
+  expect(api.calls).toEqual(['GET /api/commands?action=instruct&limit=5', 'GET /api/handover', 'GET /api/kakao/callback', 'GET /api/push/status', 'GET /api/commands?limit=100']) // 로그인만으로는 읽기만 하고 아무것도 보내지 않는다.
   // 토큰은 뒤에 깔린 개요의 입력칸까지 포함해 어디에도 속성으로 남지 않는다.
   expect(await page.evaluate(() => JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, history.state, location.href]))).not.toContain(TOKEN)
 
@@ -185,18 +185,18 @@ test('창을 닫지 않고 로그인해, 미전송 지시를 오래된 순으로
   await expect(row(page, '바로 올라갈 일')).toContainText('서버 전송됨 · KV 대기')
 })
 
-test('유지보수팀: 조직도와 업무 분배표에 있고, 개발본부에서 누르면 역할과 분리 원칙, 앱 여덟 곳을 보여 준다', async ({ page }, info) => {
-  await page.goto('/')
+test('유지보수팀: 조직도와 업무 분배표에 있고, 개발부에서 누르면 역할과 분리 원칙, 앱 여덟 곳을 보여 준다', async ({ page }, info) => {
+  await page.goto('/#/overview')
   await go(page, 'org')
   const cards = page.getByRole('list', { name: '전사 조직도' }).locator('.branches .node')
   await expect(cards).toHaveCount(8)
-  await expect(cards.first()).toContainText('개발본부')
+  await expect(cards.first()).toContainText('개발부')
   await expect(cards.first()).toContainText('예하 유지보수팀')
   const boxes = await cards.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
   expect([new Set(boxes.map((b) => Math.round(b.left))).size, new Set(boxes.map((b) => Math.round(b.width))).size, new Set(boxes.map((b) => Math.round(b.height))).size]).toEqual([info.project.name === 'desktop' ? 4 : 2, 1, 1])
   const rows = page.getByRole('table', { name: '전 부서 업무 분배표' }).locator('tbody tr')
   await expect(rows).toHaveCount(11)
-  await expect(rows.first()).toContainText('개발본부 · 개발본부장(Claude Code) · 유지보수팀')
+  await expect(rows.first()).toContainText('개발부 · 개발부장(Claude Code) · 유지보수팀')
   await expect(rows.first()).toContainText('개발/게임/PR/테스트/유지보수/장애/버그/패치/에러/Render')
 
   await cards.first().getByRole('link').click({ position: { x: 12, y: 12 } })

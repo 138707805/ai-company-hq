@@ -20,6 +20,20 @@ export const MCP_AIS = [
   { id: 'dots', name: 'GPT 닷츠', short: 'GPT 닷츠', title: 'GPT 닷츠 (ChatGPT Dots)', note: 'OAuth 2.1 + PKCE 지원: 커스텀 MCP 플러그인의 인증을 OAuth로 두고 서버 주소만 넣으면 브라우저에서 대표 승인 화면이 열립니다(결제·전화·발송·삭제 권한 없음). Bearer 헤더를 받는 커스텀 MCP면 MCP 키로도 바로 연결됩니다.' },
 ] as const
 export type McpAiId = (typeof MCP_AIS)[number]['id']
+/**
+ * 4각 교대근무 권한대행 서열(2026-12-27 CEO 확정): 1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠.
+ * 앞 세 명은 연결 코드(AIS), 4순위 GPT 닷츠는 MCP OAuth로 연결되지만 다녀간 시각(seen)을 같은 표에 남기므로 서열에 넣는다.
+ * 어사이드는 실제로 연결되기 전까지 서열 밖이다(연동 준비됨 · 미연결).
+ */
+export const RANKS = [
+  ...AIS,
+  { id: 'dots' as const, name: 'GPT 닷츠', short: '닷츠', rank: 4, title: 'GPT 닷츠 (ChatGPT Dots)', sealed: 'ceo' as const },
+] as const
+export type LeadId = (typeof RANKS)[number]['id']
+/** 권한대행 서열에 있는 AI(피클·클로드 듀엣·뮤즈·GPT 닷츠)인지 */
+export const isLead = (v: unknown): v is LeadId => RANKS.some((a) => a.id === v)
+export const rankName = (id: LeadId) => RANKS.find((a) => a.id === id)!.name
+export const rankShort = (id: LeadId) => RANKS.find((a) => a.id === id)!.short
 /** 비서 AI 5종: 권한대행 서열 3종(AIS) + MCP로 연결하는 2종(MCP_AIS). 부서는 늘리지 않는다. */
 export const ASSISTANTS = [...AIS, ...MCP_AIS] as const
 export type AssistantId = AiId | McpAiId
@@ -39,8 +53,8 @@ export interface Handoff {
   text: string
 }
 export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAi(v.ai) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) && typeof v.text === 'string'
-export const ORDER = AIS.map((a) => a.name).join(' → ')
-export const RANKED = AIS.map((a) => `${a.rank}순위 ${a.name}`).join(' → ')
+export const ORDER = RANKS.map((a) => a.name).join(' → ')
+export const RANKED = RANKS.map((a) => `${a.rank}순위 ${a.name}`).join(' → ')
 export const isAi = (v: unknown): v is AiId => AIS.some((a) => a.id === v)
 export const isMcpAi = (v: unknown): v is McpAiId => MCP_AIS.some((a) => a.id === v)
 /** 연결 코드나 MCP 키를 만들 수 있는 비서 AI 5종 */
@@ -54,7 +68,7 @@ export const isTaskAi = (v: unknown): v is TaskAi => TASK_AIS.some((a) => a.id =
 export const isAis = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isTaskAi))
 export const aiName = (id: TaskAi) => TASK_AIS.find((a) => a.id === id)!.name
 /** 운영 모드가 정한 총괄 비서실의 AI. 연결한 AI의 신호까지 본 지금 총괄은 acting.ts의 actingOf다. */
-export const headOf = (mode?: ModeId): AiId => modeOf(mode).head
+export const headOf = (mode?: ModeId): LeadId => modeOf(mode).head as LeadId
 
 /** AI가 직접 올리거나 서버가 대신 받은 기록. 지시와 AI마다 한 건이다. */
 export interface Report {
@@ -117,7 +131,7 @@ export const mcpGuide = (origin: string, id: McpAiId) =>
     `- 서버 주소: ${origin}${MCP_PATH} (Streamable HTTP, JSON-RPC 2.0)`,
     '- 인증: 모든 요청에 HTTP 헤더 `Authorization: Bearer <MCP 키>`를 붙여. MCP 키는 대화에 적지 말고 보안 저장소나 비밀값 칸에만 입력해.',
     '- 모든 요청에 `User-Agent: ceo-hq-agent/1.0`도 붙여. 없으면 Cloudflare가 막을 수 있어.',
-    '- 도구는 3개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부).',
+    '- 도구는 4개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_get_handover(4각 교대근무 인수인계 패킷: 서열·진행 중 명령·최근 완료/보류·절대 금지선, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부).',
     '- 삭제·결제·외부 발송·전화·설정 변경 도구는 없어. 하지 못한 일과 확인하지 못한 것은 보고에 그대로 적어.',
     `- 이 연결의 이름: ${aiName(id)} (${MCP_AIS.find((a) => a.id === id)!.title})`,
   ].join('\n')

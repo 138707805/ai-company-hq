@@ -95,7 +95,7 @@ describe('POST /api/chat — 실행 지시 접수', () => {
     const body = await response.json()
     const [saved] = commands()
     expect(saved).toEqual({ id: body.commandId, at: expect.stringMatching(/Z$/), action: 'instruct', status: 'queued', projectId: '', name: '', division, tool: expect.any(String), text })
-    expect(body).toMatchObject({ configured: true, ok: true, instruction: true, division, reply: { role: 'secretary', kind: 'instruct', commandId: body.commandId, text: `지시 접수됨 · ${division === 'contest' ? '공모전·전략본부' : division === 'intel' ? '정보본부' : '개발본부'} · 15분 자동 수거 대기` } })
+    expect(body).toMatchObject({ configured: true, ok: true, instruction: true, division, reply: { role: 'secretary', kind: 'instruct', commandId: body.commandId, text: `지시 접수됨 · ${division === 'contest' ? '공모전·전략부' : division === 'intel' ? '정보부' : '개발부'} · 15분 자동 수거 대기` } })
     expect(chat().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', null], ['secretary', 'instruct', body.commandId]])
     expect(chat()[1].text).toBe(body.reply.text)
   })
@@ -152,7 +152,7 @@ describe('POST /api/chat — 즉석 응대', () => {
   beforeEach(() => {
     run.mockReset()
     store.set('hq:state', JSON.stringify({ updatedAt: '2026-12-27T00:00:00.000Z', active: [{ id: 'a', name: '알파', division: 'dev', status: 'active', progress: 45 }, { id: 'b', name: '베타', division: 'dev', status: 'review', progress: 80 }], done: [], deadlines: [{ id: 'd', name: '먼 공모전', deadline: '2099-01-05T10:00' }], tokens: '62%' }))
-    store.set('hq:commands', JSON.stringify([{ id: 'c1', at: '2026-12-27T01:00:00.000Z', action: 'instruct', status: 'queued', text: '오래된 지시', division: 'dev' }, { id: 'c2', at: '2026-12-27T02:00:00.000Z', action: 'instruct', status: 'done', text: '끝난 지시', division: 'intel', note: '[정보본부] 결과' }]))
+    store.set('hq:commands', JSON.stringify([{ id: 'c1', at: '2026-12-27T01:00:00.000Z', action: 'instruct', status: 'queued', text: '오래된 지시', division: 'dev' }, { id: 'c2', at: '2026-12-27T02:00:00.000Z', action: 'instruct', status: 'done', text: '끝난 지시', division: 'intel', note: '[정보부] 결과' }]))
   })
 
   it('Workers AI가 답하면 짧게 다듬은 한국어 응대와 모델 이름을 남긴다', async () => {
@@ -161,7 +161,7 @@ describe('POST /api/chat — 즉석 응대', () => {
     expect(body).toMatchObject({ configured: true, ok: true, instruction: false, reply: { role: 'secretary', kind: 'reply', via: 'ai', model: GEMMA, text: '베타 결재가 먼저입니다.\n둘째 줄\n셋째 줄' } })
     expect(run).toHaveBeenCalledOnce()
     const prompt = JSON.stringify(run.mock.calls)
-    for (const part of ['알파', '베타', '먼 공모전', '62%', '지시: 대기 1 · 진행 중 0 · 완료 1 · 보류 0', '지금 뭐부터 할까?', '오래된 지시', '정보본부']) expect(prompt).toContain(part)
+    for (const part of ['알파', '베타', '먼 공모전', '62%', '지시: 대기 1 · 진행 중 0 · 완료 1 · 보류 0', '지금 뭐부터 할까?', '오래된 지시', '정보부']) expect(prompt).toContain(part)
     expect(prompt).not.toContain(SECRET)
     expect(chat().map((m) => [m.role, m.kind, m.via ?? null])).toEqual([['user', 'question', null], ['secretary', 'reply', 'ai']])
     expect(commands()).toHaveLength(2) // 질문은 지시를 만들지 않는다.
@@ -183,9 +183,9 @@ describe('POST /api/chat — 즉석 응대', () => {
   })
 
   it('규칙 기반 응답은 부서 이름을 물으면 그 부서의 역할을 함께 적는다', async () => {
-    const { reply } = await (await send({ text: '공모전·전략본부는 무슨 일 해?', instruct: false })).json()
+    const { reply } = await (await send({ text: '공모전·전략부는 무슨 일 해?', instruct: false })).json()
     expect(reply.via).toBe('rule')
-    expect(reply.text).toContain('공모전·전략본부: ')
+    expect(reply.text).toContain('공모전·전략부: ')
     expect(reply.text.split('\n')).toHaveLength(3)
   })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { signalLeft } from '../acting'
 import { AIS, MCP_AIS, MCP_PATH, MUSE_LIMIT, aiName, guide, isMcpAi, mcpGuide, owners, taskReports, type AssistantId, type Report } from '../agents'
 import type { ViewProps } from '../App'
@@ -17,7 +17,7 @@ const SHOWN = 10
 const STATES: Record<Report['state'], string> = { doing: '진행 중', done: '보고됨', failed: '실패' }
 const TIMES: Record<Report['state'], string> = { doing: '시작한 시각', done: '보고 받은 시각', failed: '실패한 시각' }
 
-/** 보고 글. 부서 이름(`[정보본부] …`)으로 시작하면 이름만 발신자 칩으로 뗀다. */
+/** 보고 글. 부서 이름(`[정보부] …`)으로 시작하면 이름만 발신자 칩으로 뗀다. */
 function Memo({ text }: { text: string }) {
   const memo = memoOf(text)
   return <p>{memo !== text && <><span className="badge">[{senderOf({ note: text })}]</span> </>}{memo}</p>
@@ -45,8 +45,11 @@ export default function Agents(props: ViewProps) {
     const code = await live.setAgent(ai, true)
     if (!code) return
     setMade({ ai, code })
-    focusSoon('agent-code')
   }
+  // 코드 입력칸이 실제로 그려진 뒤에 초점을 옮긴다(느린 기기에서 rAF가 먼저 끝나 초점이 빠지는 것을 막는다).
+  useEffect(() => {
+    if (made) focusSoon('agent-code')
+  }, [made])
   async function cut(ai: AssistantId) {
     if ((await live.setAgent(ai, false)) === null) return
     setMade(null)
@@ -133,7 +136,7 @@ export default function Agents(props: ViewProps) {
       </article>
       <article className="card stack" aria-label="AI 연결">
         <h3>AI 연결 <Realtime live={live} /></h3>
-        <p className="note">위에서부터 권한대행 서열입니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과와 인수인계 메모만 남길 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
+        <p className="note">위에서부터 권한대행 서열(1~3순위)입니다. 4순위 GPT 닷츠는 아래 MCP 목록에서 OAuth로 연결합니다. 연결한 AI는 맡은 지시와 현황을 읽고 결과와 인수인계 메모만 남길 수 있습니다. 그 내용은 AI를 만든 회사로 전달됩니다.</p>
         <ul className="orders" aria-label="연결할 AI">
           {AIS.map(({ id, name, rank }) => {
             const agent = live.agents.find((a) => a.id === id)
@@ -153,7 +156,7 @@ export default function Agents(props: ViewProps) {
             )
           })}
         </ul>
-        <h4 className="mcp-title">MCP로 연결하는 비서 AI 2종 <small>권한대행 서열 밖 · 공용 원격 MCP</small></h4>
+        <h4 className="mcp-title">MCP로 연결하는 비서 AI 2종 <small>공용 원격 MCP · GPT 닷츠 4순위 / 어사이드 서열 밖</small></h4>
         <ul className="orders mcp-list" aria-label="MCP 비서 AI">
           {MCP_AIS.map(({ id, name, title, note }) => {
             const agent = live.agents.find((a) => a.id === id)
@@ -164,6 +167,7 @@ export default function Agents(props: ViewProps) {
                   <p>
                     <span className="badge">MCP</span> <b>{title}</b>{' '}
                     <span className={agent?.seen ? 'badge on' : 'badge wait'}>{agent?.seen ? 'MCP 연결됨' : '연동 준비됨 (미연결)'}</span>{' '}
+                    <span className={id === 'dots' ? 'badge on' : 'badge'}>{id === 'dots' ? '4순위 · 서열' : '서열 밖'}</span>{' '}
                     <span className="badge">OAuth 2.1 + PKCE 지원</span>
                   </p>
                   {agent?.seen && <small><At iso={agent.seen} label="마지막 접속" /> · {left! >= 0 ? `신호 유효 ${Math.ceil(left! / 60_000)}분 남음` : '신호 끊김'}</small>}
@@ -172,7 +176,7 @@ export default function Agents(props: ViewProps) {
                     <button type="button" aria-label={`${name} MCP URL 복사`} onClick={() => copy(mcpUrl, 'MCP URL을')}>복사</button>
                   </small>
                   <small><NoteText note={note} /></small>
-                  <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣습니다. OAuth 2.1 + PKCE면 인증을 OAuth로 두고 브라우저 승인 화면에서 대표 승인, Bearer면 HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태 읽기와 보고 기록 3개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
+                  <small>연결 절차: 그 AI의 MCP(커스텀 커넥터)에 위 주소를 넣습니다. OAuth 2.1 + PKCE면 인증을 OAuth로 두고 브라우저 승인 화면에서 대표 승인, Bearer면 HTTP 헤더 Authorization: Bearer &lt;MCP 키&gt;를 넣습니다. 도구는 지시 목록·상태·인수인계 패킷 읽기와 보고 기록 4개뿐이고 삭제·결제·발송·전화 도구는 없습니다.</small>
                 </div>
                 <div className="mcp-actions">
                   <button type="button" aria-label={`${name} MCP 키 ${agent ? '다시 ' : ''}만들기`} onClick={() => (agent ? ask(`${name}의 MCP 키를 다시 만들까요? 지금 쓰는 키는 바로 막힙니다.`, () => void connect(id)) : void connect(id))}>

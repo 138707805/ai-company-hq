@@ -83,7 +83,7 @@ export const SEED_PROPOSALS: Proposal[] = [
     id: 'seed-instant-trigger',
     title: '비서실 채팅 → 0원 즉시 실행 트리거 확대',
     category: '자동화',
-    dept: '개발본부',
+    dept: '개발부',
     impact: '높음',
     cost: '0원',
     summary: 'v2.20.0에서 채팅의 배포 앱 9곳 헬스 체크를 0원 서버가 바로 실행해 결과 말풍선을 돌려주고, 현황·제안 질문에는 제안 건수·AI 연결·검수실 대기·대기 지시를 실시간 컨텍스트로 답하게 했습니다. 지시는 15분 자동 수거 대기로 정직하게 안내하며, 즉시 실행할 수 있는 0원 점검을 더 늘립니다.',

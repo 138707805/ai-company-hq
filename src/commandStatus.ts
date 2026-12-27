@@ -14,7 +14,7 @@ export interface RemoteCommand {
   artifacts?: Artifact[]
   /** 맡길 AI. 정하지 않은 지시에는 없다. */
   ai?: string[]
-  /** 맡은 본부의 id. 정하지 못한 지시에는 없다. */
+  /** 맡은 부의 id. 정하지 못한 지시에는 없다. */
   division?: string
   /** 배정한 도구. 없으면 배정표의 기본 도구를 쓴다. */
   tool?: string

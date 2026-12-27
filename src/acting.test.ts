@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { HEARTBEAT_TTL_MS, actingOf, isTransition, queueMode, reasonOf, signalLeft, type Duty } from './acting'
-import { AIS, BRIDGE, CEO_ONLY, MUSE_LIMIT, ORDER, RANKED, SEALED, SEALED_LABEL, guide, isHandoff, opinionOf, type AiId } from './agents'
+import { AIS, BRIDGE, CEO_ONLY, MUSE_LIMIT, ORDER, RANKS, RANKED, SEALED, SEALED_LABEL, guide, isHandoff, opinionOf, type AiId, type LeadId } from './agents'
 
 const now = Date.parse('2026-12-25T07:42:00+09:00')
 /** 몇 분 전에 다녀갔는지로 신호를 적는다. 빼면 연결하지 않은 AI, null이면 코드만 만든 AI다. */
-const duty = (ago: Partial<Record<AiId, number | null>>, more: Partial<Duty> = {}): Duty => ({
-  agents: (Object.entries(ago) as [AiId, number | null][]).map(([id, min]) => ({ id, seen: min === null ? null : new Date(now - min * 60_000).toISOString() })),
+const duty = (ago: Partial<Record<LeadId, number | null>>, more: Partial<Duty> = {}): Duty => ({
+  agents: (Object.entries(ago) as [LeadId, number | null][]).map(([id, min]) => ({ id, seen: min === null ? null : new Date(now - min * 60_000).toISOString() })),
   now,
   ...more,
 })
 
 describe('권한대행 서열', () => {
-  it('피클, 클로드 듀엣, 뮤즈의 차례로 1·2·3순위다', () => {
+  it('4각 교대근무 서열은 피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠 1·2·3·4순위다', () => {
     expect(AIS.map((a) => [a.rank, a.title])).toEqual([[1, '피클 총괄 비서실'], [2, '클로드 듀엣 (Claude Duet)'], [3, '뮤즈 (Muse)']])
-    expect(RANKED).toBe('1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈')
-    expect(ORDER).toBe('피클 → 클로드 듀엣 → 뮤즈')
+    expect(RANKS.map((a) => [a.rank, a.title])).toEqual([[1, '피클 총괄 비서실'], [2, '클로드 듀엣 (Claude Duet)'], [3, '뮤즈 (Muse)'], [4, 'GPT 닷츠 (ChatGPT Dots)']])
+    expect(RANKS[3].sealed).toBe('ceo')
+    expect(RANKED).toBe('1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠')
+    expect(ORDER).toBe('피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠')
   })
 
   it('브릿지의 일은 셋이 같고, 뮤즈는 결제·제출·승인·삭제를 승인을 받아도 맡지 않는다', () => {
@@ -32,13 +34,16 @@ describe('권한대행 서열', () => {
 })
 
 describe('지금 총괄', () => {
-  it.each<[string, Parameters<typeof duty>[0], AiId]>([
+  it.each<[string, Parameters<typeof duty>[0], LeadId]>([
     ['셋 다 신호가 있으면 피클', { pickle: 1, claude: 1, muse: 1 }, 'pickle'],
     ['피클이 끊기면 듀엣', { pickle: 16, claude: 3, muse: 1 }, 'claude'],
     ['피클과 듀엣이 끊기면 뮤즈', { pickle: 40, claude: 16, muse: 1 }, 'muse'],
     ['듀엣이 돌아오면 뮤즈에서 듀엣', { pickle: 40, claude: 0, muse: 1 }, 'claude'],
     ['피클이 한 번 부르면 듀엣에서 피클', { pickle: 0, claude: 1, muse: 1 }, 'pickle'],
     ['코드만 만든 AI는 세지 않는다', { pickle: null, muse: 1 }, 'muse'],
+    ['피클·듀엣·뮤즈가 끊기면 4순위 GPT 닷츠가 맡는다', { pickle: 40, claude: 16, muse: 16, dots: 1 }, 'dots'],
+    ['닷츠도 끊기면 운영 모드로 돌아간다', { pickle: 40, claude: 16, muse: 16, dots: 20 }, 'pickle'],
+    ['피클이 돌아오면 닷츠에서 피클로 자동 복귀한다', { pickle: 0, claude: 16, muse: 16, dots: 1 }, 'pickle'],
   ])('%s', (_, ago, want) => expect(actingOf(duty(ago))).toBe(want))
 
   it('14분은 살아 있고 16분은 끊긴 것이며, 기준은 바꿀 수 있다', () => {
@@ -92,6 +97,7 @@ describe('AI를 정하지 않은 지시를 맡을 AI', () => {
     ['고른 비상 모드의 AI가 끊기면 살아 있는 상위 AI로 간다', { pickle: 1, muse: 16 }, { mode: 'muse' }, 'lead'],
     ['고정하면 고정한 AI다', { pickle: 1 }, { manual: 'muse' }, 'muse'],
     ['클로드 단독 모드는 듀엣으로 바꾸지 않는다', { claude: 1 }, { mode: 'claude' }, 'claude'],
+    ['앞의 셋이 끊기고 닷츠만 살아 있으면 닷츠 비상 모드로 넘긴다', { pickle: 16, dots: 1 }, {}, 'dots'],
   ])('%s', (_, ago, more, want) => expect(queueMode(duty(ago, more))).toBe(want))
 })
 

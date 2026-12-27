@@ -3,15 +3,21 @@ import { TITLES, expectLayer, expectTab, go, openSettings, test, type Tab } from
 
 const length = 'history.length'
 
-/** 조직도의 칸으로 개발본부를 연다. */
-const openDev = (page: Page) => page.getByRole('main').getByRole('link', { name: /^개발본부(,|$)/ }).click()
+/** 상황판 안쪽 조직도(좁은 폰에서는 상세 현황을 펴야 보인다)의 칸으로 개발부를 연다. */
+const openDev = async (page: Page) => {
+  const details = page.locator('details.board-more')
+  if ((await details.count()) && !(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator('summary').click()
+  await page.getByRole('main').getByRole('link', { name: /^개발부(,|$)/ }).click()
+}
 const historyLength = (page: Page) => page.evaluate<number>(length)
 
-test('개요 → 개발본부 → 공모전 → 보안실 → 비용본부에서 뒤로가기 한 번이면 개요, 한 번 더면 사이트를 벗어난다', async ({ page }, info) => {
+test('채팅 첫 화면 → 상황판 → 개발부 → 공모전 → 보안실 → 비용부에서 뒤로가기 한 번이면 상황판, 한 번 더면 채팅, 또 한 번이면 사이트를 벗어난다', async ({ page }, info) => {
   await page.goto('about:blank')
   await page.goto('/')
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
   const before = await historyLength(page)
+  await go(page, 'overview')
+  await expectTab(page, 'overview')
   await openDev(page)
   await expectTab(page, 'projects', '?division=dev')
   for (const tab of ['contests', 'security', 'costs'] as const) {
@@ -19,8 +25,8 @@ test('개요 → 개발본부 → 공모전 → 보안실 → 비용본부에서
     await expectTab(page, tab)
   }
   await expectLayer(page, 0)
-  // 모바일은 더보기 시트로 두 번 옮긴다. 닫힌 모달의 엔트리는 몇 번을 옮겨도 앞쪽에 하나만 남고, 뒤로가는 길에는 없다.
-  expect(await historyLength(page)).toBe(before + (info.project.name === 'desktop' ? 1 : 2))
+  // 채팅→상황판, 상황판→부 두 번만 엔트리가 늘고, 부끼리는 바꿔 쓴다. 모바일은 더보기 시트를 거친다.
+  expect(await historyLength(page)).toBe(before + 2 + (info.project.name === 'desktop' ? 0 : 1))
   await page.evaluate(() => scrollTo(0, 300))
   await page.goBack()
   await expectTab(page, 'overview')
@@ -30,10 +36,12 @@ test('개요 → 개발본부 → 공모전 → 보안실 → 비용본부에서
   await page.goBack()
   await expectTab(page, 'overview')
   await page.goBack()
+  await expectTab(page, 'chat')
+  await page.goBack()
   expect(page.url()).toBe('about:blank')
 })
 
-test('조직도에서 들어간 본부는 어디를 거쳐도 조직도로, 그다음 개요로 돌아오고 벗어난다', async ({ page }) => {
+test('조직도에서 들어간 부는 어디를 거쳐도 조직도로, 그다음 채팅 첫 화면으로 돌아오고 벗어난다', async ({ page }) => {
   await page.goto('about:blank')
   await page.goto('/')
   await go(page, 'org')
@@ -46,14 +54,16 @@ test('조직도에서 들어간 본부는 어디를 거쳐도 조직도로, 그�
   await page.goBack()
   await expectTab(page, 'org')
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
   await page.goBack()
   expect(page.url()).toBe('about:blank')
 })
 
-test('개요 탭은 깔려 있던 개요로 돌아가고, 거기서 뒤로가면 본부가 아니라 사이트를 벗어난다', async ({ page }) => {
+test('상황판 탭은 깔려 있던 상황판으로 돌아가고, 거기서 뒤로가면 채팅 첫 화면, 또 뒤로가면 사이트를 벗어난다', async ({ page }) => {
   await page.goto('about:blank')
   await page.goto('/')
+  await go(page, 'overview')
+  await expectTab(page, 'overview')
   for (const root of ['overview', 'org'] as const) {
     if (root === 'org') await go(page, 'org')
     await openDev(page)
@@ -63,10 +73,12 @@ test('개요 탭은 깔려 있던 개요로 돌아가고, 거기서 뒤로가면
     await expectTab(page, 'overview')
   }
   await page.goBack()
+  await expectTab(page, 'chat')
+  await page.goBack()
   expect(page.url()).toBe('about:blank')
 })
 
-test('바로 접속한 본부에서 개요나 조직도로 가도 지나온 본부가 남지 않는다', async ({ page }) => {
+test('바로 접속한 부에서 개요나 조직도로 가도 지나온 부가 남지 않는다', async ({ page }) => {
   for (const first of ['costs', 'org'] as const) {
     await page.goto('about:blank')
     await page.goto(`/#/${first}`)
@@ -80,7 +92,7 @@ test('바로 접속한 본부에서 개요나 조직도로 가도 지나온 본�
   }
 })
 
-test('개요의 명령창으로 본부를 옮겨 다녀도 엔트리는 하나다', async ({ page }) => {
+test('명령창으로 부를 옮겨 다녀도 엔트리는 하나다', async ({ page }) => {
   await page.goto('about:blank')
   await page.goto('/')
   for (const [text, tab] of [['공모전', 'contests'], ['비용', 'costs'], ['보안실', 'security']] as const) {
@@ -92,7 +104,7 @@ test('개요의 명령창으로 본부를 옮겨 다녀도 엔트리는 하나�
     await expectLayer(page, 0)
   }
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
   await page.goBack()
   expect(page.url()).toBe('about:blank')
 })
@@ -100,9 +112,9 @@ test('개요의 명령창으로 본부를 옮겨 다녀도 엔트리는 하나�
 test('같은 탭을 다시 눌러도 히스토리가 늘지 않는다', async ({ page }) => {
   await page.goto('/')
   const before = await page.evaluate(length)
-  await go(page, 'overview')
-  await go(page, 'overview')
-  await expectTab(page, 'overview')
+  await go(page, 'chat')
+  await go(page, 'chat')
+  await expectTab(page, 'chat')
   expect(await page.evaluate(length)).toBe(before)
 })
 
@@ -114,14 +126,17 @@ for (const tab of Object.keys(TITLES) as Tab[])
     await expectTab(page, tab)
   })
 
-test('해시가 없거나 모르는 해시면 #/overview로 바꾼다', async ({ page }) => {
+test('해시가 없거나 모르는 해시면 #/chat(첫 화면)으로 바꾼다', async ({ page }) => {
   await page.goto('/')
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
+  expect(await page.evaluate('location.hash')).toBe('#/chat')
   await page.goto('/?x=1#/foo')
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
+  await expect(page).toHaveURL(/#\/chat$/)
   await go(page, 'media')
+  await expectTab(page, 'media')
   await page.evaluate(() => (location.hash = '#/nope'))
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
   await page.goBack()
   await expectTab(page, 'media')
 })
@@ -140,7 +155,7 @@ test('루트에서 뒤로가면 가짜 엔트리 없이 사이트를 벗어난�
   await page.goto('about:blank')
   const before = Number(await page.evaluate(length))
   await page.goto('/')
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
   // page.goto가 만든 엔트리는 하나뿐이고, 정규화가 더하지 않아야 한다.
   expect(await page.evaluate(length)).toBe(before + 1)
   await page.goBack()
@@ -165,7 +180,7 @@ test('공모전 폼을 연 채 뒤로가면 폼만 닫고, 한 번 더 누르면
   await expectLayer(page, 0)
   await expectTab(page, 'contests')
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('프로젝트 편집기를 연 채 뒤로가면 편집기만 닫는다', async ({ page }) => {
@@ -184,7 +199,7 @@ test('프로젝트 편집기를 연 채 뒤로가면 편집기만 닫는다', as
   await expect(editors.nth(0).locator('summary')).toBeFocused()
   await expectTab(page, 'projects')
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('편집기를 직접 접으면 스크롤 위치를 지키고 엔트리를 정리한다', async ({ page }) => {
@@ -200,7 +215,7 @@ test('편집기를 직접 접으면 스크롤 위치를 지키고 엔트리를 �
   await page.waitForTimeout(100)
   expect(await page.evaluate('scrollY')).toBe(y)
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('전체 초기화 확인창에서 뒤로가면 확인창만 닫고 데이터를 지킨다', async ({ page }) => {
@@ -220,7 +235,7 @@ test('전체 초기화 확인창에서 뒤로가면 확인창만 닫고 데이�
   await expectTab(page, 'projects')
   expect(await page.evaluate("localStorage.getItem('ai-company-hq:v1:view')")).toBe('"list"')
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('확인창은 Escape, 취소, 확인, 브라우저의 닫기 요청 모두 엔트리를 남기지 않는다', async ({ page }) => {
@@ -248,7 +263,7 @@ test('확인창은 Escape, 취소, 확인, 브라우저의 닫기 요청 모두 
   await expect(page.getByRole('status')).toContainText('모든 데이터를 초기화했습니다.')
   expect(await page.evaluate('localStorage.length')).toBe(0)
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('프로젝트 초기화, 공모전 삭제, JSON 가져오기도 뒤로가기로 취소하고 확인으로 실행한다', async ({ page }) => {
@@ -296,7 +311,7 @@ test('프로젝트 초기화, 공모전 삭제, JSON 가져오기도 뒤로가�
   await expect(contest).toBeVisible()
 
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })
 
 test('폼을 저장하거나, 연 채로 새로고침하거나 탭을 옮겨도 스택이 꼬이지 않는다', async ({ page }) => {
@@ -328,5 +343,5 @@ test('폼을 저장하거나, 연 채로 새로고침하거나 탭을 옮겨도 
   await expectTab(page, 'charter')
   await expectLayer(page, 0)
   await page.goBack()
-  await expectTab(page, 'overview')
+  await expectTab(page, 'chat')
 })

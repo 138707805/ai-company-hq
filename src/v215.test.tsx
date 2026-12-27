@@ -5,7 +5,7 @@ import swCode from '../public/sw.js?raw'
 import App from './App'
 import { UNITS } from './data'
 import { DISPATCH } from './dispatch'
-import { MEASURED, agenda, countDueSoon, upcoming } from './ops'
+import { agenda, countDueSoon } from './ops'
 import { DEFAULTS, saveKey } from './storage'
 import { TOKEN, jar, logIn, mockServer } from './test-session'
 import { toBase64Url } from './webpush'
@@ -17,7 +17,7 @@ const open = (tab: string) => {
   location.hash = `#/${tab}`
   return render(<App />)
 }
-const day = () => within(screen.getByRole('region', { name: '비서실 보고' }))
+const day = () => within(screen.getByRole('region', { name: '최근 보고' }))
 const push = () => within(screen.getByRole('region', { name: 'BY 알림 (Web Push)' }))
 const jobs = () => day().getAllByRole('listitem').map((li) => li.textContent)
 /** 로그인한 브라우저에서 연다. */
@@ -37,64 +37,60 @@ describe('홈 맨 위의 비서실 보고', () => {
     answer = () => Response.json({ configured: true, commands })
   })
 
-  it('제목 바로 아래에 펼쳐져 있고, 접고 펼칠 수 있으며, 로그인 전에는 서버를 부르지 않는다', async () => {
+  it('상황판 제목 아래에 한 줄씩 있고, 로그인 전에는 로그인 안내만 보이며 서버를 부르지 않는다', async () => {
     server()
     open('overview')
     await act(async () => {})
     const title = screen.getAllByRole('heading', { level: 2 })[0]
-    const card = screen.getByRole('region', { name: '비서실 보고' })
-    expect(title).toHaveTextContent('개요')
-    expect(card.previousElementSibling).toBe(title.parentElement)
-    expect(day().getByRole('heading', { level: 3, name: '비서실 보고' })).toBeVisible()
-    expect(card.querySelector('.day-head svg')).not.toBeNull()
-    expect(day().getByText('로그인하면 비서실이 처리한 결과를 여기에 바로 보여 드려요.')).toBeVisible()
+    const card = screen.getByRole('region', { name: '최근 보고' })
+    expect(title).toHaveTextContent('상황판')
+    expect(card.previousElementSibling).toBe(screen.getByRole('group', { name: '상황판 숫자 칩' }))
+    expect(card).toHaveClass('day')
+    expect(day().getByRole('heading', { level: 3, name: '최근 보고' })).toBeVisible()
+    expect(day().getByText('로그인하면 서버가 처리한 최근 보고를 여기에 보여 드려요.')).toBeVisible()
     expect(day().getByRole('link', { name: '로그인' })).toHaveAttribute('href', '#/security')
     expect(day().queryByRole('button', { name: '새로고침' })).toBeNull()
-    expect(card).toHaveTextContent('단독 부서 업무는 그 부서가 직접 보고하고, 여러 부서가 협업한 일만 총괄 비서실이 취합해 보고합니다.')
-    const fold = day().getByRole('button', { name: '접기' })
-    expect(fold).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(fold)
-    expect(day().getByRole('button', { name: '펼치기' })).toHaveAttribute('aria-expanded', 'false')
-    expect(card).toHaveTextContent(/^비서실 보고펼치기$/)
-    fireEvent.click(day().getByRole('button', { name: '펼치기' }))
-    expect(day().getByLabelText('오늘의 핵심')).toBeVisible()
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/auth/session'])
   })
 
-  it('오늘의 핵심은 결재 대기, D-7 이내, 가장 급한 마감, 실측 기준이다', () => {
+  it('숫자 칩은 결재 대기와 D-7 이내를 같은 자료에서 세고, 화면에는 중복 요약 카드를 두지 않는다', () => {
     const now = Date.parse('2026-12-27T11:00:00+09:00')
     vi.useFakeTimers({ toFake: ['Date'], now })
     server()
     open('overview')
     const items = agenda(DEFAULTS, now)
-    const [next] = upcoming(items)
-    expect([...day().getByLabelText('오늘의 핵심').querySelectorAll('div')].map((d) => d.textContent)).toEqual(['결재 대기3건', `D-7 이내${countDueSoon(items)}건`, `가장 급한 마감${next.left.label} ${next.name}`, `실측 기준${MEASURED}`])
+    expect(day().queryByLabelText('오늘의 핵심')).toBeNull()
+    const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
+    expect(chips[1]).toHaveTextContent(`D-7${countDueSoon(items)}`)
+    expect(chips[0]).toHaveTextContent(/^결재\d+$/)
+    expect(screen.getByRole('region', { name: '최근 보고' }).previousElementSibling).toBe(screen.getByRole('group', { name: '상황판 숫자 칩' }))
   })
 
   it('로그인한 채 열면 최근 결과를 스스로 불러와 발신자, 상태, 메모, 시각을 보여 준다', async () => {
     commands = [
-      job('1', { note: '[정보본부] 오늘 날씨는 맑음', division: 'dev' }),
+      job('1', { note: '[정보부] 오늘 날씨는 맑음', division: 'dev' }),
       job('2', { status: 'running', division: 'security' }),
       job('3', { status: 'queued' }),
-      job('4', { status: 'blocked', note: '[정보본부 × 개발본부] 확인이 필요해요' }),
+      job('4', { status: 'blocked', note: '[정보부 × 개발부] 확인이 필요해요' }),
       { id: 'x', action: 'approve', at: '2026-12-27T01:00:00.000Z', name: 'IRONFRONT' },
     ]
     const rest = server()
     await openSigned('overview')
-    await waitFor(() => expect(jobs()).toHaveLength(4))
+    await waitFor(() => expect(jobs()).toHaveLength(3)) // 최근 3줄까지만 보여 준다.
+    // 최근 보고는 3줄 이하로 제목만 적고, 메모·보고 전문은 누르면 열리는 상세 창에서 본다.
     expect(jobs()).toEqual([
-      '[정보본부] 완료 2026-12-27 10:23지시 1오늘 날씨는 맑음전체 전문 보기',
-      '[보안실] 처리 중 2026-12-27 10:23지시 2전체 전문 보기',
-      '[총괄 비서실] 대기 2026-12-27 10:23지시 3전체 전문 보기',
-      '[총괄 비서실 · 협업: 정보본부 × 개발본부] 보류 2026-12-27 10:23지시 4확인이 필요해요전체 전문 보기',
+      '[정보부]완료지시 12026-12-27 10:23',
+      '[보안실]처리 중지시 22026-12-27 10:23',
+      '[총괄 비서실]대기지시 32026-12-27 10:23',
     ])
-    expect(day().getByTitle('오늘 날씨는 맑음')).toBeVisible()
+    expect(day().queryByTitle('오늘 날씨는 맑음')).toBeNull()
     expect(asked().map(([, init]) => [init?.method, init?.headers])).toEqual([[undefined, {}]]) // 토큰 없이 쿠키로만 부른다.
-    expect(rest).not.toHaveBeenCalled()
+    // 상황판의 인수인계 패킷·카카오 백업 상태 확인만 따로 부른다(로그인한 채 열 때).
+    expect(rest.mock.calls.map(([url]) => url).sort()).toEqual(['/api/handover', '/api/kakao/callback'])
 
     commands = [job('9', { note: '새 결과' })]
     fireEvent.click(day().getByRole('button', { name: '새로고침' }))
-    await waitFor(() => expect(jobs()).toEqual(['[총괄 비서실] 완료 2026-12-27 10:23지시 9새 결과전체 전문 보기']))
+    await waitFor(() => expect(jobs()).toEqual(['[총괄 비서실]완료지시 92026-12-27 10:23']))
     expect(asked()).toHaveLength(2)
   })
 
@@ -117,13 +113,13 @@ describe('홈 맨 위의 비서실 보고', () => {
     expect(await day().findByRole('link', { name: '로그인' })).toBeVisible()
   })
 
-  it('명령창을 바로 열고, 닫으면 초점이 버튼으로 돌아오며, 알림 상태를 함께 적는다', async () => {
+  it('상세 현황의 명령 버튼으로 명령창을 열고, 닫으면 초점이 버튼으로 돌아오며, 알림 상태는 BY 알림 카드에 적는다', async () => {
     server()
     await openSigned('overview')
-    const button = day().getByRole('button', { name: '명령창 열기' })
+    const button = within(screen.getByRole('main')).getByRole('button', { name: '명령창 열기' })
     fireEvent.click(button)
     expect(within(screen.getByRole('dialog')).getByLabelText('화면 명령 또는 업무 지시')).toHaveValue('')
-    expect(day().getByText('BY 알림 꺼짐')).toBeVisible()
+    await waitFor(() => expect(push().getByText('알림 꺼짐')).toBeVisible())
   })
 })
 
@@ -190,7 +186,7 @@ describe('BY 알림 카드', () => {
       await said('로그인한 뒤에 켜고 끌 수 있어요.')
     }
     expect([calls, subscribe.mock.calls]).toEqual([[], []])
-    expect(document.querySelector('footer')).toHaveTextContent('스마트폰 알림은 홈과 보안실에서 켜고 끕니다.')
+    expect(document.querySelector('footer')).toHaveTextContent('스마트폰 알림은 상황판과 보안실에서 켜고 끕니다.')
   })
 
   it('지원하지 않는 브라우저에는 조용히 꺼짐과 안내를 보여 준다', async () => {
@@ -230,7 +226,7 @@ describe('BY 알림 카드', () => {
     await waitFor(() => expect(state()).toBe('이 기기 알림 켜짐'))
     await said('이 기기에서 알림을 켰어요.')
     expect(push().getByText('구독 기기 1대')).toBeVisible()
-    expect(day().getByText('BY 알림 켜짐')).toBeVisible()
+    expect(state()).toBe('이 기기 알림 켜짐')
     expect(subscribe.mock.calls[0][0]).toEqual({ userVisibleOnly: true, applicationServerKey: Uint8Array.from([4, ...Array(64).fill(7)]) })
     press('테스트 알림 보내기')
     await said('1대에 보냈어요')
@@ -322,8 +318,8 @@ describe('서비스 워커의 알림(public/sw.js)', () => {
   const data = (text: string) => ({ text: () => text, json: () => JSON.parse(text) })
 
   it('받은 내용으로 알림을 띄우고, 다른 사이트의 주소는 홈으로 바꾼다', async () => {
-    await send('push', { data: data(JSON.stringify({ title: '[정보본부] 날씨', body: '맑음', url: '/#/intel', tag: 'day' })) })
-    expect(showNotification).toHaveBeenLastCalledWith('[정보본부] 날씨', { body: '맑음', ...icons, data: { url: '/#/intel' }, tag: 'day' })
+    await send('push', { data: data(JSON.stringify({ title: '[정보부] 날씨', body: '맑음', url: '/#/intel', tag: 'day' })) })
+    expect(showNotification).toHaveBeenLastCalledWith('[정보부] 날씨', { body: '맑음', ...icons, data: { url: '/#/intel' }, tag: 'day' })
     for (const url of ['https://evil.example/x', '//evil.example', 'javascript:alert(1)', 'https://', undefined, null]) {
       await send('push', { data: data(JSON.stringify({ body: '맑음', url })) })
       expect(showNotification, String(url)).toHaveBeenLastCalledWith('범용 비서실', { body: '맑음', ...icons, data: { url: '/' }, tag: undefined })
@@ -355,14 +351,14 @@ describe('서비스 워커의 알림(public/sw.js)', () => {
   })
 })
 
-describe('정보본부와 영상·미디어본부의 도구', () => {
-  it('두 본부의 도구는 ORG.md의 문구 그대로이고, 업무 분배표도 같다', () => {
+describe('정보부와 영상·미디어부의 도구', () => {
+  it('두 부의 도구는 ORG.md의 문구 그대로이고, 업무 분배표도 같다', () => {
     const tool = (id: string) => UNITS.find((u) => u.id === id)!.tool
     expect([tool('intel'), tool('media')]).toEqual([INTEL_TOOL, MEDIA_TOOL])
     expect(DISPATCH.filter((d) => [INTEL_TOOL, MEDIA_TOOL].includes(d.automation))).toHaveLength(2)
   })
 
-  it('정보본부 화면에 담당 AI·도구로 보인다', () => {
+  it('정보부 화면에 담당 AI·도구로 보인다', () => {
     mockServer()
     open('intel')
     expect(screen.getByText('담당 AI·도구').parentElement).toHaveTextContent(`담당 AI·도구 ${INTEL_TOOL}`)
@@ -403,11 +399,11 @@ describe('AI 업무 게시판의 새로고침', () => {
     store.rev = 5
     store.items = [
       ['relay:c1', JSON.stringify({ stage: 5, at: '2026-12-27T01:29:00.000Z' })],
-      ['report:c1/pickle', JSON.stringify({ command: 'c1', ai: 'pickle', state: 'done', at: '2026-12-27T01:29:00.000Z', text: '[개발본부·유지보수팀] 앱 여덟 곳 모두 정상' })],
+      ['report:c1/pickle', JSON.stringify({ command: 'c1', ai: 'pickle', state: 'done', at: '2026-12-27T01:29:00.000Z', text: '[개발부·유지보수팀] 앱 여덟 곳 모두 정상' })],
     ]
     fireEvent.click(button)
-    expect(await card().findByText('[개발본부·유지보수팀]')).toBeVisible()
-    expect(card().getByText('앱 여덟 곳 모두 정상', { exact: false })).toHaveTextContent(/^\[개발본부·유지보수팀\] 앱 여덟 곳 모두 정상$/)
+    expect(await card().findByText('[개발부·유지보수팀]')).toBeVisible()
+    expect(card().getByText('앱 여덟 곳 모두 정상', { exact: false })).toHaveTextContent(/^\[개발부·유지보수팀\] 앱 여덟 곳 모두 정상$/)
     expect(card().queryByText(/AI 보고 아직 없음/)).toBeNull()
     expect(store.lives).toBeGreaterThan(before)
 

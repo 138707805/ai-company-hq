@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { ANTI_AI_TEAM, CALENDAR_TEAM, DIRECTS, DIVISIONS, MARKETING, RESERVATION_TEAM, SECRETARIAT, UNITS, type UnitId } from '../data'
+import { ANTI_AI_TEAM, CALENDAR_TEAM, DIRECTS, DIVISIONS, HEALTH_TEAM, MARKETING, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
 import { MAINTENANCE } from '../parts'
@@ -32,7 +32,8 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
           </span>
           {id === 'dev' && <small>예하 {MAINTENANCE.name}</small>}
           {id === 'qa' && <small>예하 {ANTI_AI_TEAM.name}</small>}
-          {id === 'schedule' && <small>예하 {CALENDAR_TEAM.name}·{RESERVATION_TEAM.name}</small>}
+          {/* 좁은 폰에서 조직도가 한 화면에 들어오도록 예약·대외협력 팀 이름은 짧게 적고, 건강관리팀을 함께 보인다. */}
+          {id === 'schedule' && <small>예하 {CALENDAR_TEAM.name}·예약팀·{HEALTH_TEAM.name}</small>}
           {id === 'benefits' && <small>예하 {MARKETING.name} ({MARKETING.state})</small>}
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />
@@ -53,13 +54,13 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
               <b>{SECRETARIAT.name}</b>
               {children}
             </div>
-            {/* 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 직속)를 다른 섹션으로 나눈다. 검수실 아래로 본부 연결선이 이어지지 않는다. */}
+            {/* 직속 3실(독립 참모)과 실무 8부(총괄 비서실 직속)를 다른 섹션으로 나눈다. 검수실 아래로 부 연결선이 이어지지 않는다. */}
             <div className="org-group direct-group" role="group" aria-label="직속 3실 · 독립 참모 (총괄 비서실 직속)">
               <p className="tree-caption"><span>직속 3실 · 독립 참모</span> <small>총괄 비서실 직속</small></p>
               <ul className="direct">{DIRECTS.map((d) => unit(d.id))}</ul>
             </div>
-            <div className="org-group branch-group" role="group" aria-label="실무 8본부 (총괄 비서실 직속)">
-              <p className="tree-caption"><span>실무 8본부</span> <small>총괄 비서실 직속 · 검수실 산하 아님</small></p>
+            <div className="org-group branch-group" role="group" aria-label="실무 8부 (총괄 비서실 직속)">
+              <p className="tree-caption"><span>실무 8부</span> <small>총괄 비서실 직속 · 검수실 산하 아님</small></p>
               <ul className="branches">{DIVISIONS.map((d) => unit(d.id))}</ul>
             </div>
           </li>
@@ -75,7 +76,7 @@ export default function Org({ state, update, announce, now, link, live }: ViewPr
       <div className="head">
         <h2>조직도</h2>
         <a className="live org-open" {...link({ tab: 'diagnosis' })}>조직진단 보기</a>
-        <p>칸을 누르면 그 본부 화면으로 갑니다.</p>
+        <p>칸을 누르면 그 부 화면으로 갑니다.</p>
       </div>
       <OrgTree state={state} now={now} link={link}>
         <a className="cover" {...link({ tab: 'overview' })} aria-label={`${SECRETARIAT.name}, 개요 화면 열기`} />

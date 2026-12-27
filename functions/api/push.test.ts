@@ -143,9 +143,9 @@ describe('보내기', () => {
   it('모든 기기에 암호화해 보내고, 사라진 기기는 빼며, 구독 주소는 응답에 적지 않는다', async () => {
     const sent = service()
     for (const id of ['ok-201', 'gone-404', 'gone-410', 'busy-500', 'down']) await subscribe(id)
-    const response = await call('send', 'POST', { title: '오늘 날씨', body: '맑음', sender: '정보본부', ttl: 60 })
+    const response = await call('send', 'POST', { title: '오늘 날씨', body: '맑음', sender: '정보부', ttl: 60 })
     const text = await response.text()
-    expect([response.status, JSON.parse(text)]).toEqual([200, { configured: true, ok: true, sent: 1, failed: 2, removed: 2, total: 5, from: '정보본부' }])
+    expect([response.status, JSON.parse(text)]).toEqual([200, { configured: true, ok: true, sent: 1, failed: 2, removed: 2, total: 5, from: '정보부' }])
     for (const secret of ['fcm', keys.p256dh, keys.auth, vapid.VAPID_PRIVATE_KEY!, SECRET]) expect(text).not.toContain(secret)
     expect(saved().map((d) => d.endpoint)).toEqual(['ok-201', 'busy-500', 'down'].map(endpoint))
     const [url, { method, headers, body }] = sent.mock.calls.find(([to]) => to === endpoint('ok-201'))! // 동시에 보내므로 순서는 정해져 있지 않다.
@@ -171,13 +171,13 @@ describe('보내기', () => {
   }
 
   it.each<[string, object, string, string]>([
-    ['단독 부서', { title: '오늘 날씨', sender: '정보본부' }, '정보본부', '[정보본부] 오늘 날씨'],
-    ['대괄호까지 적은 부서', { title: '오늘 날씨', sender: '[정보본부]' }, '정보본부', '[정보본부] 오늘 날씨'],
-    ['협업자 한 곳', { title: '오늘 날씨', collaborators: ['정보본부'] }, '정보본부', '[정보본부] 오늘 날씨'],
-    ['협업', { title: '주간 보고', sender: '정보본부', collaborators: ['정보본부', '개발본부'] }, '총괄 비서실 · 협업', '[총괄 비서실 · 협업: 정보본부 × 개발본부] 주간 보고'],
+    ['단독 부서', { title: '오늘 날씨', sender: '정보부' }, '정보부', '[정보부] 오늘 날씨'],
+    ['대괄호까지 적은 부서', { title: '오늘 날씨', sender: '[정보부]' }, '정보부', '[정보부] 오늘 날씨'],
+    ['협업자 한 곳', { title: '오늘 날씨', collaborators: ['정보부'] }, '정보부', '[정보부] 오늘 날씨'],
+    ['협업', { title: '주간 보고', sender: '정보부', collaborators: ['정보부', '개발부'] }, '총괄 비서실 · 협업', '[총괄 비서실 · 협업: 정보부 × 개발부] 주간 보고'],
     ['아무것도 없음', { title: '알림' }, '범용 비서실', '[범용 비서실] 알림'],
     ['제목 없음', { sender: '보안실' }, '보안실', '[보안실] 범용 비서실'],
-    ['이미 이름을 붙인 제목', { title: '[법무실] 확인', sender: '정보본부' }, '정보본부', '[법무실] 확인'],
+    ['이미 이름을 붙인 제목', { title: '[법무실] 확인', sender: '정보부' }, '정보부', '[법무실] 확인'],
     ['틀린 협업자', { title: '알림', collaborators: ['', 1, null] }, '범용 비서실', '[범용 비서실] 알림'],
   ])('발신자: %s', async (_, body, from, title) => {
     const result = await payloadOf({ ...body, body: '본문' })

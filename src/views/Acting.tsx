@@ -1,12 +1,12 @@
 import { HEARTBEAT_TTL_MS, REASONS, actingOf, queueMode, rankOf, type Duty } from '../acting'
-import { AIS, BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKED, SEALED, SEALED_LABEL, aiName, headOf } from '../agents'
+import { BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKS, RANKED, SEALED, SEALED_LABEL, aiName, headOf } from '../agents'
 import type { ViewProps } from '../App'
 import { modeOf } from '../data'
 import type { LiveActing } from '../live'
 import { kstMinute } from '../logic'
 
 const TTL_MINUTES = HEARTBEAT_TTL_MS / 60_000
-const shortOf = (id: LiveActing['acting']) => AIS.find((a) => a.id === id)!.short
+const shortOf = (id: LiveActing['acting']) => RANKS.find((a) => a.id === id)!.short
 
 /** 지금 총괄과 지시를 나눌 운영 모드. 연결하기 전에는 신호가 없으니 고른 운영 모드를 그대로 따른다. */
 export function dutyOf({ state, live, now }: Pick<ViewProps, 'state' | 'live' | 'now'>) {
@@ -45,7 +45,7 @@ export const ActingLine = (props: Pick<ViewProps, 'state' | 'live' | 'now'>) => 
 /** 서열, 자동 복귀 규칙, 뮤즈의 제한. 개요와 헌법·SOP가 함께 쓴다. */
 export const ActingRules = () => (
   <ul className="acting-rules" aria-label="권한대행 서열과 자동 복귀 규칙">
-    {AIS.map((a) => (
+    {RANKS.map((a) => (
       <li key={a.id}>
         <span className="badge">{a.rank}순위</span> <b>{a.title}</b>
         {a.id === 'muse' && <small>{MUSE_LIMIT}</small>}
@@ -73,7 +73,7 @@ export const PowerTable = () => (
     <thead>
       <tr>
         <th scope="col">권한</th>
-        {AIS.map((a) => (
+        {RANKS.map((a) => (
           <th key={a.id} scope="col">
             {a.name} <small>{a.rank}순위</small>
           </th>
@@ -84,13 +84,13 @@ export const PowerTable = () => (
       {BRIDGE.map((name) => (
         <tr key={name}>
           <th scope="row">{name}</th>
-          {AIS.map((a) => <td key={a.id}>허용</td>)}
+          {RANKS.map((a) => <td key={a.id}>허용</td>)}
         </tr>
       ))}
       {SEALED.map((name) => (
         <tr key={name} className="sealed">
           <th scope="row">{name}</th>
-          {AIS.map((a) => <td key={a.id}>{SEALED_LABEL[a.sealed]}</td>)}
+          {RANKS.map((a) => <td key={a.id}>{SEALED_LABEL[a.sealed]}</td>)}
         </tr>
       ))}
     </tbody>
@@ -117,7 +117,7 @@ export default function ActingPanel(props: ViewProps) {
           : `AI를 정하지 않은 지시의 담당은 ${aiName(taker)}입니다. 고른 운영 모드의 AI가 먼저이고, 그 AI가 연결된 뒤 신호가 ${TTL_MINUTES}분 넘게 끊겨야 넘어갑니다.`}
       </p>
       <div className="form-actions" role="group" aria-label="총괄 수동 고정">
-        {AIS.map((a) => (
+        {RANKS.map((a) => (
           <button key={a.id} type="button" aria-pressed={!auto && acting === a.id} aria-label={`${a.name} 수동 고정`} onClick={() => ask(`${a.name}에게 총괄을 고정할까요? 풀 때까지 신호가 끊겨도 자동으로 바뀌지 않습니다.`, () => void live.pin(a.id))}>
             {a.short} 고정
           </button>

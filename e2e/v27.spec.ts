@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { TOKEN, expectTab, go, test } from './fixtures'
+import { TOKEN, expectTab, go, test, openBoardDetails } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
 const DISCLAIMER = 'AI 법무 실무 보조이며 변호사 자격이 없습니다. 공식 법적 효력·소송 대리·실제 고소/고발장 제출 대리는 불가합니다.'
@@ -27,7 +27,7 @@ async function order(page: Page, text: string) {
 }
 
 test('법무실: 면책 고지와 3줄 요약 보고, 네 파트의 점검표를 보이고, 체크는 새로고침해도 남으며, 뒤로가기 한 번이면 개요다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'legal')
   await expectTab(page, 'legal')
   await expect(page.getByRole('note')).toHaveText(DISCLAIMER)
@@ -76,7 +76,7 @@ test('법무실: 초안 두 가지를 자리표시자와 면책 문구까지 그
 })
 
 test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이고, 법무실 칸은 법무실로 간다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
   for (const name of ['보안실', '검수실', '법무실']) await expect(tree.getByRole('link', { name: new RegExp(`^${name},`) })).toBeInViewport({ ratio: 1 })
@@ -95,7 +95,7 @@ test('조직도: 직속 세 팀과 권한대행 서열을 한 화면에 보이�
 
 test('자동 릴레이: 게이트·반려·법무가 남으면 결재로 넘어가지 못하고, 모두 마치면 결재까지 간다', async ({ page }) => {
   const text = '공모전 제안서 초안을 다듬어 줘'
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'qa')
   await expect(page.getByRole('region', { name: '자동 릴레이' })).toContainText('맡긴 지시가 없습니다')
   await order(page, text)
@@ -150,25 +150,27 @@ test('자동 릴레이: 게이트·반려·법무가 남으면 결재로 넘어�
 })
 
 test('권한대행: 개요와 헌법·SOP에 서열과 자동 복귀 규칙, 뮤즈의 제한, 권한 매트릭스를 보인다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page)
   const board = page.getByRole('group', { name: '권한대행 서열과 자동 복귀' })
   for (const box of [board, null]) {
     if (!box) await go(page, 'charter')
     const rules = (box ?? page.getByRole('region', { name: '권한대행 서열과 자동 복귀' })).getByRole('list', { name: '권한대행 서열과 자동 복귀 규칙' }).getByRole('listitem')
-    for (const [i, text] of ['1순위 피클 총괄 비서실', '2순위 클로드 듀엣 (Claude Duet)', '3순위 뮤즈 (Muse)'].entries()) await expect(rules.nth(i)).toContainText(text)
+    for (const [i, text] of ['1순위 피클 총괄 비서실', '2순위 클로드 듀엣 (Claude Duet)', '3순위 뮤즈 (Muse)', '4순위 GPT 닷츠 (ChatGPT Dots)'].entries()) await expect(rules.nth(i)).toContainText(text)
     await expect(rules.nth(2)).toContainText(LIMIT)
     for (const text of ['자동 승격', '15분 넘게', '한 번만 보내면', '수동 고정', 'CEO 최종 승인 필수']) await expect(rules.filter({ hasText: text })).toHaveCount(1)
   }
   await go(page, 'overview')
+  await openBoardDetails(page)
   const rows = board.getByRole('table', { name: '권한대행 AI 공통 브릿지 권한 매트릭스' }).getByRole('row')
-  await expect(rows).toHaveCount(12)
+  await expect(rows).toHaveCount(12) // 머리글 1 + 다리 7 + 봉인 4 (열은 네 AI: 피클·듀엣·뮤즈·닷츠)
   for (const [i, name] of ['지시 큐 읽기/업데이트', '인수인계 메모 공유', '일정·마감 읽기', '검수 큐 읽기', '법무 체크 읽기', '결과 보고', 'GPT 검수 요청'].entries()) {
     await expect(rows.nth(i + 1).getByRole('rowheader')).toHaveText(name)
-    await expect(rows.nth(i + 1).getByRole('cell')).toHaveText(['허용', '허용', '허용'])
+    await expect(rows.nth(i + 1).getByRole('cell')).toHaveText(['허용', '허용', '허용', '허용'])
   }
   for (const [i, name] of ['금융·결제', '외부 최종 제출', '소속기관 승인', '삭제'].entries()) {
     await expect(rows.nth(i + 8).getByRole('rowheader')).toHaveText(name)
-    await expect(rows.nth(i + 8).getByRole('cell')).toHaveText(['CEO 승인 필수', 'CEO 승인 필수', '불가'])
+    await expect(rows.nth(i + 8).getByRole('cell')).toHaveText(['CEO 승인 필수', 'CEO 승인 필수', '불가', 'CEO 승인 필수'])
   }
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
@@ -201,7 +203,8 @@ test('실시간 현황: 지금 총괄과 전환 기록, 인수인계 메모를 �
     duty = { acting: to, auto: ai === null, transitions: [{ from: duty.acting, to, at, reason: ai ? 'manual_override' : 'failback' }, ...duty.transitions] }
     return route.fulfill({ json: { ok: true, ...duty } })
   })
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page)
   const live = page.getByRole('region', { name: '실시간 현황' })
   await live.getByLabel('CEO 토큰').fill(TOKEN)
   await live.getByRole('button', { name: '연결', exact: true }).click()

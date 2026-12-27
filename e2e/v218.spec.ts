@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { go, logIn, test } from './fixtures'
+import { go, logIn, test, openBoardDetails } from './fixtures'
 
 const at = '2026-12-27T05:10:15.574Z'
 const WIDTHS = { desktop: [768, 1024, 1440], android: [320, 360, 390] }
@@ -8,7 +8,7 @@ const over = (page: Page) => page.evaluate(() => document.documentElement.scroll
 const DRIVE_VIDEO = { title: '북한 미사일 최신 현황 브리프 (영상)', kind: 'video', url: 'https://drive.google.com/file/d/1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8/view', sizeBytes: 7_500_000 }
 const PDF = { title: '합참 브리프 요약', kind: 'pdf', url: '/api/files/brief.pdf' }
 const commands = [
-  { id: 'nk', at: '2026-12-27T05:10:15.574Z', updatedAt: '2026-12-27T05:10:15.574Z', action: 'instruct', status: 'done', text: '북한 미사일 영상만들어와. 최신 현황 보고로', division: 'media', note: '[총괄 비서실 · 협업: 정보본부 × 영상·미디어본부] 합참: 올해 탄도미사일 21회', artifacts: [DRIVE_VIDEO, PDF] },
+  { id: 'nk', at: '2026-12-27T05:10:15.574Z', updatedAt: '2026-12-27T05:10:15.574Z', action: 'instruct', status: 'done', text: '북한 미사일 영상만들어와. 최신 현황 보고로', division: 'media', note: '[총괄 비서실 · 협업: 정보부 × 영상·미디어부] 합참: 올해 탄도미사일 21회', artifacts: [DRIVE_VIDEO, PDF] },
   { id: 'queued', at: '2026-12-27T04:00:00Z', action: 'instruct', status: 'queued', text: '공모전 제안서 마감 점검해 줘', division: 'contest' },
   { id: 'blocked', at: '2026-12-27T03:00:00Z', updatedAt: '2026-12-27T03:30:00Z', action: 'instruct', status: 'blocked', text: '계약서 검토해 줘', division: 'legal', note: '[법무실] 대표 확인이 필요합니다' },
 ]
@@ -35,8 +35,8 @@ test('비서실 채팅: 지시·보고·결과물·대화가 말풍선으로 보
   await expect(rows.nth(1)).toContainText('법무실')
   await expect(rows.nth(1)).toContainText('보류 · 승인 필요')
   await expect(rows.nth(1)).toContainText('대표 확인이 필요합니다')
-  await expect(rows.nth(3)).toContainText('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
-  await expect(rows.nth(5)).toContainText('총괄 비서실 · 협업: 정보본부 × 영상·미디어본부')
+  await expect(rows.nth(3)).toContainText('지시 접수됨 · 공모전·전략부 · 15분 자동 수거 대기')
+  await expect(rows.nth(5)).toContainText('총괄 비서실 · 협업: 정보부 × 영상·미디어부')
   await expect(rows.nth(5)).toContainText('완료')
   await expect(rows.nth(5)).toContainText('합참: 올해 탄도미사일 21회')
   await expect(rows.nth(7)).toContainText('규칙 기반 요약 · Workers AI 미사용')
@@ -80,7 +80,7 @@ test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 �
     if (request.method() === 'POST') {
       posts.push(request.postDataJSON())
       sent = true
-      return route.fulfill({ json: { configured: true, ok: true, instruction: true, reply: { id: 'r1', at, role: 'secretary', kind: 'instruct', text: '지시 접수됨 · 정보본부 · 15분 자동 수거 대기' } } })
+      return route.fulfill({ json: { configured: true, ok: true, instruction: true, reply: { id: 'r1', at, role: 'secretary', kind: 'instruct', text: '지시 접수됨 · 정보부 · 15분 자동 수거 대기' } } })
     }
     return route.fulfill({
       json: {
@@ -108,13 +108,13 @@ test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 �
   await expect(input).toHaveValue('')
 
   await input.fill('오늘 뉴스 정리해')
-  await expect(page.locator('.chat-form .assign')).toContainText('실행 지시로 접수돼요 · 담당: 정보본부')
+  await expect(page.locator('.chat-form .assign')).toContainText('실행 지시로 접수돼요 · 담당: 정보부')
   await page.getByRole('checkbox', { name: '지시로 보내기' }).check()
   await input.fill('이번 주 일정')
   await page.getByRole('button', { name: '보내기' }).click()
   await expect.poll(() => posts.length).toBe(2)
   expect(posts[1]).toEqual({ text: '이번 주 일정', instruct: true })
-  await expect(chatLog(page)).toContainText('지시 접수됨 · 정보본부 · 15분 자동 수거 대기')
+  await expect(chatLog(page)).toContainText('지시 접수됨 · 정보부 · 15분 자동 수거 대기')
   // 보낸 뒤 서버 응답이 끝나 입력칸을 비우는 렌더까지 기다렸다가 이어서 입력한다.
   await expect(input).toHaveValue('')
 
@@ -155,12 +155,12 @@ test('공모전 최종 승인 게이트 배지: Track 2(Cell-Scientist·Orbit-Sc
   }
 })
 
-test('조직도: 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 직속)가 다른 섹션이고, 검수실 아래에는 내려가는 연결선이 없다', async ({ page }, info) => {
+test('조직도: 직속 3실(독립 참모)과 실무 8부(총괄 비서실 직속)가 다른 섹션이고, 검수실 아래에는 내려가는 연결선이 없다', async ({ page }, info) => {
   await page.goto('/#/org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
-  await expect(tree.locator('.tree-caption')).toHaveText(['직속 3실 · 독립 참모 총괄 비서실 직속', '실무 8본부 총괄 비서실 직속 · 검수실 산하 아님'])
+  await expect(tree.locator('.tree-caption')).toHaveText(['직속 3실 · 독립 참모 총괄 비서실 직속', '실무 8부 총괄 비서실 직속 · 검수실 산하 아님'])
   const direct = tree.getByRole('group', { name: '직속 3실 · 독립 참모 (총괄 비서실 직속)' })
-  const branches = tree.getByRole('group', { name: '실무 8본부 (총괄 비서실 직속)' })
+  const branches = tree.getByRole('group', { name: '실무 8부 (총괄 비서실 직속)' })
   await expect(direct.locator('.direct .node > b')).toHaveText(['보안실', '검수실', '법무실'])
   await expect(branches.locator('.branches .node > b')).toHaveCount(8)
   await expect(direct.locator('.branches')).toHaveCount(0)
@@ -189,7 +189,7 @@ test('조직도: 직속 3실(독립 참모)과 실무 8본부(총괄 비서실 �
   expect(lines.after).toEqual(['none', 'none', 'none'])
   // 직속 3실은 이름표 아래 레일에서 곧게 내려오는 ::before만 가진다.
   for (const width of lines.before) expect(parseFloat(width)).toBeGreaterThan(0)
-  // 왼쪽 세로선(직속 3실 레일 → 실무 8본부 레일)과 실무 8본부 레일(이름표 아래 가로선)이 있다.
+  // 왼쪽 세로선(직속 3실 레일 → 실무 8부 레일)과 실무 8부 레일(이름표 아래 가로선)이 있다.
   expect(parseFloat(lines.spineLeft)).toBeGreaterThan(0)
   expect(parseFloat(lines.cap2Bottom)).toBeGreaterThan(0)
   expect(lines.capWidth).toBeCloseTo(lines.groupWidth, 0)
@@ -208,6 +208,7 @@ test('어사이드 설명에는 백틱 문자가 그대로 보이지 않고 Auth
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
+  await openBoardDetails(page)
   await page.getByRole('button', { name: '실시간 연결 켜기' }).click()
   const cards = page.getByRole('list', { name: 'MCP 비서 AI' })
   await expect(cards).toBeVisible()

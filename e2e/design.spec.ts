@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test'
-import { TITLES, fillPersonal, go, openSettings, test, type Tab } from './fixtures'
+import { TITLES, fillPersonal, go, openBoardDetails, openSettings, test, type Tab } from './fixtures'
 
 const HOT = 'rgb(221, 74, 44)'
 const OK = 'rgb(93, 135, 118)'
@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
 const color = (target: Locator, pseudo?: string) => target.evaluate((el, p) => getComputedStyle(el, p).backgroundColor, pseudo)
 
 test('구성비 막대는 개수만큼의 너비로 나뉘고, 게이지는 값만큼 차며 95%부터만 주홍이다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page)
   const widths = await page.locator('.segments i').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().width))
   expect(widths).toHaveLength(3)
   expect(widths[0]).toBeCloseTo(widths[1], 0)

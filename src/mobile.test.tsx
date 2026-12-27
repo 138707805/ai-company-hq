@@ -30,8 +30,8 @@ describe('하단 탭바', () => {
   it('좁은 화면에는 링크 다섯과 더보기 버튼만 두고, 나머지 열두 화면은 넓은 화면에만 둔다', () => {
     open('overview')
     expect(bar().map((el) => [el.tagName, el.getAttribute('href'), nameOf(el)?.replace(/6 대기 6건$/, '')])).toEqual([
-      ['A', '#/overview', '홈'],
       ['A', '#/chat', '채팅'],
+      ['A', '#/overview', '상황판'],
       ['A', '#/projects', '업무'],
       ['A', '#/schedule', '일정'],
       ['A', '#/qa', '검수'],
@@ -44,7 +44,7 @@ describe('하단 탭바', () => {
 
   it('넓은 화면의 이름은 열일곱 개다', () => {
     open('overview')
-    const names = ['개요', '비서실 채팅', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '제안·개선함', '헌법·SOP']
+    const names = ['비서실 채팅', '상황판', '조직도', '프로젝트', '공모전', '일정', '비용', '정보부', '영상·미디어부', '커리어', '실익관리부', '보안실', '검수실', '법무실', '조직진단', '제안·개선함', '헌법·SOP']
     for (const [i, link] of within(nav()).getAllByRole('link').entries()) expect(link).toHaveAccessibleName(names[i])
     expect(within(nav()).queryByRole('button')).toBeNull()
   })
@@ -94,7 +94,7 @@ describe('업무 칩', () => {
     open('projects')
     const push = vi.spyOn(history, 'pushState')
     const link = (name: string) => within(chips()!).getByText(name)
-    for (const [name, href, title] of [['공모전', '#/contests', '공모전·전략본부'], ['미디어', '#/media', '영상·미디어본부'], ['커리어', '#/career', '커리어·학습본부'], ['프로젝트', '#/projects', '실시간 프로젝트 보드']]) {
+    for (const [name, href, title] of [['공모전', '#/contests', '공모전·전략부'], ['미디어', '#/media', '영상·미디어부'], ['커리어', '#/career', '커리어·학습부'], ['프로젝트', '#/projects', '실시간 프로젝트 보드']]) {
       fireEvent.click(link(name))
       expect(location.hash).toBe(href)
       expect([...chips()!.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['프로젝트', '#/projects'], ['공모전', '#/contests'], ['미디어', '#/media'], ['커리어', '#/career']])
@@ -118,7 +118,7 @@ describe('더보기 시트', () => {
     const view = await openSheet()
     expect(sheet()).toHaveAttribute('aria-modal', 'true')
     expect(more()).toHaveAttribute('aria-expanded', 'true')
-    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '제안·개선함', '보안실', '법무실', '정보본부', '비용', '실익관리본부', '헌법·SOP', '저장 안내·설정'])
+    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '제안·개선함', '보안실', '법무실', '정보부', '비용', '실익관리부', '헌법·SOP', '저장 안내·설정'])
     expect(view.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/org', '#/diagnosis', '#/proposals', '#/security', '#/legal', '#/intel', '#/costs', '#/benefits', '#/charter'])
     expect(view.getAllByRole('listitem').filter((li) => li.textContent!.includes('현재'))).toEqual([view.getByRole('link', { current: 'page' }).parentElement])
     expect(view.getByRole('link', { current: 'page' })).toHaveAccessibleName('보안실')
@@ -174,8 +174,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.21.0이다', () => {
+it('버전은 2.22.0이다', () => {
   open('overview')
-  expect(version).toBe('2.21.0')
-  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.21.0')
+  expect(version).toBe('2.22.0')
+  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.22.0')
 })

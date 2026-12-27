@@ -152,7 +152,7 @@ function diagnose(id: UnitId, name: string): Org {
   const score = Math.max(0, parts.output + parts.auto + parts.verified + parts.fresh - parts.minus)
   return { ...e, id, name, parts, score, state: e.verified === 0 ? '점검 필요' : e.manual ? '반자동' : '실전 가동', verdict: verdictOf(score) }
 }
-/** 직속 세 실 다음에 여덟 본부 */
+/** 직속 세 실 다음에 여덟 부 */
 export const ORGS = [...DIRECTS, ...DIVISIONS].map(({ id, name }) => diagnose(id, name))
 
 export const kpiOf = (orgs: Pick<Org, 'state' | 'verdict'>[]) => ({

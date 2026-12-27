@@ -9,10 +9,11 @@ import Icon from '../Icon'
 import { clampProgress, filterProjects, mergeContests, mergeProjects, type Decision } from '../logic'
 import { useBackClose } from '../navigation'
 import { MAINTENANCE, RELEASES, STATUS_PAGES } from '../parts'
+import ReposCard from '../ReposCard'
 import { At, reach } from './Live'
 import { Facts, QaRequest, UnitHead, carryPart } from './Unit'
 
-/** 프로젝트를 맡은 본부. 나머지 본부는 자기 화면에서 일한다. */
+/** 프로젝트를 맡은 부. 나머지 부는 자기 화면에서 일한다. */
 const OWNERS = DIVISIONS.filter((d) => PROJECTS.some((p) => p.division === d.id))
 const divisionOf = (p: Project) => DIVISIONS.find((d) => d.id === p.division)!
 
@@ -90,11 +91,11 @@ function Editor({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-/** 개발본부의 파트가 보는 태그. 테스트/PR/배포는 전체의 배포 현황을, 유지보수팀은 제 패널을 본다. */
+/** 개발부의 파트가 보는 태그. 테스트/PR/배포는 전체의 배포 현황을, 유지보수팀은 제 패널을 본다. */
 const TAG_OF: Partial<Record<string, Tag>> = { '앱/웹': '웹앱', '게임/3D': '게임' }
 
 /** 유지보수팀의 실무 패널. 실시간 연결로 받은 접속 결과가 없으면 손으로 확인한 날짜를 적고, 지금 상태로 꾸미지 않는다. */
-const Maintenance = ({ checks }: Pick<ViewProps['live'], 'checks'>) => (
+const Maintenance = ({ checks, kv, setKv }: Pick<ViewProps['live'], 'checks'> & Pick<ViewProps, 'kv' | 'setKv'>) => (
   <div className="maintenance">
     <ul className="tools" aria-label={`${MAINTENANCE.name} 역할`}>
       {MAINTENANCE.roles.map(({ title, body }) => (
@@ -134,10 +135,11 @@ const Maintenance = ({ checks }: Pick<ViewProps['live'], 'checks'>) => (
         ))}
       </div>
     </section>
+    <ReposCard kv={kv} setKv={setKv} />
   </div>
 )
 
-export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct, live }: ViewProps) {
+export default function Projects({ state, now, update, announce, ask, route, navigate, link, decide, requestQa, instruct, live, kv, setKv }: ViewProps) {
   const { status = null, tag = null, division = null } = route
   const setFilter = (change: Filter) => navigate({ ...route, ...change })
   const { view } = state
@@ -146,7 +148,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   const [untagged, setUntagged] = useState<string | null>(null) // 태그로 거르지 않는 파트
   const part = division === 'dev' ? (Object.keys(TAG_OF).find((p) => TAG_OF[p] === tag) ?? (tag ? null : untagged)) : null
   function openPart(next: string | null) {
-    // 개발본부가 아니면 실무 패널은 그 본부의 화면에 있다.
+    // 개발부가 아니면 실무 패널은 그 부의 화면에 있다.
     if (division && division !== 'dev') {
       carryPart(next)
       return navigate(divisionRoute(division))
@@ -252,7 +254,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
   return (
     <>
       {division ? (
-        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={part === MAINTENANCE.name ? <Maintenance checks={live.checks} /> : releases} />
+        <UnitHead id={division} state={state} now={now} part={part} onPart={openPart} panel={part === MAINTENANCE.name ? <Maintenance checks={live.checks} kv={kv} setKv={setKv} /> : releases} />
       ) : (
         <div className="head">
           <h2>실시간 프로젝트 보드</h2>
@@ -261,7 +263,7 @@ export default function Projects({ state, now, update, announce, ask, route, nav
       )}
       <div className="toolbar">
         <Chips label="상태 필터" value={status} onChange={(v) => setFilter({ status: v })} options={[[null, '전체'], ...STATUSES.map((s): [Status, string] => [s, STATUS_LABEL[s]])]} />
-        <Chips label="본부 필터" value={division} onChange={(v) => setFilter({ division: v })} options={[[null, '전체'], ...OWNERS.map((d): [DivisionId, string] => [d.id, d.name])]} />
+        <Chips label="부 필터" value={division} onChange={(v) => setFilter({ division: v })} options={[[null, '전체'], ...OWNERS.map((d): [DivisionId, string] => [d.id, d.name])]} />
         <Chips label="태그 필터" value={tag} onChange={(v) => setFilter({ tag: v })} options={[[null, '모든 태그'], ...TAGS.map((t): [Tag, string] => [t, t])]} />
         <div className="toolbar-end">
           <div className="chips" role="group" aria-label="보기 방식">

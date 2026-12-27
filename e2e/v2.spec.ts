@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { API, TOKEN, expectLayer, expectTab, go, logIn, openSettings, sessionOf, test } from './fixtures'
+import { API, TOKEN, expectLayer, expectTab, go, logIn, openSettings, sessionOf, test, openBoardDetails } from './fixtures'
 
 // 의존성을 늘리지 않으려고 Node 타입 대신 쓰는 만큼만 적는다.
 declare const Buffer: { from(text: string, encoding?: string): { toString(encoding: string): string } }
@@ -26,7 +26,8 @@ async function serve(page: Page, answer: (path: string) => object = () => ({ con
 
 test('모든 화면을 둘러봐도 로그인 확인 말고는 /api를 저절로 부르지 않는다', async ({ page }) => {
   const calls = await serve(page)
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   for (const tab of ['projects', 'contests', 'schedule', 'costs', 'intel', 'media', 'career', 'security', 'charter', 'overview'] as const) {
     await go(page, tab)
     await expectTab(page, tab)
@@ -46,7 +47,7 @@ test('보안실은 앱 여덟 개를 보여 주고, 직접 지시로 명령창�
   const opener = button(page, 'SpeakFlow 직접 지시')
   await opener.click()
   await expect(input(page)).toHaveValue('[SpeakFlow] ')
-  await expect(panel(page)).toContainText('SpeakFlow · 커리어·학습본부 · Claude Code Opus 5.6 엑스트라')
+  await expect(panel(page)).toContainText('SpeakFlow · 커리어·학습부 · Claude Code Opus 5.6 엑스트라')
   await page.goBack()
   await expect(panel(page)).toBeHidden()
   await expect(opener).toBeFocused()
@@ -166,7 +167,8 @@ test('공모전 카드는 네 블록을 보여 주고, 비워 둔 항목은 미�
 
 test('공모전 화면은 포트폴리오 기대값을 먼저 보여 주고, 정렬 칩은 줄만 바꾸며, 검수 판정이 카드의 배지에 바로 이어진다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   await go(page, 'contests')
   const before = await page.evaluate(() => history.length)
   const portfolio = page.getByRole('region', { name: '포트폴리오 수상 기대값' })
@@ -241,20 +243,22 @@ test('수상 가능성은 390·360·320px에서 넘치지 않고, 칩은 44px �
 })
 
 test('권한대행 토글은 새로고침해도 남고, 명령창에 보류 범위를 알린다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   const toggle = page.getByRole('switch', { name: /권한대행 모드/ })
   await expect(toggle).not.toBeChecked()
   await toggle.click()
   await page.reload()
+  await openBoardDetails(page)
   await expect(toggle).toBeChecked()
-  await expect(page.locator('.acting-on')).toHaveText('권한대행 모드 ON')
+  await expect(page.locator('details.board-more > summary')).toContainText('권한대행 ON')
   await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toContainText('돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다')
   await input(page).fill('시크릿 점검해줘')
   await expect(page.locator('#command-assign')).toHaveText('담당: 보안실 · 도구: 브라우저 100% 로컬 분석')
   await page.keyboard.press('Escape')
   await toggle.click()
-  await expect(page.locator('.acting-on')).toHaveCount(0)
+  await expect(page.locator('details.board-more > summary')).not.toContainText('권한대행 ON')
 })
 
 for (const view of ['칸반', '리스트'])
@@ -300,7 +304,7 @@ for (const view of ['칸반', '리스트'])
     expect(await inside(page)).toBeLessThanOrEqual(0)
   })
 
-test('정보본부에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
+test('정보부에서 공개 피드를 불러오고, 미연결이면 링크와 샘플을 안내한다', async ({ page }) => {
   let osint: object | null = null
   const calls = await serve(page, () => ({ configured: true, osint }))
   await page.goto('/#/intel')
@@ -322,10 +326,11 @@ test('정보본부에서 공개 피드를 불러오고, 미연결이면 링크�
 const mark = (page: Page) => page.locator('.mode-now')
 
 test('운영 모드 세 가지를 바꾸면 개요의 배지가 따라가고, 새로고침과 파일로도 이어진다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
   for (const [name, short] of [['클로드 메인 · 피클 보조 모드', '클로드 메인'], ['듀엣 단독 비상 모드', '듀엣 비상'], ['피클 총괄 모드', '피클 총괄']]) {
     await page.getByRole('radio', { name }).click()
-    await expect(page.locator('.mode-on')).toHaveText(`운영 모드: ${short}`)
+    await expect(page.locator('details.board-more > summary small')).toHaveText(`총괄 미확인 · ${short}`)
     await expect(mark(page)).toContainText('총괄 미확인') // 고른 모드를 실제 총괄처럼 적지 않는다.
     await expect(mark(page)).toBeInViewport({ ratio: 1 })
     expect(await inside(page)).toBeLessThanOrEqual(0)
@@ -334,6 +339,7 @@ test('운영 모드 세 가지를 바꾸면 개요의 배지가 따라가고, �
   const box = (await page.locator('.modes label').first().boundingBox())!
   expect(box.height).toBeGreaterThanOrEqual(44)
   await page.reload()
+  await openBoardDetails(page)
   await expect(page.getByRole('radio', { name: '듀엣 단독 비상 모드' })).toBeChecked()
   await expect(button(page, '클로드 듀엣 대행 넘기기')).toHaveClass('primary')
   await go(page, 'charter')
@@ -345,11 +351,12 @@ test('운영 모드 세 가지를 바꾸면 개요의 배지가 따라가고, �
   await page.evaluate(() => localStorage.clear())
   await page.reload()
   await go(page, 'overview')
-  await expect(page.locator('.mode-on')).toHaveText('운영 모드: 피클 총괄')
+  await openBoardDetails(page)
+  await expect(page.locator('details.board-more > summary small')).toHaveText('총괄 미확인 · 피클 총괄')
   await openSettings(page)
   await page.getByTestId('import').setInputFiles(path)
   await button(page, '확인').click()
-  await expect(page.locator('.mode-on')).toHaveText('운영 모드: 듀엣 비상')
+  await expect(page.locator('details.board-more > summary small')).toHaveText('총괄 미확인 · 듀엣 비상')
 })
 
 test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리핑과 비상 모드의 답을 보여 준다', async ({ page }) => {
@@ -367,15 +374,16 @@ test('KV에 연결하면 운영 모드를 가져오고 남기며, 현황 브리�
   await expect(card).toContainText('Workers AI @cf/test')
   expect(await inside(page)).toBeLessThanOrEqual(0)
   await go(page, 'overview')
+  await openBoardDetails(page)
   await page.getByRole('radio', { name: '듀엣 단독 비상 모드' }).click()
-  await expect.poll(() => calls.at(-1)?.body).toEqual({ action: 'mode', mode: 'duet' })
+  await expect.poll(() => calls.filter((c) => c.path === '/api/command').at(-1)?.body).toEqual({ action: 'mode', mode: 'duet' })
   await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await input(page).fill('버그 고쳐줘')
   await input(page).press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('첫 줄 조언')
   const pressed = calls.filter((c) => c.path !== '/api/commands') // 로그인했으면 홈과 명령창이 처리 상태도 따로 읽는다.
   expect(pressed.at(-1)?.body).toMatchObject({ action: 'instruct', mode: 'assist', text: '버그 고쳐줘' })
-  expect(pressed.map((c) => c.path)).toEqual(['/api/push/status', '/api/state', '/api/ask', '/api/push/status', '/api/command', '/api/command']) // 알림 상태는 보안실과 홈이 한 번씩 읽는다.
+  expect(pressed.map((c) => c.path)).toEqual(['/api/push/status', '/api/state', '/api/ask', '/api/handover', '/api/kakao/callback', '/api/push/status', '/api/command', '/api/handover', '/api/command']) // 알림 상태는 보안실과 상황판이 한 번씩, 상황판의 인수인계 패킷·카카오 상태 카드와 모드를 바꾸면 패킷을 다시 읽는다.
 })
 
 test('KV가 없어도 현황 브리핑은 규칙 기반 요약을 보여 준다', async ({ page }) => {
@@ -396,7 +404,8 @@ test.describe('듀엣 인수인계', () => {
   const link = (page: Page) => page.getByRole('link', { name: '듀엣 열기(새 탭)' })
 
   test('한 번 누르면 인수인계문을 복사하고 새 탭을 연다', async ({ page, context }) => {
-    await page.goto('/')
+    await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
     const handOver = button(page, '클로드 듀엣 대행 넘기기')
     expect((await handOver.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     const [tab] = await Promise.all([context.waitForEvent('page'), handOver.click()])
@@ -405,12 +414,13 @@ test.describe('듀엣 인수인계', () => {
     await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요. 듀엣에 붙여넣으세요')
     const text = await copied(page)
     expect(text.startsWith('# [피클 권한대행 인수인계]')).toBe(true)
-    for (const title of ['진행 중 프로젝트', '업무 지시 대기열(미완료)', '공모전 마감 임박순', '8본부 현황', '5대 절대 헌법']) expect(text).toContain(`## ${title}`)
+    for (const title of ['진행 중 프로젝트', '업무 지시 대기열(미완료)', '공모전 마감 임박순', '8부 현황', '5대 절대 헌법']) expect(text).toContain(`## ${title}`)
   })
 
   test('팝업이 막혀도 복사와 알림은 되고, 링크로 열 수 있다', async ({ page, context }) => {
     await page.addInitScript(() => (window.open = () => null))
-    await page.goto('/')
+    await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
     await button(page, '클로드 듀엣 대행 넘기기').click()
     await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요')
     expect(context.pages()).toHaveLength(1)
@@ -424,7 +434,8 @@ test.describe('듀엣 인수인계', () => {
       window.open = () => null
       navigator.clipboard.writeText = async () => Promise.reject(new Error('denied'))
     })
-    await page.goto('/')
+    await page.goto('/#/overview')
+  await openBoardDetails(page) // 좁은 폰에서는 상세 현황을 펴야 실시간 현황·권한대행 설정이 보인다
     await button(page, '클로드 듀엣 대행 넘기기').click()
     await expect(page.locator('.notice')).toContainText('인수인계문을 클립보드에 복사했어요')
     expect(await copied(page)).toContain('# [피클 권한대행 인수인계]')

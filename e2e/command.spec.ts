@@ -10,7 +10,7 @@ async function say(page: Page, text: string) {
 }
 
 test('화면 명령은 바로 실행하고 명령창을 닫는다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await openPanel(page)
   await expect(input(page)).toBeFocused()
   await say(page, '프로젝트 열어')
@@ -32,7 +32,7 @@ test('화면 명령은 바로 실행하고 명령창을 닫는다', async ({ pag
 })
 
 test('다크모드와 라이트모드 명령으로 테마를 바꾼다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   for (const [text, theme] of [['다크모드', 'dark'], ['라이트 모드로 바꿔 주세요.', 'light']]) {
     await openPanel(page)
     await say(page, text)
@@ -46,14 +46,14 @@ test('다크모드와 라이트모드 명령으로 테마를 바꾼다', async (
 
 test('업무 지시를 저장하고, 완료하고, 복사하고, 지운다', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/')
+  await page.goto('/#/overview')
   await openPanel(page)
   await say(page, '공모전 마감 좀 봐줘')
   await say(page, '점심 메뉴 골라줘')
   const items = panel(page).getByRole('listitem')
   await expect(items).toHaveCount(2)
   await expect(items.nth(0)).toContainText('미분류')
-  await expect(items.nth(1)).toContainText('공모전·전략본부')
+  await expect(items.nth(1)).toContainText('공모전·전략부')
   await expect(items.nth(1).locator('time')).toHaveText(/^\d{4}-\d\d-\d\d \d\d:\d\d KST$/)
   await expect(items.nth(1).locator('time')).toHaveAttribute('datetime', /^\d{4}-.+Z$/)
 
@@ -68,7 +68,7 @@ test('업무 지시를 저장하고, 완료하고, 복사하고, 지운다', asy
     await expect(panel(page).getByRole('status')).toContainText('복사됨')
     return page.evaluate(() => navigator.clipboard.readText())
   }
-  expect(await copied()).toMatch(/^\[범용 비서실 업무 지시 1건\]\n1\. \[공모전·전략본부 · Claude Code Opus 5\.6 엑스트라\] 공모전 마감 좀 봐줘 \(.+ KST\)$/)
+  expect(await copied()).toMatch(/^\[범용 비서실 업무 지시 1건\]\n1\. \[공모전·전략부 · Claude Code Opus 5\.6 엑스트라\] 공모전 마감 좀 봐줘 \(.+ KST\)$/)
   await page.getByRole('group', { name: '복사 범위' }).getByRole('button', { name: '전체' }).click()
   expect(await copied()).toContain('2. [완료] [미분류] 점심 메뉴 골라줘')
 
@@ -92,7 +92,7 @@ test('업무 지시를 저장하고, 완료하고, 복사하고, 지운다', asy
 })
 
 test('명령창을 연 채 뒤로가거나 Escape를 누르면 명령창만 닫히고 탭은 그대로다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await go(page, 'contests')
   const opener = page.getByRole('banner').getByRole('button', { name: '명령창 열기' })
   const ways = [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.getByRole('button', { name: '명령창 닫기' }).click()]
@@ -117,7 +117,7 @@ test('음성인식이 없는 브라우저에서는 안내하고 입력은 받는
   await page.addInitScript(() => {
     for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, name, { value: undefined })
   })
-  await page.goto('/')
+  await page.goto('/#/overview')
   await openPanel(page)
   await expect(panel(page)).toContainText('이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요')
   await expect(page.getByRole('button', { name: '말하기' })).toHaveCount(0)
@@ -138,7 +138,7 @@ test('듣는 동안 주홍 점과 안내를 보이고, 들은 말을 입력칸�
   })
   const hear = (text: string, final: boolean) => page.evaluate(([t, f]) => (window as unknown as { hear: (t: unknown, f: unknown) => void }).hear(t, f), [text, final] as const)
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/')
+  await page.goto('/#/overview')
   await openPanel(page)
   await page.getByRole('button', { name: '말하기' }).click()
   await expect(panel(page).getByRole('status')).toHaveText('듣고 있어요')

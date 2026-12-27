@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
-import { CALENDAR_TEAM, RESERVATION_TEAM, type PartOf } from '../data'
+import { CALENDAR_TEAM, HEALTH_TEAM, RESERVATION_TEAM, type PartOf } from '../data'
 import { kstDate } from '../logic'
 import { SHIFT_LABEL, agenda, coversDate, formatAt, shiftCycle, upcoming, type Shift } from '../ops'
 import { AUTOMATIONS } from '../parts'
@@ -134,6 +134,22 @@ export default function Schedule({ state, now, check, instruct, link }: ViewProp
               <p className="note">등록해 둔 자동 예약 {AUTOMATIONS.length}건입니다. 이 화면은 목록만 보여 주고 실행하지는 않습니다.</p>
               <Orders label="자동 예약" items={AUTOMATIONS} now={now} onOrder={({ name }) => instruct({ name, division: 'schedule', text: `자동 예약 ‘${name}’ ` })} />
             </>
+          ) : part === HEALTH_TEAM.name ? (
+            <>
+              <Facts
+                rows={[
+                  ['역할', HEALTH_TEAM.role],
+                  ['상태', HEALTH_TEAM.state],
+                  ['연계', HEALTH_TEAM.gate],
+                ]}
+              />
+              <p className="note">건강검진·스케일링·병원 일정은 일정관리부의 일정에서 확인하고, 삼성 헬스·웨어러블 API는 아직 웹앱에 연결하지 않아 수동 기록과 캘린더로만 봅니다. 개인 날짜는 앱에 적지 않습니다.</p>
+              <div className="form-actions">
+                <button type="button" aria-label="건강 일정 지시" onClick={() => instruct({ name: HEALTH_TEAM.name, division: 'schedule', text: '건강검진·스케일링·병원 일정 확인해 줘 ' })}>
+                  건강 일정 지시
+                </button>
+              </div>
+            </>
           ) : part === RESERVATION_TEAM.name ? (
             <>
               <Facts
@@ -160,7 +176,7 @@ export default function Schedule({ state, now, check, instruct, link }: ViewProp
         }
       >
         <span className="badge">산하 {CALENDAR_TEAM.name}</span> <span className="badge">{CALENDAR_TEAM.tool}</span>{' '}
-        <span className="badge">산하 {RESERVATION_TEAM.name}</span>
+        <span className="badge">산하 {RESERVATION_TEAM.name}</span> <span className="badge">산하 {HEALTH_TEAM.name}</span>
       </UnitHead>
       {part === '캘린더·교대' && shifts}
       {part !== '자동 알림' && part !== RESERVATION_TEAM.name && plans}

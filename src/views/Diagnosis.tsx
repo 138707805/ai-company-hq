@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AIS } from '../agents'
+import { RANKS } from '../agents'
 import type { ViewProps } from '../App'
 import AutoTriage from '../AutoTriage'
 import { NO_EVENT, WEBHOOK_URL, setupOf, signalOf, storeLabel } from '../diagnose'
@@ -56,7 +56,7 @@ export default function Diagnosis({ live, now, announce, kv: token, setKv }: Pic
             </>,
           ],
           ['GitHub 웹훅', connected ? events[0] ? <At iso={events[0].at} label="최근 수신" /> : NO_EVENT : need],
-          ...AIS.map(({ id, short }) => {
+          ...RANKS.map(({ id, short }) => {
             const { label, seen, alive } = signalOf(id, agents, now)
             return [
               `${short} 신호`,

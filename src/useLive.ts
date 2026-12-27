@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { aiName, type AiId, type AssistantId } from './agents'
+import { aiName, type LeadId, type AssistantId } from './agents'
 import type { ViewProps } from './App'
 import type { Probe, Probes } from './diagnose'
 import { api } from './kv'
@@ -49,7 +49,7 @@ export interface LiveControl extends Live {
   /** AI의 연결 코드(서열 3종)나 MCP 키(aside·dots)를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
   setAgent: (ai: AssistantId, on: boolean) => Promise<string | null>
   /** 총괄을 한 AI로 고정하거나(ai) 자동 복귀로 되돌린다(null). */
-  pin: (ai: AiId | null) => Promise<void>
+  pin: (ai: LeadId | null) => Promise<void>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
   call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
   /** 30초를 기다리지 않고 지금 한 번 맞춘다. */

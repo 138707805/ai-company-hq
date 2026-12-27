@@ -68,10 +68,10 @@ describe('제안·개선함 API (/api/proposals)', () => {
   })
 
   it('새 제안을 수동으로 더하면 0원·제안 상태로 맨 뒤에 붙고, 40건을 넘으면 오래된 것부터 밀려난다', async () => {
-    const response = await send('proposals', { title: '일정 화면에 다음 주 교대 미리보기', category: '조직', dept: '일정관리본부', impact: '보통', summary: '다음 주 근무를 한눈에 봅니다.' })
+    const response = await send('proposals', { title: '일정 화면에 다음 주 교대 미리보기', category: '조직', dept: '일정관리부', impact: '보통', summary: '다음 주 근무를 한눈에 봅니다.' })
     expect(response.status).toBe(200)
     const body = await response.json()
-    expect(body.proposal).toMatchObject({ title: '일정 화면에 다음 주 교대 미리보기', category: '조직', dept: '일정관리본부', impact: '보통', cost: '0원', status: '제안' })
+    expect(body.proposal).toMatchObject({ title: '일정 화면에 다음 주 교대 미리보기', category: '조직', dept: '일정관리부', impact: '보통', cost: '0원', status: '제안' })
     expect(body.proposals).toHaveLength(5)
 
     for (let i = 0; i < 3; i++) {
@@ -147,7 +147,7 @@ describe('채팅 → 0원 즉시 실행 (배포 앱 헬스 체크)', () => {
   it('지시로 보내기를 켜면 헬스 체크 같은 말도 지시로 접수하고, 15분 자동 수거 대기를 정직하게 적는다', async () => {
     const response = await send('chat', { text: '배포된 앱들 점검해 줘', instruct: true })
     const body = await response.json()
-    expect(body).toMatchObject({ instruction: true, trigger: 'queue', reply: { kind: 'instruct', text: '지시 접수됨 · 개발본부 · 15분 자동 수거 대기' } })
+    expect(body).toMatchObject({ instruction: true, trigger: 'queue', reply: { kind: 'instruct', text: '지시 접수됨 · 개발부 · 15분 자동 수거 대기' } })
   })
 
   it('채팅 컨텍스트에 제안 건수·AI 연결·검수실 대기·대기 지시를 넣고, 규칙 기반 답에도 반영한다', async () => {

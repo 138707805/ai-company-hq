@@ -1,7 +1,7 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import { PERSONAL } from '../src/test-personal'
 
-export const VERSION = '2.21.0'
+export const VERSION = '2.22.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -32,6 +32,10 @@ async function serveAuth(context: BrowserContext) {
 async function serveHome(context: BrowserContext) {
   await context.route('**/api/commands?*', (route) => route.fulfill({ json: { configured: true, commands: [] } }))
   await context.route('**/api/push/*', (route) => route.fulfill({ json: { configured: false, count: 0 } }))
+  // 2.22.0 첫 화면(채팅)과 상황판의 인수인계 패킷·카카오 백업 상태 카드가 스스로 부르는 곳
+  await context.route('**/api/chat', (route) => route.fulfill({ json: { configured: true, messages: [] } }))
+  await context.route('**/api/handover', (route) => route.fulfill({ json: { configured: true, packet: null } }))
+  await context.route('**/api/kakao/*', (route) => route.fulfill({ json: { configured: true, appId: '1712942', kakaoConfigured: false, status: '연동 준비됨 (미연결)', ok: true, linked: false } }))
 }
 
 /** 모든 테스트에서 콘솔 오류, 실패한 요청, 외부 요청이 없는지 함께 검사한다. */
@@ -63,17 +67,17 @@ export const test = base.extend<{ auth: void; clean: void }>({
 
 /** 탭의 이름과 화면의 첫 제목 */
 export const TITLES = {
-  overview: ['개요', '개요'],
   chat: ['비서실 채팅', '비서실 채팅'],
+  overview: ['상황판', '상황판'],
   org: ['조직도', '조직도'],
   projects: ['프로젝트', '실시간 프로젝트 보드'],
-  contests: ['공모전', '공모전·전략본부'],
-  schedule: ['일정', '일정관리본부'],
-  costs: ['비용', '비용관리본부'],
-  intel: ['정보본부', '정보본부'],
-  media: ['영상·미디어본부', '영상·미디어본부'],
-  career: ['커리어', '커리어·학습본부'],
-  benefits: ['실익관리본부', '실익관리본부'],
+  contests: ['공모전', '공모전·전략부'],
+  schedule: ['일정', '일정관리부'],
+  costs: ['비용', '비용관리부'],
+  intel: ['정보부', '정보부'],
+  media: ['영상·미디어부', '영상·미디어부'],
+  career: ['커리어', '커리어·학습부'],
+  benefits: ['실익관리부', '실익관리부'],
   security: ['보안실', '보안실'],
   qa: ['검수실', '검수실'],
   legal: ['법무실', '법무실'],
@@ -84,7 +88,7 @@ export const TITLES = {
 export type Tab = keyof typeof TITLES
 
 /** 좁은 화면의 하단 탭과 업무 칩의 이름. 여기에 없는 화면은 더보기 시트에 있다. */
-const BAR: Partial<Record<Tab, RegExp>> = { overview: /^홈$/, chat: /^채팅$/, projects: /^업무$/, schedule: /^일정$/, qa: /^검수( 대기 \d+건)?$/ }
+const BAR: Partial<Record<Tab, RegExp>> = { chat: /^채팅$/, overview: /^상황판$/, projects: /^업무$/, schedule: /^일정$/, qa: /^검수( 대기 \d+건)?$/ }
 export const CHIPS = { projects: '프로젝트', contests: '공모전', media: '미디어', career: '커리어' } as const
 
 export const chips = (page: Page) => page.getByRole('main').getByRole('list', { name: '업무 화면 전환' })
@@ -117,9 +121,16 @@ export async function logIn(page: Page) {
 /** 화면 맨 아래의 저장 안내·설정을 편다. 화면을 옮기거나 새로고침하면 다시 접힌다. */
 export const openSettings = (page: Page) => page.getByText('저장 안내·설정').click()
 
+/** 2.22.0 상황판의 상세 현황(좁은 폰에서는 접혀 있다)을 필요할 때만 편다. */
+export async function openBoardDetails(page: Page) {
+  const details = page.locator('details.board-more')
+  if ((await details.count()) && !(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
+}
+
 export async function expectTab(page: Page, tab: Tab, query = '') {
   await expect(page.locator('nav [aria-current="page"]')).toHaveAttribute('href', `#/${tab}`) // 좁은 화면에서는 숨은 탭도 있어 이름 대신 주소로 본다.
-  await expect(page.locator('main h2').first()).toHaveText(query.includes('division=dev') ? '개발본부' : TITLES[tab][1])
+  await expect(page.locator('main h2').first()).toHaveText(query.includes('division=dev') ? '개발부' : TITLES[tab][1])
   expect(new URL(page.url()).hash).toBe(`#/${tab}${query}`)
 }
 

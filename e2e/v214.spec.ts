@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { API, TOKEN, VERSION, go, logIn, sessionOf, test } from './fixtures'
+import { API, TOKEN, VERSION, go, logIn, openBoardDetails, sessionOf, test } from './fixtures'
 
 const LOCAL = '폰에만 저장됨 (서버 미전송)'
 const ON = '로그인됨 (30일 유지)'
@@ -35,7 +35,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   if (info.project.name === 'android') await page.setViewportSize({ width: 390, height: 700 })
   const calls = await serve(page)
   await save(page)
-  await page.goto('/')
+  await page.goto('/#/overview')
   await openPanel(page)
   await expect(link(page)).toContainText(LOCAL)
   await expect(link(page)).toContainText(NOTE)
@@ -52,7 +52,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   const session = (await sessionOf(context))!
   expect([session.httpOnly, session.secure, session.sameSite]).toEqual([true, true, 'Strict'])
   // 뒤에 깔린 홈의 보고와 알림 카드도 함께 읽는다.
-  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
+  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?action=instruct&limit=5', 'GET /api/handover', 'GET /api/kakao/callback', 'GET /api/push/status', 'GET /api/commands?limit=100'])
   await press(page, '미전송 지시 서버로 보내기')
   await expect(panel(page).getByRole('listitem').filter({ hasText: '아직 안 보낸 일' })).toContainText('서버 전송됨 · KV 대기')
   expect(await traces(page)).not.toMatch(new RegExp(`${TOKEN}|hq_session`))
@@ -64,7 +64,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   await expect(link(page)).toContainText(ON)
   await expect(link(page)).toContainText('서버 연결됨 · 새 지시 바로 전송')
   await expect(page.getByLabel('CEO 토큰')).toHaveCount(0)
-  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?action=instruct&limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
+  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?action=instruct&limit=5', 'GET /api/handover', 'GET /api/kakao/callback', 'GET /api/push/status', 'GET /api/commands?limit=100'])
 
   await press(page, '로그아웃')
   await expect(link(page)).toContainText(LOCAL)
@@ -109,6 +109,7 @@ test('개요는 로그인한 상태에서 토큰 칸 없이 실시간 연결을 
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
+  await openBoardDetails(page)
   const live = region(page, '실시간 현황')
   await expect(live).toContainText(ON)
   await expect(live).toContainText('연결 전')
@@ -124,7 +125,7 @@ test('개요는 로그인한 상태에서 토큰 칸 없이 실시간 연결을 
 })
 
 test('버전은 헤더와 명령창, 저장 안내에 보이고, 폰의 헤더는 55px를 지킨다', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await expect(page.locator('.mode-now')).toContainText('총괄 미확인') // 배지에 들어가는 가장 긴 글
   const chip = page.getByTestId('app-version')
   for (const width of info.project.name === 'desktop' ? [768, 1024, 1200, 1440] : [320, 360, 390]) {
@@ -147,7 +148,7 @@ test('버전은 헤더와 명령창, 저장 안내에 보이고, 폰의 헤더�
 test('서버의 버전이 다르면 알리고, 새로고침 버튼으로 다시 연다', async ({ page }) => {
   let version = '9.9.9'
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: { authenticated: false, version } }))
-  await page.goto('/')
+  await page.goto('/#/overview')
   const notice = page.locator('.notice')
   await expect(notice).toContainText('새 버전 v9.9.9가 있어요')
   expect(await over(page)).toBeLessThanOrEqual(0)
@@ -167,7 +168,7 @@ test.describe('서비스 워커', () => {
     await page.goto('/robots.txt') // 앱을 열기 전에 옛 버전의 캐시를 심는다.
     await page.evaluate(() => Promise.all(['hq-shell-2.13.0', 'other'].map((name) => caches.open(name))))
     loads = 0
-    await page.goto('/')
+    await page.goto('/#/overview')
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js$/)
     expect(await page.evaluate(() => new Promise((resolve) => {
       const { port1, port2 } = new MessageChannel()

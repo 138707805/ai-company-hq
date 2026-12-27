@@ -8,7 +8,7 @@ import { kstMinute } from '../logic'
 import { NONE, formatAt, leftOf, reportOf, type Order, type Span } from '../ops'
 import { isOpen, qaItems, qaWaiting, type QaItem } from '../qa'
 
-/** 프로젝트 보드의 조직도에서 누른 파트. 그 본부의 화면이 열리면서 이어받는다. */
+/** 프로젝트 보드의 조직도에서 누른 파트. 그 부의 화면이 열리면서 이어받는다. */
 let carried: string | null = null
 export const carryPart = (part: string | null) => {
   carried = part
@@ -26,7 +26,7 @@ interface Parts<P extends string> {
   panel?: ReactNode
 }
 
-/** 검수실의 반려와 통과를 맡은 본부의 보고에 붙인다. */
+/** 검수실의 반려와 통과를 맡은 부의 보고에 붙인다. */
 function Verdicts({ id, state }: { id: LeaderId } & Pick<ViewProps, 'state'>) {
   const waiting = qaWaiting(state.qa, state.projects).map((i) => i.id)
   const items = qaItems(state.qa).filter((i) => i.division === id && (i.verdict === 'reject' || waiting.includes(i.id)))
@@ -54,7 +54,7 @@ export function Snapshot({ date, now }: { date: string; now: number }) {
 /** 서버에서 실제로 받은 값이라는 표시. 손으로 적은 값(Snapshot)과 섞지 않는다. */
 export const Realtime = ({ live: { on, at, error } }: Pick<ViewProps, 'live'>) => (on && at && !error ? <span className="badge live-now">실시간</span> : null)
 
-/** 본부장이나 실장이 화면 맨 위에서 올리는 세 줄 보고. 본부와 직속 실에서는 바로 아래에 안쪽 조직도가 붙고, 파트를 누르면 그 아래에 실무 패널이 열린다. */
+/** 부장이나 실장이 화면 맨 위에서 올리는 세 줄 보고. 부와 직속 실에서는 바로 아래에 안쪽 조직도가 붙고, 파트를 누르면 그 아래에 실무 패널이 열린다. */
 export function Report<P extends string>({ id, state, now, part, onPart, panel }: { id: LeaderId } & Partial<Parts<P>> & Pick<ViewProps, 'state' | 'now'>) {
   const lines = reportOf(id, state, now)
   const { leader } = LEADERS.find((l) => l.id === id)!
@@ -119,7 +119,7 @@ export function Report<P extends string>({ id, state, now, part, onPart, panel }
   )
 }
 
-/** 본부 이름과 한 줄 미션, 그 아래 요약 보고 */
+/** 부 이름과 한 줄 미션, 그 아래 요약 보고 */
 export function UnitHead<P extends string>({ id, children, ...props }: { id: UnitId; children?: ReactNode } & Parts<P> & Pick<ViewProps, 'state' | 'now'>) {
   const unit = UNITS.find((u) => u.id === id)!
   return (
@@ -176,9 +176,9 @@ export function ActingSwitch({ state, update, announce }: Pick<ViewProps, 'state
   )
 }
 
-/** 직속 실과 본부 열한 곳으로 가는 ‘본부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
+/** 직속 실과 부 열한 곳으로 가는 ‘부 이동’ 줄. 2.3.1부터는 탭바·업무 칩·더보기 시트가 대신해 CSS로 숨겨 둔다. */
 export const UnitNav = ({ route, link }: Pick<ViewProps, 'route' | 'link'>) => (
-  <ul className="units" aria-label="본부 이동">
+  <ul className="units" aria-label="부 이동">
     {UNITS.map((u) => {
       const to = divisionRoute(u.id)
       return (

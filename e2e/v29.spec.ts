@@ -106,7 +106,7 @@ test('긴 글과 메모가 있어도 가로로 넘치지 않고, 메모는 한 �
 test('연결하지 않으면 처리 상태를 부르지 않고, 폰에만 저장됐다고 알린다', async ({ page }) => {
   const calls: string[] = []
   await page.route(API, (route) => (calls.push(route.request().url()), route.fulfill({ json: { configured: false } })))
-  await page.goto('/')
+  await page.goto('/#/overview')
   await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toContainText('로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')
   await expect(panel(page)).toContainText('폰에만 저장됨 (서버 미전송)')
@@ -115,7 +115,7 @@ test('연결하지 않으면 처리 상태를 부르지 않고, 폰에만 저장
 })
 
 test('BY 로고와 새 이름이 헤더에서 겹치지 않고, 테마를 따라 뒤집힌다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/overview')
   await expect(page).toHaveTitle('범용 비서실')
   const { width } = page.viewportSize()!
   for (const w of width < 768 ? [390, 320] : [1440, 1200, 1024, 768]) {
