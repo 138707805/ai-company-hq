@@ -619,4 +619,24 @@ describe('/mcp OAuth 통합', () => {
     expect((await mcpCall(rpc('initialize', {}), other)).status).toBe(200)
     expect(sqlite.prepare("SELECT seen FROM agents WHERE id = 'aside'").all()[0].seen).toBeNull()
   })
+
+  it('AI 키를 한 번도 만들지 않은 닷츠·어사이드는 행이 없어도 OAuth 첫 호출 때 agents 행이 생겨 seen이 찍히고, 기존 AI 키의 hash는 덮어쓰지 않는다', async () => {
+    const { db, sqlite } = fakeD1()
+    sqlite.exec('CREATE TABLE agents (id TEXT PRIMARY KEY, hash TEXT NOT NULL, seen TEXT) WITHOUT ROWID')
+    env = { ...env, HQ_DB: db }
+    const chatgpt = await registerClient()
+    expect((await mcpCall(rpc('initialize', {}), await accessToken(chatgpt.client_id))).status).toBe(200)
+    const dots = sqlite.prepare("SELECT id, hash, seen FROM agents WHERE id = 'dots'").all()[0] as { id: string; hash: string; seen: string }
+    expect(dots.hash).toBe(`oauth:${chatgpt.client_id}`)
+    expect(dots.seen).toMatch(/^\d{4}-\d\d-\d\dT/)
+    // 'oauth:<client_id>' hash로는 AI 키(Authorization: Bearer <그 값>)로 통과하지 못한다.
+    expect((await mcpCall(rpc('initialize', {}), dots.hash)).status).toBe(401)
+    const aside = await registerClient({ client_name: 'Aside', redirect_uris: ['https://aside.example/cb'] })
+    expect((await mcpCall(rpc('initialize', {}), await accessToken(aside.client_id, { redirect_uri: 'https://aside.example/cb' }))).status).toBe(200)
+    expect((sqlite.prepare("SELECT seen FROM agents WHERE id = 'aside'").all()[0] as { seen: string }).seen).toMatch(/^\d{4}-\d\d-\d\dT/)
+    // 이미 AI 키가 있는 행은 hash를 그대로 두고 seen만 바꾼다.
+    const key = await registerClient({ client_name: 'ChatGPT', redirect_uris: ['https://chatgpt.com/cb'] })
+    expect((await mcpCall(rpc('initialize', {}), await accessToken(key.client_id, { redirect_uri: 'https://chatgpt.com/cb' }))).status).toBe(200)
+    expect((sqlite.prepare("SELECT hash FROM agents WHERE id = 'dots'").all()[0] as { hash: string }).hash).toBe(`oauth:${chatgpt.client_id}`)
+  })
 })

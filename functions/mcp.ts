@@ -275,7 +275,11 @@ async function identify(request: Request, env: Env, now: number): Promise<Caller
     const ai: AssistantId | null = /chatgpt|닷츠|dots/i.test(oauth.client_name) ? 'dots' : /aside|어사이드/i.test(oauth.client_name) ? 'aside' : null
     if (ai && env.HQ_DB) {
       try {
-        await env.HQ_DB.batch([env.HQ_DB.prepare('UPDATE agents SET seen = ?2 WHERE id = ?1 RETURNING id').bind(ai, new Date(now).toISOString())])
+        // AI 키를 발급한 적 없는 AI(닷츠·어사이드)는 agents 표에 행이 없다. OAuth로 처음 부를 때 행을 만들어 다녀간 시각을 남긴다.
+        // hash 자리의 'oauth:<client_id>'는 SHA-256 AI 키 조회와 겹칠 수 없는 표지다(행이 이미 있으면 hash는 그대로 두고 seen만 바꾼다).
+        await env.HQ_DB.batch([
+          env.HQ_DB.prepare('INSERT INTO agents (id, hash, seen) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET seen = excluded.seen').bind(ai, `oauth:${oauth.client_id}`, new Date(now).toISOString()),
+        ])
       } catch {
         // 표가 아직 없으면 접속 표시는 남기지 않는다.
       }
