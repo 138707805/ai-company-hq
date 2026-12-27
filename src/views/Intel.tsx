@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ViewProps } from '../App'
 import type { PartOf } from '../data'
-import { OFFLINE, api, assistOf, type Assist } from '../kv'
+import { OFFLINE, api, assistOf, linkAfter, signedIn, type Assist } from '../kv'
 import { kstMinute } from '../logic'
 import { INTEL_NOTES, SUMMARY_REQUEST } from '../ops'
 import { OSINT_GROUPS, OSINT_SAMPLE, readOsint, type Osint as Feed } from '../osint'
@@ -11,16 +11,15 @@ import { UnitHead, usePart } from './Unit'
 
 const time = (iso: string) => (Number.isNaN(Date.parse(iso)) ? null : `${kstMinute(Date.parse(iso))} KST`)
 
-/** 무료 AI에 공개 소식 요약을 부탁한다. 토큰이 없으면 서버를 부르지 않고 안내만 한다. */
+/** 무료 AI에 공개 소식 요약을 부탁한다. 로그인하지 않았으면 서버를 부르지 않고 안내만 한다. */
 function Summary({ kv, setKv, link }: Pick<ViewProps, 'kv' | 'setKv' | 'link'>) {
   const [answer, setAnswer] = useState<Partial<Assist> & { error?: boolean }>({})
 
   async function ask() {
-    if (!kv.token) return setAnswer({ text: 'KV에 연결하지 않아 요약을 요청하지 않았습니다. 보안실에서 CEO 토큰을 넣고 다시 눌러 주세요.' })
+    if (!signedIn(kv)) return setAnswer({ text: 'KV에 연결하지 않아 요약을 요청하지 않았습니다. 보안실에서 로그인한 뒤 다시 눌러 주세요.' })
     setAnswer({ text: '요약하는 중입니다' })
     const { data, error } = await api('ask', kv.token, { text: SUMMARY_REQUEST })
-    if (data) setKv({ connected: true })
-    if (error === OFFLINE) setKv({ connected: false })
+    setKv(linkAfter(error))
     setAnswer(assistOf(data) ?? { text: error ?? '요약을 받지 못했습니다. 잠시 뒤에 다시 눌러 주세요.', error: error !== OFFLINE })
   }
 
@@ -39,7 +38,7 @@ function Summary({ kv, setKv, link }: Pick<ViewProps, 'kv' | 'setKv' | 'link'>) 
           </p>
         )}
       </div>
-      {answer.text && !kv.token && <a className="live" {...link({ tab: 'security' })}>보안실 열기</a>}
+      {answer.text && !signedIn(kv) && <a className="live" {...link({ tab: 'security' })}>보안실 열기</a>}
     </section>
   )
 }

@@ -1,8 +1,7 @@
 import { expect, type Page } from '@playwright/test'
-import { expectTab, go, test } from './fixtures'
+import { TOKEN, expectTab, go, sessionOf, test } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
-const TOKEN = 'e2e-only-value'
 const HOOK = 'https://ai-company-hq-3y8.pages.dev/api/github'
 const GATES = ['rule', 'facts', 'look', 'ceo']
 
@@ -111,7 +110,7 @@ test('연결 진단: 항목마다 상태와 남은 시간을 보이고, 다시 �
     await route.fulfill({ json: { rev: 7, at, items: [], events, agents, checks: [], acting: 'pickle', auto: true, transitions: [], updatedAt: null, freshness: {} } })
   })
   await page.route('**/api/state', async (route) => {
-    if (route.request().headers().authorization !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
+    if (!(await sessionOf(page.context()))) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     reads.push(route.request().method())
     await route.fulfill({ json: { configured: true, state: null, updatedAt: '2026-12-25T05:00:00.000Z', freshness: {} } })
   })

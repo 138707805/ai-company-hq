@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, test, type Tab } from './fixtures'
+import { API, CHIPS, TITLES, chips, expectLayer, expectTab, go, logIn, moreButton, test, type Tab } from './fixtures'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const kpi = (page: Page) => page.getByRole('link', { name: /^D-7 이내 마감/ })
@@ -89,10 +89,10 @@ test('교대근무 달력은 오늘과 근무, 일정 점을 보여 주고 4주�
   await expect(page.locator('.shifts [aria-current="date"]')).toHaveCount(1)
 })
 
-test('즉시 요약은 연결 전에는 안내만 하고, 연결하면 눌렀을 때만 답을 받아 온다', async ({ page }) => {
+test('즉시 요약은 로그인 전에는 안내만 하고, 로그인하면 눌렀을 때만 답을 받아 온다', async ({ page }) => {
   const calls: { path: string; body: unknown; token?: string }[] = []
   let assist: object = { ok: true, model: '@cf/test', text: '첫째 요약\n둘째 요약\n셋째 요약' }
-  await page.route('**/api/**', async (route) => {
+  await page.route(API, async (route) => {
     const request = route.request()
     calls.push({ path: new URL(request.url()).pathname, body: request.postDataJSON(), token: request.headers().authorization })
     await route.fulfill({ json: { configured: true, assist } })
@@ -102,12 +102,12 @@ test('즉시 요약은 연결 전에는 안내만 하고, 연결하면 눌렀을
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('KV에 연결하지 않아 요약을 요청하지 않았습니다')
   await view.getByRole('link', { name: '보안실 열기' }).click()
-  await page.getByLabel('CEO 토큰').fill('e2e-only-value')
+  await logIn(page)
   await go(page, 'intel')
   expect(calls).toEqual([])
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('셋째 요약')
-  expect(calls).toEqual([{ path: '/api/ask', body: { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }, token: 'Bearer e2e-only-value' }])
+  expect(calls).toEqual([{ path: '/api/ask', body: { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }, token: undefined }])
   assist = { ok: false, fallback: true, text: '진행 중 7건입니다' }
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('진행 중 7건입니다')

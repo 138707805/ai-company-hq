@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { expectLayer, expectTab, go, test } from './fixtures'
+import { API, TOKEN, expectLayer, expectTab, go, logIn, sessionOf, test } from './fixtures'
 
-const TOKEN = 'e2e-only-value'
 const now = Date.parse('2026-12-26T15:00:00+09:00')
 const iso = (minutes: number) => new Date(now + minutes * 60_000).toISOString()
 const LONG = '공개 자료를 모두 읽고 근거마다 링크를 붙인 다음 검수실에 넘기려고 표를 정리하는 중입니다. '.repeat(3).trim()
@@ -17,23 +16,21 @@ const server = () => [
 ]
 
 type Call = { method: string; path: string; token?: string }
-/** 가짜 서버에 토큰으로 연결한 뒤 명령창을 연다. list를 바꾸면 다음 조회부터 그것을 준다. */
+/** 가짜 서버에 로그인한 뒤 명령창을 연다. list를 바꾸면 다음 조회부터 그것을 준다. */
 async function open(page: Page) {
   const api = { list: server() as object[], calls: [] as Call[] }
   await page.clock.setFixedTime(now)
   await page.addInitScript((commands) => localStorage.setItem('ceo-hq.commands.v1', JSON.stringify(commands)), saved)
-  await page.route('**/api/**', async (route) => {
+  await page.route(API, async (route) => {
     const request = route.request()
     const { pathname, search } = new URL(request.url())
     const token = request.headers().authorization
     api.calls.push({ method: request.method(), path: pathname + search, token })
-    if (token !== `Bearer ${TOKEN}`) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
+    if (!(await sessionOf(page.context()))) return route.fulfill({ status: 401, json: { error: 'unauthorized' } })
     await route.fulfill({ json: pathname === '/api/commands' ? { configured: true, commands: api.list } : { configured: true, ok: true, id: 'new', updatedAt: iso(0) } })
   })
   await page.goto('/#/security')
-  await page.getByLabel('CEO 토큰').fill(TOKEN)
-  await page.getByRole('button', { name: '지금 동기화' }).click()
-  await expect(page.getByRole('region', { name: 'KV 직결 현황' })).toContainText('KV 연결됨')
+  await logIn(page)
   api.calls.length = 0
   await page.getByRole('button', { name: '명령창 열기' }).click()
   return api
@@ -57,7 +54,7 @@ test('명령창을 열면 지시마다 처리 상태와 메모를 보여 주고,
   await expect(far).toContainText('폰에서 보낸 지시')
   await expect(far).toContainText('서버 기록')
   await expect(far.locator('input, button')).toHaveCount(0)
-  expect(api.calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', token: `Bearer ${TOKEN}` }]) // 스스로 되풀이해 부르지 않는다.
+  expect(api.calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', token: undefined }]) // 스스로 되풀이해 부르지 않는다.
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]) + document.querySelector('dialog')!.outerHTML)).not.toContain(TOKEN)
 })
 
@@ -105,10 +102,10 @@ test('긴 글과 메모가 있어도 가로로 넘치지 않고, 메모는 한 �
 
 test('연결하지 않으면 처리 상태를 부르지 않고, 폰에만 저장됐다고 알린다', async ({ page }) => {
   const calls: string[] = []
-  await page.route('**/api/**', (route) => (calls.push(route.request().url()), route.fulfill({ json: { configured: false } })))
+  await page.route(API, (route) => (calls.push(route.request().url()), route.fulfill({ json: { configured: false } })))
   await page.goto('/')
   await page.getByRole('button', { name: '명령창 열기' }).click()
-  await expect(panel(page)).toContainText('토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')
+  await expect(panel(page)).toContainText('로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')
   await expect(panel(page)).toContainText('폰에만 저장됨 (서버 미전송)')
   await expect(page.getByRole('button', { name: '상태 새로고침' })).toHaveCount(0)
   expect(calls).toEqual([])

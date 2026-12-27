@@ -4,8 +4,8 @@ import { onRequest, type Env } from '../functions/api/hq'
 import App from './App'
 import type { Command } from './commands'
 import { loadState, saveKey } from './storage'
+import { TOKEN, jar, logIn, mockServer } from './test-session'
 
-const TOKEN = 'test-token'
 const T = Date.now()
 const iso = (minutes: number) => new Date(T + minutes * 60_000).toISOString()
 const local = (id: string, text: string, minutes: number, more: Partial<Command> = {}): Command => ({ id, at: iso(minutes), text, division: 'dev', done: false, ...more })
@@ -18,7 +18,9 @@ const badge = (text: string) => within(row(text)).queryByRole('img')?.getAttribu
 let store: Map<string, string>
 let env: Env
 let ip = 0
+/** 로그인 확인을 뺀 요청. auth는 화면이 스스로 붙인 Authorization이다. */
 let calls: { method: string; path: string; auth: string | null }[]
+let server: ReturnType<typeof mockServer>
 /** 응답을 보내기 전에 부른다. 던지면 끊긴 연결이 된다. */
 let before: (path: string) => unknown
 const commands = () => JSON.parse(store.get('hq:commands') ?? '[]')
@@ -32,11 +34,12 @@ beforeEach(() => {
   calls = []
   before = () => {}
   ip++
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+  server = mockServer(async (url, init) => {
     const headers = new Headers(init?.headers)
-    calls.push({ method: init?.method ?? 'GET', path: String(url), auth: headers.get('Authorization') })
-    await before(String(url))
+    calls.push({ method: init?.method ?? 'GET', path: url, auth: headers.get('Authorization') })
+    await before(url)
     headers.set('CF-Connecting-IP', `198.51.100.${ip}`)
+    headers.set('Cookie', jar.cookie)
     return onRequest({ request: new Request(`https://hq.example${url}`, { method: init?.method, headers, body: init?.body }), env })
   })
 })
@@ -44,9 +47,7 @@ beforeEach(() => {
 async function connect() {
   location.hash = '#/security'
   render(<App />)
-  fireEvent.change(screen.getByLabelText(/CEO 토큰/), { target: { value: TOKEN } })
-  click('지금 동기화')
-  await screen.findByText('KV 연결됨')
+  await logIn()
   calls = []
 }
 function say(text: string) {
@@ -55,13 +56,13 @@ function say(text: string) {
 }
 
 describe('연결했을 때', () => {
-  it('열면 토큰으로 한 번 읽어, 지시마다 처리 상태와 메모를 보여 준다', async () => {
+  it('열면 로그인 쿠키로 한 번 읽어, 지시마다 처리 상태와 메모를 보여 준다', async () => {
     saveKey('commands', [local('1', '예전 지시', -50), local('2', '하는 일', -40, { remoteId: 'b' }), local('3', '끝난 일', -30, { remoteId: 'c' }), local('4', '막힌 일', -20, { remoteId: 'd' }), local('5', '서버에 없는 일', -10)])
     put(sent('a', '예전 지시', -50), sent('b', '하는 일', -40, { status: 'running', note: '초안 작성 중' }), sent('c', '끝난 일', -30, { status: 'done' }), sent('d', '막힌 일', -20, { status: 'blocked', note: '<b>승인</b> 필요' }), { id: 'e', at: iso(-5), action: 'approve', name: '승인 기록' })
     await connect()
     click('명령창 열기')
     await waitFor(() => expect(badge('하는 일')).toBe('처리 상태: 진행 중'))
-    expect(calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', auth: `Bearer ${TOKEN}` }])
+    expect(calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', auth: null }])
     expect(['예전 지시', '하는 일', '끝난 일', '막힌 일', '서버에 없는 일'].map(badge)).toEqual(['처리 상태: 대기', '처리 상태: 진행 중', '처리 상태: 완료', '처리 상태: 보류', undefined])
     expect(['예전 지시', '하는 일', '끝난 일', '막힌 일'].map((t) => within(row(t)).getByRole('img').className)).toEqual(['badge wait', 'badge review', 'badge on', 'badge warn'])
     expect(row('하는 일')).toHaveTextContent('초안 작성 중')
@@ -123,13 +124,14 @@ describe('연결했을 때', () => {
     expect(loadState().state.commands).toEqual([])
   })
 
-  it('읽지 못하면 알리지 않고 보던 상태를 그대로 둔다', async () => {
+  it('읽지 못하면 알리지 않고 보던 상태를 그대로 두고, 로그인이 풀렸을 때만 로그인 칸을 보인다', async () => {
     saveKey('commands', [local('1', '하는 일', -1, { remoteId: 'a' })])
     put(sent('a', '하는 일', -1, { status: 'running' }))
     await connect()
     click('명령창 열기')
     await waitFor(() => expect(badge('하는 일')).toBe('처리 상태: 진행 중'))
-    for (const fail of [() => Promise.reject(new TypeError('failed')), () => void (env.CEO_TOKEN = 'changed'), () => void (env.HQ_KV = undefined)]) {
+    const { HQ_KV } = env
+    for (const fail of [() => Promise.reject(new TypeError('failed')), () => void (env.HQ_KV = undefined)]) {
       before = fail
       const { length } = calls
       click('상태 새로고침')
@@ -138,6 +140,12 @@ describe('연결했을 때', () => {
       expect(badge('하는 일')).toBe('처리 상태: 진행 중')
       expect(screen.queryByRole('alert')?.textContent ?? '').toBe('')
     }
+    // 서버의 CEO_TOKEN을 바꾸면 이 브라우저의 쿠키도 맞지 않는다.
+    before = () => {}
+    Object.assign(env, { HQ_KV, CEO_TOKEN: 'changed' })
+    click('상태 새로고침')
+    expect(await panel().findByRole('button', { name: '로그인' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: '상태 새로고침' })).toBeNull()
   })
 
   it('늦게 온 예전 답이 새 상태를 덮지 않는다', async () => {
@@ -145,7 +153,7 @@ describe('연결했을 때', () => {
     put(sent('a', '하는 일', -1))
     await connect()
     let release = () => {}
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(Response.json({ configured: true, commands: [sent('a', '하는 일', -1, { status: 'queued' })] })))))
+    server.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(Response.json({ configured: true, commands: [sent('a', '하는 일', -1, { status: 'queued' })] })))))
     click('명령창 열기')
     put(sent('a', '하는 일', -1, { status: 'done' }))
     click('상태 새로고침')
@@ -159,7 +167,7 @@ describe('연결했을 때', () => {
 describe('연결하지 않았을 때', () => {
   const offline = () => {
     expect(screen.queryByRole('button', { name: '상태 새로고침' })).toBeNull()
-    expect(panel().getByText('토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')).toBeVisible()
+    expect(panel().getByText('로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')).toBeVisible()
     expect(panel().queryByText(/15분 이내/)).toBeNull()
   }
 
@@ -172,11 +180,11 @@ describe('연결하지 않았을 때', () => {
     expect(calls).toEqual([])
   })
 
-  it('토큰 없이 연결을 확인하면 연결되지 않으므로 처리 상태를 부르지 않는다', async () => {
+  it('로그인하지 않고 연결을 확인하면 연결되지 않으므로 처리 상태를 부르지 않는다', async () => {
     location.hash = '#/security'
     render(<App />)
     click('연결 확인')
-    await screen.findByText(/CEO 토큰이 맞지 않습니다/)
+    await screen.findByText(/로그인이 필요합니다/)
     click('명령창 열기')
     offline()
     expect(calls).toEqual([{ method: 'GET', path: '/api/state', auth: null }])
@@ -213,14 +221,14 @@ describe('서버 전송 상태', () => {
   const field = () => panel().getByLabelText('CEO 토큰') as HTMLInputElement
   const typeToken = (token: string) => {
     fireEvent.change(field(), { target: { value: token } })
-    fireEvent.click(link().getByRole('button', { name: '연결' }))
+    fireEvent.click(link().getByRole('button', { name: '로그인' }))
   }
-  /** 연결하지 않은 채 명령창을 열고 토큰 칸을 편다. */
+  /** 로그인하지 않은 채 명령창을 열고 토큰 칸을 편다. */
   const open = (...saved: Command[]) => {
     saveKey('commands', saved)
     render(<App />)
     click('명령창 열기')
-    click('토큰 연결')
+    fireEvent.click(link().getByRole('button', { name: '로그인' }))
   }
   /** 여러 건 사이의 1.1초를 기다리지 않는다. */
   const hurry = () => {
@@ -233,19 +241,20 @@ describe('서버 전송 상태', () => {
     await waitFor(() => expect(reads()).toHaveLength(1))
   }
 
-  it('연결 전에는 위와 지시마다 폰에만 저장됐다고 적고, 토큰 칸을 펴도 서버를 부르지 않는다', () => {
+  it('로그인 전에는 위와 지시마다 폰에만 저장됐다고 적고, 토큰 칸을 펴도 서버를 부르지 않는다', () => {
     saveKey('commands', [local('1', '아직 안 보낸 일', -2), local('2', '예전에 보낸 일', -1, { remoteId: 'a' })])
     render(<App />)
     click('명령창 열기')
     expect(link().getByText(LOCAL)).toBeVisible()
-    expect(link().getByText('보안상 앱을 다시 열면 토큰이 메모리에서 지워져요')).toBeVisible()
+    expect(link().getByText('한 번 로그인하면 이 브라우저에서 30일 동안 유지돼요. 토큰은 저장하지 않아요')).toBeVisible()
     expect(row('아직 안 보낸 일')).toHaveTextContent(LOCAL)
     // 이미 서버에 간 지시를 미전송이라고 하지 않는다.
     expect(row('예전에 보낸 일')).toHaveTextContent('서버 전송됨 · 연결하면 상태 표시')
-    const button = link().getByRole('button', { name: '토큰 연결' })
+    const button = link().getByRole('button', { name: '로그인' })
     expect(button).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveTextContent('접기') // 펴면 폼의 [로그인]과 헷갈리지 않게 이름을 바꾼다.
     expect(field()).toHaveAttribute('type', 'password')
     expect(field()).toHaveAttribute('autocomplete', 'off')
     expect(field()).toBeRequired()
@@ -257,17 +266,17 @@ describe('서버 전송 상태', () => {
     expect(calls).toEqual([])
   })
 
-  it('창 안에서 연결하고 미전송 지시를 오래된 순으로 보내, 성공한 것마다 서버의 id를 잇는다', async () => {
+  it('창 안에서 로그인하고 미전송 지시를 오래된 순으로 보내, 성공한 것마다 서버의 id를 잇는다', async () => {
     const waits = hurry()
     open(local('2', '나중 일', -20, { ai: ['muse'], projectId: 'ironfront', tool: '도구' }), local('1', '먼저 할 일', -30), local('3', '끝낸 일', -10, { done: true }))
     await linked()
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/state', 'GET /api/commands?limit=100']) // 연결만 하고 스스로 보내지 않는다.
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/commands?limit=100']) // 로그인만 하고 스스로 보내지 않는다.
     expect(row('먼저 할 일')).toHaveTextContent(LOCAL)
     fireEvent.click(await link().findByRole('button', { name: '미전송 지시 서버로 보내기' }))
     await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 2건·실패 0건'))
     expect(waits.mock.calls.filter(([, ms]) => ms === 1100)).toHaveLength(1) // KV의 한 키에 1초에 한 번만 쓴다.
     expect(commands().map((c: { text: string }) => c.text)).toEqual(['먼저 할 일', '나중 일'])
-    const bodies = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/command').map(([, init]) => JSON.parse(String(init!.body)))
+    const bodies = server.mock.calls.filter(([url]) => url === '/api/command').map(([, init]) => JSON.parse(String(init!.body)))
     expect(bodies).toEqual([
       { action: 'instruct', text: '먼저 할 일', division: 'dev' },
       { action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', text: '나중 일', division: 'dev', tool: '도구', ai: ['muse'] },
@@ -281,7 +290,7 @@ describe('서버 전송 상태', () => {
     expect(panel().queryByRole('button', { name: '미전송 지시 서버로 보내기' })).toBeNull()
   })
 
-  it('연결하면 칸을 비우고, 토큰을 화면의 속성이나 저장소, 히스토리에 남기지 않는다', async () => {
+  it('로그인하면 칸을 비우고, 토큰을 화면의 속성이나 저장소, 히스토리에 남기지 않는다', async () => {
     open()
     const input = field()
     await linked()
@@ -294,27 +303,31 @@ describe('서버 전송 상태', () => {
     click('명령창 닫기')
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '보안실' }))
     expect(await screen.findByText('KV 연결됨')).toBeVisible()
+    expect(jar.cookie).not.toContain(TOKEN)
     expect(traces()).not.toContain(TOKEN)
   })
 
   it('틀린 토큰과 끊긴 연결은 사유를 알리고 그대로 두며, 확인하는 동안 두 번 보내지 않는다', async () => {
     open(local('1', '아직 안 보낸 일', -1))
     typeToken('wrong-value')
-    expect(await link().findByRole('alert')).toHaveTextContent('CEO 토큰이 맞지 않습니다. 보안실의 KV 카드에서 다시 입력해 주세요')
+    expect(await link().findByRole('alert')).toHaveTextContent('CEO 토큰이 맞지 않습니다. 다시 확인해 주세요')
     expect(field()).toHaveFocus()
-    before = () => Promise.reject(new TypeError('failed'))
+    vi.mocked(fetch).mockImplementationOnce(() => Promise.reject(new TypeError('failed')))
     typeToken(TOKEN)
     await waitFor(() => expect(link().getByRole('alert')).toHaveTextContent('KV가 연결되지 않아 로컬 모드로 동작합니다'))
     expect(link().getByText(LOCAL)).toBeVisible()
-    calls = []
+    expect(calls).toEqual([])
+    const logins = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/auth/login').length
+    const tried = logins()
+    const real = vi.mocked(fetch).getMockImplementation()!
     let go = () => {}
-    before = (path) => path === '/api/state' && new Promise<void>((resolve) => (go = resolve))
+    vi.mocked(fetch).mockImplementationOnce(async (...args) => (await new Promise<void>((resolve) => (go = resolve)), real(...args)))
     typeToken(TOKEN)
     fireEvent.submit(field().form!)
-    expect(calls).toHaveLength(1)
+    expect(logins()).toBe(tried + 1)
     go()
     await link().findByText('서버 연결됨 · 새 지시 바로 전송')
-    expect(calls.filter((c) => c.path === '/api/state')).toHaveLength(1)
+    expect(logins()).toBe(tried + 1)
   })
 
   it('보내지 못한 지시에는 사유와 재전송을 두고, 누르면 같은 내용으로 다시 보내 id를 잇는다', async () => {
@@ -337,7 +350,7 @@ describe('서버 전송 상태', () => {
     expect(panel().queryByRole('button', { name: /재전송$/ })).toBeNull()
     await waitFor(() => expect(badge('[IRONFRONT] 다듬어 줘')).toBe('처리 상태: 대기'))
     expect(link().getByText('서버 연결됨 · 새 지시 바로 전송')).toBeVisible()
-    const [first, second] = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/command').slice(-2).map(([, init]) => JSON.parse(String(init!.body)))
+    const [first, second] = server.mock.calls.filter(([url]) => url === '/api/command').slice(-2).map(([, init]) => JSON.parse(String(init!.body)))
     expect(first).toMatchObject({ action: 'instruct', projectId: 'ironfront', name: 'IRONFRONT', division: 'dev' })
     expect(second).toEqual(first)
     expect(commands()).toHaveLength(1)
@@ -361,13 +374,13 @@ describe('서버 전송 상태', () => {
     await linked()
     const button = await link().findByRole('button', { name: '미전송 지시 서버로 보내기' })
     let n = 0
-    const server = vi.mocked(fetch).getMockImplementation()!
-    vi.mocked(fetch).mockImplementation(async (url, init) => {
-      if (url !== '/api/command') return server(url, init)
+    const real = server.getMockImplementation()!
+    server.mockImplementation(async (url, init) => {
+      if (url !== '/api/command') return real(url, init)
       n++
       if (n === 1) return Response.json({ error: 'bad_request' }, { status: 400 })
       if (n === 3) throw new TypeError('failed')
-      return server(url, init)
+      return real(url, init)
     })
     fireEvent.click(button)
     expect(panel().getAllByText('서버로 보내는 중')).toHaveLength(4) // 차례를 기다리는 것도 또 보낼 수 없다.
@@ -378,15 +391,16 @@ describe('서버 전송 상태', () => {
     expect(loadState().state.commands!.map((c) => Boolean(c.remoteId))).toEqual([false, true, false, false])
     expect(row('라 지시')).toHaveTextContent(LOCAL)
 
-    // 메모리에 남은 토큰으로는 비워 둔 채 연결만 눌러도 된다.
-    vi.mocked(fetch).mockImplementation(server)
-    click('토큰 연결')
-    expect(field()).not.toBeRequired()
-    fireEvent.click(link().getByRole('button', { name: '연결' }))
+    // 연결이 잠깐 끊겨도 로그인은 남아 있어, 토큰을 다시 묻지 않고 이어 간다.
+    server.mockImplementation(real)
+    expect(link().getByText(LOCAL)).toBeVisible()
+    expect(link().getByText('로그인됨 (30일 유지)')).toBeVisible()
+    expect(panel().queryByLabelText('CEO 토큰')).toBeNull()
+    fireEvent.click(link().getByRole('button', { name: '다시 연결' }))
     fireEvent.click(await link().findByRole('button', { name: '미전송 지시 서버로 보내기' }))
     await waitFor(() => expect(status()).toBe('서버로 보냈어요 · 성공 3건·실패 0건'))
     expect(commands()).toHaveLength(4) // 두 번 올라간 것이 없다.
-    expect(posts().every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
+    expect(posts().every((c) => c.auth === null)).toBe(true) // 화면은 토큰을 갖고 있지 않다.
   })
 
   it('보내는 동안 지운 지시는 보내지도 되살리지도 않는다', async () => {

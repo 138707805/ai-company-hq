@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { TITLES, go, test, type Tab } from './fixtures'
+import { API, TITLES, go, logIn, sessionOf, test, type Tab } from './fixtures'
 
-const TOKEN = 'e2e-only-value'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-26T21:40:00+09:00')))
@@ -19,13 +18,12 @@ const refused = test.extend({
   },
 })
 
-refused('연결 확인은 토큰이 맞을 때만 KV 연결됨으로 바뀌고, 틀리거나 비우면 이유를 알리며 연결 표시를 푼다', async ({ page }) => {
+refused('연결 확인은 로그인했을 때만 KV 연결됨으로 바뀌고, 토큰이 틀리거나 로그인이 풀리면 이유를 알리며 연결 표시를 푼다', async ({ page }) => {
   const calls: { path: string; token?: string }[] = []
-  await page.route('**/api/**', async (route) => {
-    const token = route.request().headers().authorization
-    calls.push({ path: new URL(route.request().url()).pathname, token })
+  await page.route(API, async (route) => {
+    calls.push({ path: new URL(route.request().url()).pathname, token: route.request().headers().authorization })
     await route.fulfill(
-      token === `Bearer ${TOKEN}`
+      (await sessionOf(page.context()))
         ? { json: { configured: true, state: { updatedAt: '2026-12-26T12:30:00.000Z' }, updatedAt: '2026-12-26T12:30:00.000Z', freshness: {} } }
         : { status: 401, json: { error: 'unauthorized' } },
     )
@@ -33,22 +31,25 @@ refused('연결 확인은 토큰이 맞을 때만 KV 연결됨으로 바뀌고, 
   await page.goto('/#/security')
   const card = page.getByRole('region', { name: 'KV 직결 현황' })
   const rejected = async () => {
-    await expect(card.getByRole('status')).toContainText('CEO 토큰이 맞지 않습니다')
+    await expect(card.getByRole('status')).toContainText('로그인이 필요합니다. CEO 토큰으로 로그인해 주세요')
     await expect(card).toContainText('KV 미연결')
     await expect(card).not.toContainText('KV 연결됨')
     await expect(card).not.toContainText('마지막 동기화')
   }
-  await page.getByLabel('CEO 토큰').fill('wrong-value')
   await button(page, '연결 확인').click()
   await rejected()
-  expect(calls).toEqual([{ path: '/api/state', token: 'Bearer wrong-value' }])
+  expect(calls).toEqual([{ path: '/api/state', token: undefined }])
+  await page.getByLabel('CEO 토큰').fill('wrong-value')
+  await button(page, '로그인').click()
+  await expect(card.getByRole('alert')).toHaveText('CEO 토큰이 맞지 않습니다. 다시 확인해 주세요')
+  await rejected()
 
-  await page.getByLabel('CEO 토큰').fill(TOKEN)
+  await logIn(page)
   await button(page, '연결 확인').click()
   await expect(card).toContainText('KV 연결됨')
   await expect(card).toContainText('마지막 동기화 2026-12-26 21:30 KST')
 
-  await page.getByLabel('CEO 토큰').fill('') // 연결됐던 뒤에도 틀리면 푼다.
+  await page.context().clearCookies() // 연결됐던 뒤에도 로그인이 풀리면 푼다.
   await button(page, '연결 확인').click()
   await rejected()
   expect(calls).toHaveLength(3) // 한 번 누르면 한 번만 부른다.

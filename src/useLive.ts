@@ -48,12 +48,14 @@ async function timed<T extends { error?: string }>(ask: Promise<T>): Promise<[T,
 interface Props extends Pick<ViewProps, 'state' | 'update' | 'announce'> {
   token: string
   setToken: (token: string) => void
+  /** 서버가 401을 주면 로그인 표시를 푼다. */
+  expire: () => void
   /** 지금 내용을 JSON 파일로 내려받는다. */
   backup: () => void
 }
 
 /** 연결한 동안 화면이 보일 때만 30초마다, 그리고 항목을 고칠 때마다 서버와 맞춘다. */
-export function useLive({ state, token, setToken, update, announce, backup }: Props): LiveControl {
+export function useLive({ state, token, setToken, expire, update, announce, backup }: Props): LiveControl {
   const [live, setLive] = useState(OFF)
   const [called, setCalled] = useState(0)
   const [probes, setProbes] = useState<Probes>({})
@@ -66,6 +68,7 @@ export function useLive({ state, token, setToken, update, announce, backup }: Pr
 
   const receive = useEffectEvent(({ rev, base }: { rev: number; base: Items }, sent: Change[], { data, error, denied }: Awaited<ReturnType<typeof exchange>>) => {
     if (!live.on) return // 기다리는 동안 끊었다.
+    if (denied) expire()
     if (error && denied && live.at) return halt(error)
     if (!data) return setLive((l) => ({ ...l, error, on: Boolean(l.at) })) // 한 번이라도 연결됐으면 다음 차례에 다시 받는다.
     if (data.rev < rev) {

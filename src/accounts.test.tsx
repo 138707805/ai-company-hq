@@ -5,6 +5,7 @@ import { ACCOUNTS, isAccounts, isOwnApps } from './accounts'
 import { APPS, MORE_APPS } from './data'
 import { handover } from './handover'
 import { DEFAULTS, LOCAL_ONLY, PREFIX, exportJson, loadState, parseImport, saveKey, type State } from './storage'
+import { jar, logIn, mockServer } from './test-session'
 
 const now = Date.parse('2026-12-25T17:10:00+09:00')
 beforeEach(() => {
@@ -120,9 +121,9 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
 
   it('내보낸 파일, 인수인계 글, 서버로 보내는 요청에 들어가지 않는다', async () => {
     const sent: string[] = []
-    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    mockServer(async (path, init) => {
       sent.push(`${path} ${String(init?.body)}`)
-      if (new Headers(init?.headers).get('Authorization') !== 'Bearer test-token') return Response.json({ error: 'unauthorized' }, { status: 401 })
+      if (!jar.cookie) return Response.json({ error: 'unauthorized' }, { status: 401 })
       return Response.json({ configured: true, ok: true, state: null, updatedAt: '2026-12-25T00:00:00.000Z' })
     })
     for (const key of LOCAL_ONLY) saveKey(key, secret[key])
@@ -132,7 +133,7 @@ describe('파일, 인수인계 글, KV로 나가지 않는 값', () => {
     expect(leaked(handover(state, now))).toEqual([])
     open()
     expect(screen.getByText('숨긴앱')).toBeVisible()
-    fireEvent.change(screen.getByLabelText(/^CEO 토큰/), { target: { value: 'test-token' } })
+    await logIn()
     for (const name of ['연결 확인', '지금 동기화', '현황 브리핑']) {
       const before = sent.length
       fireEvent.click(screen.getByRole('button', { name }))

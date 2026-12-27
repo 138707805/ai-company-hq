@@ -4,6 +4,7 @@ import App from './App'
 import { DIRECTS, LEGAL_DIRECT } from './data'
 import { DRAFT_NOTICE, LEGAL_CHECKS, LEGAL_DISCLAIMER, LEGAL_PANELS, LEGAL_TEMPLATES, doneIn, relatedChecks } from './legal'
 import { loadState } from './storage'
+import { mockServer } from './test-session'
 
 describe('법무실 자료', () => {
   it('셋째 직속이고, 파트와 점검 패널의 순서가 같으며, 항목 id가 겹치지 않는다', () => {
@@ -62,7 +63,7 @@ describe('#/legal', () => {
 
   it('파트를 누르면 그 점검표만 열리고, 체크는 저장되어 보고에 이어지며, 히스토리와 서버 요청은 없다', () => {
     const push = vi.spyOn(history, 'pushState')
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     const { unmount } = render(<App />)
     for (const part of LEGAL_DIRECT.parts) {
       fireEvent.click(screen.getByRole('button', { name: part }))

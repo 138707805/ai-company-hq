@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { version } from '../package.json'
 import { TASK_AIS, aiName, type TaskAi } from './agents'
 import type { ViewProps } from './App'
 import { addCommand, assign, assignee, copyText, divisionName, linkCommand, removeCommand, screenCommand, toggleCommand, toolOf, type Command, type ScreenCommand, type Target } from './commands'
@@ -6,9 +7,10 @@ import { isRemoteId, matchCommands, remoteCommands, statusOf, type RemoteCommand
 import { PROJECTS } from './data'
 import { focusSoon } from './focus'
 import Icon from './Icon'
-import { BUSY, OFFLINE, UNAUTHORIZED, assistOf, type Assist, type Kv, type Reply } from './kv'
+import { BUSY, OFFLINE, UNAUTHORIZED, assistOf, signedIn, type Assist, type Reply } from './kv'
 import { kstMinute, toggle } from './logic'
 import { DISPATCH_TITLE } from './dispatch'
+import { LOGIN_NOTE, LoginForm, LoginState } from './Login'
 import Modal from './Modal'
 import { loadState } from './storage'
 import { Chips } from './views/Projects'
@@ -38,7 +40,7 @@ const SPEECH_ERRORS: Record<string, string> = {
 /** 지시 id마다 지금 보내는 중인 전송이나 실패한 전송. error가 없으면 보내는 중이고, 성공하면 지운다. name은 다시 보낼 때 쓸 대상 이름이다. */
 export type Posts = Record<string, { name?: string; error?: string } | undefined>
 
-interface Props {
+interface Props extends Pick<ViewProps, 'kv' | 'now' | 'connect' | 'logout'> {
   log: Command[]
   save: (log: Command[]) => boolean
   run: (command: ScreenCommand) => void
@@ -46,14 +48,11 @@ interface Props {
   /** [지시]로 열었으면 그 대상 */
   target?: Target
   acting?: boolean
-  kv: Kv
-  /** 토큰을 서버에서 확인하고 연결한다. 틀리거나 닿지 않으면 사유를 준다. */
-  connect: (token: string) => Promise<string | undefined>
   posts: Posts
   setPosts: Dispatch<SetStateAction<Posts>>
   /** 서버의 명령 기록에 올린다. 연결했거나, 연결했다가 끊겨 다시 보낼 때만 부른다. */
   send: (body: object) => Promise<Reply>
-  /** 서버의 명령 기록을 읽는다. 토큰을 넣고 KV에 연결했을 때만 있다. */
+  /** 서버의 명령 기록을 읽는다. 로그인해 KV에 연결했을 때만 있다. */
   load?: () => Promise<Reply>
   link: ViewProps['link']
   onClose: () => void
@@ -74,32 +73,23 @@ function SendBadge({ sending, sent, on }: { sending: boolean; sent: boolean; on:
   return <span className="badge wait">{on ? '서버 전송됨 · KV 대기' : '서버 전송됨 · 연결하면 상태 표시'}</span>
 }
 
-/** 연결 상태와, 창을 닫지 않고 토큰을 넣는 칸. 토큰은 입력칸에서 바로 넘기고 여기의 state에는 두지 않는다. */
-function ServerLink({ kv, connect, onLinked, children }: Pick<Props, 'kv' | 'connect'> & { onLinked: () => void; children: ReactNode }) {
+/** 연결 상태와, 창을 닫지 않고 로그인하고 로그아웃하는 칸 */
+function ServerLink({ kv, now, connect, logout, onChange, children }: Pick<Props, 'kv' | 'now' | 'connect' | 'logout'> & { onChange: (text: string, error?: boolean) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const on = kv.connected && Boolean(kv.token)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const field = event.currentTarget.elements.namedItem('token') as HTMLInputElement
-    setBusy(true)
-    setError(undefined)
-    const failed = await connect(field.value.trim())
-    setBusy(false)
-    setError(failed)
-    if (failed) return field.focus()
-    field.value = ''
-    setOpen(false)
-    onLinked()
+  async function reconnect() {
+    const failed = await connect('')
+    onChange(failed ?? '서버에 다시 연결했어요', Boolean(failed))
   }
 
   return (
     <div id="command-link" className="command-link" role="group" aria-label="서버 연결" tabIndex={-1}>
-      <span className={on ? 'badge on' : 'badge warn'}>{on ? '서버 연결됨 · 새 지시 바로 전송' : LOCAL_ONLY}</span>
-      {!on && (
+      <span className={kv.connected ? 'badge on' : 'badge warn'}>{kv.connected ? '서버 연결됨 · 새 지시 바로 전송' : LOCAL_ONLY}</span>
+      {signedIn(kv) ? (
+        <LoginState kv={kv} now={now} logout={logout} onLogout={() => onChange('로그아웃했어요. 새 지시는 폰에만 저장돼요')}>
+          {!kv.connected && <button type="button" onClick={reconnect}>다시 연결</button>}
+        </LoginState>
+      ) : (
         <>
           <button
             type="button"
@@ -109,17 +99,20 @@ function ServerLink({ kv, connect, onLinked, children }: Pick<Props, 'kv' | 'con
               if (!open) focusSoon('command-token')
             }}
           >
-            토큰 연결
+            {open ? '접기' : '로그인'}
           </button>
-          <p className="note">보안상 앱을 다시 열면 토큰이 메모리에서 지워져요</p>
-          {open && (
-            <form onSubmit={submit}>
-              <label htmlFor="command-token">CEO 토큰</label>
-              <input id="command-token" name="token" type="password" autoComplete="off" required={!kv.token} aria-describedby="command-token-hint" />
-              <button type="submit" className="primary" aria-disabled={busy}>{busy ? '연결 중' : '연결'}</button>
-              <p id="command-token-hint" className="note">{kv.token ? '비워 두면 이 탭에 남은 토큰으로 다시 연결해요. ' : ''}이 탭의 메모리에만 두고 저장하지 않아요</p>
-              {error && <p className="error" role="alert">{error}</p>}
-            </form>
+          {open ? (
+            <LoginForm
+              id="command-token"
+              label="서버 로그인"
+              connect={connect}
+              onLogin={() => {
+                setOpen(false)
+                onChange('서버에 연결했어요. 새 지시는 바로 서버로 보내요')
+              }}
+            />
+          ) : (
+            <p className="note">{LOGIN_NOTE}</p>
           )}
         </>
       )}
@@ -128,7 +121,7 @@ function ServerLink({ kv, connect, onLinked, children }: Pick<Props, 'kv' | 'con
   )
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, kv, connect, posts, setPosts, send, load, link, onClose }: Props) {
+export default function CommandPanel({ log, save, run, ask, target, acting, kv, now, connect, logout, posts, setPosts, send, load, link, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
@@ -294,6 +287,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
     <Modal className="command" labelledBy="command-title" onClose={onClose}>
       <div className="command-head">
         <h2 id="command-title">CEO 명령창</h2>
+        <span className="badge" role="img" aria-label={`앱 버전 v${version}`}>v{version}</span>
         <button type="button" onClick={onClose} aria-label="명령창 닫기">
           <Icon name="close" />
         </button>
@@ -301,10 +295,12 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
       <div className="command-body">
         <ServerLink
           kv={kv}
+          now={now}
           connect={connect}
-          onLinked={() => {
-            setMessage({ text: '서버에 연결했어요. 새 지시는 바로 서버로 보내요' })
-            focusSoon('command-link')
+          logout={logout}
+          onChange={(text, error) => {
+            setMessage({ text, error })
+            focusSoon('command-link') // 누른 버튼은 화면에서 사라진다.
           }}
         >
           {unsent.length > 0 && (
@@ -391,7 +387,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           <h3 id="command-log" tabIndex={-1}>
             업무 지시 <span>{rows.length}</span>
           </h3>
-          <p className="note">{load ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. 15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '토큰을 연결하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요'}</p>
+          <p className="note">{load ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. 15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요'}</p>
           {load && <p className="note">대기 {queued}건 · 피클이 15분 넘게 멈추면 개요의 ‘서버 자동 대행 1회 실행’으로 무료 AI의 초안 메모를 받을 수 있어요</p>}
           <div className="copy">
             <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
@@ -428,7 +424,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
                 {c && !r && posts[c.id]?.error && (
                   <p className="send-error">
                     <span>서버로 보내지 못했어요. {posts[c.id]?.error}</span>
-                    {kv.token && <button type="button" aria-label={`‘${c.text}’ 재전송`} onClick={() => resend(c)}>재전송</button>}
+                    {signedIn(kv) && <button type="button" aria-label={`‘${c.text}’ 재전송`} onClick={() => resend(c)}>재전송</button>}
                   </p>
                 )}
                 {r?.note && <p className="remote-note" title={r.note}>{r.note}</p>}

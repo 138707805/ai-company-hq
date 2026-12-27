@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test'
-import { go, test } from './fixtures'
+import { TOKEN, go, test } from './fixtures'
 
 const at = '2026-12-25T06:00:00.000Z'
-const TOKEN = 'e2e-only-value'
 
 test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결하면 다른 기기의 변경과 받은 소식을 받은 시각과 함께 보여 준다', async ({ page }) => {
   const calls: { token?: string; body: { since: number; changes: [string, string | null][] } }[] = []
@@ -35,7 +34,7 @@ test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결�
   await expect(live.getByRole('heading', { name: '실시간 현황' })).toBeFocused()
   await expect(live.getByRole('list', { name: '받은 소식' }).getByRole('listitem')).toHaveCount(2)
   await expect(live.getByRole('list', { name: '앱 접속' })).toContainText('judo-pulse 응답 없음')
-  expect(calls[0]).toEqual({ token: `Bearer ${TOKEN}`, body: { since: 0, changes: [] } })
+  expect(calls[0]).toEqual({ token: undefined, body: { since: 0, changes: [] } })
   for (const box of await live.locator('a, button').evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON()))) expect(box.height).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
@@ -43,12 +42,15 @@ test('실시간 연결: 누르기 전에는 서버를 부르지 않고, 연결�
   await go(page, 'projects')
   await expect(page.locator('#project-ironfront')).toContainText('100%')
 
-  // 토큰은 저장하지 않으므로 새로고침하면 다시 넣는다. 맞춘 자료는 남는다.
+  // 새로고침해도 로그인한 상태라 토큰을 다시 넣지 않고 켠다. 맞춘 자료도 남는다.
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(TOKEN)
   await page.reload()
   await expect(page.locator('#project-ironfront')).toContainText('100%')
   await go(page, 'overview')
   await expect(live).toContainText('연결 전')
+  await expect(live.getByLabel('CEO 토큰')).toHaveCount(0)
+  await live.getByRole('button', { name: '실시간 연결 켜기' }).click()
+  await expect(live.getByRole('list', { name: '받은 소식' }).getByRole('listitem')).toHaveCount(2)
 })
 
 test('여러 AI: 한 지시를 두 AI에 맡기면 결과를 나란히 보고, 연결 코드는 한 번만 보여 준다', async ({ page }) => {
@@ -78,7 +80,7 @@ test('여러 AI: 한 지시를 두 AI에 맡기면 결과를 나란히 보고, �
   items.set(`report:${id}/claude`, JSON.stringify({ command: id, ai: 'claude', state: 'done', at, text: '공모전 3건을 찾았습니다.\nhttps://example.com/' + 'long-path-'.repeat(20) }))
   items.set(`report:${id}/muse`, JSON.stringify({ command: id, ai: 'muse', state: 'doing', at }))
   await live.getByRole('button', { name: '연결 끊기', exact: true }).click()
-  await live.getByRole('button', { name: '연결', exact: true }).click()
+  await live.getByRole('button', { name: '실시간 연결 켜기' }).click()
   await expect(results).toHaveText([/보고됨.*공모전 3건/s, /진행 중.*시작한 시각 2026-12-25 15:00 KST/])
 
   await live.getByRole('button', { name: '뮤즈 연결 코드 만들기' }).click()

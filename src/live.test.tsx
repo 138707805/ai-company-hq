@@ -10,8 +10,8 @@ import type { Contest } from './data'
 import { flatten, merge, pending, portion, type Change } from './live'
 import { DEFAULTS, PREFIX, SYNC, exportJson, loadState, saveKey, type State } from './storage'
 import { fakeD1 } from './test-d1'
+import { TOKEN, jar, mockServer } from './test-session'
 
-const TOKEN = 'test-only-value'
 const order = (id: string, text = id) => ({ id, at: `2026-12-25T00:00:0${id.length}.000Z`, text, division: null, done: false })
 const contest: Contest = { id: 'mine', name: '내 공모전', deadline: '2027-02-01T18:00', tags: [], memo: '비밀 메모', idea: '비밀 전략', host: '주최' }
 const full: State = {
@@ -74,21 +74,34 @@ describe('실시간 연결', () => {
   let env: LiveEnv
   let requests: { since: number; changes: unknown[] }[]
   let ip = 0
+  let server: ReturnType<typeof mockServer>
   const save = (state: Partial<State>) => Object.entries(state).forEach(([key, value]) => value !== undefined && saveKey(key as keyof State, value as never))
   const panel = () => within(screen.getByRole('region', { name: '실시간 현황' }))
-  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  /** 가짜 시계를 돌리고, 그동안 보낸 요청의 답까지 받는다. 쿠키 서명은 실제로 검증하므로 시계만 돌려서는 끝나지 않는다. */
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+      await Promise.all(server.mock.results.map((r) => r.value))
+      await vi.advanceTimersByTimeAsync(0)
+    })
   const connected = () => waitFor(() => expect(panel().getByText('연결됨')).toBeVisible())
   async function connect(token = TOKEN) {
     render(<App />)
+    // 로그인한 브라우저에서는 토큰을 다시 넣지 않는다.
+    if (jar.cookie) fireEvent.click(await panel().findByRole('button', { name: '실시간 연결 켜기' }))
+    else logIn(token)
+    if (token === TOKEN) await connected()
+  }
+  function logIn(token = TOKEN) {
     fireEvent.change(panel().getByLabelText('CEO 토큰'), { target: { value: token } })
     fireEvent.click(panel().getByRole('button', { name: '연결' }))
-    if (token === TOKEN) await connected()
   }
   /** 저장소를 비우고 다른 기기에서 여는 것처럼 바꾼다. 앞 기기의 저장 내용을 돌려준다. */
   function leave(next: Record<string, string> = {}) {
     cleanup()
     const saved = { ...localStorage }
     localStorage.clear()
+    jar.cookie = ''
     Object.entries(next).forEach(([key, value]) => localStorage.setItem(key, value))
     return saved
   }
@@ -102,18 +115,19 @@ describe('실시간 연결', () => {
     env = { CEO_TOKEN: TOKEN, HQ_DB: fakeD1().db, HQ_KV: { get: async () => null, put: async () => {} } }
     requests = []
     ip++
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) return Response.json(init?.method === 'POST' ? { id: 'run-1' } : { status: 'in_progress' })
-      if (!String(url).startsWith('/api/')) return new Response() // 앱 접속 확인
+    server = mockServer(async (url, init) => {
+      if (url.startsWith('https://generativelanguage.googleapis.com/')) return Response.json(init?.method === 'POST' ? { id: 'run-1' } : { status: 'in_progress' })
+      if (!url.startsWith('/api/')) return new Response() // 앱 접속 확인
       if (url === '/api/live') requests.push(JSON.parse(String(init!.body)))
-      return ({ '/api/live': onRequest, '/api/research': research, '/api/review': review }[String(url)] ?? agent)({ waitUntil: () => {}, request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
+      return ({ '/api/live': onRequest, '/api/research': research, '/api/review': review }[url] ?? agent)({ waitUntil: () => {}, request: new Request(`https://hq.example${url}`, { ...init, signal: undefined, headers: { ...(init!.headers as object), Cookie: jar.cookie, 'CF-Connecting-IP': `203.0.113.${ip}` } }), env })
     })
   })
 
-  it('연결하기 전에는 시간이 지나도 서버를 부르지 않는다', async () => {
+  it('연결하기 전에는 시간이 지나도 로그인 상태를 한 번 확인할 뿐 서버를 부르지 않는다', async () => {
     render(<App />)
     await wait(95_000)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(server).not.toHaveBeenCalled()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/auth/session'])
   })
 
   it('처음 연결하면 이 브라우저의 것을 모두 올리고, 다른 기기는 그대로 받는다', async () => {
@@ -161,8 +175,7 @@ describe('실시간 연결', () => {
     save({ projects: { ironfront: { progress: 10 } }, schedule: ['only-here'] })
     const backup = (URL.createObjectURL = vi.fn(() => 'blob:x'))
     render(<App />)
-    fireEvent.change(panel().getByLabelText('CEO 토큰'), { target: { value: TOKEN } })
-    fireEvent.click(panel().getByRole('button', { name: '연결' }))
+    logIn()
     const button = await panel().findByRole('button', { name })
     expect(loadState().state.projects).toEqual({ ironfront: { progress: 10 } })
     fireEvent.click(button)
@@ -213,7 +226,7 @@ describe('실시간 연결', () => {
     expect(await panel().findByRole('alert')).toHaveTextContent('CEO 토큰이 맞지 않습니다')
     expect(panel().getByText('연결 전')).toBeVisible()
     await wait(60_000)
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(0) // 로그인하지 못하면 연결도 켜지 않는다.
     cleanup()
     await connect()
     fireEvent.click(panel().getByRole('button', { name: '연결 끊기' }))
@@ -259,7 +272,7 @@ describe('실시간 연결', () => {
 
   it('받은 소식과 앱 접속을 받은 시각과 함께 보여 준다', async () => {
     const at = '2026-12-25T05:58:00.000Z'
-    vi.mocked(fetch).mockImplementation(async () =>
+    server.mockImplementation(async () =>
       Response.json({ rev: 1, at, items: [], events: [{ id: '1', at, repo: 'demo', kind: 'test', title: 'unit', state: 'failure', url: 'https://github.com/o/demo/runs/1' }], agents: [], checks: [{ id: 'vivi', status: 200, at }, { id: 'judo-pulse', status: 0, at }, { id: 'gone', status: 200, at }] }),
     )
     await connect()
@@ -308,7 +321,7 @@ describe('실시간 연결', () => {
     save({ commands: [{ ...order('job', '우주 소식 조사'), division: 'intel', ai: ['gemini'] }] })
     await connect()
     const results = () => panel().getByRole('list', { name: '‘우주 소식 조사’ 결과' })
-    const posts = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === path)
+    const posts = (path: string) => server.mock.calls.filter(([url]) => url === path)
     expect(panel().queryByRole('button', { name: /GPT 검수 받기/ })).toBeNull()
     await wait(1100)
     fireEvent.click(panel().getByRole('button', { name: '우주 소식 조사 Gemini에 보내기' }))

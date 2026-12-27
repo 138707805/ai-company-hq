@@ -100,7 +100,7 @@ export default function Diagnosis({ live, now, announce, kv: token, setKv }: Pic
       <button type="button" disabled={!connected} aria-busy={running} aria-describedby="diagnose-note" onClick={() => void run()}>
         {running ? '진단하는 중' : '진단 다시 돌리기'}
       </button>
-      <p id="diagnose-note" className="note">{connected ? '서버를 한 번 더 읽기만 하고, 지시나 일정은 쓰지 않습니다.' : 'CEO 토큰으로 연결한 뒤에 돌릴 수 있습니다.'}</p>
+      <p id="diagnose-note" className="note">{connected ? '서버를 한 번 더 읽기만 하고, 지시나 일정은 쓰지 않습니다.' : '실시간 연결을 켠 뒤에 돌릴 수 있습니다.'}</p>
       <AutoTriage kv={token} setKv={setKv} announce={announce} />
     </article>
   )

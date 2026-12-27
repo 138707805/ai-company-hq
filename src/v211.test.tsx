@@ -9,7 +9,9 @@ import { CRITERIA, ORGS, STATES, VERDICTS, basisOf, kpiOf, kpiText } from './dia
 import { CONSOLES, COST, INCIDENT_DRAFT, MEASURED, SECURITY_DONE, SECURITY_LEFT, reportOf, unitMetrics } from './ops'
 import { FEEDS_OF } from './parts'
 import { QA_HISTORY } from './qa'
+import { SIGNED_OUT, type Kv } from './kv'
 import { DEFAULTS } from './storage'
+import { mockServer } from './test-session'
 import { answerable, blockedNote, danger, draftNote, triageLine } from './triage'
 
 const now = Date.parse('2026-12-26T23:40:00+09:00')
@@ -33,7 +35,7 @@ describe('2.11의 자료', () => {
 
   it('실측값과 검수 이력은 새로 잰 날을 기준으로 하고, 남은 조치는 그대로다', () => {
     expect([MEASURED, APPS_CHECKED, COST.claude.week]).toEqual(['2026-12-27', '2026-12-27', 27])
-    expect(QA_HISTORY[2]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
+    expect(QA_HISTORY[3]).toMatchObject({ id: 'ceo-hq-v2.10.0', verdict: 'pass', tests: '단위 928/928 · E2E 291/291 · 라이브 13/13', at: '2026-12-26 23:21' })
     expect([SECURITY_DONE.length, SECURITY_LEFT.length]).toEqual([6, 2])
   })
 
@@ -143,7 +145,7 @@ describe('정보본부의 팀', () => {
 
 describe('보안실', () => {
   it('관리자 콘솔 일곱 곳은 새 탭 링크와 손으로 적은 상태뿐이고, 화면을 열어도 부르지 않는다', () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     open('security')
     const hub = region('관리자 콘솔 직행 허브')
     expect(hub).toHaveTextContent('보안상 관리자 계정은 각 서비스 공식 페이지에서 직접 본인 인증으로 제어합니다. 조회·점검·PR/패치 실행은 명령창으로 피클에 맡기세요.')
@@ -162,7 +164,7 @@ describe('보안실', () => {
   })
 
   it('침해 징후 대응 보조는 보존·교체·신고 순서와 하지 않을 일을 적고, 초안은 복사만 한다', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }))
     open('security')
@@ -215,7 +217,7 @@ describe('서버 자동 대행의 규칙', () => {
 })
 
 describe('서버 자동 대행의 화면', () => {
-  const mount = (kv: { connected: boolean; token: string }) => {
+  const mount = (kv: Kv) => {
     const [setKv, announce] = [vi.fn(), vi.fn()]
     render(<AutoTriage kv={kv} setKv={setKv} announce={announce} />)
     return { setKv, announce, button: screen.getByRole('button', { name: '서버 자동 대행 1회 실행' }), box: screen.getByRole('group', { name: '서버 자동 대행' }) }
@@ -223,13 +225,13 @@ describe('서버 자동 대행의 화면', () => {
   const respond = (body: object, status = 200) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(body, { status }))
 
   it('개요의 권한대행 설정, 실시간 현황, 자가 진단에 두고, 화면을 열 때는 부르지 않는다', () => {
-    const fetched = vi.spyOn(globalThis, 'fetch')
+    const fetched = mockServer()
     open('overview')
     for (const group of screen.getAllByRole('group', { name: '서버 자동 대행' })) {
       expect(group).toHaveTextContent('대기')
       const button = within(group).getByRole('button')
       expect(button).toBeDisabled()
-      expect(button).toHaveAccessibleDescription(/CEO 토큰을 넣고 연결/)
+      expect(button).toHaveAccessibleDescription(/보안실에서 로그인하면/)
     }
     expect(screen.getAllByRole('group', { name: '서버 자동 대행' })).toHaveLength(3)
     expect(within(region('권한대행 설정')).getByRole('group', { name: '서버 자동 대행' })).toBeVisible()
@@ -238,7 +240,7 @@ describe('서버 자동 대행의 화면', () => {
 
   it('누르면 force: true로 한 번 부르고 결과를 한 줄로 알린다', async () => {
     const fetched = respond({ configured: true, ok: true, pending: 0, counts: { blocked: 0, drafted: 0, failed: 0 } })
-    const { button, box, announce, setKv } = mount({ connected: true, token: 'test-token' })
+    const { button, box, announce, setKv } = mount({ connected: true, token: '', session: true })
     expect(box).toHaveTextContent('준비')
     fireEvent.click(button)
     fireEvent.click(button) // 도는 동안 다시 눌러도 한 번이다.
@@ -246,19 +248,19 @@ describe('서버 자동 대행의 화면', () => {
     expect(fetched).toHaveBeenCalledOnce()
     const [url, init] = fetched.mock.calls[0]
     expect([url, init?.method, init?.body]).toEqual(['/api/agent/auto-triage', 'POST', '{"force":true}'])
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' }) // 토큰 없이 로그인 쿠키로 부른다.
     expect(setKv).toHaveBeenCalledWith({ connected: true })
-    expect(document.body.innerHTML + JSON.stringify({ ...localStorage })).not.toContain('test-token')
   })
 
   it.each([
-    ['401이면 토큰이 틀렸다고 알리고 연결을 푼다', { error: 'unauthorized' }, 401, /^CEO 토큰이 맞지 않습니다/, true],
-    ['KV가 없으면 로컬 모드라고 알리고 연결을 푼다', { configured: false }, 200, /^KV가 연결되지 않아/, true],
-    ['서버가 받지 않으면 사유만 알린다', { error: 'kv_failed' }, 503, /503/, false],
-  ])('%s', async (_, body, status, message, off) => {
+    ['401이면 로그인하라고 알리고 로그인 표시까지 푼다', { error: 'unauthorized' }, 401, /^로그인이 필요합니다/, SIGNED_OUT],
+    ['KV가 없으면 로컬 모드라고 알리고 연결을 푼다', { configured: false }, 200, /^KV가 연결되지 않아/, { connected: false }],
+    ['서버가 받지 않으면 사유만 알린다', { error: 'kv_failed' }, 503, /503/, {}],
+  ])('%s', async (_, body, status, message, change) => {
     respond(body, status)
-    const { button, announce, setKv } = mount({ connected: true, token: 'test-token' })
+    const { button, announce, setKv } = mount({ connected: true, token: '', session: true })
     fireEvent.click(button)
     await waitFor(() => expect(announce).toHaveBeenCalledWith(expect.stringMatching(message), true))
-    expect(setKv.mock.calls).toEqual(off ? [[{ connected: false }]] : [])
+    expect(setKv.mock.calls).toEqual([[change]])
   })
 })

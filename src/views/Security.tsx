@@ -3,8 +3,10 @@ import type { ViewProps } from '../App'
 import { APPS, APPS_CHECKED, STATUS_LABEL, isMode, modeOf, type HostedApp, type PartOf } from '../data'
 import { divisionName } from '../commands'
 import { copyPlain } from '../handover'
-import { OFFLINE, UNAUTHORIZED, api, assistOf, useTokenField, type Assist, type Reply } from '../kv'
+import { focusSoon } from '../focus'
+import { OFFLINE, api, assistOf, linkAfter, signedIn, type Assist, type Reply } from '../kv'
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
+import { LoginForm, LoginState } from '../Login'
 import { CARRIED, CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
 import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
@@ -42,8 +44,7 @@ type Panel = ReturnType<typeof panelOf>
 const panelOf = (id: string, picked: boolean) => ({ id, tabIndex: -1, className: picked ? 'picked' : undefined })
 const PANELS: Record<PartOf<'security'>, string> = { '계정 점검': 'accounts', '헤더·시크릿': 'apps', 'Dependabot/CVE': 'dependabot', '로컬 포렌식': 'lab', 'KV 검문': 'kv', '원격·인프라': 'hub' }
 
-function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewProps & { panel: Panel }) {
-  const field = useTokenField(kv.token)
+function KvCard({ state, update, now, announce, kv, setKv, connect, logout, live, panel }: ViewProps & { panel: Panel }) {
   const [tokens, setTokens] = useState('')
   const [result, setResult] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
 
@@ -51,14 +52,14 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
     setResult({ text: '확인하는 중입니다' })
     const { data, error } = await request
     const assist = advise?.(data)
-    if (data) {
-      setKv({ connected: true })
-      setResult({ text: done(data), assist })
-      return
-    }
-    if (error === OFFLINE || error === UNAUTHORIZED) setKv({ connected: false }) // 토큰이 틀리면 앞서 연결됐더라도 더는 연결된 것이 아니다.
+    setKv(linkAfter(error))
+    if (data) return setResult({ text: done(data), assist })
     if (error === OFFLINE) announce(OFFLINE)
     setResult({ text: error, error: error !== OFFLINE, assist })
+  }
+  const changed = (text: string) => {
+    setResult({ text })
+    focusSoon('kv-title') // 누른 버튼은 화면에서 사라진다.
   }
   const at = (iso: unknown) => (typeof iso === 'string' && !Number.isNaN(Date.parse(iso)) ? `${kstMinute(Date.parse(iso))} KST` : null)
 
@@ -78,8 +79,8 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
   return (
     <section {...panel} aria-labelledby="kv-title">
       <div className="head">
-        <h2 id="kv-title">KV 직결 현황</h2>
-        <p>버튼을 누를 때만 이 사이트의 서버에 연결합니다.</p>
+        <h2 id="kv-title" tabIndex={-1}>KV 직결 현황</h2>
+        <p>앱을 열 때 로그인 상태를 한 번 확인하고, 그 밖에는 버튼을 누를 때만 이 사이트의 서버에 연결합니다.</p>
       </div>
       <div className="card kv">
         <p className="kv-mode">
@@ -94,11 +95,11 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
             )}
           </span>
         </p>
-        <label>
-          CEO 토큰
-          <input ref={field} type="password" autoComplete="off" onChange={(e) => setKv({ token: e.target.value })} aria-describedby="kv-token-hint" />
-          <small id="kv-token-hint">이 탭의 메모리에만 두며, 새로고침하면 사라집니다. 저장하거나 내보내지 않습니다.</small>
-        </label>
+        {signedIn(kv) ? (
+          <LoginState kv={kv} now={now} logout={logout} onLogout={() => changed('로그아웃했습니다')} />
+        ) : (
+          <LoginForm id="kv-token" label="CEO 로그인" connect={connect} onLogin={() => changed('로그인했습니다')} />
+        )}
         <label>
           토큰 잔여량(선택)
           <input value={tokens} maxLength={200} onChange={(e) => setTokens(e.target.value)} placeholder="예: Claude 62% · Flow 40크레딧" />
@@ -109,7 +110,7 @@ function KvCard({ state, update, now, announce, kv, setKv, live, panel }: ViewPr
           <button type="button" onClick={briefing}>현황 브리핑</button>
           <button type="button" className="primary" onClick={sync}>지금 동기화</button>
         </div>
-        <p className="note">동기화하면 프로젝트 이름·상태·진행률, 다가오는 공모전 이름·마감, 토큰 잔여량, 운영 모드가 올라갑니다. 올린 현황(/api/state)은 CEO 토큰이 있어야 읽을 수 있고, 토큰이 없거나 틀리면 401로 막힙니다. 메모와 출전 전략은 올리지 않습니다. 현황 브리핑은 마지막으로 동기화한 현황을 Cloudflare Workers AI에 보내 요약합니다.</p>
+        <p className="note">동기화하면 프로젝트 이름·상태·진행률, 다가오는 공모전 이름·마감, 토큰 잔여량, 운영 모드가 올라갑니다. 올린 현황(/api/state)은 로그인했거나 CEO 토큰이 있어야 읽을 수 있고, 아니면 401로 막힙니다. 메모와 출전 전략은 올리지 않습니다. 현황 브리핑은 마지막으로 동기화한 현황을 Cloudflare Workers AI에 보내 요약합니다.</p>
       </div>
     </section>
   )
