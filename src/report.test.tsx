@@ -136,10 +136,12 @@ describe('화면', () => {
 
   it.each<[string, LeaderId]>([
     ['overview', 'secretary'], ['projects?division=dev', 'dev'], ['contests', 'contest'], ['media', 'media'], ['career', 'career'], ['intel', 'intel'], ['schedule', 'schedule'], ['costs', 'cost'], ['benefits', 'benefits'], ['security', 'security'], ['qa', 'qa'], ['legal', 'legal'],
-  ])('#/%s의 제목 바로 아래 첫 카드는 %s의 요약 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
+  ])('#/%s의 제목 아래 첫 요약은 %s의 보고이고, 본부라면 안쪽 조직도가 이어진다', (path, id) => {
     open(path)
     const card = screen.getByRole('region', { name: `${TITLES[id]} 요약 보고` })
-    expect(card.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
+    const above = id === 'secretary' ? screen.getByRole('region', { name: '비서실 보고' }) : card // 홈에서는 비서실 보고가 제목과 요약 보고 사이에 있다.
+    if (id === 'secretary') expect(above.nextElementSibling).toBe(card)
+    expect(above.previousElementSibling).toBe(screen.getAllByRole('heading', { level: 2 })[0].parentElement)
     expect([...card.querySelectorAll('dt, dd')].map((el) => el.textContent)).toEqual(reportOf(id, DEFAULTS, now).flatMap((l) => [l.label, l.text]))
     expect(card).toHaveTextContent('기준 시각 2026-12-25 17:10 KST · 현황과 실측 자료에서 자동 계산')
     const team = screen.queryByRole('list', { name: / 조직도$/ })

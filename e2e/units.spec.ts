@@ -104,10 +104,11 @@ test('즉시 요약은 로그인 전에는 안내만 하고, 로그인하면 눌
   await view.getByRole('link', { name: '보안실 열기' }).click()
   await logIn(page)
   await go(page, 'intel')
-  expect(calls).toEqual([])
+  const own = { path: '/api/push/status', body: null, token: undefined } // 보안실이 로그인한 뒤 스스로 읽는 알림 상태
+  expect(calls).toEqual([own])
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('셋째 요약')
-  expect(calls).toEqual([{ path: '/api/ask', body: { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }, token: undefined }])
+  expect(calls).toEqual([own, { path: '/api/ask', body: { text: '오늘 공개 OSINT 4묶음 핵심을 3줄로 요약해 주세요.' }, token: undefined }])
   assist = { ok: false, fallback: true, text: '진행 중 7건입니다' }
   await button(page, '즉시 요약 요청').click()
   await expect(view.getByRole('status')).toContainText('진행 중 7건입니다')

@@ -145,7 +145,7 @@ refused('서버 자동 대행은 로그인하지 않으면 잠겨 있고, 로그
   await expect(region(page, 'KV 직결 현황').getByRole('status')).toContainText('아직 동기화한 현황이 없습니다')
   await go(page, 'overview')
   await expect(triage.locator('.badge')).toHaveText('준비')
-  expect(calls.map((c) => c.path)).toEqual(['/api/state']) // 화면을 여는 것만으로는 부르지 않는다.
+  expect(calls.map((c) => c.path)).toEqual(['/api/push/status', '/api/state', '/api/commands', '/api/push/status']) // 화면을 여는 것만으로는 처리 결과와 알림 상태만 읽는다.
   await run.click()
   await expect(page.locator('.notice')).toContainText('서버 자동 대행: 대기 3건 · 차단 1 · 초안 2')
   expect(calls.at(-1)).toEqual({ path: '/api/agent/auto-triage', body: { force: true }, token: undefined })
@@ -154,7 +154,7 @@ refused('서버 자동 대행은 로그인하지 않으면 잠겨 있고, 로그
   await run.click()
   await expect(page.locator('.notice')).toContainText('로그인이 필요합니다')
   await expect(triage.locator('.badge')).toHaveText('대기')
-  expect(calls).toHaveLength(3)
+  expect(calls).toHaveLength(6)
   // 대표가 직접 넣는 비밀번호 칸 말고는 어디에도 남지 않는다.
   const traces = await page.evaluate(() => {
     const body = document.body.cloneNode(true) as HTMLElement

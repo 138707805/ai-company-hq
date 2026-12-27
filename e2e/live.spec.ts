@@ -62,7 +62,7 @@ test('여러 AI: 한 지시를 두 AI에 맡기면 결과를 나란히 보고, �
   })
   await page.route('**/api/agent/key', (route) => route.fulfill({ json: { ok: true, code: 'f'.repeat(64) } }))
   await page.goto('/')
-  await page.getByRole('button', { name: '명령창 열기' }).click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   const panel = page.getByRole('dialog', { name: 'CEO 명령창' })
   await panel.getByRole('checkbox', { name: '클로드 듀엣' }).check()
   await panel.getByRole('checkbox', { name: '뮤즈' }).check()

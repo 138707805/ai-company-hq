@@ -31,8 +31,9 @@ async function open(page: Page) {
   })
   await page.goto('/#/security')
   await logIn(page)
+  await expect.poll(() => api.calls.map((c) => c.path)).toEqual(['/api/push/status']) // 보안실이 스스로 읽는 알림 상태
   api.calls.length = 0
-  await page.getByRole('button', { name: '명령창 열기' }).click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   return api
 }
 const panel = (page: Page) => page.getByRole('dialog', { name: 'CEO 명령창' })
@@ -104,7 +105,7 @@ test('연결하지 않으면 처리 상태를 부르지 않고, 폰에만 저장
   const calls: string[] = []
   await page.route(API, (route) => (calls.push(route.request().url()), route.fulfill({ json: { configured: false } })))
   await page.goto('/')
-  await page.getByRole('button', { name: '명령창 열기' }).click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   await expect(panel(page)).toContainText('로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요')
   await expect(panel(page)).toContainText('폰에만 저장됨 (서버 미전송)')
   await expect(page.getByRole('button', { name: '상태 새로고침' })).toHaveCount(0)

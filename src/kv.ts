@@ -55,22 +55,24 @@ export const login = (token: string) => auth('login', { token })
 export const logout = () => auth('logout', {})
 export const session = () => auth('session')
 
+type Path = 'state' | 'osint' | 'command' | 'commands?limit=5' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
 /**
- * 같은 오리진의 /api만 부르고, 버튼을 눌렀을 때만 쓴다. body가 있으면 POST, 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
+ * 같은 오리진의 /api만 부른다. 버튼을 눌렀을 때와, 로그인한 채로 홈이나 보안실을 열었을 때만 쓴다. body가 있으면 POST(또는 method), 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
  */
-export async function api(path: 'state' | 'osint' | 'command' | 'commands?limit=100' | 'ask' | 'agent/auto-triage', token?: string, body?: object): Promise<Reply> {
+export async function api(path: Path, token?: string, body?: object, method: 'POST' | 'DELETE' = 'POST'): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
       signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : 10_000), // 자동 대행은 서버가 무료 AI 둘을 8초씩 기다릴 수 있다.
       headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && { 'Content-Type': 'application/json' }) },
-      ...(body && { method: 'POST', body: JSON.stringify(body) }),
+      ...(body && { method, body: JSON.stringify(body) }),
     })
     const data: unknown = await response.json()
     if (response.status === 401) return { error: UNAUTHORIZED }
     if (response.status === 429) return { error: BUSY }
     if (isRecord(data) && data.error === 'secret_in_body') return { error: '보내는 내용에 CEO 토큰이 들어 있어 저장하지 않았습니다. 지우고 다시 해 주세요' }
-    if (isRecord(data) && data.configured === true) return { data }
+    if (isRecord(data) && data.error === 'too_many_devices') return { error: '알림은 10대까지 켤 수 있습니다. 쓰지 않는 기기에서 먼저 꺼 주세요' }
+    if (isRecord(data) && (data.configured === true || (data.configured === false && path.startsWith('push/')))) return { data } // 알림의 configured는 KV가 아니라 VAPID 키가 있는지다.
     if (isRecord(data) && data.configured !== false && !response.ok) return { error: `KV가 요청을 받지 않았습니다(${response.status})` }
   } catch {
     // 연결 실패, 시간 초과, JSON이 아닌 응답은 모두 미연결이다.

@@ -9,6 +9,8 @@ export interface RemoteCommand {
   /** 서버가 준 값 그대로. 화면에는 statusOf로 바꿔 보여 준다. */
   status: string
   note: string
+  /** 맡은 본부의 id. 정하지 못한 지시에는 없다. */
+  division?: string
 }
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -28,8 +30,8 @@ export const remoteCommands = (list: unknown) =>
   new Map<string, RemoteCommand>(
     (Array.isArray(list) ? list : []).flatMap((c) => {
       if (!isRecord(c) || c.action !== 'instruct' || !c.id || !isRemoteId(c.id) || typeof c.at !== 'string' || Number.isNaN(Date.parse(c.at))) return []
-      const text = cleanText(c.text, 2000)
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 200) }] as const] : []
+      const [text, division] = [cleanText(c.text, 2000), cleanText(c.division, 40)]
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanText(c.note, 200), ...(division && { division }) }] as const] : []
     }),
   )
 

@@ -18,9 +18,9 @@ export type ContestTag = (typeof CONTEST_TAGS)[number]
 export const DIVISIONS = [
   { id: 'dev', name: '개발본부', leader: '개발본부장 (Claude Code)', short: '개발', role: '앱과 게임을 구현·테스트하고, 배포한 앱을 유지보수합니다', parts: ['앱/웹', '게임/3D', '테스트/PR/배포', '유지보수팀'], work: '개발·웹앱·게임·PR·유지보수·장애 대응', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'contest', name: '공모전·전략본부', leader: '공모전·전략본부장', short: '공모전', role: '공모전을 고르고 제안서를 만듭니다', parts: ['리서치·스캔', '제안서·HWPX', '모의심사'], work: '공모전·제안서·출품', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'media', name: '영상·미디어본부', leader: '영상·미디어본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: 'Google Flow Veo 3.1 Lite' },
+  { id: 'media', name: '영상·미디어본부', leader: '영상·미디어본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: '클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)' },
   { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
-  { id: 'intel', name: '정보본부', leader: '정보본부장', short: '정보', role: '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다', parts: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'], work: '공개 OSINT·국제분쟁 징후·공개 지형·재난·CVE', tool: 'RSS + Cloudflare Workers AI·Gemini' },
+  { id: 'intel', name: '정보본부', leader: '정보본부장', short: '정보', role: '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다', parts: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'], work: '공개 OSINT·국제분쟁 징후·공개 지형·재난·CVE', tool: 'Claude (Opus 5.6 엑스트라 · 심층 공개출처 종합 분석) + RSS · Cloudflare Workers AI · Gemini' },
   { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: '일정과 교대근무 충돌을 살피고 마감을 알립니다', parts: ['캘린더·교대', '마감 D-Day', '자동 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER 캘린더 + 스케줄 자동화' },
   { id: 'cost', name: '비용관리본부', leader: '비용관리본부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
   { id: 'benefits', name: '실익관리본부', leader: '실익관리본부장', short: '실익', role: '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다', parts: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'], work: '할인·포인트·지원금·무료 혜택·상금 비교', tool: 'Workers AI·캘린더·구독 혜택 추적' },
@@ -94,7 +94,7 @@ export const PROJECTS: Project[] = [
   { id: 'daesung-ad', name: '대성 AI 광고 4편', version: 'D v2', desc: 'AI로 만든 광고 영상 4편(D v2 · C v1 · A v4 · B v3) · 최종 QA FAIL 0건', tags: ['영상'], division: 'media', status: 'review', progress: 85 },
   { id: 'genrank', name: 'GenRank 동네 호명부', desc: '공모전 출품작 · 6차 제출 완료 · Tier 3 종료', tags: ['공모전'], division: 'contest', status: 'done', progress: 100 },
   { id: 'sangju', name: '상주시 대표축제 HWPX', desc: '축제 공모전 제안서 문서', tags: ['공모전'], division: 'contest', status: 'review', progress: 80 },
-  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.14', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
+  { id: 'ceo-hq', name: '범용 비서실', version: 'v2.15', desc: '지금 보고 있는 경영 대시보드', tags: ['웹앱'], division: 'dev', status: 'active', progress: 75 },
 ]
 
 export interface Contest {

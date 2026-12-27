@@ -131,7 +131,7 @@ test('768px부터는 15개 탭과 글자가 있는 명령 버튼을 두고, 하�
     expect(tops, String(width)).toBe(width < 1200 ? 1 : 15)
     await expect(nav.getByRole('button')).toHaveCount(0)
     for (const mobile of ['.narrow', '.count', '.work']) for (const el of await page.locator(mobile).all()) await expect(el).toBeHidden()
-    const command = page.getByRole('button', { name: '명령창 열기', exact: true })
+    const command = page.getByRole('banner').getByRole('button', { name: '명령창 열기', exact: true })
     await expect(command).toHaveText(/명령창 열기\s*Ctrl\/⌘ K/, { useInnerText: true })
     expect((await command.boundingBox())!.width).toBeGreaterThan(120)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBe(0)

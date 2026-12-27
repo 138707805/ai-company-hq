@@ -8,6 +8,8 @@ import { OFFLINE, api, assistOf, linkAfter, signedIn, type Assist, type Reply } 
 import { brief, isRecord, kstMinute, mergeProjects, snapshot } from '../logic'
 import { LoginForm, LoginState } from '../Login'
 import { CARRIED, CONSOLES, INCIDENT_BANS, INCIDENT_DRAFT, INCIDENT_STEPS, MEASURED, SECURITY_AUDIT, SECURITY_DONE, SECURITY_LEFT } from '../ops'
+import { usePush } from '../push'
+import PushCard from '../PushCard'
 import { AccountChecks, MoreApps } from './Accounts'
 import Lab from './Lab'
 import { Bar, External } from './Projects'
@@ -80,7 +82,7 @@ function KvCard({ state, update, now, announce, kv, setKv, connect, logout, live
     <section {...panel} aria-labelledby="kv-title">
       <div className="head">
         <h2 id="kv-title" tabIndex={-1}>KV 직결 현황</h2>
-        <p>앱을 열 때 로그인 상태를 한 번 확인하고, 그 밖에는 버튼을 누를 때만 이 사이트의 서버에 연결합니다.</p>
+        <p>앱을 열 때 로그인 상태를 확인합니다. 로그인했으면 홈의 보고와 알림 상태까지 불러오고, 그 밖에는 버튼을 누를 때만 이 사이트의 서버에 연결합니다.</p>
       </div>
       <div className="card kv">
         <p className="kv-mode">
@@ -188,6 +190,7 @@ export default function Security(props: ViewProps) {
   const { state, instruct, now } = props
   const projects = mergeProjects(state.projects)
   const [part, setPart] = useState<PartOf<'security'> | null>(null)
+  const push = usePush(props)
   const panel = (name: PartOf<'security'>) => panelOf(PANELS[name], part === name)
   const silent = APPS.filter((a) => a.dependabot[0] !== 'ok')
 
@@ -313,6 +316,7 @@ export default function Security(props: ViewProps) {
       </section>
 
       <KvCard {...props} panel={panel('KV 검문')} />
+      <PushCard push={push} kv={props.kv} />
       <Lab now={now} panel={panel('로컬 포렌식')} />
     </>
   )

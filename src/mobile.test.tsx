@@ -165,7 +165,7 @@ describe('더보기 시트', () => {
   it('확인창과 명령창은 바깥을 눌러도 닫히지 않는다', () => {
     open('overview')
     for (const name of ['명령창 열기', '전체 데이터 초기화']) {
-      fireEvent.click(screen.getByRole('button', { name }))
+      fireEvent.click(screen.getAllByRole('button', { name })[0]) // 명령창은 홈의 보고 카드에서도 연다. 앞의 것이 헤더의 버튼이다.
       const dialog = screen.getAllByRole('dialog').at(-1)!
       fireEvent.click(dialog)
       expect(dialog).toBeInTheDocument()
@@ -173,8 +173,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.14.0이다', () => {
+it('버전은 2.15.0이다', () => {
   open('overview')
-  expect(version).toBe('2.14.0')
-  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.14.0')
+  expect(version).toBe('2.15.0')
+  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.15.0')
 })

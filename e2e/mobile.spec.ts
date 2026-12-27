@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, openSettings, sheet, test, type Tab } from './fixtures'
+import { CHIPS, TITLES, chips, expectLayer, expectTab, go, moreButton, openSettings, scrollToReport, sheet, test, type Tab } from './fixtures'
 
 const navTop = (page: Page) => page.getByRole('navigation').evaluate((el) => el.getBoundingClientRect().top)
 
@@ -45,7 +45,7 @@ for (const inset of [0, 34])
     })
 
     test('명령 버튼은 헤더 안에 44px 이상으로 놓이고, 명령창은 탭바까지 내려오지 않는다', async ({ page }) => {
-      const open = page.getByRole('button', { name: '명령창 열기' })
+      const open = page.getByRole('banner').getByRole('button', { name: '명령창 열기' })
       const bar = (await open.boundingBox())!
       expect([bar.width, bar.height]).toEqual([44, 44])
       const header = (await page.getByRole('banner').boundingBox())!
@@ -260,7 +260,7 @@ test.describe('하단 탭바와 더보기', () => {
 })
 
 for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390, 700, '검수 통과·반려가 쌓인 뒤 ']] as const)
-  test(`${judged ?? ''}${width}×${height}의 첫 화면에 요약 보고 세 줄과 KPI 네 칸이 스크롤 없이 다 보인다`, async ({ page }) => {
+  test(`${judged ?? ''}${width}×${height}의 첫 화면에 비서실 보고가 스크롤 없이 다 보이고, 넘기면 요약 보고 세 줄과 KPI 네 칸이 한 화면에 다 보인다`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
     if (judged)
@@ -274,13 +274,16 @@ for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390,
     const report = page.getByRole('region', { name: '총괄 비서실장 요약 보고' })
     await expect(report.locator('dt')).toHaveText(['핵심 현황', '리스크·대기', 'CEO 결재 요청'])
     await expect(page.locator('.kpi dt')).toHaveText(['가동 중', '검수·승인 대기', 'D-7 이내 마감', '완료'])
-    const found = await page.evaluate(() => {
-      const rect = (el: Element) => el.getBoundingClientRect()
-      const [top, bottom] = [rect(document.querySelector('header')!).bottom, rect(document.querySelector('nav')!).top]
-      const parts = [...document.querySelectorAll('main > .head:first-child h2, .report, .report dl > div, .kpi')].map(rect)
-      return { parts: parts.length, hidden: parts.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, columns: new Set([...document.querySelectorAll('.kpi')].map((el) => rect(el).left)).size, scroll: scrollY }
-    })
-    expect(found).toEqual({ parts: 9, hidden: 0, columns: 2, scroll: 0 })
+    const look = (selector: string) =>
+      page.evaluate((selector) => {
+        const rect = (el: Element) => el.getBoundingClientRect()
+        const [top, bottom] = [rect(document.querySelector('header')!).bottom, rect(document.querySelector('nav')!).top]
+        const parts = [...document.querySelectorAll(selector)].map(rect)
+        return { parts: parts.length, hidden: parts.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, columns: new Set([...document.querySelectorAll('.kpi')].map((el) => rect(el).left)).size, scroll: scrollY }
+      }, selector)
+    expect(await look('main > .head:first-child h2, .day, .day-core > div, .day :is(a, button)')).toEqual({ parts: 9, hidden: 0, columns: 2, scroll: 0 })
+    await scrollToReport(page)
+    expect(await look('.report, .report dl > div, .kpi')).toMatchObject({ parts: 8, hidden: 0, columns: 2 })
     expect(await over(page)).toBe(0)
   })
 

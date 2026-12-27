@@ -33,6 +33,8 @@ export interface LiveControl extends Live {
   pin: (ai: AiId | null) => Promise<void>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
   call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
+  /** 30초를 기다리지 않고 지금 한 번 맞춘다. */
+  refresh: () => Promise<void>
   /** 서버를 한 번 더 읽고 KV를 확인한다. 아무것도 쓰지 않고, 받은 항목도 넣지 않는다. */
   diagnose: () => Promise<Probes>
 }
@@ -59,7 +61,7 @@ export function useLive({ state, token, setToken, expire, update, announce, back
   const [live, setLive] = useState(OFF)
   const [called, setCalled] = useState(0)
   const [probes, setProbes] = useState<Probes>({})
-  const busy = useRef(false)
+  const busy = useRef<Promise<unknown> | null>(null)
   const choice = useRef<'server' | 'mine' | null>(null)
   const halt = (error: string) => {
     setLive((l) => ({ ...l, on: false, error }))
@@ -108,10 +110,11 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     let last = loadSync()
     const { state: now, corrupted } = loadState()
     if (corrupted.length) last = loadSync() // 맞추는 키가 손상됐으면 loadState가 비웠다. 읽지 못한 항목을 지운 것으로 보내지 않고 서버에서 다시 받는다.
-    busy.current = true
     const sent = portion(pending(last.base, flatten(now)))
-    const [reply, probe] = await timed(exchange(token, last.rev, sent))
-    busy.current = false
+    const asked = timed(exchange(token, last.rev, sent))
+    busy.current = asked
+    const [reply, probe] = await asked
+    busy.current = null
     setProbes((p) => ({ ...p, live: probe }))
     receive(last, sent, reply)
   })
@@ -167,6 +170,10 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       const { error } = await helper(token, path, body)
       if (error) announce(error, true)
       setCalled((n) => n + 1)
+    },
+    refresh: async () => {
+      await busy.current // 이미 받는 중이면 누르기 전의 답일 수 있어, 끝난 뒤에 한 번 더 받는다.
+      if (live.on) await sync()
     },
     diagnose: async () => {
       const [[{ data }, liveProbe], [state, kvProbe]] = await Promise.all([timed(exchange(token, loadSync().rev, [])), timed(api('state', token))])

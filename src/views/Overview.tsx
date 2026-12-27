@@ -1,11 +1,14 @@
 import type { ViewProps } from '../App'
 import { AIS, aiName } from '../agents'
 import AutoTriage from '../AutoTriage'
+import DayReport from '../DayReport'
 import { ACTING, DIRECTS, MODES, STATUS_LABEL, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
 import type { Route } from '../history'
 import { mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED, agenda, countDueSoon } from '../ops'
+import { usePush } from '../push'
+import PushCard from '../PushCard'
 import { ActingNow, ActingRules, PowerTable, dutyOf } from './Acting'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
@@ -19,6 +22,7 @@ const [CONSOLE, ...OTHERS] = LIMITS
 export default function Overview(props: ViewProps) {
   const { state, update, announce, now, link, setMode, live } = props
   const acting = state.acting ?? false
+  const push = usePush(props)
   const mode = modeOf(state.mode)
   const urgent = isUrgent(mode.id)
   const head = dutyOf(props).acting
@@ -48,6 +52,7 @@ export default function Overview(props: ViewProps) {
         {acting && <p className="badge warn acting-on">권한대행 모드 ON</p>}
         <Urgent {...props} />
       </div>
+      <DayReport {...props} push={push} />
       <Report id="secretary" state={state} now={now} />
       <dl className="kpis" aria-label="핵심 지표">
         {kpis.map((k) => (
@@ -61,6 +66,7 @@ export default function Overview(props: ViewProps) {
           </div>
         ))}
       </dl>
+      <PushCard push={push} kv={props.kv} />
       <LiveBoard {...props} />
       <div className="glance">
         <section className="card" aria-labelledby="mix-title">

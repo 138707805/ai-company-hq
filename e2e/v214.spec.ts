@@ -8,7 +8,7 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 const panel = (page: Page) => page.getByRole('dialog', { name: 'CEO 명령창' })
 const link = (page: Page) => panel(page).getByRole('group', { name: '서버 연결' })
 const press = (page: Page, name: string) => link(page).getByRole('button', { name, exact: true }).click()
-const openPanel = (page: Page) => page.getByRole('button', { name: '명령창 열기' }).click()
+const openPanel = (page: Page) => page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
 /** 토큰이 남으면 안 되는 곳을 모두 이은 글 */
 const traces = (page: Page) => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, history.state, location.href, document.documentElement.outerHTML]))
 const over = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
@@ -51,7 +51,8 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   for (const target of await link(page).getByRole('button').all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   const session = (await sessionOf(context))!
   expect([session.httpOnly, session.secure, session.sameSite]).toEqual([true, true, 'Strict'])
-  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?limit=100'])
+  // 뒤에 깔린 홈의 보고와 알림 카드도 함께 읽는다.
+  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/commands?limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
   await press(page, '미전송 지시 서버로 보내기')
   await expect(panel(page).getByRole('listitem').filter({ hasText: '아직 안 보낸 일' })).toContainText('서버 전송됨 · KV 대기')
   expect(await traces(page)).not.toMatch(new RegExp(`${TOKEN}|hq_session`))
@@ -63,7 +64,7 @@ test('명령창에서 한 번 로그인하면 새로고침해도 그대로고, �
   await expect(link(page)).toContainText(ON)
   await expect(link(page)).toContainText('서버 연결됨 · 새 지시 바로 전송')
   await expect(page.getByLabel('CEO 토큰')).toHaveCount(0)
-  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?limit=100'])
+  expect(calls).toEqual(['GET /api/auth/session', 'GET /api/commands?limit=5', 'GET /api/push/status', 'GET /api/commands?limit=100'])
 
   await press(page, '로그아웃')
   await expect(link(page)).toContainText(LOCAL)
@@ -87,7 +88,7 @@ test('보안실에서 로그인하고 로그아웃하며, 남은 날을 적고, 
   await expect(card.getByLabel('CEO 토큰')).toHaveCount(0)
   await card.getByRole('button', { name: '연결 확인' }).click()
   await expect(card.getByRole('status')).toContainText('아직 동기화한 현황이 없습니다')
-  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/state'])
+  expect(calls).toEqual(['GET /api/auth/session', 'POST /api/auth/login', 'GET /api/push/status', 'GET /api/state'])
   expect(await over(page)).toBeLessThanOrEqual(0)
 
   for (const [days, text] of [[12.5, '로그인됨 (13일 남음)'], [0.5, '로그인됨 (1일 미만 남음)']] as const) {

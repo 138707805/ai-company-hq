@@ -1,4 +1,5 @@
-// Cloudflare Pages Functions. 바인딩 HQ_KV와 AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
+// Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
+import { syncBoard, type DB } from '../../src/boardSync'
 import { MODES, isMode } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { brief, cleanText, isRecord, kstMinute } from '../../src/logic'
@@ -14,8 +15,13 @@ interface AI {
 }
 export interface Env {
   HQ_KV?: KV
+  HQ_DB?: DB
   AI?: AI
   CEO_TOKEN?: string
+  /** 푸시 알림(api/push)의 키 짝과 보내는 쪽의 주소. 하나라도 없으면 알림만 꺼진다. */
+  VAPID_PUBLIC_KEY?: string
+  VAPID_PRIVATE_KEY?: string
+  VAPID_SUBJECT?: string
 }
 
 export const COMMANDS = 'hq:commands'
@@ -227,7 +233,7 @@ async function headlines(kv: KV) {
 }
 
 /** KV 연결, 요청 한도, 토큰이나 로그인 쿠키를 차례로 본다. 걸리면 그대로 돌려줄 응답을 준다. */
-async function authorize(request: Request, env: Env, now: number): Promise<Response | { kv: KV; token: string }> {
+export async function authorize(request: Request, env: Env, now: number): Promise<Response | { kv: KV; token: string }> {
   const kv = env.HQ_KV
   if (!kv) return json({ configured: false })
   const wait = limited(request, now)
@@ -335,7 +341,7 @@ async function commands(request: Request, env: Env): Promise<Response> {
   return json({ configured: true, commands: list })
 }
 
-/** 명령 하나의 status, note, updatedAt만 바꾼다. */
+/** 명령 하나의 status, note, updatedAt만 바꾸고, AI 업무 게시판의 단계와 보고를 거기에 맞춘다. */
 async function commandStatus(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
@@ -353,6 +359,7 @@ async function commandStatus(request: Request, env: Env): Promise<Response> {
   Object.assign(entry, { status, ...(note !== undefined && { note: cleanText(note, 300) }), updatedAt: new Date(now).toISOString() })
   // shortcut: command()와 같이 원자적이지 않아, 거의 동시에 들어온 새 지시를 덮어쓸 수 있다. 자주 부르게 되면 D1으로 옮긴다.
   await kv.put(COMMANDS, JSON.stringify(list))
+  if (env.HQ_DB) await syncBoard(env.HQ_DB, entry, now).catch(() => {}) // 기준은 KV다. 게시판에 옮기지 못해도 상태를 바꾼 것은 그대로 성공이다.
   return json({ configured: true, ok: true, command: entry })
 }
 
@@ -403,12 +410,12 @@ export const serve = (routes: Route[]) => async ({ request, env }: { request: Re
   const { origin, pathname } = new URL(request.url)
   const from = request.headers.get('Origin')
   if (from !== null && from !== origin) return json({ error: 'forbidden_origin' }, 403)
-  const route = routes.find(([path]) => path === pathname)
-  if (!route) return json({ error: 'not_found' }, 404)
-  const [, method, handle] = route
-  if (request.method !== method) return json({ error: 'method_not_allowed' }, 405, { Allow: method })
+  const here = routes.filter(([path]) => path === pathname)
+  if (!here.length) return json({ error: 'not_found' }, 404)
+  const route = here.find(([, method]) => method === request.method)
+  if (!route) return json({ error: 'method_not_allowed' }, 405, { Allow: here.map(([, method]) => method).join(', ') })
   try {
-    return await handle(request, env)
+    return await route[2](request, env)
   } catch {
     return json({ error: 'storage_failed' }, 503) // KV 장애나 무료 한도 초과. 자세한 내용은 응답과 로그에 남기지 않는다.
   }

@@ -18,6 +18,8 @@ const open = (tab: string) => {
   return render(<App />)
 }
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** 헤더의 버튼. 홈의 보고 카드에도 같은 이름의 버튼이 있다. */
+const openPanel = () => fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '명령창 열기' }))
 const dialog = () => within(screen.getByRole('dialog'))
 const link = () => within(dialog().getByRole('group', { name: '서버 연결' }))
 const live = () => within(screen.getByRole('region', { name: '실시간 현황' }))
@@ -45,7 +47,7 @@ describe('로그인 상태의 복원', () => {
     open('overview')
     expect(await live().findByText('로그인됨 (30일 유지)')).toBeVisible()
     expect(authCalls()).toEqual(['GET /api/auth/session'])
-    click('명령창 열기')
+    openPanel()
     expect(link().getByText('서버 연결됨 · 새 지시 바로 전송')).toBeVisible()
     expect(link().getByText('로그인됨 (30일 유지)')).toBeVisible()
     expect(link().getByRole('button', { name: '로그아웃' })).toBeVisible()
@@ -61,7 +63,7 @@ describe('로그인 상태의 복원', () => {
     mockServer()
     const { unmount } = open('overview')
     await vi.waitFor(() => expect(authCalls()).toEqual(['GET /api/auth/session']))
-    click('명령창 열기')
+    openPanel()
     expect(link().getByText(LOCAL)).toBeVisible()
     expect(link().getByText(NOTE)).toBeVisible()
     expect(link().getByRole('button', { name: '로그인' })).toHaveAttribute('aria-expanded', 'false')
@@ -115,7 +117,7 @@ describe('로그인과 로그아웃', () => {
   it('명령창의 폼은 POST /api/auth/login으로 한 번만 보내고 입력칸을 비우며, 그 뒤 요청에는 Authorization이 없다', async () => {
     const server = mockServer(async () => ok())
     open('overview')
-    click('명령창 열기')
+    openPanel()
     fireEvent.click(link().getByRole('button', { name: '로그인' }))
     const field = link().getByLabelText<HTMLInputElement>('CEO 토큰')
     expect([field.type, field.autocomplete, field.required]).toEqual(['password', 'off', true])
@@ -147,7 +149,7 @@ describe('로그인과 로그아웃', () => {
 
   it.each([
     ['명령창', async () => {
-      click('명령창 열기')
+      openPanel()
       fireEvent.click(await link().findByRole('button', { name: '로그아웃' }))
       expect(await link().findByText(LOCAL)).toBeVisible()
       expect(link().getByRole('button', { name: '로그인' })).toBeVisible()
@@ -202,12 +204,12 @@ describe('버전 배지와 새 버전 알림', () => {
   it('헤더와 명령창, 저장 안내에 같은 버전을 적는다', () => {
     mockServer()
     open('overview')
-    expect(version).toBe('2.14.0')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.14.0')
+    expect(version).toBe('2.15.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.15.0')
     expect(screen.getByTestId('app-version').closest('header .brand')).not.toBeNull()
-    click('명령창 열기')
-    expect(dialog().getByRole('img', { name: '앱 버전 v2.14.0' })).toHaveTextContent('v2.14.0')
-    expect(document.querySelector('footer summary')).toHaveTextContent('v2.14.0')
+    openPanel()
+    expect(dialog().getByRole('img', { name: '앱 버전 v2.15.0' })).toHaveTextContent('v2.15.0')
+    expect(document.querySelector('footer summary')).toHaveTextContent('v2.15.0')
   })
 
   it('서버의 버전이 다르면 알리고, 새로고침은 버튼을 눌러야 한다', async () => {

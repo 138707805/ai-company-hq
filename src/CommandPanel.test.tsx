@@ -11,6 +11,8 @@ const iso = (minutes: number) => new Date(T + minutes * 60_000).toISOString()
 const local = (id: string, text: string, minutes: number, more: Partial<Command> = {}): Command => ({ id, at: iso(minutes), text, division: 'dev', done: false, ...more })
 const sent = (id: string, text: string, minutes: number, more: object = {}) => ({ id, at: iso(minutes), action: 'instruct', text, ...more })
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** 헤더의 버튼. 홈의 보고 카드에도 같은 이름의 버튼이 있다. */
+const openPanel = () => fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '명령창 열기' }))
 const panel = () => within(screen.getByRole('dialog', { name: 'CEO 명령창' }))
 const row = (text: string) => panel().getByText(text).closest('li')!
 const badge = (text: string) => within(row(text)).queryByRole('img')?.getAttribute('aria-label')
@@ -60,7 +62,7 @@ describe('연결했을 때', () => {
     saveKey('commands', [local('1', '예전 지시', -50), local('2', '하는 일', -40, { remoteId: 'b' }), local('3', '끝난 일', -30, { remoteId: 'c' }), local('4', '막힌 일', -20, { remoteId: 'd' }), local('5', '서버에 없는 일', -10)])
     put(sent('a', '예전 지시', -50), sent('b', '하는 일', -40, { status: 'running', note: '초안 작성 중' }), sent('c', '끝난 일', -30, { status: 'done' }), sent('d', '막힌 일', -20, { status: 'blocked', note: '<b>승인</b> 필요' }), { id: 'e', at: iso(-5), action: 'approve', name: '승인 기록' })
     await connect()
-    click('명령창 열기')
+    openPanel()
     await waitFor(() => expect(badge('하는 일')).toBe('처리 상태: 진행 중'))
     expect(calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', auth: null }])
     expect(['예전 지시', '하는 일', '끝난 일', '막힌 일', '서버에 없는 일'].map(badge)).toEqual(['처리 상태: 대기', '처리 상태: 진행 중', '처리 상태: 완료', '처리 상태: 보류', undefined])
@@ -76,7 +78,7 @@ describe('연결했을 때', () => {
     saveKey('commands', [local('1', '여기서 보낸 일', -30, { remoteId: 'a' })])
     put(sent('z', '더 예전 일', -60, { status: 'cancelled' }), sent('a', '여기서 보낸 일', -30), sent('b', '폰에서 보낸 일', -10, { status: 'running', note: '메모' }))
     await connect()
-    click('명령창 열기')
+    openPanel()
     await panel().findByText('폰에서 보낸 일')
     expect(panel().getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['폰에서 보낸 일', '여기서 보낸 일', '더 예전 일'])
     expect(row('폰에서 보낸 일')).toHaveTextContent(/KST 진행 중 서버 기록메모$/)
@@ -89,7 +91,7 @@ describe('연결했을 때', () => {
 
   it('보낸 지시에 서버의 id를 기억하고, 상태를 다시 읽어 바로 보여 준다', async () => {
     await connect()
-    click('명령창 열기')
+    openPanel()
     await waitFor(() => expect(reads()).toHaveLength(1))
     say('보고서 다듬어 줘')
     await waitFor(() => expect(badge('보고서 다듬어 줘')).toBe('처리 상태: 대기'))
@@ -111,7 +113,7 @@ describe('연결했을 때', () => {
 
   it('답을 기다리는 동안 지운 지시를 되살리지 않는다', async () => {
     await connect()
-    click('명령창 열기')
+    openPanel()
     let go = () => {}
     before = (path) => path === '/api/command' && new Promise<void>((resolve) => (go = resolve))
     say('첫 지시')
@@ -128,7 +130,7 @@ describe('연결했을 때', () => {
     saveKey('commands', [local('1', '하는 일', -1, { remoteId: 'a' })])
     put(sent('a', '하는 일', -1, { status: 'running' }))
     await connect()
-    click('명령창 열기')
+    openPanel()
     await waitFor(() => expect(badge('하는 일')).toBe('처리 상태: 진행 중'))
     const { HQ_KV } = env
     for (const fail of [() => Promise.reject(new TypeError('failed')), () => void (env.HQ_KV = undefined)]) {
@@ -154,7 +156,7 @@ describe('연결했을 때', () => {
     await connect()
     let release = () => {}
     server.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(Response.json({ configured: true, commands: [sent('a', '하는 일', -1, { status: 'queued' })] })))))
-    click('명령창 열기')
+    openPanel()
     put(sent('a', '하는 일', -1, { status: 'done' }))
     click('상태 새로고침')
     await waitFor(() => expect(badge('하는 일')).toBe('처리 상태: 완료'))
@@ -173,7 +175,7 @@ describe('연결하지 않았을 때', () => {
 
   it('서버를 부르지 않고 폰에만 저장됐다고 알린다', () => {
     render(<App />)
-    click('명령창 열기')
+    openPanel()
     say('일')
     offline()
     expect(loadState().state.commands![0]).not.toHaveProperty('remoteId')
@@ -185,7 +187,7 @@ describe('연결하지 않았을 때', () => {
     render(<App />)
     click('연결 확인')
     await screen.findByText(/로그인이 필요합니다/)
-    click('명령창 열기')
+    openPanel()
     offline()
     expect(calls).toEqual([{ method: 'GET', path: '/api/state', auth: null }])
   })
@@ -195,7 +197,7 @@ describe('한 줄기 구조', () => {
   it('지시를 삭제한 뒤에도 분류 기준, 맡길 AI, 상태 메시지는 하나씩이고 모두 본문 하나에 들어 있다', () => {
     saveKey('commands', [local('1', '남길 지시', -2), local('2', '지울 지시', -1)])
     render(<App />)
-    click('명령창 열기')
+    openPanel()
     click('‘지울 지시’ 삭제')
     click('확인')
     const dialogs = screen.getAllByRole('dialog')
@@ -227,7 +229,7 @@ describe('서버 전송 상태', () => {
   const open = (...saved: Command[]) => {
     saveKey('commands', saved)
     render(<App />)
-    click('명령창 열기')
+    openPanel()
     fireEvent.click(link().getByRole('button', { name: '로그인' }))
   }
   /** 여러 건 사이의 1.1초를 기다리지 않는다. */
@@ -244,7 +246,7 @@ describe('서버 전송 상태', () => {
   it('로그인 전에는 위와 지시마다 폰에만 저장됐다고 적고, 토큰 칸을 펴도 서버를 부르지 않는다', () => {
     saveKey('commands', [local('1', '아직 안 보낸 일', -2), local('2', '예전에 보낸 일', -1, { remoteId: 'a' })])
     render(<App />)
-    click('명령창 열기')
+    openPanel()
     expect(link().getByText(LOCAL)).toBeVisible()
     expect(link().getByText('한 번 로그인하면 이 브라우저에서 30일 동안 유지돼요. 토큰은 저장하지 않아요')).toBeVisible()
     expect(row('아직 안 보낸 일')).toHaveTextContent(LOCAL)
@@ -343,7 +345,7 @@ describe('서버 전송 상태', () => {
     expect(link().getByText(LOCAL)).toBeVisible() // 끊긴 것을 위에도 적는다.
     // 창을 닫았다 열어도 실패한 것을 잊지 않는다.
     click('명령창 닫기')
-    click('명령창 열기')
+    openPanel()
     before = () => {}
     click('‘[IRONFRONT] 다듬어 줘’ 재전송')
     expect(row('[IRONFRONT] 다듬어 줘')).toHaveTextContent('서버로 보내는 중')
@@ -359,7 +361,7 @@ describe('서버 전송 상태', () => {
 
   it('목록에 아직 없는 지시는 서버 전송됨 · KV 대기로 적는다', async () => {
     await connect()
-    click('명령창 열기')
+    openPanel()
     await waitFor(() => expect(reads()).toHaveLength(1))
     before = (path) => path.startsWith('/api/commands') && Promise.reject(new TypeError('failed'))
     say('목록이 늦는 일')

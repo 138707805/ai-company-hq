@@ -49,9 +49,10 @@ test('조직도의 칸은 저마다의 화면으로 가고, 요약 보고와 안
       const card = document.querySelector('.report')!
       const rect = (el: Element) => el.getBoundingClientRect()
       const tree = card.nextElementSibling!
+      const above = card.previousElementSibling // 개요에만 비서실 보고가 제목과 요약 보고 사이에 있다.
       const [head, ...rest] = [...tree.querySelectorAll('.node')].map(rect)
       return {
-        first: card.previousElementSibling === document.querySelector('main > .head') && !document.querySelector('main > .report ~ .report'),
+        first: (above?.matches('.day') ? above.previousElementSibling : above) === document.querySelector('main > .head') && !document.querySelector('main > .report ~ .report'),
         long: [...card.querySelectorAll('dd')].filter((dd) => rect(dd).height > parseFloat(getComputedStyle(dd).lineHeight) * 3.1).map((dd) => dd.textContent),
         over: document.documentElement.scrollWidth - innerWidth,
         tree: tree.matches('.tree') && rect(tree).top >= rect(card).bottom && rest.every((r) => r.top > head.bottom),

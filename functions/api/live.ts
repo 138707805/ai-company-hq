@@ -1,22 +1,16 @@
 // 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
 import { actingOf, reasonOf, type Duty, type Heartbeat, type Transition } from '../../src/acting'
 import { headOf, type AiId } from '../../src/agents'
+import type { DB } from '../../src/boardSync'
 import type { ModeId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { WATCHED, isChanges, type Change, type LiveActing, type LiveCheck } from '../../src/live'
 import { accept, json, serveLater, synced, type Env, type Later } from './hq'
 import { collect, type Run } from './research'
 
-interface Statement {
-  bind(...values: (string | number)[]): Statement
-}
-export interface DB {
-  prepare(sql: string): Statement
-  batch(list: Statement[]): Promise<{ results: Record<string, unknown>[] }[]>
-}
-/** HQ_DB는 wrangler.toml에, 나머지는 Pages secret에만 둔다. */
+export type { DB }
+/** Pages secret에만 둔다. */
 export interface LiveEnv extends Env {
-  HQ_DB?: DB
   GITHUB_WEBHOOK_SECRET?: string
   GEMINI_API_KEY?: string
 }

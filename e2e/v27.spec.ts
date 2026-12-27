@@ -17,7 +17,7 @@ const layout = (page: Page) =>
     small: [...document.querySelectorAll('main :is(button, summary, a.live, label.check)')].filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 44).map((el) => el.outerHTML.slice(0, 100)),
   }))
 async function order(page: Page, text: string) {
-  await button(page, '명령창 열기').click()
+  await page.getByRole('banner').getByRole('button', { name: '명령창 열기' }).click()
   const panel = page.getByRole('dialog', { name: 'CEO 명령창' })
   await panel.getByLabel('화면 명령 또는 업무 지시').fill(text)
   await panel.getByRole('button', { name: '실행' }).click()

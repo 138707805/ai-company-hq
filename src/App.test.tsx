@@ -10,6 +10,8 @@ const open = (tab: string) => {
   return render(<App />)
 }
 const click = (name: string | RegExp, within_ = screen as Pick<typeof screen, 'getByRole'>) => fireEvent.click(within_.getByRole('button', { name }))
+/** 헤더의 버튼. 홈의 보고 카드에도 같은 이름의 버튼이 있다. */
+const openPanel = () => fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '명령창 열기' }))
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: Date.parse('2027-01-04T09:00:00+09:00') })
@@ -23,9 +25,9 @@ describe('헤더와 개요', () => {
     expect(kpi('검수·승인 대기')).toHaveTextContent('3')
     expect(kpi('D-7 이내 마감')).toHaveTextContent('2건') // 대학원 등록, Cell-Scientist
     expect(kpi('완료')).toHaveTextContent('4')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.14.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.14.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.14.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.15.0')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.15.0' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.15.0')
   })
 
   it('개요의 조직도는 칸마다 이름과 수치 한 줄만 적는다', () => {
@@ -468,12 +470,12 @@ describe('승인·보류·지시', () => {
 describe('AI 배정 미리보기와 권한대행', () => {
   it('입력하는 동안 담당과 도구를 보여 주고, 저장한 지시에도 붙인다', () => {
     open('overview')
-    click('명령창 열기')
+    openPanel()
     const preview = (text: string) => {
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       return document.getElementById('command-assign')!.textContent
     }
-    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어본부 · 도구: Google Flow Veo 3.1 Lite')
+    expect(preview('숏폼 하나 만들어줘')).toBe('담당: 영상·미디어본부 · 도구: 클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)')
     expect(preview('점심 메뉴 골라줘')).toBe('담당: 미분류 · 도구: 비서실이 정합니다')
     expect(preview('다크모드')).toBe('화면 명령입니다. 바로 실행합니다')
     expect(preview('')).toBe('')
@@ -493,7 +495,7 @@ describe('AI 배정 미리보기와 권한대행', () => {
     render(<App />)
     expect(screen.getByRole('switch', { name: '권한대행 모드 ON' })).toBeChecked()
     expect(screen.getByText('권한대행 모드 ON', { selector: 'p' })).toBeVisible()
-    click('명령창 열기')
+    openPanel()
     expect(screen.getByText(/돈·전화·외부 발송·계정 삭제·소속 승인 제출은 보류됩니다/)).toBeVisible()
   })
 })
@@ -540,7 +542,7 @@ describe('운영 모드와 듀엣 인수인계', () => {
 
   it('지시마다 맡길 AI를 골라 저장하고, 고르지 않으면 남기지 않는다', () => {
     open('overview')
-    click('명령창 열기')
+    openPanel()
     const give = (text: string) => {
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       click('실행')
@@ -716,7 +718,7 @@ describe('보안실과 KV', () => {
     await logIn()
     fireEvent.click(screen.getByRole('link', { name: '개요' }))
     const instruct = async (text: string) => {
-      click('명령창 열기')
+      openPanel()
       fireEvent.change(screen.getByLabelText('화면 명령 또는 업무 지시'), { target: { value: text } })
       click('실행')
       await screen.findByText(/KV에도 기록했어요/)
@@ -835,6 +837,7 @@ describe('개요 링크와 프로젝트 필터', () => {
     const links = within(screen.getByRole('main')).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       ['긴급: D-7 이내 마감 2건, 일정 화면 열기', '#/schedule'],
+      [null, '#/security'], // 비서실 보고의 로그인
       ['가동 중 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=active'],
       ['검수·승인 대기 3개 프로젝트, 프로젝트 보드에서 보기', '#/projects?status=review'],
       ['D-7 이내 마감 2건, 일정 화면에서 보기', '#/schedule'],
@@ -985,7 +988,7 @@ describe('명령창', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(location.hash).toBe('#/projects?status=review')
     expect(screen.getByText('‘프로젝트 · 검수·승인 대기’ 화면을 열었습니다.')).toBeVisible()
-    click('명령창 열기')
+    openPanel()
     say('다크 모드로 바꿔 줘')
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(loadState().state.theme).toBe('dark')
@@ -993,14 +996,14 @@ describe('명령창', () => {
 
   it('업무 지시는 시각과 본부를 붙여 저장하고, 완료와 삭제를 할 수 있다', () => {
     const { unmount } = open('overview')
-    click('명령창 열기')
+    openPanel()
     say('   ')
     expect(localStorage.getItem(KEY)).toBeNull()
     say('공모전 마감 좀 봐줘')
     expect(input()).toHaveValue('')
     unmount()
     render(<App />)
-    click('명령창 열기')
+    openPanel()
     const item = screen.getByRole('checkbox', { name: '‘공모전 마감 좀 봐줘’ 완료' }).closest('li')!
     expect(item).toHaveTextContent('2027-01-04 09:00 KST')
     expect(item).toHaveTextContent('공모전·전략본부')
@@ -1016,7 +1019,7 @@ describe('명령창', () => {
 
   it('저장하거나 복사하지 못하면 그대로 알린다', async () => {
     open('overview')
-    click('명령창 열기')
+    openPanel()
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')
     })
@@ -1028,14 +1031,14 @@ describe('명령창', () => {
 
   it('기록이 없는 예전 파일을 가져와도 지금 기록을 지킨다', async () => {
     open('overview')
-    click('명령창 열기')
+    openPanel()
     say('제안서 초안 써줘')
     click('명령창 닫기')
     fireEvent.change(screen.getByTestId('import'), { target: { files: [new File([exportJson(DEFAULTS, 0)], 'hq.json')] } })
     fireEvent.click(await screen.findByRole('button', { name: '확인' }))
     expect(await screen.findByText('JSON 파일을 가져왔습니다.')).toBeVisible()
     expect(loadState()).toMatchObject({ state: { commands: [{ text: '제안서 초안 써줘' }] }, corrupted: [] })
-    click('명령창 열기')
+    openPanel()
     expect(screen.getByRole('checkbox', { name: /제안서 초안/ })).toBeVisible()
   })
 
@@ -1055,7 +1058,7 @@ describe('명령창', () => {
     const listen = () => {
       vi.stubGlobal('webkitSpeechRecognition', Fake)
       open('overview')
-      click('명령창 열기')
+      openPanel()
       click('말하기')
       return Fake.last
     }
@@ -1063,7 +1066,7 @@ describe('명령창', () => {
 
     it('지원하지 않으면 안내하고 입력은 받는다', () => {
       open('overview')
-      click('명령창 열기')
+      openPanel()
       expect(screen.getByText('이 브라우저는 음성인식을 지원하지 않아요. 아래에 입력해 주세요')).toBeVisible()
       expect(screen.queryByRole('button', { name: '말하기' })).toBeNull()
       expect(input()).toBeEnabled()
