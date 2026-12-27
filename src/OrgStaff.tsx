@@ -1,6 +1,6 @@
 // 조직도 카드와 부 상세 화면이 함께 쓰는 산하 팀 칩과 담당 AI 배지.
 import type { Heartbeat } from './acting'
-import type { UnitId } from './data'
+import { UNITS, type UnitId } from './data'
 import type { Kv } from './kv'
 import { AI_KINDS, AI_KIND_HINT, AI_KIND_LABEL, NO_TEAM, ORG_STAFF, aiStateOf, teamLabel, type AiKind, type OrgTeam } from './org'
 import type { ProviderStatus } from './providers'
@@ -24,6 +24,32 @@ export function AiBadge({ name, kind, label, note }: { name: string; kind: AiKin
       <span className="ai-name">{name}</span>
       <small className="ai-kind">· {kindText}</small>
     </span>
+  )
+}
+
+/** 부가 실제로 쓰는 도구의 작은 태그. ai-company/ORG.md의 ‘부서별 실제 사용 도구’ 기준이다. */
+export function OrgTools({ id, name, list = false }: { id: UnitId; name: string; list?: boolean }) {
+  const { tools } = ORG_STAFF[id]
+  if (!tools.length) return null
+  if (list)
+    return (
+      <ul className="unit-tool-list" aria-label={`${name} 실제 사용 도구`}>
+        {tools.map((t) => (
+          <li key={t}>
+            <span className="tool-tag">{t}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  return (
+    <div className="org-tools" role="group" aria-label={`${name} 실제 사용 도구`}>
+      <span className="org-tools-label">도구</span>
+      {tools.map((t) => (
+        <span key={t} className="tool-tag">
+          {t}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -54,6 +80,7 @@ export function OrgAiBadges({ id, name, agents, providers }: { id: UnitId; name:
 /** 부 상세 화면 머리말 아래: 산하 팀 설명과 담당 AI 목록을 한눈에. 로그인했으면 서버 등록 여부를 바로 읽는다. */
 export function UnitStaff({ id, agents, kv }: { id: UnitId; agents?: readonly Heartbeat[]; kv?: Pick<Kv, 'connected' | 'session' | 'token'> }) {
   const { teams, ais, auto } = ORG_STAFF[id]
+  const unitName = UNITS.find((u) => u.id === id)?.name ?? id
   const providers = useProviders(kv)
   return (
     <div className="unit-staff" role="group" aria-label="산하 팀과 담당 AI">
@@ -72,6 +99,10 @@ export function UnitStaff({ id, agents, kv }: { id: UnitId; agents?: readonly He
         )}
       </div>
       {auto && <p className="org-auto">{auto}</p>}
+      <div className="unit-staff-row">
+        <span className="unit-staff-label">실제 도구</span>
+        <OrgTools id={id} name={unitName} list />
+      </div>
       <div className="unit-staff-row">
         <span className="unit-staff-label">담당 AI</span>
         <ul className="unit-ai-list" aria-label="담당 AI">

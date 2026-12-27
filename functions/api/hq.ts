@@ -1,12 +1,13 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
 import { HEARTBEAT_TTL_MS, actingOf } from '../../src/acting'
-import { AIS, MCP_AIS, aiName, isAis, isAssistant, isLead, type AssistantId, type LeadId, type TaskAi } from '../../src/agents'
+import { AIS, MCP_AIS, aiName, isAis, isAssistant, isLead, isTaskAi, type AssistantId, type LeadId, type TaskAi } from '../../src/agents'
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { APPROVAL_NOTICE, HELD_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, riskyInstruction, type ChatMessage } from '../../src/chat'
 import { classify, toolOf } from '../../src/commands'
-import { MODES, UNITS, isMode } from '../../src/data'
+import { MODES, UNITS, isMode, isUnitId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
+import { stable } from '../../src/live'
 import { checkHealth, healthSummary, isHealthCheck } from '../../src/health'
 import { PACKET_KEY, buildHandoverPacket, type HandoverPacket } from '../../src/handoverPacket'
 import { GITHUB_OWNER, REPO_CACHE_MINUTES, summarizeRepos, type RepoBoard, type RepoFailure } from '../../src/repos'
@@ -559,6 +560,141 @@ export async function applyCommandStatus(env: Env, kv: KV, list: unknown[], entr
   return entry
 }
 
+/**
+ * 피클 → 범용 비서실 완전 단일 동기화 미러(POST /api/command/mirror).
+ * Bearer(CEO_TOKEN)만 받고, externalId로 같은 지시를 멱등 upsert해 KV commands·홈 ‘최근 보고’·AI 업무 게시판(D1)·/api/handover inProgress에 정확히 1건으로 반영한다.
+ * 채팅(AI 폴백)은 부르지 않는다.
+ */
+export const EXTERNAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,59}$/
+export const MIRROR_STATUSES = ['running', 'done', 'blocked'] as const
+export type MirrorStatus = (typeof MIRROR_STATUSES)[number]
+const isMirrorStatus = (v: unknown): v is MirrorStatus => typeof v === 'string' && (MIRROR_STATUSES as readonly string[]).includes(v)
+/** 미러 전용 한도. /api의 분당 30회와 따로 세어 감시기·화면 호출을 먹지 않게 한다. */
+export const MIRROR_RATE = { name: 'mirror', limit: 30, windowMs: 60_000 }
+/** externalId에서 정해지는 고정 id. 다시 불러도 같은 행을 덮어쓴다(멱등). */
+export const mirrorIdOf = (externalId: string) => `ext:${externalId}`
+
+/** D1 AI 업무 게시판의 command 항목을 같은 키로 덮어쓴다(멱등). */
+const UPSERT_ITEM = `INSERT INTO items (key, value, rev) SELECT ?1, ?2, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true
+  ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev`
+
+/** 게시판이 읽는 모양(Command)으로 command:<id> 항목을 맞춘다. done은 status로 정해진다. */
+async function boardCommand(db: DB, entry: Record<string, unknown>, status: string): Promise<void> {
+  const id = cleanText(entry.id, 80)
+  if (!id) return
+  const ai = (Array.isArray(entry.ai) ? entry.ai.find(isTaskAi) : undefined) ?? 'pickle'
+  const division = typeof entry.division === 'string' && isUnitId(entry.division) ? entry.division : null
+  const tool = cleanText(entry.tool, 200)
+  const command = { id, at: cleanText(entry.at, 40), text: cleanText(entry.text, MAX_TEXT), division, done: status === 'done', ai: [ai], ...(tool && { tool }) }
+  await db.batch([db.prepare(UPSERT_ITEM).bind(`command:${id}`, stable(command))])
+}
+
+/** 응답·기록에 남길 미러 지시의 안전한 칸만 추린다. */
+function mirrorView(entry: Record<string, unknown>) {
+  const memo = cleanNote(entry.note)
+  const files = cleanArtifacts(entry.artifacts)
+  const changed = cleanText(entry.updatedAt, 40)
+  const division = cleanText(entry.division, 40)
+  const tool = cleanText(entry.tool, 200)
+  const ai = Array.isArray(entry.ai) ? entry.ai.filter(isTaskAi).slice(0, 3) : []
+  return {
+    id: cleanText(entry.id, 80),
+    externalId: cleanText(entry.externalId, 60),
+    action: 'instruct',
+    status: typeof entry.status === 'string' && STATUSES.includes(entry.status) ? entry.status : 'queued',
+    at: cleanText(entry.at, 40),
+    text: cleanText(entry.text, MAX_TEXT),
+    ...(division && { division }),
+    ...(tool && { tool }),
+    ...(ai.length && { ai }),
+    ...(memo && { note: memo }),
+    ...(changed && { updatedAt: changed }),
+    ...(files.length && { artifacts: files }),
+  }
+}
+
+export async function mirrorCommand(request: Request, env: Env, later?: Later): Promise<Response> {
+  const now = Date.now()
+  const kv = env.HQ_KV
+  if (!kv) return json({ configured: false })
+  const wait = limited(request, now, MIRROR_RATE)
+  if (wait) return wait
+  const token = bearer(request)
+  if (!env.CEO_TOKEN || !token || !(await sameSecret(token, env.CEO_TOKEN))) return json({ error: 'unauthorized' }, 401) // 쿠키 로그인이 아니라 Bearer만 받는다.
+  const body = await readBody(request, env.CEO_TOKEN)
+  if (body instanceof Response) return body
+
+  const externalId = typeof body.externalId === 'string' ? body.externalId.trim() : ''
+  if (!EXTERNAL_ID.test(externalId)) return json({ error: 'invalid_external_id' }, 400)
+  if (body.status !== undefined && !isMirrorStatus(body.status)) return json({ error: 'invalid_status' }, 400)
+  if (body.text !== undefined && typeof body.text !== 'string') return json({ error: 'invalid_text' }, 400)
+  const text = typeof body.text === 'string' ? cleanText(body.text, MAX_TEXT) : undefined
+  if (body.text !== undefined && !text) return json({ error: 'missing_field' }, 400)
+  if (body.note !== undefined && typeof body.note !== 'string') return json({ error: 'invalid_note' }, 400)
+  if (body.tool !== undefined && typeof body.tool !== 'string') return json({ error: 'invalid_tool' }, 400)
+  if (body.division !== undefined && body.division !== null && body.division !== '' && !isUnitId(body.division)) return json({ error: 'invalid_division' }, 400)
+  if (body.ai !== undefined && !isTaskAi(body.ai)) return json({ error: 'invalid_ai' }, 400)
+  let artifacts: Artifact[] | undefined
+  if (body.artifacts !== undefined) {
+    if (!Array.isArray(body.artifacts) || body.artifacts.length > MAX_ARTIFACTS) return json({ error: 'invalid_artifacts' }, 400)
+    const clean = cleanArtifacts(body.artifacts)
+    if (clean.length !== body.artifacts.length) return json({ error: 'invalid_artifacts' }, 400) // https 또는 같은 사이트 / 경로만 받는다.
+    artifacts = clean
+  }
+
+  const status = isMirrorStatus(body.status) ? body.status : undefined
+  const id = mirrorIdOf(externalId)
+  const log = await read(kv, COMMANDS)
+  const list: unknown[] = Array.isArray(log) ? log : []
+  const existing = list.find((c): c is Record<string, unknown> => isRecord(c) && c.action === 'instruct' && (c.externalId === externalId || c.id === id))
+  const reporter: TaskAi = isTaskAi(body.ai) ? body.ai : 'pickle'
+  let entry: Record<string, unknown>
+  let created = false
+  if (existing) {
+    entry = existing
+    if (text !== undefined) entry.text = text
+    if (body.division !== undefined) {
+      if (body.division) entry.division = body.division
+      else delete entry.division
+    }
+    if (body.tool !== undefined) {
+      const tool = cleanText(body.tool, 200)
+      if (tool) entry.tool = tool
+      else delete entry.tool
+    }
+    if (body.ai !== undefined) entry.ai = [reporter]
+  } else {
+    if (!text) return json({ error: 'missing_field' }, 400)
+    if (!status) return json({ error: 'invalid_status' }, 400)
+    created = true
+    const tool = typeof body.tool === 'string' ? cleanText(body.tool, 200) : ''
+    entry = {
+      id,
+      externalId,
+      at: new Date(now).toISOString(),
+      action: 'instruct',
+      text,
+      ai: [reporter],
+      ...(typeof body.division === 'string' && body.division && { division: body.division }),
+      ...(tool && { tool }),
+    }
+    list.push(entry)
+  }
+  const finalStatus = status ?? (typeof entry.status === 'string' && STATUSES.includes(entry.status) ? entry.status : 'queued')
+  // 게시판 항목을 먼저 맞춰 둬야 syncBoard가 KV 지시를 찾아 relay·report를 함께 고친다.
+  if (env.HQ_DB) await boardCommand(env.HQ_DB, entry, finalStatus).catch(() => {})
+  const updated = await applyCommandStatus(
+    env,
+    kv,
+    list,
+    entry,
+    { ...(status !== undefined && { status }), ...(body.note !== undefined && { note: body.note as string }), ...(artifacts !== undefined && { artifacts }) },
+    now,
+    later,
+  )
+  return json({ configured: true, ok: true, created, command: mirrorView(updated) })
+}
+
 /** 명령 하나의 status, note, artifacts를 바꾸고, AI 업무 게시판과 알림을 거기에 맞춘다. */
 async function commandStatus(request: Request, env: Env, later?: Later): Promise<Response> {
   const now = Date.now()
@@ -979,6 +1115,7 @@ type Route = [path: string, method: string, handle: (request: Request, env: Env,
 const ROUTES: Route[] = [
   ['/api/command', 'POST', command],
   ['/api/command/status', 'POST', commandStatus],
+  ['/api/command/mirror', 'POST', mirrorCommand],
   ['/api/commands', 'GET', commands],
   ['/api/chat', 'GET', chatLog],
   ['/api/chat', 'POST', chatPost],

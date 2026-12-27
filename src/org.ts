@@ -41,6 +41,8 @@ export interface OrgAi {
 export interface OrgStaff {
   teams: readonly OrgTeam[]
   ais: readonly OrgAi[]
+  /** ai-company/ORG.md `## 부서별 실제 사용 도구`와 같은 목록. 카드와 부 상세 머리말에 작은 태그로 적는다. */
+  tools: readonly string[]
   /** 카드와 상세 화면에 함께 적는 자동 추적 한 줄. 없으면 적지 않는다. */
   auto?: string
 }
@@ -54,6 +56,7 @@ export const NO_TEAM = '산하 팀 없음 · 부 자체 수행'
 export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   security: {
     teams: [{ name: '원격·인프라팀', note: 'Chrome 원격 데스크톱과 GitHub·Cloudflare·Render·Google·Anthropic·NCP 관리자 콘솔 직행 허브 (비밀번호·PIN·관리자 키는 웹앱에 저장 0)' }],
+    tools: ['Vault', 'GitHub Webhook', 'Chrome 원격 데스크톱', 'privacy.test.ts'],
     ais: [
       { name: '브라우저 로컬 분석', kind: 'tool', note: '계정·헤더·시크릿·포렌식 점검을 브라우저 안에서만 실행' },
       { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '보안 감사 보조 — 연결 코드, 연결 시에만 동작' },
@@ -61,6 +64,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   qa: {
     teams: [{ name: '탈AI·자연스러움 검수팀', note: '음성·영상·디자인·자막·카피의 AI 티를 잡아 반려·재작업 — 제작 부와 분리해 셀프 통과를 막음 (제10조)' }],
+    tools: ['Playwright', 'vitest', '탈AI 5대 게이트', 'FFmpeg 오디오/프레임 확인'],
     ais: [
       { name: 'GPT 닷츠', kind: 'connected', aiId: 'dots', note: '만든 AI와 다른 뇌의 교차 검수 — MCP OAuth 연결' },
       { name: 'Workers AI', kind: 'tool', note: '0원 보조 검수' },
@@ -70,6 +74,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   legal: {
     teams: [{ name: '0원 법률 허브', note: '법제처 국가법령정보센터 무료 오픈 API 연동 준비 + 로톡 무료 공개 검색·상담 링크 (슈퍼로이어 유료 MCP 제외)' }],
+    tools: ['국가법령정보센터 무료 API', '로톡 공개 검색 링크'],
     ais: [
       { name: '브라우저 로컬 분석', kind: 'tool', note: '법령·약관·개인정보 점검을 브라우저 안에서만 실행' },
       { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '약관·리스크 감사 보조 — 연결 코드' },
@@ -77,10 +82,12 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   dev: {
     teams: [{ name: '유지보수팀', note: '배포한 앱 8곳 라이브 상태·헬스 점검, 서버/CI 장애 대응, 라이브러리·패치 업데이트, 깨진 링크·회귀 버그 수정' }],
+    tools: ['GitHub', 'Cloudflare Pages/Workers/KV/D1', 'Playwright', 'TypeScript'],
     ais: [{ name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 클라우드 세션 (월정액)' }],
   },
   contest: {
     teams: [],
+    tools: ['HWP/HWPX·PDF 생성기', 'Google Form', 'YouTube Studio', '투명 서명 PNG'],
     ais: [
       { name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 공모전 탐색·제안서·모의심사' },
       { name: 'Gamma', kind: 'independent', provider: 'gamma', note: '발표 자료(프레젠테이션) 생성 (Cloudflare 서버 시크릿)' },
@@ -88,6 +95,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   media: {
     teams: [],
+    tools: ['FFmpeg', 'Python(Pillow·NumPy)', 'Google Flow(수동)', 'Google Drive'],
     ais: [
       { name: '클로드 코드', kind: 'tool', note: '기획·대본·모션그래픽·ffmpeg 자동 편집 조립' },
       { name: '내장 AI', kind: 'tool', note: '이미지·영상 클립·TTS·음악 생성 (0원)' },
@@ -97,6 +105,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   },
   career: {
     teams: [{ name: '해외 대학원팀', note: '해외 석사과정 자동 추적 — UT Austin MSAI · 조지아텍 OMSCS · UIUC Online MCS (온라인·병행 가능 우선). 지원 시기·마감·어학·학비·장학금·서류를 쉬운 말로 정리하고 일정관리부 캘린더 통합팀과 협업' }],
+    tools: ['Cloudflare Pages', 'PDF 생성기', '공식 대학원 요강 링크', 'SpeakFlow'],
     ais: [
       { name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 포트폴리오·학습 도구' },
       { name: '피클', kind: 'connected', aiId: 'pickle', note: '메일·캘린더·Drive 직접 접근 (실시간 자동 연동)' },
@@ -110,6 +119,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
       { name: '재난정보팀', note: '기상특보·지진(기상청/USGS)·호우/태풍/폭설/산불/미세먼지·공공 재난 알림 모니터링과 생활권·이동 경로 안전 요약' },
       { name: '사이버방어팀', note: '공개 CVE/NVD 취약점·KISA/CISA·클라우드 보안 공지 추적과 방어 체크리스트' },
     ],
+    tools: ['RSS·공개 뉴스', '기상청·재난문자', '공개 OSINT', 'Apple Weather·AirKorea'],
     ais: [
       { name: 'Claude', kind: 'tool', note: 'Opus 5.6 엑스트라 · 심층 공개출처 종합 분석' },
       { name: 'Workers AI', kind: 'tool', note: '0원 공개 피드 요약' },
@@ -123,14 +133,17 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
       { name: '대외협력·예약팀', note: '식당·병원·모임 예약, 장소 탐색, 문의/민원 초안, 주문/배송 추적 (전화·결제·외부 최종 발송은 CEO 선승인)' },
       { name: '건강관리팀', note: '국가건강검진·치과 스케일링·교대근무 수면/컨디션 점검·병원 방문 일정 (웨어러블 API 미연결)' },
     ],
+    tools: ['Google Calendar', 'NAVER Calendar', 'TimeTree (Wonderful 3)', 'Maps'],
     ais: [{ name: '피클', kind: 'connected', aiId: 'pickle', note: 'Google·NAVER·TimeTree 3중 캘린더 직접 접근 (실시간 자동 연동)' }],
   },
   cost: {
     teams: [],
+    tools: ['Cloudflare 한도 알림', 'GitHub Actions 사용량', '0원 모드 게이트'],
     ais: [{ name: 'Workers AI', kind: 'tool', note: '0원 집계·브리핑 보조' }],
   },
   benefits: {
     teams: [{ name: '마케팅팀', state: 'reserved', note: '재직 중(겸직 안전선)에는 시장조사·가격 가설·소개 문구 초안만 준비하고, 퇴직·사업자 등록 후 실전 가동' }],
+    tools: ['무료·할인·청년/안양시 혜택 추적', '공모전 상금 기대값 표'],
     auto: '무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적',
     ais: [
       { name: '피클', kind: 'connected', aiId: 'pickle', note: '혜택·캘린더 추적 (실시간 자동 연동)' },

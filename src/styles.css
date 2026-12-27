@@ -1364,7 +1364,7 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 @media (min-width: 1200px) { .chat-search-wrap { top: 40px; } }
 .chat-search { display: flex; align-items: center; gap: 6px; }
 .chat-search input { flex: 1 1 auto; min-width: 0; }
-.chat-search button { flex: none; min-height: 40px; padding: 0 10px; font-size: 0.8125rem; }
+.chat-search button { flex: none; min-height: 44px; padding: 0 10px; font-size: 0.8125rem; }
 .chat-search-count { flex: none; min-width: 3.2em; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; }
 .bubble-text mark.hit { border-radius: 3px; background: var(--gold-soft); color: inherit; }
 .bubble-text mark.hit.active { background: var(--hot); color: #fff; }
@@ -1463,3 +1463,24 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .board-more-body .board-more { margin-top: 0; }
 .handover-packet .orders { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .handover-packet .gate-badges li { list-style: none; }
+
+/* v2.25.0: 조직도 실제 사용 도구 태그 · 권한대행 총괄 AI 직접 선택 · 채팅 잠금화면 알림 1줄 권유 */
+.org-tools { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 4px; min-width: 0; }
+.org-tools-label { flex: none; color: var(--label); font-size: 0.625rem; font-weight: 600; letter-spacing: -0.01em; }
+.tool-tag { display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 6px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 0.625rem; font-weight: 500; line-height: 17px; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.unit-tool-list { display: flex; flex-wrap: wrap; gap: 4px 6px; flex: 1 1 16em; min-width: 0; }
+.unit-tool-list li { display: flex; min-width: 0; }
+.unit-tool-list .tool-tag { padding: 0 9px; background: var(--card); color: var(--ink); font-size: 0.75rem; line-height: 22px; }
+.acting-picker .form-actions.acting-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.acting-pick button { flex: 1 1 9em; }
+.acting-picker-now { margin-top: 8px; color: var(--ink); font-size: 0.875rem; font-weight: 500; }
+.push-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-height: 44px; margin-bottom: 8px; padding: 0 12px; border-radius: var(--r-s); background: var(--well); color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
+.push-nudge-on { min-height: 44px; padding: 0 8px; background: none; color: var(--ink); font-size: 0.8125rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.push-nudge-on:hover:not(:disabled) { background: none; color: var(--ink); }
+.push-nudge-msg { flex-basis: 100%; padding-bottom: 4px; font-size: 0.75rem; }
+@media (max-width: 767px) {
+  .tree .org-tools { gap: 1px 3px; }
+  .tree .org-tools-label { font-size: 0.59375rem; letter-spacing: -0.02em; }
+  .tree .tool-tag { padding: 0 5px; font-size: 0.59375rem; line-height: 18px; letter-spacing: -0.02em; }
+  .acting-pick button { flex-basis: calc(50% - 4px); }
+}

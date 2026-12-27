@@ -65,6 +65,8 @@ export type DivisionId = (typeof DIVISIONS)[number]['id']
 /** 일을 맡는 곳: 부 8개와 직속 보안실·검수실·법무실 */
 export const UNITS = [...DIVISIONS, ...DIRECTS]
 export type UnitId = (typeof UNITS)[number]['id']
+/** 부·실 id인지 본다. 미러 API가 division을 받을 때 쓴다. */
+export const isUnitId = (v: unknown): v is UnitId => UNITS.some((u) => u.id === v)
 /** 그 부나 실의 실무 파트 이름 */
 export type PartOf<I extends UnitId> = Extract<(typeof UNITS)[number], { id: I }>['parts'][number]
 export const SECRETARIAT = { id: 'secretary', name: '총괄 비서실', leader: '총괄 비서실장' } as const
