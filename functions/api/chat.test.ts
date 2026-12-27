@@ -95,7 +95,7 @@ describe('POST /api/chat — 실행 지시 접수', () => {
     const body = await response.json()
     const [saved] = commands()
     expect(saved).toEqual({ id: body.commandId, at: expect.stringMatching(/Z$/), action: 'instruct', status: 'queued', projectId: '', name: '', division, tool: expect.any(String), text })
-    expect(body).toMatchObject({ configured: true, ok: true, instruction: true, division, reply: { role: 'secretary', kind: 'instruct', commandId: body.commandId, text: `지시 접수됨 · ${division === 'contest' ? '공모전·전략본부' : division === 'intel' ? '정보본부' : '개발본부'} 처리 대기 (최대 15분 내 자동 수거)` } })
+    expect(body).toMatchObject({ configured: true, ok: true, instruction: true, division, reply: { role: 'secretary', kind: 'instruct', commandId: body.commandId, text: `지시 접수됨 · ${division === 'contest' ? '공모전·전략본부' : division === 'intel' ? '정보본부' : '개발본부'} · 15분 자동 수거 대기` } })
     expect(chat().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', null], ['secretary', 'instruct', body.commandId]])
     expect(chat()[1].text).toBe(body.reply.text)
   })
@@ -106,7 +106,7 @@ describe('POST /api/chat — 실행 지시 접수', () => {
     expect(body.instruction).toBe(true)
     expect(commands()).toHaveLength(1)
     expect(commands()[0]).toMatchObject({ action: 'instruct', status: 'queued', text: '이번 주 우주 발사 일정' })
-    expect(body.reply.text).toMatch(/^지시 접수됨 · .+ 처리 대기 \(최대 15분 내 자동 수거\)$/)
+    expect(body.reply.text).toMatch(/^지시 접수됨 · .+ · 15분 자동 수거 대기$/)
   })
 
   it('접수한 지시는 GET /api/commands에서도 지시로 보인다', async () => {

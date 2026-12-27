@@ -54,8 +54,9 @@ describe('비서실 채팅 규칙', () => {
     for (const text of ['카드 결제해 줘', '전화 걸어 줘', '메일 보내 줘', '파일 삭제해', '공모전 최종 제출해', '유튜브에 업로드해']) expect(riskyIntent(text), text).toBe(true)
     for (const text of ['공모전 제안서 마감 점검해 줘', '승인 대기 뭐 있어?', '오늘 일정 정리해']) expect(riskyIntent(text), text).toBe(false)
     expect(APPROVAL_NOTICE).toContain('승인 필요')
-    expect(instructAck('contest')).toBe('지시 접수됨 · 공모전·전략본부 처리 대기 (최대 15분 내 자동 수거)')
-    expect(instructAck(null)).toBe('지시 접수됨 · 미분류 처리 대기 (최대 15분 내 자동 수거)')
+    expect(instructAck('contest')).toBe('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
+    expect(instructAck(null)).toBe('지시 접수됨 · 자동 분류 대기 · 15분 자동 수거 대기')
+    expect(instructAck('schedule', '내 근처 소주한잔 할 곳 알아봐')).toBe('지시 접수됨 · 일정관리본부 · 대외협력·예약팀 · 15분 자동 수거 대기')
   })
 
   it('지시와 대화를 시간순 말풍선으로 합치고, 같은 지시에서 나온 대화는 건너뛴다', () => {
@@ -106,7 +107,7 @@ describe('비서실 채팅 화면', () => {
     expect(rows()[0]).toHaveTextContent('계약서 검토해 줘')
     expect(rows()[1]).toHaveTextContent('법무실')
     expect(rows()[1]).toHaveTextContent('보류 · 승인 필요')
-    expect(rows()[3]).toHaveTextContent('지시 접수됨 · 공모전·전략본부 처리 대기 (최대 15분 내 자동 수거)')
+    expect(rows()[3]).toHaveTextContent('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
     const nk = rows()[5]
     expect(nk).toHaveTextContent('총괄 비서실 · 협업: 정보본부 × 영상·미디어본부')
     expect(nk).toHaveTextContent('완료')
@@ -114,10 +115,12 @@ describe('비서실 채팅 화면', () => {
 
     fireEvent.click(within(nk).getByRole('button', { name: '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)' }))
     const dialog = await screen.findByRole('dialog', { name: '북한 미사일 최신 현황 브리프 (영상)' })
-    const frame = dialog.querySelector('.artifact-frame')!
-    const iframe = frame.querySelector('iframe')!
-    expect(iframe.getAttribute('src')).toBe('https://drive.google.com/file/d/1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8/preview')
-    expect(iframe).toHaveAttribute('title', '북한 미사일 최신 현황 브리프 (영상) 미리보기')
+    expect(dialog.querySelector('.artifact-frame')).toBeNull()
+    const streamVideo = dialog.querySelector('video')!
+    expect(streamVideo.getAttribute('src')).toBe('/api/artifact/media?id=1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8')
+    expect(streamVideo.getAttribute('poster')).toBe('/media/nk-missile-brief-20261227-poster.jpg')
+    expect(streamVideo.hasAttribute('controls')).toBe(true)
+    expect(streamVideo.hasAttribute('playsinline')).toBe(true)
     expect(within(dialog).getByRole('link', { name: '새 창 열기' })).toHaveAttribute('href', driveArtifact.url)
     expect(dialog).toHaveTextContent('7.2 MB')
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))

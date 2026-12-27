@@ -21,7 +21,7 @@ export const DIVISIONS = [
   { id: 'media', name: '영상·미디어본부', leader: '영상·미디어본부장', short: '미디어', role: '기획부터 렌더링까지 영상을 만듭니다', parts: ['콘티·대본', 'Google Flow', '편집·믹싱'], work: '영상·숏폼·광고·키프레임', tool: '클로드 코드 (기획·모션그래픽·ffmpeg 편집 조립) + 내장 AI·Google Flow (클립·음성·음악 생성)' },
   { id: 'career', name: '커리어·학습본부', leader: '커리어·학습본부장', short: '커리어', role: '학습 도구와 교육 콘텐츠를 키웁니다', parts: ['SpeakFlow', '포트폴리오·이직', '시험·자격'], work: '커리어·학습·영어·포트폴리오', tool: 'Claude Code Opus 5.6 엑스트라' },
   { id: 'intel', name: '정보본부', leader: '정보본부장', short: '정보', role: '공개 뉴스와 공개 지표·지형·재난·CVE를 모아 방어 관점으로 요약합니다', parts: ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀'], work: '공개 OSINT·국제분쟁 징후·공개 지형·재난·CVE', tool: 'Claude (Opus 5.6 엑스트라 · 심층 공개출처 종합 분석) + RSS · Cloudflare Workers AI · Gemini' },
-  { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀)', parts: ['캘린더·교대', '마감 D-Day', '자동 알림'], work: '일정·교대근무 충돌·마감 알림', tool: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합 + 스케줄 자동화' },
+  { id: 'schedule', name: '일정관리본부', leader: '일정관리본부장', short: '일정', role: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더를 통합해 일정과 교대근무 충돌을 살피고 마감을 알립니다 (산하 캘린더 통합팀 · 대외협력·예약팀)', parts: ['캘린더·교대', '마감 D-Day', '자동 알림', '대외협력·예약팀'], work: '일정·교대근무 충돌·마감 알림·예약·장소 탐색', tool: 'Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합 + 스케줄 자동화' },
   { id: 'cost', name: '비용관리본부', leader: '비용관리본부장', short: '비용', role: '0원을 지키고 토큰·API 한도와 비용을 추적합니다', parts: ['Claude/API', 'GH Actions', 'CF/Flow'], work: '토큰·API 한도·0원 방어', tool: 'Claude 콘솔·GitHub Actions·Cloudflare KV·Google Flow' },
   { id: 'benefits', name: '실익관리본부', leader: '실익관리본부장', short: '실익', role: '할인·쿠폰·적립/포인트·멤버십 혜택과 만료 임박 무료 혜택·지원금·공모전 상금 기대값을 챙깁니다', parts: ['할인·쿠폰·적립', '멤버십 혜택', '만료 임박 무료 혜택', '지원금·학비감면', '공모전 상금 비교', '마케팅팀 (예비)'], work: '할인·포인트·지원금·무료 혜택·상금 비교', tool: 'Workers AI·캘린더·구독 혜택 추적' },
 ] as const satisfies readonly Unit[]
@@ -37,6 +37,15 @@ export const QA_DIRECT = {
 export const ANTI_AI_TEAM = { unit: 'qa', name: '탈AI·자연스러움 검수팀', reason: '독립 직속 검수실 소속 — 제작 본부 셀프 통과 불가' } as const
 /** 일정관리본부 산하 팀. Google·NAVER·TimeTree(Wonderful 3) 3중 캘린더 통합을 맡는다. */
 export const CALENDAR_TEAM = { unit: 'schedule', name: '캘린더 통합팀', tool: 'Google · NAVER · TimeTree(Wonderful 3) 3중 통합', state: 'TimeTree Wonderful 3 웹 세션 연동 완료' } as const
+/** 일정관리본부 산하 팀. 식당·병원·모임 예약, 장소 탐색, 문의·민원 초안, 주문·배송 추적, 외부 연락 준비를 맡는다. 전화·결제·외부 최종 발송·예약 확정은 CEO 선승인이다. */
+export const RESERVATION_TEAM = {
+  unit: 'schedule',
+  name: '대외협력·예약팀',
+  role: '식당·병원·모임 예약 · 장소 탐색 · 문의/민원 초안 · 주문/배송 추적 · 외부 연락 준비 전담',
+  gate: '전화 발신 · 돈 결제 · 외부 최종 발송/예약 확정은 RULES 제4조 무조건 CEO 선승인',
+  state: '0원 조사·초안까지 자동 분류 · 전화·결제·예약 확정은 대표 승인',
+  keywords: ['예약', '문의', '식당', '소주', '맛집', '병원', '배송', '주문'],
+} as const
 /** 셋째 직속. parts는 Legal 화면의 파트 버튼이고 순서가 legal.ts의 LEGAL_PANELS와 같다. */
 export const LEGAL_DIRECT = {
   id: 'legal', name: '법무실', leader: '법무실장 (직속)', short: '법무', role: '제출과 배포 전에 복무·겸직, 약관·저작권, 개인정보를 점검하고 분쟁 초안을 돕습니다', parts: ['공무원 복무·겸직', 'AI 약관·저작권·초상권', '개인정보·라이선스', '분쟁·고소·고발 초안'], work: '복무·겸직·저작권·약관·개인정보·분쟁 초안', tool: '브라우저 100% 로컬 법무 보조',

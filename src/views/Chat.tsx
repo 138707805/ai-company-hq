@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { ViewProps } from '../App'
 import Artifacts from '../Artifacts'
+import CommandDetail, { type DetailCommand } from '../CommandDetail'
 import { APPROVAL_NOTICE, chatBubbles, chatMessages, isInstruction, riskyIntent, type Bubble, type ChatMessage } from '../chat'
-import { classify, divisionName, toolOf } from '../commands'
+import { assigneeName, classify, toolOf } from '../commands'
 import { remoteCommands, type RemoteCommand } from '../commandStatus'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
 import { kstMinute } from '../logic'
@@ -14,11 +15,19 @@ const EVERY = 45_000
 const TONE: Record<string, string> = { 대기: 'badge', '진행 중': 'badge review', 완료: 'badge on', '보류 · 승인 필요': 'badge wait' }
 const toneOf = (status?: string) => TONE[status ?? ''] ?? 'badge'
 
-/** 말풍선 하나. 대표는 오른쪽, 비서실은 왼쪽이고 결과물 버튼도 말풍선 안에 바로 둔다. */
-function BubbleItem({ bubble }: { bubble: Bubble }) {
+/** 말풍선 하나. 대표는 오른쪽, 비서실은 왼쪽이고 결과물 버튼도 말풍선 안에 바로 둔다. 지시·보고 말풍선은 누르면 상세 창을 연다. */
+function BubbleItem({ bubble, onOpen }: { bubble: Bubble; onOpen: (detail: DetailCommand) => void }) {
+  const open = bubble.detail ? () => onOpen(bubble.detail!) : undefined
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open || (e.target as HTMLElement).closest('button, a')) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      open()
+    }
+  }
   return (
     <li className={`chat-row ${bubble.side}`} data-kind={bubble.kind}>
-      <article className="bubble" aria-label={bubble.side === 'right' ? '대표 말풍선' : '비서실 말풍선'}>
+      <article className={open ? 'bubble openable' : 'bubble'} aria-label={bubble.side === 'right' ? '대표 말풍선' : '비서실 말풍선'} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={onKeyDown}>
         <p className="bubble-meta">
           <b>{bubble.side === 'right' ? '대표' : (bubble.sender ?? '총괄 비서실')}</b>
           {bubble.status && <span className={toneOf(bubble.status)}>{bubble.status}</span>}
@@ -26,7 +35,20 @@ function BubbleItem({ bubble }: { bubble: Bubble }) {
         </p>
         <p className="bubble-text">{bubble.text}</p>
         {bubble.artifacts && bubble.artifacts.length > 0 && <Artifacts artifacts={bubble.artifacts} />}
-        {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `Workers AI ${bubble.model ?? ''}`.trim() : '규칙 기반 요약 · Workers AI 미사용'}</small>}
+        {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `Workers AI ${bubble.model ?? ''}`.trim() : bubble.via === 'instant' ? '실행 완료 · 즉시 처리 · 0원 서버' : '규칙 기반 요약 · Workers AI 미사용'}</small>}
+        {open && (
+          <button
+            type="button"
+            className="bubble-open"
+            onClick={(e) => {
+              e.stopPropagation()
+              open()
+            }}
+            aria-label={`‘${bubble.text.slice(0, 40)}’ 상세 보기`}
+          >
+            전체 전문 보기
+          </button>
+        )}
       </article>
     </li>
   )
@@ -41,6 +63,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
   const [force, setForce] = useState(false)
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [detail, setDetail] = useState<DetailCommand | null>(null)
   const turn = useRef(0)
 
   async function load() {
@@ -96,7 +119,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
     : riskyIntent(trimmed)
       ? APPROVAL_NOTICE
       : force || isInstruction(trimmed)
-        ? `실행 지시로 접수돼요 · 담당: ${divisionName(classify(trimmed))}${toolOf(classify(trimmed)) ? ` · 도구: ${toolOf(classify(trimmed))}` : ''}`
+        ? `실행 지시로 접수돼요 · 담당: ${assigneeName(classify(trimmed), trimmed)}${toolOf(classify(trimmed)) ? ` · 도구: ${toolOf(classify(trimmed))}` : ''}`
         : '질문으로 바로 답해요. 지시로 보내려면 ‘지시로 보내기’를 체크하세요.'
 
   return (
@@ -127,7 +150,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
             {bubbles.length ? (
               <ol className="chat-log" aria-label="비서실 채팅 대화">
                 {bubbles.map((b) => (
-                  <BubbleItem key={b.key} bubble={b} />
+                  <BubbleItem key={b.key} bubble={b} onOpen={setDetail} />
                 ))}
               </ol>
             ) : (
@@ -151,6 +174,7 @@ export default function Chat({ kv, setKv, connect, announce }: ViewProps) {
           </form>
         </>
       )}
+      {detail && <CommandDetail key={`${detail.id}-${detail.status}`} item={detail} onClose={() => setDetail(null)} />}
     </>
   )
 }

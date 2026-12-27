@@ -54,7 +54,9 @@ test('명령창을 열면 지시마다 처리 상태와 메모를 보여 주고,
   const far = panel(page).getByRole('listitem').first()
   await expect(far).toContainText('폰에서 보낸 지시')
   await expect(far).toContainText('서버 기록')
-  await expect(far.locator('input, button')).toHaveCount(0)
+  await expect(far.locator('input')).toHaveCount(0)
+  await expect(far.getByRole('button')).toHaveCount(1)
+  await expect(far.getByRole('button')).toHaveAccessibleName(/^‘폰에서 보낸 지시.*’ 전체 전문 보기$/)
   expect(api.calls).toEqual([{ method: 'GET', path: '/api/commands?limit=100', token: undefined }]) // 스스로 되풀이해 부르지 않는다.
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]) + document.querySelector('dialog')!.outerHTML)).not.toContain(TOKEN)
 })

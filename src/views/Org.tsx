@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ViewProps } from '../App'
-import { ANTI_AI_TEAM, CALENDAR_TEAM, DIRECTS, DIVISIONS, MARKETING, SECRETARIAT, UNITS, type UnitId } from '../data'
+import { ANTI_AI_TEAM, CALENDAR_TEAM, DIRECTS, DIVISIONS, MARKETING, RESERVATION_TEAM, SECRETARIAT, UNITS, type UnitId } from '../data'
 import { divisionRoute } from '../history'
 import { unitMetrics } from '../ops'
 import { MAINTENANCE } from '../parts'
@@ -32,7 +32,7 @@ export function OrgTree({ state, now, link, children }: Pick<ViewProps, 'state' 
           </span>
           {id === 'dev' && <small>예하 {MAINTENANCE.name}</small>}
           {id === 'qa' && <small>예하 {ANTI_AI_TEAM.name}</small>}
-          {id === 'schedule' && <small>예하 {CALENDAR_TEAM.name}</small>}
+          {id === 'schedule' && <small>예하 {CALENDAR_TEAM.name}·{RESERVATION_TEAM.name}</small>}
           {id === 'benefits' && <small>예하 {MARKETING.name} ({MARKETING.state})</small>}
           {rejected && <em className="badge reject" title={rejected}>{rejected}</em>}
           <a className="cover" {...link(divisionRoute(id))} aria-label={`${name}, 화면 열기`} />

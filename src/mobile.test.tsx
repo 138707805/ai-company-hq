@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 
 describe('하단 탭바', () => {
-  it('좁은 화면에는 링크 다섯과 더보기 버튼만 두고, 나머지 열한 화면은 넓은 화면에만 둔다', () => {
+  it('좁은 화면에는 링크 다섯과 더보기 버튼만 두고, 나머지 열두 화면은 넓은 화면에만 둔다', () => {
     open('overview')
     expect(bar().map((el) => [el.tagName, el.getAttribute('href'), nameOf(el)?.replace(/6 대기 6건$/, '')])).toEqual([
       ['A', '#/overview', '홈'],
@@ -37,21 +37,21 @@ describe('하단 탭바', () => {
       ['A', '#/qa', '검수'],
       ['BUTTON', null, '더보기'],
     ])
-    expect(within(nav()).getAllByRole('link').map((a) => a.matches('.more'))).toEqual([false, false, true, false, true, false, true, true, true, true, true, true, false, true, true, true])
+    expect(within(nav()).getAllByRole('link').map((a) => a.matches('.more'))).toEqual([false, false, true, false, true, false, true, true, true, true, true, true, false, true, true, true, true])
     expect(more()).toHaveAttribute('aria-haspopup', 'dialog')
     expect(more()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('넓은 화면의 이름은 열여섯 개다', () => {
+  it('넓은 화면의 이름은 열일곱 개다', () => {
     open('overview')
-    const names = ['개요', '비서실 채팅', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '헌법·SOP']
+    const names = ['개요', '비서실 채팅', '조직도', '프로젝트', '공모전', '일정', '비용', '정보본부', '영상·미디어본부', '커리어', '실익관리본부', '보안실', '검수실', '법무실', '조직진단', '제안·개선함', '헌법·SOP']
     for (const [i, link] of within(nav()).getAllByRole('link').entries()) expect(link).toHaveAccessibleName(names[i])
     expect(within(nav()).queryByRole('button')).toBeNull()
   })
 
   it.each([
     [['projects', 'contests', 'media', 'career'], '업무'],
-    [['org', 'diagnosis', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter'], '더보기'],
+    [['org', 'diagnosis', 'proposals', 'security', 'legal', 'intel', 'costs', 'benefits', 'charter'], '더보기'],
     [['overview', 'chat', 'schedule', 'qa'], null],
   ])('#/%s에서는 %s 탭도 활성이다', (tabs, active) => {
     for (const tab of tabs) {
@@ -113,13 +113,13 @@ describe('업무 칩', () => {
 })
 
 describe('더보기 시트', () => {
-  it('여덟 화면과 저장 안내·설정을 차례로 두고, 지금 화면에 표시한다', async () => {
+  it('아홉 화면과 저장 안내·설정을 차례로 두고, 지금 화면에 표시한다', async () => {
     open('security')
     const view = await openSheet()
     expect(sheet()).toHaveAttribute('aria-modal', 'true')
     expect(more()).toHaveAttribute('aria-expanded', 'true')
-    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '보안실', '법무실', '정보본부', '비용', '실익관리본부', '헌법·SOP', '저장 안내·설정'])
-    expect(view.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/org', '#/diagnosis', '#/security', '#/legal', '#/intel', '#/costs', '#/benefits', '#/charter'])
+    expect(view.getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['조직도', '조직진단', '제안·개선함', '보안실', '법무실', '정보본부', '비용', '실익관리본부', '헌법·SOP', '저장 안내·설정'])
+    expect(view.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/org', '#/diagnosis', '#/proposals', '#/security', '#/legal', '#/intel', '#/costs', '#/benefits', '#/charter'])
     expect(view.getAllByRole('listitem').filter((li) => li.textContent!.includes('현재'))).toEqual([view.getByRole('link', { current: 'page' }).parentElement])
     expect(view.getByRole('link', { current: 'page' })).toHaveAccessibleName('보안실')
     for (const li of view.getAllByRole('listitem')) expect(li.querySelectorAll('svg')).toHaveLength(2)
@@ -174,8 +174,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.19.0이다', () => {
+it('버전은 2.20.0이다', () => {
   open('overview')
-  expect(version).toBe('2.19.0')
-  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.19.0')
+  expect(version).toBe('2.20.0')
+  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.20.0')
 })

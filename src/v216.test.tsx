@@ -30,28 +30,41 @@ describe('결과물 미리보기', () => {
   let commands: unknown[]
   const server = () => mockServer(undefined, undefined, (url) => (url.startsWith('/api/push/') ? Response.json({ configured: true, count: 0 }) : Response.json({ configured: true, commands })))
 
-  it('홈 보고의 결과물을 누르면 앱 안 창에서 드라이브 영상은 미리보기 틀로, 직접 영상은 video로, 이미지는 확대로 보여 준다', async () => {
-    commands = [job('1', { artifacts: [drive, direct, image, doc, { title: '원문', kind: 'link', url: 'https://example.com/news' }] })]
+  it('홈 보고의 결과물을 누르면 앱 안 창에서 허용 목록 영상은 같은 사이트 스트림 video로, 목록 밖 드라이브 영상은 안내만, 직접 영상은 video로, 이미지는 확대로 보여 준다', async () => {
+    const streamed = { title: '북한 미사일 최신 현황 브리프 (영상)', kind: 'video', url: 'https://drive.google.com/file/d/1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8/view', mime: 'video/mp4', sizeBytes: 7846345 }
+    commands = [job('1', { artifacts: [drive, streamed, direct, image, doc, { title: '원문', kind: 'link', url: 'https://example.com/news' }] })]
     server()
     await openSigned()
     await waitFor(() => expect(day().getByRole('group', { name: '결과물' })).toBeVisible())
     expect(day().getAllByRole('button').filter((b) => /결과물 열기/.test(b.getAttribute('aria-label') ?? '')).map((b) => b.getAttribute('aria-label'))).toEqual([
       '영상 결과물 열기: 북한 미사일 브리프',
+      '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)',
       '영상 결과물 열기: 현장 영상',
       '이미지 결과물 열기: 발사 궤적',
       'PDF 결과물 열기: 보고서 PDF',
       '링크 결과물 열기: 원문',
     ])
 
+    // 허용 목록 밖의 드라이브 영상은 iframe 미리보기 틀을 쓰지 않고 새 창 안내만 남긴다.
     fireEvent.click(day().getByRole('button', { name: '영상 결과물 열기: 북한 미사일 브리프' }))
     let dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: '북한 미사일 브리프' })).toBeVisible()
-    const frame = dialog.querySelector('iframe')!
-    expect(frame.getAttribute('src')).toBe('https://drive.google.com/file/d/abc123/preview')
-    expect(frame.getAttribute('allow')).toContain('autoplay')
+    expect(dialog.querySelector('iframe')).toBeNull()
+    expect(within(dialog).getByText(/이 영상은 앱 안에서 바로 재생할 수 없어요/)).toBeVisible()
     const out = within(dialog).getByRole('link', { name: '새 창 열기' })
     expect([out.getAttribute('href'), out.getAttribute('target')]).toEqual([drive.url, '_blank'])
     expect(dialog).toHaveTextContent('7.5 MB')
+    fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // 허용 목록의 드라이브 영상은 같은 사이트 스트림 주소로 네이티브 <video>가 재생한다.
+    fireEvent.click(day().getByRole('button', { name: '영상 결과물 열기: 북한 미사일 최신 현황 브리프 (영상)' }))
+    dialog = screen.getByRole('dialog')
+    expect(dialog.querySelector('iframe')).toBeNull()
+    const streamVideo = dialog.querySelector('video')!
+    expect([streamVideo.getAttribute('src'), streamVideo.controls, streamVideo.hasAttribute('playsinline'), streamVideo.getAttribute('preload')]).toEqual(['/api/artifact/media?id=1Kpqw_uZEaUKfhzuoUqdLf0znS4sN1xp8', true, true, 'metadata'])
+    expect(streamVideo.getAttribute('poster')).toBe('/media/nk-missile-brief-20261227-poster.jpg')
+    expect(within(dialog).getByRole('link', { name: '새 창 열기' })).toHaveAttribute('href', streamed.url)
     fireEvent.click(within(dialog).getByRole('button', { name: '결과물 닫기' }))
     expect(screen.queryByRole('dialog')).toBeNull()
 

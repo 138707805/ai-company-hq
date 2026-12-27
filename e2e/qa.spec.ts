@@ -260,6 +260,7 @@ const PARTS: [Tab, string, string, string][] = [
   ['schedule', '', '캘린더·교대', '근무 표시'],
   ['schedule', '', '마감 D-Day', '태그'],
   ['schedule', '', '자동 알림', '자동 예약'],
+  ['schedule', '', '대외협력·예약팀', '장소 탐색 지시'],
   ['costs', '', 'Claude/API', '만료 경보'],
   ['costs', '', 'GH Actions', 'GitHub Actions'],
   ['costs', '', 'CF/Flow', 'Cloudflare Workers'],

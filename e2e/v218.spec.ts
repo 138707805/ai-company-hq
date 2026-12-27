@@ -35,7 +35,7 @@ test('비서실 채팅: 지시·보고·결과물·대화가 말풍선으로 보
   await expect(rows.nth(1)).toContainText('법무실')
   await expect(rows.nth(1)).toContainText('보류 · 승인 필요')
   await expect(rows.nth(1)).toContainText('대표 확인이 필요합니다')
-  await expect(rows.nth(3)).toContainText('지시 접수됨 · 공모전·전략본부 처리 대기 (최대 15분 내 자동 수거)')
+  await expect(rows.nth(3)).toContainText('지시 접수됨 · 공모전·전략본부 · 15분 자동 수거 대기')
   await expect(rows.nth(5)).toContainText('총괄 비서실 · 협업: 정보본부 × 영상·미디어본부')
   await expect(rows.nth(5)).toContainText('완료')
   await expect(rows.nth(5)).toContainText('합참: 올해 탄도미사일 21회')
@@ -80,7 +80,7 @@ test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 �
     if (request.method() === 'POST') {
       posts.push(request.postDataJSON())
       sent = true
-      return route.fulfill({ json: { configured: true, ok: true, instruction: true, reply: { id: 'r1', at, role: 'secretary', kind: 'instruct', text: '지시 접수됨 · 정보본부 처리 대기 (최대 15분 내 자동 수거)' } } })
+      return route.fulfill({ json: { configured: true, ok: true, instruction: true, reply: { id: 'r1', at, role: 'secretary', kind: 'instruct', text: '지시 접수됨 · 정보본부 · 15분 자동 수거 대기' } } })
     }
     return route.fulfill({
       json: {
@@ -114,7 +114,7 @@ test('비서실 채팅: 질문은 그대로 보내고, 지시로 보내기를 �
   await page.getByRole('button', { name: '보내기' }).click()
   await expect.poll(() => posts.length).toBe(2)
   expect(posts[1]).toEqual({ text: '이번 주 일정', instruct: true })
-  await expect(chatLog(page)).toContainText('지시 접수됨 · 정보본부 처리 대기 (최대 15분 내 자동 수거)')
+  await expect(chatLog(page)).toContainText('지시 접수됨 · 정보본부 · 15분 자동 수거 대기')
   // 보낸 뒤 서버 응답이 끝나 입력칸을 비우는 렌더까지 기다렸다가 이어서 입력한다.
   await expect(input).toHaveValue('')
 
