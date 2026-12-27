@@ -287,7 +287,12 @@ describe('승인 화면 (GET /oauth/authorize)', () => {
     const client = await res0.json()
     const res = await call(`/oauth/authorize?${query(client.client_id, { state: '"><img src=x>' })}`, {})
     expect(res.status).toBe(200)
-    expect(res.headers.get('content-security-policy')).toContain("form-action 'self'")
+    const csp = res.headers.get('content-security-policy') ?? ''
+    expect(csp).toContain("form-action 'self'")
+    // 승인 뒤 303 리다이렉트도 form-action 검사를 받으므로 등록된 돌아갈 주소의 origin이 허용 목록에 있어야 한다.
+    expect(csp).toContain(new URL(REDIRECT).origin)
+    expect(csp).not.toContain('*')
+    expect(csp).not.toMatch(/form-action[^;]*https:\/\/(?!chatgpt\.com)/)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const html = await res.text()
     expect(html).not.toContain('<script>')
