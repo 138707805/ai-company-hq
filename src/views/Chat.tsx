@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { ViewProps } from '../App'
 import Artifacts from '../Artifacts'
 import CommandDetail, { type DetailCommand } from '../CommandDetail'
@@ -44,6 +44,23 @@ function marked(text: string, needle: string, hits: { start: number; hit: number
 /** 말풍선 하나. 대표는 오른쪽, 비서실은 왼쪽이고 결과물 버튼도 말풍선 안에 바로 둔다. 지시·보고 말풍선은 누르면 상세 창을 연다. */
 function BubbleItem({ bubble, onOpen, needle, hits, active }: { bubble: Bubble; onOpen: (detail: DetailCommand) => void; needle: string; hits: { start: number; hit: number }[]; active: number }) {
   const open = bubble.detail ? () => onOpen(bubble.detail!) : undefined
+  const hasDetail = Boolean(bubble.detail)
+  const textRef = useRef<HTMLParagraphElement>(null)
+  const [clamped, setClamped] = useState(false)
+  // v2.26.2 다섯 줄을 넘어 실제로 잘린 글에만 ‘전체 전문 보기’ 버튼을 보여 준다(짧은 글에는 버튼 없이 말풍선만).
+  useLayoutEffect(() => {
+    const el = textRef.current
+    if (!el || !hasDetail) {
+      setClamped(false)
+      return
+    }
+    const check = () => setClamped(el.scrollHeight > el.clientHeight + 1)
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [bubble.text, hasDetail])
   const onKeyDown = (e: KeyboardEvent) => {
     if (!open || (e.target as HTMLElement).closest('button, a')) return
     if (e.key === 'Enter' || e.key === ' ') {
@@ -60,10 +77,10 @@ function BubbleItem({ bubble, onOpen, needle, hits, active }: { bubble: Bubble; 
           {bubble.status && <span className={toneOf(bubble.status)}>{bubble.status}</span>}
           <time dateTime={bubble.at}>{kstMinute(Date.parse(bubble.at))}</time>
         </p>
-        <p className="bubble-text">{marked(bubble.text, needle, hits, active)}</p>
+        <p ref={textRef} className={hasDetail ? 'bubble-text clamp' : 'bubble-text'}>{marked(bubble.text, needle, hits, active)}</p>
         {bubble.artifacts && bubble.artifacts.length > 0 && <Artifacts artifacts={bubble.artifacts} />}
         {bubble.via && <small className="bubble-via">{bubble.via === 'ai' ? `${providerName(bubble.provider)}${bubble.model ? ` ${bubble.model}` : ''}` : bubble.via === 'instant' ? '실행 완료 · 즉시 처리 · 0원 서버' : '규칙 기반 요약 · Workers AI 미사용'}</small>}
-        {open && (
+        {open && clamped && (
           <button
             type="button"
             className="bubble-open"
@@ -102,7 +119,7 @@ function findHits(bubbles: Bubble[], needle: string) {
   return { hits, byKey }
 }
 
-export default function Chat({ kv, setKv, connect, announce, state, now, link, live }: ViewProps) {
+export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
   const signed = signedIn(kv)
   const providers = useProviders(kv)
   const push = usePush({ kv, setKv })
@@ -155,7 +172,7 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link, l
     }
   }, [signed])
 
-  const bubbles = useMemo(() => chatBubbles(commands, messages ?? []), [commands, messages])
+  const bubbles = useMemo(() => chatBubbles(commands, messages ?? [], now), [commands, messages, now])
   const needle = query.trim().toLowerCase()
   const { hits, byKey } = useMemo(() => findHits(bubbles, needle), [bubbles, needle])
   const activeIndex = hits.length ? Math.min(active, hits.length - 1) : 0
@@ -247,8 +264,8 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link, l
   }
 
   const urgent = urgentOf(state, now)
-  // v2.26.1 다음 수거 예상: 피클 감시기(15분 주기)의 마지막 신호 또는 다음 15분 경계 기준
-  const pickup = pickupLabel(nextPickup(now, live.agents.find((a) => a.id === 'pickle')?.seen))
+  // v2.26.2 다음 수거 예상: 실제 감시기 경계(:14 · :29 · :44 · :59) 중 지금 이후 다음 경계
+  const pickup = pickupLabel(nextPickup(now))
   const activeCount = mergeProjects(state.projects).filter((p) => p.status === 'active').length
   const trimmed = text.trim()
   const hint = !trimmed
@@ -292,7 +309,7 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link, l
         </div>
 
         {signed && (
-          <p className="chat-eta" title="피클 명령큐 감시기는 15분 주기로 대기 지시를 수거합니다. 마지막 신호와 15분 경계로 계산한 예상 시각입니다.">
+          <p className="chat-eta" title="피클 명령큐 감시기는 매시 :14 · :29 · :44 · :59(15분 주기)에 대기 지시를 수거합니다. 지금 이후 다음 경계로 계산한 예상 시각입니다.">
             {pickup}
           </p>
         )}

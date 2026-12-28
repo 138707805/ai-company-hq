@@ -5,6 +5,7 @@ import { MCP_AIS } from './agents'
 import App from './App'
 import { APPROVAL_NOTICE, chatBubbles, chatMessages, instructAck, isInstruction, riskyIntent, type ChatMessage } from './chat'
 import { TRACK2_GATE, contestGate, gateFor, gateList } from './gates'
+import { pickupEtaLine } from './pickup'
 import { TOKEN, jar, mockServer } from './test-session'
 import { LIVE_PREF } from './useLive'
 
@@ -60,12 +61,14 @@ describe('비서실 채팅 규칙', () => {
   })
 
   it('지시와 대화를 시간순 말풍선으로 합치고, 같은 지시에서 나온 대화는 건너뛴다', () => {
-    const bubbles = chatBubbles(commands as never, messages)
+    const now = Date.parse('2026-12-28T05:05:00.000Z') // KST 14:05 → 다음 수거 14:14 (약 9분 후)
+    const bubbles = chatBubbles(commands as never, messages, now)
+    const ack = [instructAck('contest'), pickupEtaLine(now)].join('\n')
     expect(bubbles.map((b) => [b.side, b.kind, b.text])).toEqual([
       ['right', 'question', '계약서 검토해 줘'],
       ['left', 'report', '대표 확인이 필요합니다'],
       ['right', 'question', '공모전 제안서 마감 점검해 줘'],
-      ['left', 'instruct', instructAck('contest')],
+      ['left', 'instruct', ack],
       ['right', 'question', '북한 미사일 영상만들어와. 최신 현황 보고로'],
       ['left', 'report', '합참: 올해 탄도미사일 21회'],
       ['right', 'question', '권한 대행 모드를 켜면 어떻게 되는가?'],
@@ -73,7 +76,7 @@ describe('비서실 채팅 규칙', () => {
     ])
     const nk = bubbles.find((b) => b.key === 'c-nk-s')!
     expect(nk).toMatchObject({ status: '완료', sender: '총괄 비서실 · 협업: 정보부 × 영상·미디어부', department: '영상·미디어부', artifacts: [driveArtifact] })
-    expect(bubbles.find((b) => b.key === 'c-queued-s')).toMatchObject({ kind: 'instruct', status: '대기', text: instructAck('contest') })
+    expect(bubbles.find((b) => b.key === 'c-queued-s')).toMatchObject({ kind: 'instruct', status: '대기', text: ack })
     expect(bubbles.find((b) => b.key === 'c-blocked-s')).toMatchObject({ status: '보류 · 승인 필요', sender: '법무실' })
     expect(bubbles.find((b) => b.key === 'm-m2')).toMatchObject({ via: 'rule', sender: '총괄 비서실' })
     expect(bubbles.some((b) => b.key === 'm-queue-d')).toBe(false)

@@ -97,7 +97,8 @@ describe('POST /api/chat — 실행 지시 접수', () => {
     const [saved] = commands()
     expect(saved).toEqual({ id: body.commandId, at: expect.stringMatching(/Z$/), action: 'instruct', status: 'queued', projectId: '', name: '', division, tool: expect.any(String), text })
     expect(body).toMatchObject({ configured: true, ok: true, instruction: true, division, reply: { role: 'secretary', kind: 'instruct', commandId: body.commandId, text: `지시 접수됨 · ${division === 'contest' ? '공모전·전략부' : division === 'intel' ? '정보부' : '개발부'} · 15분 자동 수거 대기` } })
-    expect(chat().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', null], ['secretary', 'instruct', body.commandId]])
+    // v2.26.2 대표 대화 기록에도 같은 commandId를 남겨 말풍선이 한 번만 그려진다.
+    expect(chat().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', body.commandId], ['secretary', 'instruct', body.commandId]])
     expect(chat()[1].text).toBe(body.reply.text)
   })
 

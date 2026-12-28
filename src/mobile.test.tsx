@@ -174,8 +174,8 @@ describe('더보기 시트', () => {
   })
 })
 
-it('버전은 2.26.1이다', () => {
+it('버전은 2.26.2이다', () => {
   open('overview')
-  expect(version).toBe('2.26.1')
-  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.26.1')
+  expect(version).toBe('2.26.2')
+  expect(screen.getByTestId('app-version')).toHaveTextContent('v2.26.2')
 })

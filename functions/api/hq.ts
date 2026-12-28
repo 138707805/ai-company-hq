@@ -1072,6 +1072,8 @@ async function chatPost(request: Request, env: Env, later?: Later): Promise<Resp
             : `[긴급] 접수됨 · ${assignLabel(division, text)} · 1차 분류 ${result.judged.log.decision} (${result.judged.log.why}) · 상단 우선 정렬 · 15분 주기 본체 수거 대기`
       }
     }
+    // v2.26.2 대표 대화 기록에도 같은 commandId를 붙여 말풍선 하나로 합친다(전에는 대표 말풍선이 두 번 그려졌다).
+    user.commandId = entry.id
     const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: risky ? 'approval' : 'instruct', commandId: entry.id, text: replyText }
     // v2.26.0: 위험으로 막히지 않은 대기 지시만, 권한대행 ON·피클 오프라인일 때 무인 분류한다(긴급은 이미 1차 분류했다).
     if (!risky && !urgent) scheduleAutonomyArrival(env, kv, entry, now, later)

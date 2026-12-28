@@ -69,12 +69,12 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
       })
       expect(geo, `${width}px`).toMatchObject({ over: 0, frameOver: 0 })
       expect(geo.frameTall, `${width}px 내용 넘침`).toBeLessThanOrEqual(0)
-      expect(geo.padTop).toBeCloseTo(0.27, 2)
-      expect(geo.padBottom).toBeCloseTo(0.22, 2)
-      expect(geo.padSide, `${width}px 좌우 여백`).toBeGreaterThanOrEqual(20)
+      expect(geo.padTop).toBeCloseTo(0.28, 2)
+      expect(geo.padBottom).toBeCloseTo(0.36, 2)
+      expect(geo.padSide, `${width}px 좌우 여백`).toBeGreaterThanOrEqual(14)
       expect(geo.firstTop, `${width}px 위 여백 침범`).toBeGreaterThanOrEqual(geo.top + geo.padTop * 100 - 1) // padTop 비율 × rect.height 대략 확인
-      expect(geo.lastBottom, `${width}px 아래 여백 침범`).toBeLessThanOrEqual(geo.bottom - 0.22 * (geo.bottom - geo.top) + 1)
-      expect(geo.minCard, `${width}px 카드 최소 크기`).toBeGreaterThanOrEqual(40)
+      expect(geo.lastBottom, `${width}px 아래 여백 침범`).toBeLessThanOrEqual(geo.bottom - 0.36 * (geo.bottom - geo.top) + 1)
+      expect(geo.minCard, `${width}px 카드 최소 크기`).toBeGreaterThanOrEqual(30)
     }
   })
 
@@ -101,9 +101,10 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
     await expect(page.locator('.wall-ranks .now')).toHaveText('피클')
     await expect(page.locator('header.top')).toHaveCount(0)
     await expect(page).not.toHaveTitle('')
-    // 초록 점은 pulse 애니메이션, 유휴 카드는 차분한 회색
-    expect(await dev.locator('.wall-dot').evaluate((el) => getComputedStyle(el).animationName)).toBe('wallPulse')
+    // v2.26.2 랙 방지: 초록 점은 정적(animation: none), 유휴 카드 점도 애니메이션 없음
+    expect(await dev.locator('.wall-dot').evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
     expect(await page.locator('.wall-card[data-unit="cost"] .wall-dot').evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+    expect(await dev.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none')
     for (const [width, height] of [[412, 915], [390, 844]] as const) {
       await page.setViewportSize({ width, height })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
@@ -188,7 +189,7 @@ test.describe('v2.26.1 헤더 권한대행 배지 · 다음 수거 · 긴급 명
     await live(page, { acting: 'pickle', auto: true, transitions: [] })
     await loginAndWallOrChat(page, 'chat')
     const eta = page.locator('.chat-eta')
-    await expect(eta).toHaveText(/다음 수거 약 \d+분 후 \(\d{2}:\d{2} 예상\)/)
+    await expect(eta).toHaveText(/다음 수거 (?:약 \d+분 후 \(\d{2}:\d{2} 예상\)|곧 수거)/)
     const urgent = page.locator('.chat-form').getByRole('button', { name: '긴급', exact: true })
     await expect(urgent).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('.urgent-note')).toHaveCount(0)
@@ -232,7 +233,7 @@ test.describe('v2.26.1 헤더 권한대행 배지 · 다음 수거 · 긴급 명
     await page.getByRole('button', { name: '명령창 열기' }).first().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await expect(dialog.locator('.command-eta')).toHaveText(/다음 수거 약 \d+분 후 \(\d{2}:\d{2} 예상\)/)
+    await expect(dialog.locator('.command-eta')).toHaveText(/다음 수거 (?:약 \d+분 후 \(\d{2}:\d{2} 예상\)|곧 수거)/)
     // 긴급 지시가 대기열 맨 앞
     await expect(dialog.locator('.command-log > li')).toHaveCount(3)
     await expect(dialog.locator('.command-log > li').first()).toContainText('긴급 지시 옛것')

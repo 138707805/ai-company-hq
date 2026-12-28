@@ -28,24 +28,29 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe('v2.26.1 다음 수거 예상(src/pickup.ts)', () => {
-  it('마지막 피클 신호가 있으면 그 뒤 15분을 다음 수거로 보고 남은 분·KST 시각을 적는다', () => {
+describe('v2.26.1 다음 수거 예상(src/pickup.ts) — v2.26.2 실제 감시기 경계(:14·:29·:44·:59) 기준', () => {
+  it('KST 14:05에는 다음 경계 14:14까지 9분 뒤로 적고, 피클 신호(heartbeat)가 있어도 경계 기준만 쓴다', () => {
     const now = Date.parse('2026-12-28T05:05:00.000Z') // KST 14:05
     const eta = nextPickup(now, new Date(now - 5 * 60_000).toISOString())
-    expect(eta).toEqual({ leftMs: 10 * 60_000, at: now + 10 * 60_000, basis: 'heartbeat' })
-    expect(pickupLabel(eta)).toBe('다음 수거 약 10분 후 (14:15 예상)')
+    expect(eta).toEqual({ leftMs: 9 * 60_000, at: Date.parse('2026-12-28T05:14:00.000Z'), basis: 'boundary' })
+    expect(pickupLabel(eta)).toBe('다음 수거 약 9분 후 (14:14 예상)')
+    expect(pickupLabel(nextPickup(now, null))).toBe('다음 수거 약 9분 후 (14:14 예상)')
   })
 
-  it('1분 미만이면 곧 수거로 적고, 신호가 없거나 이미 지났으면 다음 15분 경계로 추정한다', () => {
-    const now = Date.parse('2026-12-28T05:01:00.000Z') // KST 14:01
-    expect(pickupLabel(nextPickup(now, new Date(now - 14.5 * 60_000).toISOString()))).toBe('다음 수거 곧 수거')
-    const none = nextPickup(now, null)
-    expect(none.basis).toBe('boundary')
-    expect(none.at).toBe(Date.parse('2026-12-28T05:15:00.000Z'))
-    expect(pickupLabel(none)).toBe('다음 수거 약 14분 후 (14:15 예상)')
-    const old = nextPickup(now, new Date(now - 3 * 60 * 60_000).toISOString())
-    expect(old.basis).toBe('boundary')
-    expect(old.leftMs).toBe(14 * 60_000)
+  it('경계는 매시 :14·:29·:44·:59이고, 1분 미만일 때만 곧 수거, 경계를 지나면 다음 경계로 넘어간다', () => {
+    const at = (kst: string) => Date.parse(kst + '+09:00')
+    expect(pickupLabel(nextPickup(at('2026-12-28T14:13:30')))).toBe('다음 수거 곧 수거')
+    expect(pickupLabel(nextPickup(at('2026-12-28T14:14:00')))).toBe('다음 수거 곧 수거')
+    const just = nextPickup(at('2026-12-28T14:14:01'))
+    expect(just.at).toBe(at('2026-12-28T14:29'))
+    expect(pickupLabel(just)).toBe('다음 수거 약 15분 후 (14:29 예상)')
+    expect(pickupLabel(nextPickup(at('2026-12-28T14:44:00')))).toBe('다음 수거 곧 수거')
+    expect(nextPickup(at('2026-12-28T14:44:01')).at).toBe(at('2026-12-28T14:59'))
+    expect(nextPickup(at('2026-12-28T14:59:01')).at).toBe(at('2026-12-28T15:14'))
+    // heartbeat가 15분 넘게 오래돼도 옛 :00·:15·:30·:45 경계를 곧 수거로 보여 주지 않는다.
+    const stale = nextPickup(at('2026-12-28T14:29:30'), new Date(at('2026-12-28T14:05:00')).toISOString())
+    expect(stale.at).toBe(at('2026-12-28T14:44'))
+    expect(pickupLabel(stale)).toBe('다음 수거 약 15분 후 (14:44 예상)')
     expect(PICKUP_EVERY_MS).toBe(15 * 60_000)
   })
 })
@@ -200,7 +205,7 @@ describe('v2.26.1 채팅 · 명령창 긴급 토글과 다음 수거 표시', ()
     await openSigned('#/chat')
     await screen.findByText('아직 대화가 없습니다. 아래에 메시지를 보내 보세요.')
     const eta = document.querySelector('.chat-eta')!
-    await waitFor(() => expect(eta).toHaveTextContent(/다음 수거 약 \d+분 후 \(\d{2}:\d{2} 예상\)/))
+    await waitFor(() => expect(eta).toHaveTextContent(/다음 수거 (?:약 \d+분 후 \(\d{2}:\d{2} 예상\)|곧 수거)/))
     const urgent = screen.getByRole('button', { name: '긴급' })
     expect(urgent).toHaveAttribute('aria-pressed', 'false')
     expect(document.querySelector('.urgent-note')).toBeNull()
@@ -251,7 +256,7 @@ describe('v2.26.1 채팅 · 명령창 긴급 토글과 다음 수거 표시', ()
     expect(urgent).toHaveAttribute('aria-pressed', 'true')
     expect(dialog.querySelector('.urgent-note')).toHaveTextContent('피클 본체 수거는 15분 주기 · 긴급은 즉시 1차 접수·상단 우선 정렬됩니다.')
     // 다음 수거 예상 한 줄
-    await waitFor(() => expect(dialog.querySelector('.command-eta')).toHaveTextContent(/다음 수거 약 \d+분 후 \(\d{2}:\d{2} 예상\)/))
+    await waitFor(() => expect(dialog.querySelector('.command-eta')).toHaveTextContent(/다음 수거 (?:약 \d+분 후 \(\d{2}:\d{2} 예상\)|곧 수거)/))
     // 긴급 지시가 대기열 맨 앞에 온다.
     await waitFor(() => expect(dialog.querySelectorAll('.command-log > li')).toHaveLength(3))
     const items = dialog.querySelectorAll('.command-log > li')

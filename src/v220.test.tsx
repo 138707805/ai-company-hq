@@ -194,7 +194,8 @@ describe('v2.20.0 진행 타임라인·상세 창', () => {
     const log = await screen.findByRole('list', { name: '비서실 채팅 대화' })
     await within(log).findByText('실행 완료 · 즉시 처리 — 배포 앱 9곳 헬스 체크: 정상 9/9 · 장애 0건')
     expect(log).toHaveTextContent('실행 완료 · 즉시 처리 · 0원 서버')
-    fireEvent.click(within(log).getByRole('button', { name: /‘영상 만든거 보고해’ 상세 보기/ }))
+    // v2.26.2 짧은 말풍선에는 ‘전체 전문 보기’ 버튼이 없으므로 말풍선 자체를 누른다.
+    fireEvent.click(within(log).getByRole('article', { name: '대표 말풍선' }))
     const detail = await screen.findByRole('dialog', { name: '영상 만든거 보고해' })
     expect(detail.querySelector('.detail-note')!.textContent).toBe(LONG_NOTE)
     fireEvent.click(within(detail).getByRole('button', { name: '닫기' }))

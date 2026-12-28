@@ -148,7 +148,7 @@ describe('v2.26.1 POST /api/chat priority: urgent', () => {
     expect(saved).toMatchObject({ id: body.commandId, action: 'instruct', status: 'queued', priority: 'urgent', text: '오늘 뉴스 정리해' })
     expect(String(saved.note)).toMatch(/^\[긴급\] \[자동 실행\]/)
     expect(logs()).toHaveLength(1)
-    expect(chatLog().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', null], ['secretary', 'instruct', body.commandId]])
+    expect(chatLog().map((m) => [m.role, m.kind, m.commandId ?? null])).toEqual([['user', 'question', body.commandId], ['secretary', 'instruct', body.commandId]])
     // 목록 맨 앞
     await post('chat', { text: '보통 지시 정리해' })
     const json = await (await get('commands?limit=10')).json()

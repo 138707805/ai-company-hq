@@ -342,7 +342,7 @@ export default function App() {
   const actingBadge = actingBadgeOf(state.acting, live.duty)
 
   // v2.26.1 `#/wall`: 크롬(헤더·탭바·푸터·알림)을 모두 숨기고 AMOLED 검정 조직도 배경화면만 그린다.
-  if (route.wall) return <Wall state={state} kv={kv} live={live} link={link} />
+  if (route.wall) return <Wall state={state} kv={kv} live={live} link={link} update={update} />
 
   return (
     <>

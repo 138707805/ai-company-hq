@@ -4,6 +4,7 @@ import type { RemoteCommand } from './commandStatus'
 import { assignLabel, divisionName } from './commands'
 import type { UnitId } from './data'
 import { cleanText, isRecord } from './logic'
+import { pickupEtaLine } from './pickup'
 import { CHAT_PROVIDERS, type ChatProvider } from './providers'
 import { memoOf, senderOf } from './sender'
 
@@ -112,7 +113,7 @@ export interface Bubble {
 }
 
 const unitName = (division?: string) => (division ? divisionName(division as UnitId) : '미분류')
-const replyOf = (c: RemoteCommand, at: string): Bubble => {
+const replyOf = (c: RemoteCommand, at: string, now: number): Bubble => {
   const key = `c-${c.id}-s`
   const note = c.note ?? ''
   const sender = senderOf({ note, division: c.division })
@@ -122,7 +123,8 @@ const replyOf = (c: RemoteCommand, at: string): Bubble => {
   if (c.status === 'blocked') return { ...base, kind: 'report', status: statusLabel.blocked, text: memo || '보류되었습니다. 대표 승인이 필요합니다.', ...(c.artifacts?.length && { artifacts: c.artifacts }) }
   if (c.status === 'running') return { ...base, kind: 'report', status: statusLabel.running, text: memo || `${unitName(c.division)}에서 처리 중입니다.` }
   if (c.status === 'cancelled' || c.status === 'rejected') return { ...base, kind: 'report', status: statusLabel[c.status], text: memo || (c.status === 'cancelled' ? '취소된 지시입니다.' : '반려된 지시입니다.') }
-  return { ...base, kind: 'instruct', status: statusLabel.queued, text: [instructAck(c.division, c.text), memo].filter(Boolean).join('\n') }
+  // v2.26.2 대기 지시 접수 말풍선에 수거 예상 시각·예상 완료를 한 줄 더한다.
+  return { ...base, kind: 'instruct', status: statusLabel.queued, text: [instructAck(c.division, c.text), pickupEtaLine(now), memo].filter(Boolean).join('\n') }
 }
 
 /**
@@ -130,17 +132,22 @@ const replyOf = (c: RemoteCommand, at: string): Bubble => {
  * 지시마다 대표 말풍선과 처리 상태 말풍선(대기·진행·완료·보류, 결과물 포함)을 만들고,
  * 같은 지시(commandId)에서 나온 대화 기록은 지시 쪽 말풍선에 이미 담겼으므로 건너뛴다.
  */
-export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[]): Bubble[] {
+export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[], now: number = Date.now()): Bubble[] {
   const bubbles: Bubble[] = []
   const known = new Set<string>()
+  // v2.26.2 commandId 없이 저장된 옛 대표 대화 기록이 같은 지시 말풍선과 겹치지 않게 (시각+글) 서명을 모은다.
+  const asked = new Set<string>()
+  const sign = (at: string, text: string) => `${at}|${text}`
   for (const c of commands) {
     known.add(c.id)
+    asked.add(sign(c.at, c.text))
     const urgent = c.priority === 'urgent' ? { urgent: true } : {}
     bubbles.push({ key: `c-${c.id}-q`, at: c.at, side: 'right', kind: 'question', text: c.text, detail: c, ...urgent })
-    bubbles.push({ ...replyOf(c, c.updatedAt ?? c.at), ...urgent })
+    bubbles.push({ ...replyOf(c, c.updatedAt ?? c.at, now), ...urgent })
   }
   for (const m of messages) {
     if (m.commandId && known.has(m.commandId)) continue
+    if (m.role === 'user' && asked.has(sign(m.at, m.text))) continue
     bubbles.push({
       key: `m-${m.id}`,
       at: m.at,
@@ -154,5 +161,7 @@ export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[]):
     })
   }
   // 시각순. 같은 시각이면 대표 말풍선을 먼저, 비서실 응답을 뒤에 둔다.
-  return bubbles.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.side === b.side ? 0 : a.side === 'right' ? -1 : 1))
+  const sorted = bubbles.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.side === b.side ? 0 : a.side === 'right' ? -1 : 1))
+  // 같은 시각·같은 글의 대표 말풍선이 연달아 나오면 하나만 그린다.
+  return sorted.filter((b, i) => !(i > 0 && b.side === 'right' && sorted[i - 1].side === 'right' && b.at === sorted[i - 1].at && b.text === sorted[i - 1].text))
 }

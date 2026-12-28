@@ -456,7 +456,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           </h3>
           <p className="note">{load ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. 15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요'}</p>
           {load && <p className="note">대기 {queued}건 · 피클이 15분 넘게 멈추면 개요의 ‘서버 자동 대행 1회 실행’으로 무료 AI의 초안 메모를 받을 수 있어요</p>}
-          {live && <p className="note command-eta">{pickupLabel(nextPickup(now, live.agents.find((a) => a.id === 'pickle')?.seen))}</p>}
+          {live && <p className="note command-eta">{pickupLabel(nextPickup(now))}</p>}
           <div className="copy">
             <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
             <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>

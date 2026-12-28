@@ -186,7 +186,8 @@ test('홈 비서실 보고·CEO 명령창·비서실 채팅에서 항목을 누�
   // 비서실 채팅 말풍선: 즉시 실행 표시와 상세 창
   const log = page.getByRole('list', { name: '비서실 채팅 대화' })
   await expect(log).toContainText('실행 완료 · 즉시 처리 · 0원 서버')
-  await log.getByRole('button', { name: /‘영상 만든거 보고해’ 상세 보기/ }).click()
+  // v2.26.2 짧은 말풍선에는 ‘전체 전문 보기’ 버튼이 없으므로 말풍선 자체를 누른다.
+  await log.getByRole('article', { name: '대표 말풍선' }).first().click()
   const chatDetail = page.getByRole('dialog', { name: '영상 만든거 보고해' })
   await expect(chatDetail.locator('.detail-note')).toContainText('TV조선')
   await chatDetail.getByRole('button', { name: '닫기', exact: true }).click()
