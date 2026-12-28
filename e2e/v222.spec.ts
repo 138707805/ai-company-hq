@@ -52,8 +52,9 @@ test.describe('v2.22.0 첫 화면 채팅', () => {
     await login(page)
     await go(page, 'chat')
     await expect(bubbles(page).first()).toBeVisible()
+    const card = page.getByRole('region', { name: '비서실 채팅 말풍선' })
 
-    // 1) 열자마자 마지막 대화가 보이도록 맨 아래로 내려가 있다.
+    // 1) 열자마자 마지막 대화가 보이도록 말풍선 영역이 맨 아래로 내려가 있고, 그 영역이 화면 대부분을 채운다.
     const last = bubbles(page).last()
     await expect(last).toContainText('마지막 대화: 오늘 보고서 정리 다 됐어요')
     const inView = await last.evaluate((el) => {
@@ -61,6 +62,9 @@ test.describe('v2.22.0 첫 화면 채팅', () => {
       return r.top >= 0 && r.bottom <= innerHeight
     })
     expect(inView).toBe(true)
+    const cardBox = (await card.boundingBox())!
+    expect(cardBox.height).toBeGreaterThan(800 * 0.6) // 카톡형: 말풍선 칸이 남는 높이를 다 쓴다
+    expect(await card.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
 
     // 2) 대표 말풍선은 모두 오른쪽 끝, 비서실 말풍선은 왼쪽 끝에 붙는다(들쭉날쭉하지 않다).
     const edges = await bubbles(page).evaluateAll((rows) =>
@@ -79,16 +83,23 @@ test.describe('v2.22.0 첫 화면 채팅', () => {
     // 대표 말풍선 길이가 달라도 오른쪽 끝은 같다.
     expect(new Set(rightRows.map((r) => r.right)).size).toBe(1)
 
-    // 3) 위로 올리면 ↓ 맨 아래로 버튼이 뜨고, 누르면 다시 맨 아래로 내려간다.
-    await page.evaluate(() => scrollTo(0, 0))
-    await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
+    // 3) 말풍선 영역을 위로 올리면 ↓ 맨 아래로 버튼이 뜨고, 누르면 다시 맨 아래로 내려간다.
+    await card.evaluate((el) => {
+      el.scrollTop = 0
+      el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    })
     const down = page.getByRole('button', { name: '맨 아래로' })
     await expect(down).toBeVisible()
     await down.click()
     await expect.poll(() => last.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight + 2)).toBe(true)
     await expect(down).toBeHidden()
 
-    // 4) 키워드 검색: 하이라이트 + 이전/다음 이동
+    // 4) 키워드 검색: 상단 검색 아이콘을 눌러 펼친 뒤 하이라이트 + 이전/다음 이동
+    await expect(page.getByRole('searchbox', { name: '대화 검색' })).toHaveCount(0) // 기본 접힘
+    const searchToggle = page.getByRole('button', { name: '대화 검색' })
+    await expect(searchToggle).toHaveAttribute('aria-expanded', 'false')
+    await searchToggle.click()
+    await expect(searchToggle).toHaveAttribute('aria-expanded', 'true')
     const box = page.getByRole('searchbox', { name: '대화 검색' })
     await box.fill('보고서')
     const marks = bubbles(page).locator('mark.hit')
@@ -108,6 +119,9 @@ test.describe('v2.22.0 첫 화면 채팅', () => {
     expect(await marks.count()).toBe(0)
     await box.fill('')
     expect(await bubbles(page).locator('mark').count()).toBe(0)
+    // 다시 누르면 검색 바를 접는다.
+    await searchToggle.click()
+    await expect(page.getByRole('searchbox', { name: '대화 검색' })).toHaveCount(0)
   })
 })
 

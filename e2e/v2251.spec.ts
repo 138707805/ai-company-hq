@@ -98,12 +98,16 @@ test('v2.25.1 모바일 390px: 조직도와 채팅 홈의 내용·입력창이 �
     const input = document.querySelector<HTMLElement>('#chat-input')!
     input.focus()
     const gapInput = nav.top - input.getBoundingClientRect().bottom
-    const note = document.querySelector<HTMLElement>('.chat-form .note')!
-    note.scrollIntoView({ block: 'end' })
-    const gapNote = nav.top - note.getBoundingClientRect().bottom
-    return { gapInput, gapNote, over: document.documentElement.scrollWidth - innerWidth }
+    const card = document.querySelector<HTMLElement>('.chat-card')!
+    return { gapInput, cardHeight: card.getBoundingClientRect().height, over: document.documentElement.scrollWidth - innerWidth }
   })
   expect(chat.gapInput).toBeGreaterThanOrEqual(20)
-  expect(chat.gapNote).toBeGreaterThanOrEqual(20)
+  expect(chat.cardHeight).toBeGreaterThan(300)
   expect(chat.over).toBe(0)
+  // v2.25.2: 6줄짜리 기술 설명·AI 배지는 기본 화면에 없고, 안내 아이콘을 눌렀을 때만 펼쳐진다.
+  await expect(page.locator('.chat-form .note')).toHaveCount(0)
+  await expect(page.locator('.chat-info')).toHaveCount(0)
+  await page.getByRole('button', { name: '채팅 안내' }).click()
+  await expect(page.locator('.chat-info .note')).toBeVisible()
+  await expect(page.locator('.chat-info .provider-chain li')).toHaveCount(4)
 })

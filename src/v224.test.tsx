@@ -147,6 +147,13 @@ describe('v2.24.0 0원 무료 AI 4종 독립 연동 상태', () => {
       return Response.json({ configured: true, commands: [] })
     })
     await openSigned('chat')
+    // v2.25.2: AI 배지와 기술 안내는 채팅 기본 화면에 없고, 상단 안내 아이콘을 눌러야 펼쳐진다.
+    const info = await screen.findByRole('button', { name: '채팅 안내' })
+    expect(info).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('list', { name: '0원 AI 폴백 순서' })).toBeNull()
+    expect(screen.queryByText(/대화는 서버 KV\(hq:chat\)/)).toBeNull()
+    fireEvent.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
     const chain = await screen.findByRole('list', { name: '0원 AI 폴백 순서' })
     await waitFor(() => expect(chain.textContent).toContain('1순위Workers AI연동됨'))
     expect(chain.textContent).toContain('2순위Groq연동됨')

@@ -57,6 +57,13 @@ test('v2.24.0 채팅: 0원 AI 폴백 순서(Workers AI → Groq → OpenRouter :
   await page.goto('/#/security')
   await logIn(page)
   await page.goto('/#/chat')
+  // v2.25.2: AI 배지·기술 설명은 기본 화면에 없고, 상단 안내 아이콘을 누르면 펼쳐진다.
+  const info = page.getByRole('button', { name: '채팅 안내' })
+  await expect(info).toBeVisible()
+  await expect(page.getByRole('list', { name: '0원 AI 폴백 순서' })).toHaveCount(0)
+  await expect(info).toHaveAttribute('aria-expanded', 'false')
+  await info.click()
+  await expect(info).toHaveAttribute('aria-expanded', 'true')
   const chain = page.getByRole('list', { name: '0원 AI 폴백 순서' })
   await expect(chain).toBeVisible()
   for (const text of ['1순위', 'Workers AI', '2순위', 'Groq', '3순위', 'OpenRouter :free', '4순위', 'Gemini', '연동됨']) await expect(chain).toContainText(text)

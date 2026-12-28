@@ -126,8 +126,8 @@ test('조직도는 직속 세 실과 여덟 부이고, 부는 넓으면 네 칸�
 test('열일곱 화면은 오늘이 기준일이고, 넘치거나 밖으로 나간 것과 갱신 필요가 없다', async ({ page }, info) => {
   await page.goto('/#/overview')
   await expect(page.getByRole('group', { name: '상황판 숫자 칩' })).toBeVisible() // 초슬림 상황판: 요약 보고 대신 숫자 칩·최근 보고
-  await expect(page.getByTestId('app-version')).toHaveText('v2.25.1')
-  await expect(page.locator('footer summary')).toContainText('v2.25.1')
+  await expect(page.getByTestId('app-version')).toHaveText('v2.25.2')
+  await expect(page.locator('footer summary')).toContainText('v2.25.2')
   await go(page, 'schedule')
   await expect(page.locator('main .report').first().getByRole('group', { name: /^데이터 기준 / })).toHaveText('데이터 기준 2026-12-27')
   for (const [width, height] of info.project.name === 'desktop' ? [[1280, 720], [768, 1024]] : [[390, 700], [360, 700]]) {
