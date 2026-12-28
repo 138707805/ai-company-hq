@@ -15,6 +15,7 @@ import { providerName } from '../providers'
 import { useProviders } from '../useProviders'
 import { usePush } from '../push'
 import { urgentOf } from '../urgent'
+import { DutySwitch } from './Acting'
 
 /** 켜 둔 화면에서도 서버가 바꾼 상태(부서 보고·완료)를 따라가도록 45초마다, 화면에 돌아올 때 한 번 더 읽는다. */
 const EVERY = 45_000
@@ -119,7 +120,7 @@ function findHits(bubbles: Bubble[], needle: string) {
   return { hits, byKey }
 }
 
-export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
+export default function Chat({ kv, setKv, connect, announce, state, now, link, live }: ViewProps) {
   const signed = signedIn(kv)
   const providers = useProviders(kv)
   const push = usePush({ kv, setKv })
@@ -308,6 +309,7 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
           )}
         </div>
 
+        <DutySwitch live={live} kv={kv} />
         {signed && (
           <p className="chat-eta" title="피클 명령큐 감시기는 매시 :14 · :29 · :44 · :59(15분 주기)에 대기 지시를 수거합니다. 지금 이후 다음 경계로 계산한 예상 시각입니다.">
             {pickup}

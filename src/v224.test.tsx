@@ -77,10 +77,11 @@ describe('v2.24.0 0원 무료 AI 4종 독립 연동 상태', () => {
     await openSigned('org')
     const card = (name: string) => screen.getByRole('list', { name: '전사 조직도' }).querySelector(`a[aria-label="${name}, 화면 열기"]`)!.parentElement!
     const badges = (name: string) => [...within(card(name)).getByRole('group', { name: `${name} 담당 AI` }).querySelectorAll('.ai-badge')].map((b) => b.textContent)
-    await waitFor(() => expect(badges('정보부')).toEqual(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 독립 연동됨', 'Groq· 독립 연동됨']))
-    expect(badges('검수실')).toEqual(['GPT 닷츠· 연결됨', 'Workers AI· 도구', 'OpenRouter :free· 독립 연동됨', '어사이드· 미연결'])
+    // 가짜 서버에는 피클만 연결돼 있어 듀엣과 닷츠는 미연결이다.
+    await waitFor(() => expect(badges('정보부')).toEqual(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 독립 연동됨', 'Groq· 독립 연동됨', '클로드 듀엣· 미연결']))
+    expect(badges('검수실')).toEqual(['GPT 닷츠· 미연결', 'Workers AI· 도구', 'OpenRouter :free· 독립 연동됨', '어사이드· 미연결', '클로드 듀엣· 미연결'])
     expect(badges('영상·미디어부')).toEqual(['클로드 코드· 도구', '내장 AI· 도구', 'Google Flow· 수동', 'Groq· 독립 연동됨'])
-    expect(badges('공모전·전략부')).toEqual(['Claude Code· 도구', 'Gamma· 독립 연동됨'])
+    expect(badges('공모전·전략부')).toEqual(['Claude Code· 도구', 'Gamma· 독립 연동됨', '클로드 듀엣· 미연결'])
     expect(badges('커리어·학습부')).toEqual(['Claude Code· 도구', '피클· 연결됨', 'Gamma· 독립 연동됨'])
     for (const name of ['정보부', '검수실', '영상·미디어부', '공모전·전략부', '커리어·학습부']) {
       expect(card(name).querySelector('.ai-badge.independent')).toBeTruthy()

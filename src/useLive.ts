@@ -4,7 +4,7 @@ import type { ViewProps } from './App'
 import type { LiveAutonomy } from './autonomy'
 import type { Probe, Probes } from './diagnose'
 import { api } from './kv'
-import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
+import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, isPinned, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
 import { isRecord } from './logic'
 import { SYNC, loadState, type Key, type State } from './storage'
 
@@ -83,8 +83,8 @@ export interface LiveControl extends Live {
   settle: (side: 'server' | 'mine') => void
   /** AI의 연결 코드(서열 3종)나 MCP 키(aside·dots)를 만들거나 끊는다. 만들었으면 코드를, 실패했으면 null을 준다. */
   setAgent: (ai: AssistantId, on: boolean) => Promise<string | null>
-  /** 총괄을 한 AI로 고정하거나(ai) 자동 복귀로 되돌린다(null). */
-  pin: (ai: LeadId | null) => Promise<void>
+  /** 총괄을 한 AI로 고정하거나(ai) 자동 복귀로 되돌린다(null). 서버의 답에서 바뀐 것을 확인했을 때만 true다. */
+  pin: (ai: LeadId | null) => Promise<boolean>
   /** GPT 검수나 Gemini 조사를 맡기고 바로 새로 읽는다. */
   call: (path: 'review' | 'research', body: { id: string; text?: string }) => Promise<void>
   /** 30초를 기다리지 않고 지금 한 번 맞춘다. */
@@ -117,6 +117,8 @@ export function useLive({ state, token, setToken, expire, update, announce, back
   const [called, setCalled] = useState(0)
   const [probes, setProbes] = useState<Probes>({})
   const busy = useRef<Promise<unknown> | null>(null)
+  /** 총괄을 바꿀 때마다 는다. 바꾸기 전에 물어본 늦은 답이 바뀐 총괄을 되돌려 보이지 않게 한다. */
+  const pins = useRef(0)
   const choice = useRef<'server' | 'mine' | null>(null)
   /** 자동 복구(새로고침·재진입)로 켠 것이면 첫 응답이 와도 ‘실시간 연결을 켰습니다’를 알리지 않는다. */
   const quietStart = useRef(false)
@@ -125,7 +127,7 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     announce(error, true) // 다른 화면에 있어도 알린다.
   }
 
-  const receive = useEffectEvent(({ rev, base }: { rev: number; base: Items }, sent: Change[], { data, error, denied }: Awaited<ReturnType<typeof exchange>>) => {
+  const receive = useEffectEvent(({ rev, base }: { rev: number; base: Items }, sent: Change[], pinned: number, { data, error, denied }: Awaited<ReturnType<typeof exchange>>) => {
     if (!live.on) return // 기다리는 동안 끊었다.
     if (denied) expire()
     if (error && denied && live.at) return halt(error)
@@ -161,8 +163,9 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       if (!quietStart.current) announce('실시간 연결을 켰습니다.')
       quietStart.current = false
     }
-    rememberDuty(data.duty)
-    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty, autonomy: data.autonomy ?? null })
+    const duty = pinned === pins.current ? data.duty : live.duty
+    rememberDuty(duty)
+    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty, autonomy: data.autonomy ?? null })
   })
 
   const sync = useEffectEvent(async () => {
@@ -172,12 +175,13 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     const { state: now, corrupted } = loadState()
     if (corrupted.length) last = loadSync() // 맞추는 키가 손상됐으면 loadState가 비웠다. 읽지 못한 항목을 지운 것으로 보내지 않고 서버에서 다시 받는다.
     const sent = portion(pending(last.base, flatten(now)))
+    const pinned = pins.current
     const asked = timed(exchange(token, last.rev, sent))
     busy.current = asked
     const [reply, probe] = await asked
     busy.current = null
     setProbes((p) => ({ ...p, live: probe }))
-    receive(last, sent, reply)
+    receive(last, sent, pinned, reply)
   })
 
   useEffect(() => {
@@ -230,11 +234,19 @@ export function useLive({ state, token, setToken, expire, update, announce, back
     },
     pin: async (ai) => {
       const { data, error } = await pinActing(token, ai)
-      if (!data) return announce(error!, true)
-      const duty = readActing(data)
-      if (duty) rememberDuty(duty) // 새로고침해도 바뀐 총괄을 첫 화면부터 보여 준다.
-      setLive((l) => ({ ...l, duty: duty ?? l.duty }))
-      announce(ai ? `총괄을 ${aiName(ai)}로 고정했습니다. 풀 때까지 신호가 끊겨도 바뀌지 않습니다.` : '고정을 풀었습니다. 신호가 있는 가장 높은 순위가 총괄을 맡습니다.')
+      pins.current++
+      const duty = data && readActing(data)
+      if (duty) {
+        rememberDuty(duty) // 새로고침해도 바뀐 총괄을 첫 화면부터 보여 준다.
+        setLive((l) => ({ ...l, duty }))
+      }
+      if (!duty || !isPinned(duty, ai)) {
+        announce(error ?? '서버가 총괄을 바꿨다고 확인해 주지 않았습니다. 지금 총괄을 다시 읽습니다.', true)
+        setCalled((n) => n + 1) // 답만 늦고 서버에서는 바뀌었을 수 있다.
+        return false
+      }
+      announce(ai ? `총괄을 ${aiName(ai)}${ai === 'claude' ? '으로' : '로'} 고정했습니다. 풀 때까지 신호가 끊겨도 바뀌지 않습니다.` : '고정을 풀었습니다. 신호가 있는 가장 높은 순위가 총괄을 맡습니다.')
+      return true
     },
     call: async (path, body) => {
       const { error } = await helper(token, path, body)

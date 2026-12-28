@@ -219,6 +219,8 @@ export async function exchange(token: string, since: number, changes: Change[]):
 /** AI의 연결 코드(또는 MCP 키)를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
 export const agentKey = (token: string, ai: AssistantId, on: boolean) => post('agent/key', token, { ai, on })
 /** 총괄을 한 AI로 고정하거나, null로 풀어 자동 복귀로 되돌린다. */
+/** 총괄이 부탁한 대로인지. null은 자동 교대다. */
+export const isPinned = ({ acting, auto }: LiveActing, ai: LeadId | null) => (ai ? !auto && acting === ai : auto)
 export const pinActing = (token: string, ai: LeadId | null) => post('agent/acting', token, { ai })
 /** 서버에 GPT 검수(review)나 Gemini 조사(research)를 맡긴다. 검수는 답을 받을 때까지 기다린다. */
 export const helper = (token: string, path: 'review' | 'research', body: { id: string; text?: string }) => post(path, token, body, 30_000)

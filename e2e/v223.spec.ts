@@ -30,7 +30,7 @@ test('v2.23.0 조직도: 카드마다 산하 팀 알약 칩과 담당 AI 색 배
 
   // 담당 AI 배지: 종류별 클래스가 다르다
   const badgeOf = (name: string) => card(name).locator('.ai-badge')
-  await expect(badgeOf('검수실')).toHaveText(['GPT 닷츠· 연결됨', 'Workers AI· 도구', 'OpenRouter :free· 확인 전', '어사이드· 미연결'])
+  await expect(badgeOf('검수실')).toHaveText(['GPT 닷츠· 연결됨', 'Workers AI· 도구', 'OpenRouter :free· 확인 전', '어사이드· 미연결', '클로드 듀엣· 연결됨'])
   await expect(badgeOf('검수실').nth(0)).toHaveClass(/connected/)
   await expect(badgeOf('검수실').nth(1)).toHaveClass(/tool/)
   await expect(badgeOf('검수실').nth(2)).toHaveClass(/independent/)
@@ -39,8 +39,8 @@ test('v2.23.0 조직도: 카드마다 산하 팀 알약 칩과 담당 AI 색 배
   await expect(badgeOf('영상·미디어부').nth(2)).toHaveClass(/manual/)
   await expect(badgeOf('영상·미디어부').nth(3)).toHaveClass(/independent/)
   await expect(badgeOf('커리어·학습부')).toHaveText(['Claude Code· 도구', '피클· 연결됨', 'Gamma· 확인 전'])
-  await expect(badgeOf('정보부')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 확인 전', 'Groq· 확인 전'])
-  await expect(tree.locator('.ai-badge')).toHaveCount(26)
+  await expect(badgeOf('정보부')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 확인 전', 'Groq· 확인 전', '클로드 듀엣· 연결됨'])
+  await expect(tree.locator('.ai-badge')).toHaveCount(30)
 
   // 배지 색 안내
   const legend = page.getByRole('list', { name: '담당 AI 배지 안내' })
@@ -95,12 +95,12 @@ test.describe('v2.23.0 부 상세 화면 머리말', () => {
     await expect(panel.getByRole('button', { name: '해외 대학원팀 지시' })).toBeVisible()
   })
 
-  test('정보부: 산하 4팀 설명과 담당 AI 4종(Claude · Workers AI · Gemini · Groq)을 머리말에 보여 준다', async ({ page }) => {
+  test('정보부: 산하 4팀 설명과 담당 AI 5종(Claude · Workers AI · Gemini · Groq · 클로드 듀엣)을 머리말에 보여 준다', async ({ page }) => {
     await page.goto('/#/intel')
     const staff = page.getByRole('heading', { level: 2, name: '정보부' }).locator('..').getByRole('group', { name: '산하 팀과 담당 AI' })
     await expect(staff.locator('.unit-team-list > li')).toHaveCount(4)
     for (const text of ['OSINT팀', 'GEOINT·IMINT팀', '재난정보팀', '사이버방어팀', 'Claude', 'Workers AI', 'Gemini', 'Groq']) await expect(staff).toContainText(text)
-    await expect(staff.locator('.unit-ai-list .ai-badge')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 확인 전', 'Groq· 확인 전'])
+    await expect(staff.locator('.unit-ai-list .ai-badge')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 확인 전', 'Groq· 확인 전', '클로드 듀엣· 연결됨'])
   })
 
   test('실익관리부: 마케팅팀 (예비 · 휴면) 설명과 무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적을 머리말에 적는다', async ({ page }) => {

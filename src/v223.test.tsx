@@ -54,12 +54,15 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
   it('담당 AI를 실제 연결된 AI(연결됨)와 도구·수동·미연결로 정직하게 나눈다', () => {
     expect(AI_KINDS).toEqual(['connected', 'independent', 'tool', 'manual', 'unconnected'])
     expect(AI_KIND_LABEL).toEqual({ connected: '연결됨', independent: '독립 연동', tool: '도구', manual: '수동', unconnected: '미연결' })
-    expect(kinds('qa')).toEqual([['GPT 닷츠', 'connected'], ['Workers AI', 'tool'], ['OpenRouter :free', 'independent'], ['어사이드', 'unconnected']])
+    expect(kinds('qa')).toEqual([['GPT 닷츠', 'connected'], ['Workers AI', 'tool'], ['OpenRouter :free', 'independent'], ['어사이드', 'unconnected'], ['클로드 듀엣', 'connected']])
     expect(kinds('dev')).toEqual([['Claude Code', 'tool']])
     expect(kinds('media')).toEqual([['클로드 코드', 'tool'], ['내장 AI', 'tool'], ['Google Flow', 'manual'], ['Groq', 'independent']])
-    expect(kinds('contest')).toEqual([['Claude Code', 'tool'], ['Gamma', 'independent']])
+    expect(kinds('contest')).toEqual([['Claude Code', 'tool'], ['Gamma', 'independent'], ['클로드 듀엣', 'connected']])
     expect(kinds('career')).toEqual([['Claude Code', 'tool'], ['피클', 'connected'], ['Gamma', 'independent']])
-    expect(kinds('intel')).toEqual([['Claude', 'tool'], ['Workers AI', 'tool'], ['Gemini', 'independent'], ['Groq', 'independent']])
+    expect(kinds('intel')).toEqual([['Claude', 'tool'], ['Workers AI', 'tool'], ['Gemini', 'independent'], ['Groq', 'independent'], ['클로드 듀엣', 'connected']])
+    expect(kinds('cost')).toEqual([['Workers AI', 'tool'], ['클로드 듀엣', 'connected']])
+    // 듀엣은 어느 부에서든 연결했을 때만 동작한다고 적는다
+    for (const id of ['contest', 'intel', 'cost', 'qa'] as const) expect(ORG_STAFF[id].ais.find((a) => a.aiId === 'claude')!.note).toContain('연결 시에만 동작')
     expect(kinds('schedule')).toEqual([['피클', 'connected']])
     expect(kinds('benefits')).toEqual([['피클', 'connected'], ['Workers AI', 'tool']])
     // 연결됨으로 적은 AI는 비서 AI 연결 id가 있다
@@ -102,6 +105,7 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
       ['Workers AI', 'tool', '· 도구'],
       ['OpenRouter :free', 'independent', '· 확인 전'],
       ['어사이드', 'unconnected', '· 미연결'],
+      ['클로드 듀엣', 'connected', '· 연결됨'],
     ])
     expect(badges('영상·미디어부')).toEqual([
       ['클로드 코드', 'tool', '· 도구'],
@@ -119,6 +123,7 @@ describe('v2.23.0 조직도 산하 팀 칩과 담당 AI 배지', () => {
       ['Workers AI', 'tool', '· 도구'],
       ['Gemini', 'independent', '· 확인 전'],
       ['Groq', 'independent', '· 확인 전'],
+      ['클로드 듀엣', 'connected', '· 연결됨'],
     ])
 
     // 열한 실·부 카드 모두에 산하 팀 칸과 담당 AI 배지가 있다

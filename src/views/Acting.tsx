@@ -5,7 +5,7 @@ import type { ViewProps } from '../App'
 import { AUTONOMY_TIERS, isAutonomyLogEntry, tierShort, type AutonomyLogEntry } from '../autonomy'
 import { modeOf } from '../data'
 import { api, signedIn } from '../kv'
-import type { LiveActing } from '../live'
+import { isPinned, type LiveActing } from '../live'
 import { kstMinute } from '../logic'
 
 const TTL_MINUTES = HEARTBEAT_TTL_MS / 60_000
@@ -163,6 +163,38 @@ export function ActingPicker(props: ViewProps) {
           : signed
             ? '지금 총괄은 실시간 연결을 켜면 확인합니다. 고정은 지금 눌러도 됩니다.'
             : '로그인하면 앱 설정 화면에서 총괄 AI를 직접 고르고 자동 교대로 되돌릴 수 있어요.'}
+      </p>
+    </div>
+  )
+}
+
+const SWITCH: { id: LiveActing['acting'] | null; label: string }[] = [...RANKS.slice(0, 2).map(({ id, short }) => ({ id, label: short })), { id: null, label: '자동' }]
+
+/** 첫 화면(채팅)과 상황판 맨 위의 한 번 터치 교대. 서버가 확인해 준 총괄만 눌린 것으로 보인다. */
+export function DutySwitch({ live, kv }: Pick<ViewProps, 'live' | 'kv'>) {
+  const [busy, setBusy] = useState<string>()
+  const [failed, setFailed] = useState<{ id: LiveActing['acting'] | null; label: string }>()
+  const { duty } = live
+  if (!signedIn(kv)) return null
+  const pick = async (to: (typeof SWITCH)[number]) => {
+    setBusy(to.label)
+    setFailed(undefined)
+    if (!(await live.pin(to.id))) setFailed(to)
+    setBusy(undefined)
+  }
+  const now = duty ? `${live.at ? '지금' : '마지막 확인'} ${shortOf(duty.acting)} 총괄 · ${duty.auto ? '자동 교대' : '고정'}` : '지금 총괄 확인 전'
+  const missed = failed && !(duty && isPinned(duty, failed.id)) // 다시 읽어 보니 바뀌어 있으면 실패 안내를 거둔다.
+  return (
+    <div className="duty-switch" role="group" aria-label="총괄 한 번에 교대">
+      <div className="duty-picks">
+        {SWITCH.map((to) => (
+          <button key={to.label} type="button" aria-pressed={Boolean(duty && isPinned(duty, to.id))} aria-label={to.id ? `총괄을 ${to.label}${to.id === 'claude' ? '으로' : '로'} 바꾸기` : '자동 교대로 되돌리기'} disabled={Boolean(busy)} onClick={() => void pick(to)}>
+            {to.label}
+          </button>
+        ))}
+      </div>
+      <p className={missed ? 'error' : undefined} role="status">
+        {busy ? `${busy} 전환 중…` : missed ? `${failed.label} 전환 실패 · ${now}` : now}
       </p>
     </div>
   )

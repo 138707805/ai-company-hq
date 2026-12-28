@@ -70,6 +70,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
       { name: 'Workers AI', kind: 'tool', note: '0원 보조 검수' },
       { name: 'OpenRouter :free', kind: 'independent', provider: 'openrouter', note: '교차 검수 · Venice 대체 오픈웨이트 백업 · 0원 폴백 3순위 (:free 모델만)' },
       { name: '어사이드', kind: 'unconnected', aiId: 'aside', note: '교차 검수 후보 — 연동 준비됨 (미연결)' },
+      { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '피클·클로드 코드가 만든 결과 재확인 — 연결 코드, 연결 시에만 동작' },
     ],
   },
   legal: {
@@ -91,6 +92,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
     ais: [
       { name: 'Claude Code', kind: 'tool', note: 'Opus 5.6 엑스트라 · 공모전 탐색·제안서·모의심사' },
       { name: 'Gamma', kind: 'independent', provider: 'gamma', note: '발표 자료(프레젠테이션) 생성 (Cloudflare 서버 시크릿)' },
+      { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '자료 조사·제안서 초안·마감 알림 — 연결 코드, 연결 시에만 동작' },
     ],
   },
   media: {
@@ -125,6 +127,7 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
       { name: 'Workers AI', kind: 'tool', note: '0원 공개 피드 요약' },
       { name: 'Gemini', kind: 'independent', provider: 'gemini', note: '공개 자료 조사 · 0원 폴백 4순위 (Cloudflare 서버 시크릿)' },
       { name: 'Groq', kind: 'independent', provider: 'groq', note: '공개 요약 · 0원 폴백 2순위 (Cloudflare 서버 시크릿)' },
+      { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '뉴스·공개 자료 조사와 요약 — 연결 코드, 연결 시에만 동작' },
     ],
   },
   schedule: {
@@ -139,7 +142,10 @@ export const ORG_STAFF: Record<UnitId, OrgStaff> = {
   cost: {
     teams: [],
     tools: ['Cloudflare 한도 알림', 'GitHub Actions 사용량', '0원 모드 게이트'],
-    ais: [{ name: 'Workers AI', kind: 'tool', note: '0원 집계·브리핑 보조' }],
+    ais: [
+      { name: 'Workers AI', kind: 'tool', note: '0원 집계·브리핑 보조' },
+      { name: '클로드 듀엣', kind: 'connected', aiId: 'claude', note: '앱별 오류·사용 한도 점검 — 연결 코드, 연결 시에만 동작' },
+    ],
   },
   benefits: {
     teams: [{ name: '마케팅팀', state: 'reserved', note: '재직 중(겸직 안전선)에는 시장조사·가격 가설·소개 문구 초안만 준비하고, 퇴직·사업자 등록 후 실전 가동' }],
