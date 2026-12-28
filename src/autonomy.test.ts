@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FAILOVER_COOLDOWN_MS, coalesceTransitions, nextTransition, transitionDetail, type Duty, type LastTransition, type Transition } from './acting'
+import { FAILOVER_COOLDOWN_MS, coalesceTransitions, isTransition, nextTransition, transitionDetail, type Duty, type LastTransition, type Transition } from './acting'
 import type { LeadId } from './agents'
 import {
   AUTONOMY_TIERS,
@@ -134,6 +134,9 @@ describe('핑퐁 방지 쿨다운과 테스트 전환', () => {
     expect(t.detail).toContain('인계 업무 2건')
     expect(transitionDetail('timeout', 'pickle', 'muse', 0)).toContain('피클 신호 15분 경과')
     expect(transitionDetail('failback', 'muse', 'pickle', 1)).toContain('피클 신호 복귀')
+    // v2.26.0 이전에 남은 행(detail·source가 null)도 화면이 읽을 수 있어야 한다.
+    expect(isTransition({ from: 'pickle', to: 'claude', at: isoAgo(1), reason: 'timeout', source: 'real', detail: null })).toBe(true)
+    expect(isTransition({ from: 'pickle', to: 'claude', at: isoAgo(1), reason: 'timeout', source: null, detail: undefined })).toBe(true)
   })
 })
 
