@@ -268,8 +268,12 @@ export default function ActingPanel(props: ViewProps) {
             {shownDecisions.map((l) => (
               <li key={l.id}>
                 <div>
-                  <b>{actorLabel(l.actor)}</b> <span className={`badge tier-${l.tier}`}>{tierShort(l.tier)}</span>{' '}
-                  {l.source === 'test' && <span className="badge">테스트</span>} <span>{l.commandPreview}</span>
+                  <span className="autonomy-entry-head">
+                    <b>{actorLabel(l.actor)}</b>
+                    <span className={`badge tier-${l.tier}`}>{tierShort(l.tier)}</span>
+                    {l.source === 'test' && <span className="badge">테스트</span>}
+                    <span className="autonomy-preview">{l.commandPreview}</span>
+                  </span>
                   <small>왜 {l.why} · 결정 {l.decision} · 실행 {l.actionTaken} · 남은 위험 {l.remainingRisk}</small>
                   {l.inferredIntent && <small>{l.inferredIntent}</small>}
                 </div>

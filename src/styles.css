@@ -944,9 +944,9 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 /* v2.26.0 3색 자율 판단 기준표·최근 판단 로그(390px에서도 넘침 0) */
 .autonomy { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .autonomy-tiers { display: grid; gap: 4px; font-size: 0.8125rem; }
-.autonomy-tiers li { display: grid; grid-template-columns: 8px auto 1fr; align-items: baseline; gap: 0 6px; line-height: 1.5; }
+.autonomy-tiers li { display: grid; grid-template-columns: 8px auto 1fr; align-items: start; gap: 0 6px; line-height: 1.5; }
 .autonomy-tiers small { color: var(--muted); font-size: 0.8125rem; }
-.tier-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); align-self: center; }
+.tier-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--idle); align-self: start; }
 .tier-dot.green { background: var(--ok); }
 .tier-dot.yellow { background: var(--gold); }
 .tier-dot.red { background: var(--hot); }
@@ -957,8 +957,11 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .autonomy-log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .autonomy-log-head .tiny { flex: none; padding: 0 10px; font-size: 0.75rem; white-space: nowrap; }
 .autonomy-log li { padding: 8px 0; align-items: flex-start; }
-.autonomy-log div { display: grid; gap: 2px; min-width: 0; }
-.autonomy-log .badge { padding: 0 7px; font-size: 0.6875rem; line-height: 20px; white-space: normal; }
+.autonomy-log div { display: grid; gap: 2px; min-width: 0; width: 100%; }
+.autonomy-log .autonomy-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.autonomy-log .autonomy-entry-head b { margin: 0; }
+.autonomy-log .autonomy-preview { min-width: 0; overflow-wrap: anywhere; }
+.autonomy-log .badge { flex: none; padding: 0 7px; font-size: 0.6875rem; line-height: 20px; white-space: normal; }
 .autonomy-log small { display: block; color: var(--label); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
 .autonomy-test { display: grid; gap: 6px; justify-items: start; font-size: 0.8125rem; }
 .autonomy-test .tiny { padding: 0 10px; font-size: 0.75rem; white-space: nowrap; }
