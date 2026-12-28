@@ -43,8 +43,8 @@ export const isTransition = (v: unknown): v is Transition =>
   isLead(v.to) &&
   typeof v.at === 'string' &&
   Object.hasOwn(REASONS, String(v.reason)) &&
-  (v.source === undefined || v.source === 'real' || v.source === 'test') &&
-  (v.detail === undefined || (typeof v.detail === 'string' && v.detail.length <= 120))
+  (v.source === undefined || v.source === null || v.source === 'real' || v.source === 'test') &&
+  (v.detail === undefined || v.detail === null || (typeof v.detail === 'string' && v.detail.length <= 120))
 
 export const rankOf = (id: LeadId) => RANKS.find((a) => a.id === id)!.rank
 /** 신호가 끊긴 것으로 보기까지 남은 시간(ms). 다녀간 적이 없으면 null, 끊겼으면 음수다. */
