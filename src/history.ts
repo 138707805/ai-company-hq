@@ -11,7 +11,11 @@ export interface Filter {
 }
 export interface Route extends Filter {
   tab: TabId
+  /** v2.26.1 `#/wall`: 크롬(헤더·탭바·푸터)을 모두 숨긴 AMOLED 검정 조직도 배경화면 모드. 탭은 기본 채팅으로 둔다. */
+  wall?: boolean
 }
+/** 배경화면 모드의 주소. 탭 17개(TAB_IDS)에는 넣지 않는다. */
+export const WALL_HASH = '#/wall'
 /** 뒤로가기가 돌아오는 화면. 첫 화면인 채팅이 맨 아래, 상황판(개요)이 그 위, 조직도가 그 위이고, 나머지 화면은 그 위에 하나만 놓인다. */
 export type Root = Extract<TabId, 'chat' | 'overview' | 'org'>
 const ROOTS: readonly Root[] = ['chat', 'overview', 'org']
@@ -26,7 +30,8 @@ export type Step = { go: number } | { push: Entry } | { replace: Entry }
 const FILTERS = { status: STATUSES, division: DIVISIONS.map((d) => d.id), tag: TAGS } as const
 const FILTER_KEYS = Object.keys(FILTERS) as (keyof Filter)[]
 
-export function hashOf(tab: TabId, filter: Filter = {}) {
+export function hashOf(tab: TabId, filter: Filter & { wall?: boolean } = {}) {
+  if (filter.wall) return WALL_HASH
   const query = new URLSearchParams(FILTER_KEYS.flatMap((key) => (filter[key] ? [[key, filter[key]]] : []))).toString()
   return `#/${tab}${query && `?${query}`}`
 }
@@ -62,6 +67,7 @@ function movedTab(hash: string) {
 
 export function readEntry(hash: string, state: Partial<Pick<Entry, 'layer' | 'base'>> | null): Entry {
   const { layer = 0, base = [] } = state ?? {}
+  if (hash === WALL_HASH) return { tab: 'chat', wall: true, layer, base }
   const moved = movedTab(hash)
   return moved ? { tab: moved, layer, base } : { tab: parseHash(hash) ?? 'chat', layer, base, ...parseFilter(hash) }
 }

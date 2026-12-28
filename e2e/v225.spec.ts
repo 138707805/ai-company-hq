@@ -64,12 +64,12 @@ test('v2.25.0 권한대행 설정: 총괄 AI 직접 선택과 자동 교대 ON�
   const region = page.getByRole('region', { name: '권한대행 설정' })
   const picker = region.getByRole('group', { name: '총괄 AI 직접 선택' })
   await expect(picker).toBeVisible()
-  await expect(page.locator('.mode-now')).toHaveText(/지금 피클 총괄/)
+  await expect(page.locator('.mode-now')).toHaveText(/대행 ON · 피클/)
   await expect(picker.getByRole('button', { name: '자동 교대 ON' })).toHaveAttribute('aria-pressed', 'true')
   for (const name of ['피클 (1순위)', '클로드 듀엣 (2순위)', '뮤즈 (3순위)', 'GPT 닷츠 (4순위)']) await expect(picker.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
 
   await picker.getByRole('button', { name: '뮤즈 (3순위)' }).click()
-  await expect(page.locator('.mode-now')).toHaveText(/지금 뮤즈 총괄/)
+  await expect(page.locator('.mode-now')).toHaveText(/수동 · 뮤즈/)
   await expect(page.getByRole('dialog')).toHaveCount(0) // 확인창 없이 바로 고정
   await expect(picker.getByRole('button', { name: '뮤즈 (3순위)' })).toHaveAttribute('aria-pressed', 'true')
   await expect(picker.getByRole('button', { name: '자동 교대 ON' })).toHaveAttribute('aria-pressed', 'false')
@@ -78,7 +78,7 @@ test('v2.25.0 권한대행 설정: 총괄 AI 직접 선택과 자동 교대 ON�
   expect(pins).toEqual(['muse'])
 
   await picker.getByRole('button', { name: '자동 교대 ON' }).click()
-  await expect(page.locator('.mode-now')).toHaveText(/지금 피클 총괄/)
+  await expect(page.locator('.mode-now')).toHaveText(/대행 ON · 피클/)
   await expect(picker.getByRole('button', { name: '자동 교대 ON' })).toHaveAttribute('aria-pressed', 'true')
   await expect(picker).toContainText('지금: 자동 교대 ON')
   expect(pins).toEqual(['muse', null])

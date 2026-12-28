@@ -87,6 +87,10 @@ export default function Org({ state, update, announce, now, link, live, kv }: Vi
       </OrgTree>
       <OrgAiLegend />
       <DispatchTable />
+      {/* v2.26.1: 조직도 칸의 Tab 순서를 건드리지 않게 맨 아래에 작은 링크 하나만 둔다 */}
+      <p className="wall-open-line">
+        <a className="live org-open wall-open" {...link({ tab: 'chat', wall: true })} aria-label="조직도 배경화면 모드 열기">배경화면 모드 열기</a>
+      </p>
     </>
   )
 }

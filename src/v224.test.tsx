@@ -180,7 +180,7 @@ describe('v2.24.0 실시간 연결 자동 ON · 안내 없음 · 총괄 깜빡�
     await openSigned('overview')
     await waitFor(() => expect(paths).toContain('/api/live'))
     expect(screen.queryByText('실시간 연결을 켰습니다.')).toBeNull()
-    await waitFor(() => expect(document.querySelector('.mode-now')).toHaveTextContent('지금 피클 총괄'))
+    await waitFor(() => expect(document.querySelector('.mode-now')).toHaveTextContent('대행 ON · 피클'))
   })
 
   it('직접 OFF로 끈 기기는 새로 열어도 꺼져 있고, 직접 ON을 누를 때만 짧게 알린다', async () => {
@@ -212,7 +212,7 @@ describe('v2.24.0 실시간 연결 자동 ON · 안내 없음 · 총괄 깜빡�
     jar.cookie = `hq_session=${(await signSession(TOKEN, Date.now())).value}`
     open('overview')
     // 첫 렌더부터 (응답 전) 캐시한 총괄을 보여 준다.
-    expect(document.querySelector('.mode-now')).toHaveTextContent('지금 피클 총괄')
+    expect(document.querySelector('.mode-now')).toHaveTextContent('대행 ON · 피클')
     expect(document.querySelector('.mode-now')).not.toHaveTextContent('총괄 미확인')
     expect(document.body).not.toHaveTextContent('실시간 연결을 켜면 확인합니다')
   })

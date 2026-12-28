@@ -3,7 +3,7 @@ import { version } from '../package.json'
 import CommandPanel, { type Posts } from './CommandPanel'
 import { divisionName, type ScreenCommand, type Target } from './commands'
 import ConfirmDialog from './ConfirmDialog'
-import { STATUS_LABEL, isUrgent, modeOf, type ModeId, type Project, type Status } from './data'
+import { STATUS_LABEL, modeOf, type ModeId, type Project, type Status } from './data'
 import { focusSoon } from './focus'
 import { hashOf, type Route, type TabId } from './history'
 import { api, linkAfter, login, logout as endSession, session, SIGNED_OUT, signedIn, UNAUTHORIZED, type Kv, type Reply } from './kv'
@@ -16,7 +16,7 @@ import { isOpen, judged, qaItems, requested, statusAfter, type QaEntry, type QaI
 import { autoAdvanced } from './relay'
 import { DEFAULTS, clearState, exportJson, loadState, parseImport, saveKey, KEYS, type Key, type State } from './storage'
 import { useLive, wantsLive, type LiveControl } from './useLive'
-import { headLabel } from './views/Acting'
+import { actingBadgeOf, openActingPanel } from './views/Acting'
 import Benefits from './views/Benefits'
 import Career from './views/Career'
 import Charter from './views/Charter'
@@ -35,6 +35,7 @@ import Qa from './views/Qa'
 import Schedule from './views/Schedule'
 import Security from './views/Security'
 import { UnitNav } from './views/Unit'
+import Wall from './views/Wall'
 
 /** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
 const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
@@ -338,6 +339,10 @@ export default function App() {
   }
 
   const shown = notice ?? (newer ? { text: `새 버전 v${newer}가 있어요`, error: false, held: undefined } : null)
+  const actingBadge = actingBadgeOf(state.acting, live.duty)
+
+  // v2.26.1 `#/wall`: 크롬(헤더·탭바·푸터·알림)을 모두 숨기고 AMOLED 검정 조직도 배경화면만 그린다.
+  if (route.wall) return <Wall state={state} kv={kv} live={live} link={link} />
 
   return (
     <>
@@ -357,9 +362,18 @@ export default function App() {
           <h1>
             <strong>범용 비서실</strong>
           </h1>
-          <p className={`badge mode-now ${isUrgent(state.mode) ? 'warn' : ''}`}>
-            <span className="sr">지금</span> {headLabel({ live })}
-          </p>
+          <a
+            className={`badge mode-now acting-badge tone-${actingBadge.tone}`}
+            href={hashOf('overview')}
+            aria-label={`${actingBadge.detail}. 권한대행 현황 열기`}
+            data-tone={actingBadge.tone}
+            onClick={(e) => {
+              link({ tab: 'overview' }).onClick(e)
+              openActingPanel()
+            }}
+          >
+            {actingBadge.label}
+          </a>
           <span className="badge" role="img" aria-label={`앱 버전 v${version}`} data-testid="app-version">v{version}</span>
         </div>
         <button type="button" className="theme" onClick={() => update('theme', theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}>
@@ -485,6 +499,7 @@ export default function App() {
           now={now}
           connect={connect}
           logout={logout}
+          live={live}
           posts={posts}
           setPosts={setPosts}
           send={(body) => record(state.mode === 'duet' ? { ...body, mode: 'assist' } : body)}

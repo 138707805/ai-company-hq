@@ -18,6 +18,8 @@ export interface Command {
   /** 배정한 도구. 1.1에서 남긴 지시에는 없다. */
   tool?: string
   projectId?: string
+  /** v2.26.1 긴급 명령. 서버가 즉시 1차 분류하고 대기열 맨 앞에 둔다. */
+  priority?: 'urgent'
   /** 서버의 명령 기록(KV)이 준 id. KV에 남긴 지시에만 있다. */
   remoteId?: string
 }
@@ -139,7 +141,7 @@ export const toolOf = (id: UnitId | null): string | undefined => unit(id)?.tool
 /** 화면과 복사에 쓰는 ‘담당 · 도구 · 맡길 AI’. 도구가 없는 예전 지시는 배정표를 따른다. */
 export const assignee = ({ division, tool = toolOf(division), ai = [] }: Pick<Command, 'division' | 'tool' | 'ai'>) => [divisionName(division), tool, ...ai.map(aiName)].filter(Boolean).join(' · ')
 
-export const addCommand = (log: Command[], text: string, now: number, target?: Target, ai: TaskAi[] = []): Command[] => [
+export const addCommand = (log: Command[], text: string, now: number, target?: Target, ai: TaskAi[] = [], priority?: 'urgent'): Command[] => [
   ...log,
   {
     id: `${now}-${log.length}`,
@@ -147,6 +149,7 @@ export const addCommand = (log: Command[], text: string, now: number, target?: T
     text: text.trim(),
     done: false,
     ...(ai.length && { ai }),
+    ...(priority === 'urgent' && { priority: 'urgent' as const }),
     ...(target ? { division: target.division, tool: toolOf(target.division), projectId: target.projectId } : assign(text)),
   },
 ]

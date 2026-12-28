@@ -97,7 +97,7 @@ test('v2.24.0 실시간 연결: 새로고침해도 스스로 켜지고, "실시�
   await page.goto('/#/security')
   await logIn(page)
   await go(page, 'overview')
-  await expect(page.locator('.mode-now')).toHaveText(/지금 피클 총괄/)
+  await expect(page.locator('.mode-now')).toHaveText(/대행 ON · 피클/)
   await expect(page.locator('.notice')).not.toContainText('실시간 연결을 켰습니다')
   await openBoardDetails(page)
   const live = page.getByRole('region', { name: '실시간 현황' })
@@ -112,7 +112,7 @@ test('v2.24.0 실시간 연결: 새로고침해도 스스로 켜지고, "실시�
   const before = liveCalls
   await page.reload()
   await expect.poll(() => liveCalls).toBeGreaterThan(before)
-  await expect(page.locator('.mode-now')).toHaveText(/지금 피클 총괄/)
+  await expect(page.locator('.mode-now')).toHaveText(/대행 ON · 피클/)
   await openBoardDetails(page)
   await expect(page.getByRole('region', { name: '실시간 현황' })).toContainText('마지막으로 받은 시각')
   await expect(page.getByRole('region', { name: '실시간 현황' }).getByRole('button', { name: '실시간 연결 켜기' })).toHaveCount(0)

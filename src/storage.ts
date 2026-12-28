@@ -105,6 +105,7 @@ const isCommand = (v: unknown): v is Command =>
   typeof v.done === 'boolean' &&
   isText(v.tool) &&
   isText(v.projectId) &&
+  (v.priority === undefined || v.priority === 'urgent') &&
   (v.remoteId === undefined || isRemoteId(v.remoteId))
 
 /** localStorage와 가져온 파일, 두 신뢰 경계가 같은 검사를 쓴다. */

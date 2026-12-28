@@ -285,6 +285,67 @@ export interface ArrivalResult {
   log?: AutonomyLogEntry
 }
 
+/** v2.26.1 긴급 명령(priority: urgent) 1차 접수·분류의 결과 */
+export interface UrgentIntake {
+  judged: Judged
+  status: string
+  entry: Record<string, unknown>
+}
+
+/** 지시 메모에 남기는 긴급 1차 분류 한 줄(원문 text는 그대로 둔다). */
+export function urgentNote(log: AutonomyLogEntry): string {
+  const parts = [`왜 ${log.why}`, ...(log.inferredIntent ? [log.inferredIntent] : []), `실행 ${log.actionTaken}`, `결과 ${log.result}`, ...(log.recommendedNext ? [`다음 ${log.recommendedNext}`] : []), `남은 위험 ${log.remainingRisk}`]
+  return cleanText(`[긴급] [${tierLabel(log.tier)}] ${parts.join(' · ')}`, 600)
+}
+
+/**
+ * v2.26.1 priority:'urgent' 명령의 즉시 1차 접수·분류.
+ * 규칙 분류(빨강은 AI 호출 0)와 0원 폴백 체인 초안(초록·노랑만)을 만들고 판단 감사 로그에 남긴다.
+ * 빨강 규정 위반은 상태를 blocked로 올린다(무조건 보류는 AI가 낮추지 못한다). 외부 부작용 없음.
+ */
+export async function urgentIntake(env: Env, kv: KV, id: string, text: string, now: number, actor = 'ceo'): Promise<UrgentIntake | null> {
+  const commandId = cleanText(id, 200)
+  const judged = await judge(env, { text, commandId: commandId || undefined, actor, source: 'manual', dryRun: false }, now)
+  const log = judged.log
+  const existing = await readAutonomyLogs(kv)
+  await kv.put(AUTONOMY_LOGS, JSON.stringify([...existing, log].slice(-MAX_AUTONOMY_LOGS)))
+  const raw = await read(kv, COMMANDS)
+  const list: unknown[] = Array.isArray(raw) ? raw : []
+  const entry = list.find((c): c is Record<string, unknown> => isRecord(c) && c.id === id)
+  if (!entry) return null
+  const current = typeof entry.status === 'string' ? entry.status : 'queued'
+  const status = log.tier === 'red' ? 'blocked' : current === 'queued' || current === 'blocked' ? current : 'queued'
+  entry.autonomy = {
+    tier: log.tier,
+    label: log.decision,
+    why: log.why,
+    ...(log.inferredIntent ? { inferredIntent: log.inferredIntent } : {}),
+    actionTaken: log.actionTaken,
+    result: log.result,
+    ...(log.recommendedNext ? { recommendedNext: log.recommendedNext } : {}),
+    remainingRisk: log.remainingRisk,
+    provider: log.provider,
+    source: log.source,
+    at: log.at,
+  }
+  entry.note = urgentNote(log)
+  entry.updatedAt = log.at
+  entry.status = status
+  await kv.put(COMMANDS, JSON.stringify(list.slice(-MAX_COMMANDS)))
+  if (env.HQ_DB) await syncBoard(env.HQ_DB, entry, now).catch(() => {})
+  return { judged, status, entry }
+}
+
+/** 긴급 1건을 BY 푸시로 즉시 시도한다(구독 0대·키 없음·실패는 조용히). */
+export async function notifyUrgent(env: Env, kv: KV, entry: Record<string, unknown>, judged: Judged, now: number): Promise<void> {
+  try {
+    const body = cleanText([judged.log.decision, judged.log.why, judged.draft].filter(Boolean).join(' · '), 200)
+    await pushAll(env, kv, { title: `[긴급] ${tierLabel(judged.log.tier)} · ${judged.log.commandPreview.slice(0, 30)}`, body: body || judged.log.commandPreview, url: '/', tag: `urgent:${cleanText(entry.id, 64)}` }, now)
+  } catch {
+    // 알림 실패가 접수·분류를 막지 않는다.
+  }
+}
+
 /**
  * 새 지시가 들어왔을 때의 무인 분류 한 걸음(최대 1건, 외부 부작용 없음).
  * 권한대행 ON(auto=true)이고 피클이 15분 넘게 끊겼거나 자동 대행 중일 때만 움직인다.
