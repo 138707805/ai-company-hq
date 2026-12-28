@@ -9,6 +9,7 @@ import type { DB } from '../src/boardSync'
 import { isMode, modeOf, type ModeId } from '../src/data'
 import { cleanNote, cleanText, isRecord } from '../src/logic'
 import { COMMANDS, applyCommandStatus, bearer, handoverPacketOf, json, limited, read, readBody as readJsonBody, sameSecret, synced, type Env, type Later } from './api/hq'
+import { handoverAutonomyOf } from './api/autonomy/engine'
 import { verifyAccessToken } from './oauth/[[route]]'
 
 const VERSION = pkg.version
@@ -70,7 +71,7 @@ const mcpTool = {
     name: 'hq_get_handover',
     title: '범용 비서실 인수인계 패킷',
     description:
-      '4각 교대근무 자동 인수인계 패킷을 읽습니다: 권한대행 서열(1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠), 지금 운영 모드·총괄, 진행 중 명령, 최근 완료·보류 명령, 절대 금지선(0원·전화·외부 최종 발송·소속기관 승인·삭제), 인수인계 메모. 개인 현황 비밀값은 들어 있지 않습니다. 읽기 전용입니다.',
+      '4각 교대근무 자동 인수인계 패킷을 읽습니다: 권한대행 서열(1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠), 지금 운영 모드·총괄, 진행 중 명령, 최근 완료·보류 명령, 절대 금지선(0원·전화·외부 최종 발송·소속기관 승인·삭제), 인수인계 메모. 3색 자율 판단 정책(autonomyPolicy·intentPrinciples)과 무인 판단 요약(unattendedSummary·recentDecisions: 초록·노랑·빨강 최근 10건의 실행·결과)을 함께 줍니다. 개인 현황 비밀값은 들어 있지 않습니다. 읽기 전용입니다.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: '인수인계 패킷 읽기', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -344,7 +345,8 @@ async function rpc(body: Record<string, unknown>, env: Env, caller: Caller, now:
       }
       if (params.name === 'hq_get_handover') {
         only(args, [])
-        return reply(id, toolResult(await handoverPacketOf(env, now)))
+        const [packet, autonomy] = await Promise.all([handoverPacketOf(env, now), handoverAutonomyOf(env.HQ_KV)])
+        return reply(id, toolResult({ ...packet, ...autonomy }))
       }
       if (params.name === 'hq_submit_report') return reply(id, await submitReport(args, env, caller, now, later))
     } catch (error) {

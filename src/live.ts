@@ -1,6 +1,7 @@
 // 지시·승인·검수·일정을 서버 DB와 항목 단위로 맞춘다. 화면(useLive.ts)과 functions/api/live.ts가 함께 쓴다.
 import { isTransition, type Heartbeat, type Transition } from './acting'
 import { isLead, reportId, type AssistantId, type LeadId } from './agents'
+import { readLiveAutonomy, type LiveAutonomy } from './autonomy'
 import { APPS } from './data'
 import type { UnitFreshness } from './freshness'
 import { UNAUTHORIZED } from './kv'
@@ -167,6 +168,8 @@ export interface LiveReply extends LiveActing {
   /** 브라우저가 마지막으로 KV에 동기화한 시각. 없으면 null */
   updatedAt: string | null
   freshness: UnitFreshness
+  /** v2.26.0 3색 자율 판단 정책·최근 실제 판단(기본 10건)·요약. 서버가 없으면 null */
+  autonomy?: LiveAutonomy | null
 }
 /** 총괄을 읽지 못하면 duty가 null이고, 화면이 운영 모드를 따른다. */
 type Received = Omit<LiveReply, keyof LiveActing> & { duty: LiveActing | null }
@@ -209,7 +212,9 @@ export async function exchange(token: string, since: number, changes: Change[]):
   const reply = await post('live', token, { since, changes })
   if (!reply.data) return reply
   const { rev, items, events, agents, checks } = reply.data
-  return Number.isInteger(rev) && isChanges(items) && [events, agents, checks].every(Array.isArray) ? { data: { ...(reply.data as unknown as LiveReply), duty: readActing(reply.data) } } : { error: '서버에 연결하지 못했습니다' }
+  return Number.isInteger(rev) && isChanges(items) && [events, agents, checks].every(Array.isArray)
+    ? { data: { ...(reply.data as unknown as LiveReply), duty: readActing(reply.data), autonomy: readLiveAutonomy(reply.data.autonomy) } }
+    : { error: '서버에 연결하지 못했습니다' }
 }
 /** AI의 연결 코드(또는 MCP 키)를 새로 만들거나(on) 끊는다. 만든 코드는 이 답에만 있다. */
 export const agentKey = (token: string, ai: AssistantId, on: boolean) => post('agent/key', token, { ai, on })

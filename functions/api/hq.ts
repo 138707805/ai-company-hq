@@ -30,8 +30,9 @@ import { isOpen, isVerdict, qaItems, type QaItem, type QaMark } from '../../src/
 import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
 import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRouterModel, type ChatProvider, type ProviderStatus } from '../../src/providers'
 import { pushAll, APP, noticeTitle } from './notify'
+import { handoverAutonomyOf, scheduleAutonomyArrival } from './autonomy/engine'
 
-interface KV {
+export interface KV {
   get(key: string): Promise<string | null>
   /** expirationTtl(초)은 Cloudflare KV가 지원한다. 시험의 가짜 KV는 그대로 무시해도 된다. */
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
@@ -438,7 +439,7 @@ export type Later = (job: Promise<unknown>) => void
 export const serveLater = (routes: [path: string, method: string, handle: (request: Request, env: Env, later?: Later) => Promise<Response>][]) => (context: { request: Request; env: Env; waitUntil?: Later }) =>
   serve(routes.map(([path, method, handle]): Route => [path, method, (request, env) => handle(request, env, context.waitUntil?.bind(context))]))(context)
 
-async function command(request: Request, env: Env): Promise<Response> {
+async function command(request: Request, env: Env, later?: Later): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
@@ -474,6 +475,8 @@ async function command(request: Request, env: Env): Promise<Response> {
     const saved = await read(kv, STATE)
     await kv.put(STATE, JSON.stringify({ ...(isRecord(saved) && saved), mode: body.mode })) // 다른 기기가 GET /api/state로 읽는다.
   }
+  // v2.26.0: 권한대행 ON이고 피클이 끊겼거나 자동 대행 중이면 새 지시를 무인 분류한다(응답 뒤, 최대 1건, 외부 부작용 없음).
+  if (action === 'instruct') scheduleAutonomyArrival(env, kv, entry, now, later)
   if (assisted) return json({ configured: true, ok: true, id, queued: entry, assist: await advise(env, kv, cleanText(body.text, MAX_TEXT), now) })
   return json({ configured: true, ok: true, id })
 }
@@ -868,7 +871,7 @@ async function handoverGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await authorize(request, env, now)
   if (allowed instanceof Response) return allowed
-  return json({ configured: true, packet: await handoverPacketOf(env, now) })
+  return json({ configured: true, packet: await handoverPacketOf(env, now), ...(await handoverAutonomyOf(allowed.kv)) })
 }
 
 const REPOS_KEY = REPOS_CACHE_KEY
@@ -1007,7 +1010,7 @@ async function chatLog(request: Request, env: Env): Promise<Response> {
  *   (GitHub 즉시 트리거는 저장소에 워크플로·토큰이 있을 때만 연결되어 있고, 없으면 15분 자동 수거 대기라고 정직하게 적는다.)
  * - 질문은 Workers AI 무료 바인딩이 있으면 1~3줄로 즉석 응대하고, 없거나 실패하면 규칙 기반 요약으로 답한다.
  */
-async function chatPost(request: Request, env: Env): Promise<Response> {
+async function chatPost(request: Request, env: Env, later?: Later): Promise<Response> {
   const now = Date.now()
   const accepted = await accept(request, env, now)
   if (accepted instanceof Response) return accepted
@@ -1039,6 +1042,8 @@ async function chatPost(request: Request, env: Env): Promise<Response> {
     const log = await read(kv, COMMANDS)
     await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
     const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: risky ? 'approval' : 'instruct', commandId: entry.id, text: risky ? HELD_NOTICE : instructAck(division, text) }
+    // v2.26.0: 위험으로 막히지 않은 대기 지시만, 권한대행 ON·피클 오프라인일 때 무인 분류한다.
+    if (!risky) scheduleAutonomyArrival(env, kv, entry, now, later)
     return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, status: entry.status, trigger: 'queue' })
   }
 

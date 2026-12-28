@@ -136,8 +136,12 @@ async function pin(request: Request, env: LiveEnv): Promise<Response> {
   if (!db) return json({ error: 'db_missing' }, 501)
   const { ai } = accepted.body
   if (ai !== null && !isLead(ai)) return json({ error: 'invalid_agent' }, 400)
+  // v2.26.0: 점검·스모크 전환은 source:'test'로 표시해 화면의 ‘테스트 이력 보기’ 뒤에만 보인다(기본 숨김).
+  if (accepted.body.source !== undefined && accepted.body.source !== 'test' && accepted.body.source !== 'real') return json({ error: 'invalid_source' }, 400)
+  const source = accepted.body.source === 'test' || request.headers.get('X-HQ-Test') === '1' ? 'test' : 'real'
   await run(db, ai ? ["INSERT OR REPLACE INTO acting_override (id, ai, at) VALUES ('now', ?1, ?2)", ai, new Date(now).toISOString()] : ['DELETE FROM acting_override'])
-  const { acting, auto, transitions }: LiveActing = await settle(db, now)
+  // CEO의 고정·해제는 쿨다운을 건너뛰고 즉시 반영한다(force).
+  const { acting, auto, transitions }: LiveActing = await settle(db, now, { force: true, source })
   return json({ ok: true, acting, auto, transitions })
 }
 

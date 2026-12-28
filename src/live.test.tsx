@@ -355,16 +355,20 @@ describe('실시간 연결', () => {
     await beat(claude, 'note', { text: '표 두 개가 남음' })
     await connect()
     const now = () => within(panel().getByRole('article', { name: '권한대행 현황' }))
-    const log = () => now().getAllByRole('listitem').map((li) => li.textContent)
+    const log = () => within(now().getByRole('list', { name: '최근 전환' })).getAllByRole('listitem').map((li) => li.textContent)
     expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('지금 총괄: 클로드 듀엣 (2순위) · 자동 복귀 ON')
     expect(now().getByText(/AI를 정하지 않은 지시의 담당은 피클입니다/)).toBeVisible()
     expect(now().getByRole('group', { name: '인수인계 메모' })).toHaveTextContent(/클로드 듀엣의 인수인계 메모.*표 두 개가 남음/)
-    expect(log()).toEqual([expect.stringMatching(/^피클 → 듀엣 · 신호 끊김 · 15:0\d KST$/)])
+    expect(log()).toEqual([expect.stringMatching(/^피클 → 듀엣 · 신호 끊김 · 15:0\d KST/)])
+    expect(log()[0]).toContain('인계 업무')
 
     await beat(pickle)
     await wait(30_000)
+    // v2.26.0: 자동 복귀는 5분 쿨다운으로 바로 되돌리지 않는다(핑퐁 방지).
+    expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('클로드 듀엣 (2순위) · 자동 복귀 ON')
+    await wait(5 * 60_000)
     await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('피클 (1순위) · 자동 복귀 ON'))
-    expect(log()[0]).toMatch(/^듀엣 → 피클 · 자동 복귀 · 15:0\d KST$/)
+    expect(log()[0]).toMatch(/^듀엣 → 피클 · 자동 복귀 · 15:0\d KST/)
 
     fireEvent.click(now().getByRole('button', { name: '뮤즈 수동 고정' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))

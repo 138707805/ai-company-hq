@@ -1,8 +1,10 @@
+import { useEffect, useState, type FormEvent } from 'react'
 import { HEARTBEAT_TTL_MS, REASONS, actingOf, queueMode, rankOf, type Duty } from '../acting'
-import { BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKS, RANKED, SEALED, SEALED_LABEL, aiName, headOf } from '../agents'
+import { BRIDGE, CEO_ONLY, MUSE_LIMIT, RANKS, RANKED, SEALED, SEALED_LABEL, aiName, headOf, isTaskAi, type TaskAi } from '../agents'
 import type { ViewProps } from '../App'
+import { AUTONOMY_TIERS, isAutonomyLogEntry, tierShort, type AutonomyLogEntry } from '../autonomy'
 import { modeOf } from '../data'
-import { signedIn } from '../kv'
+import { api, signedIn } from '../kv'
 import type { LiveActing } from '../live'
 import { kstMinute } from '../logic'
 
@@ -56,7 +58,7 @@ export const ActingRules = () => (
       <b>자동 승격</b> 연결한 상위 AI의 신호가 {TTL_MINUTES}분 넘게 끊기면 신호가 있는 다음 순위가 총괄을 맡습니다.
     </li>
     <li>
-      <b>자동 복귀</b> 상위 AI가 신호를 한 번만 보내면 대행을 바로 풀고 총괄을 돌려줍니다. 뮤즈 → 듀엣 → 피클 순서로 올라갑니다.
+      <b>자동 복귀</b> 상위 AI가 신호를 한 번만 보내면 대행을 바로 풀고 총괄을 돌려줍니다. 뮤즈 → 듀엣 → 피클 순서로 올라갑니다. 잦은 핑퐁은 5분 쿨다운으로 막습니다.
     </li>
     <li>
       <b>수동 고정</b> CEO가 한 AI로 고정하면 풀 때까지 바뀌지 않고, 풀면 바로 자동 복귀로 돌아갑니다.
@@ -142,9 +144,11 @@ export function ActingPicker(props: ViewProps) {
   )
 }
 
-/** 실시간 연결을 켠 동안의 지금 총괄, 최근 전환, 수동 고정 */
+const actorLabel = (actor: string) => (actor === 'ceo' ? '대표' : actor === 'auto' ? '자동 감지' : isTaskAi(actor) ? aiName(actor as TaskAi) : actor)
+
+/** 실시간 연결을 켠 동안의 지금 총괄, 최근 전환, 수동 고정, 3색 자율 판단 기준·최근 기록 */
 export default function ActingPanel(props: ViewProps) {
-  const { state, live, now, ask } = props
+  const { state, live, now, ask, kv } = props
   const { acting, auto, transitions, queue } = dutyOf(props)
   const taker = headOf(queue)
   const today = kstMinute(now).slice(0, 10)
@@ -152,6 +156,57 @@ export default function ActingPanel(props: ViewProps) {
     const stamp = kstMinute(Date.parse(at))
     return stamp.startsWith(today) ? stamp.slice(11) : stamp.slice(5)
   }
+  const signed = signedIn(kv)
+  const [showTest, setShowTest] = useState(false)
+  const [testLogs, setTestLogs] = useState<AutonomyLogEntry[] | null>(null)
+  const [loadingLogs, setLoadingLogs] = useState(false)
+  const [probe, setProbe] = useState('')
+  const [probeOpen, setProbeOpen] = useState(false)
+  const [probeBusy, setProbeBusy] = useState(false)
+  const [probeOut, setProbeOut] = useState<{ tier: string; text: string } | null>(null)
+
+  const testTransitionCount = transitions.filter((t) => t.source === 'test').length
+  const testDecisionCount = live.autonomy?.summary.testCount ?? 0
+  const hasTest = testTransitionCount > 0 || testDecisionCount > 0
+  const shownTransitions = showTest ? transitions : transitions.filter((t) => t.source !== 'test')
+  const recent = live.autonomy?.recentDecisions ?? []
+  const shownDecisions = showTest && testLogs ? testLogs.slice(0, 10) : recent
+
+  async function loadTestLogs() {
+    if (!signed) return
+    setLoadingLogs(true)
+    const { data } = await api('autonomy/logs?includeTest=1', kv.token)
+    setLoadingLogs(false)
+    if (data && Array.isArray(data.decisions)) setTestLogs((data.decisions as unknown[]).filter(isAutonomyLogEntry))
+  }
+  function toggleTest() {
+    const next = !showTest
+    setShowTest(next)
+    if (next && testLogs === null) void loadTestLogs()
+  }
+  async function classifyProbe(e: FormEvent) {
+    e.preventDefault()
+    const text = probe.trim()
+    if (!text || probeBusy || !signed) return
+    setProbeBusy(true)
+    setProbeOut(null)
+    const { data, error } = await api('autonomy/triage', kv.token, { text, source: 'test' })
+    setProbeBusy(false)
+    if (!data) {
+      setProbeOut({ tier: 'error', text: error ?? '분류하지 못했습니다.' })
+      return
+    }
+    const inferred = typeof data.inferredIntent === 'string' ? ` · ${data.inferredIntent}` : ''
+    setProbeOut({ tier: String(data.tier), text: `${String(data.label)} · 왜 ${String(data.reason)}${inferred}` })
+    if (showTest) void loadTestLogs()
+  }
+
+  // 테스트 기록 수가 늘면(다른 화면·기기에서 생김) 펼친 상태에서 한 번 다시 읽는다.
+  useEffect(() => {
+    if (showTest && testLogs !== null && live.autonomy && live.autonomy.summary.testCount > testLogs.filter((l) => l.source === 'test').length) void loadTestLogs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.autonomy?.summary.testCount])
+
   return (
     <article className="card stack acting-panel" aria-label="권한대행 현황">
       <h3>권한대행 현황</h3>
@@ -159,7 +214,8 @@ export default function ActingPanel(props: ViewProps) {
       <p className="note">
         {taker === acting
           ? 'AI를 정하지 않은 지시도 이 AI가 맡습니다.'
-          : `AI를 정하지 않은 지시의 담당은 ${aiName(taker)}입니다. 고른 운영 모드의 AI가 먼저이고, 그 AI가 연결된 뒤 신호가 ${TTL_MINUTES}분 넘게 끊겨야 넘어갑니다.`}
+          : `AI를 정하지 않은 지시의 담당은 ${aiName(taker)}입니다. 고른 운영 모드의 AI가 먼저이고, 그 AI가 연결된 뒤 신호가 ${TTL_MINUTES}분 넘게 끊겨야 넘어갑니다.`}{' '}
+        자동 판단은 권한대행 ON일 때만 합니다.
       </p>
       <div className="form-actions" role="group" aria-label="총괄 수동 고정">
         {RANKS.map((a) => (
@@ -169,12 +225,14 @@ export default function ActingPanel(props: ViewProps) {
         ))}
         <button type="button" className={auto ? undefined : 'primary'} disabled={auto} onClick={() => void live.pin(null)}>고정 해제</button>
       </div>
-      {transitions.length ? (
+      {shownTransitions.length ? (
         <ol className="orders" aria-label="최근 전환">
-          {transitions.map((t) => (
-            <li key={`${t.at}-${t.to}`}>
+          {shownTransitions.map((t, i) => (
+            <li key={`${t.at}-${t.to}-${i}`}>
               <span>
                 <b>{shortOf(t.from)} → {shortOf(t.to)}</b> · {REASONS[t.reason]} · <time dateTime={t.at}>{clock(t.at)} KST</time>
+                {t.source === 'test' && <> · <span className="badge">테스트</span></>}
+                {t.detail && <small className="transition-detail">{t.detail}</small>}
               </span>
             </li>
           ))}
@@ -182,6 +240,67 @@ export default function ActingPanel(props: ViewProps) {
       ) : (
         <p className="empty">아직 총괄이 바뀐 적이 없습니다.</p>
       )}
+
+      <section className="autonomy" aria-label="3색 자율 판단">
+        <h4>3색 자율 판단 기준</h4>
+        <ul className="autonomy-tiers" aria-label="3색 자율 판단 기준표">
+          {AUTONOMY_TIERS.map((t) => (
+            <li key={t.id}>
+              <span className={`tier-dot ${t.id}`} aria-hidden="true" />
+              <b>{t.label}</b> <small>{t.summary}</small>
+            </li>
+          ))}
+        </ul>
+        <p className="note">
+          규칙이 먼저입니다. 권한대행 ON일 때만 서버가 분류·초안을 만들고, 결과는 모두 최근 보고와 아래 로그에 남깁니다. 빨강은 AI가 낮추지 못합니다.
+        </p>
+
+        <div className="autonomy-log-head">
+          <h4>최근 자율 판단 로그</h4>
+          {hasTest && (
+            <button type="button" className="tiny" aria-pressed={showTest} onClick={toggleTest}>
+              테스트 이력 보기
+            </button>
+          )}
+        </div>
+        {shownDecisions.length ? (
+          <ol className="orders autonomy-log" aria-label="최근 자율 판단 로그">
+            {shownDecisions.map((l) => (
+              <li key={l.id}>
+                <div>
+                  <b>{actorLabel(l.actor)}</b> <span className={`badge tier-${l.tier}`}>{tierShort(l.tier)}</span>{' '}
+                  {l.source === 'test' && <span className="badge">테스트</span>} <span>{l.commandPreview}</span>
+                  <small>왜 {l.why} · 결정 {l.decision} · 실행 {l.actionTaken} · 남은 위험 {l.remainingRisk}</small>
+                  {l.inferredIntent && <small>{l.inferredIntent}</small>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="empty">{showTest && loadingLogs ? '테스트 이력을 불러오는 중입니다.' : '아직 자율 판단 기록이 없습니다.'}</p>
+        )}
+
+        <div className="autonomy-test">
+          <button type="button" className="tiny" aria-expanded={probeOpen} onClick={() => setProbeOpen((v) => !v)}>
+            지금 분류 테스트
+          </button>
+          {probeOpen && (
+            <>
+              <form onSubmit={(e) => void classifyProbe(e)}>
+                <input aria-label="분류 테스트 문장" placeholder="예: 카드 결제해 줘" value={probe} onChange={(e) => setProbe(e.target.value)} />
+                <button type="submit" disabled={!signed || probeBusy || !probe.trim()}>{probeBusy ? '분류 중' : '분류 테스트'}</button>
+              </form>
+              {probeOut && (
+                <p className={probeOut.tier === 'error' ? 'error' : 'autonomy-probe'} role="status">
+                  {probeOut.text}
+                </p>
+              )}
+              <p className="note">테스트 기록으로만 남고 실제 지시·보고·알림은 바뀌지 않습니다. 등록된 테스트 이력은 ‘테스트 이력 보기’에만 보입니다.</p>
+            </>
+          )}
+        </div>
+      </section>
+
       {state.handoff && (
         <div className="handoff" role="group" aria-label="인수인계 메모">
           <b>{aiName(state.handoff.ai)}의 인수인계 메모</b> <small><time dateTime={state.handoff.at}>{kstMinute(Date.parse(state.handoff.at))} KST</time></small>
