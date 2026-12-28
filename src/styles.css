@@ -1484,3 +1484,45 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   .tree .tool-tag { padding: 0 5px; font-size: 0.59375rem; line-height: 18px; letter-spacing: -0.02em; }
   .acting-pick button { flex-basis: calc(50% - 4px); }
 }
+
+/* v2.25.2 카톡형 채팅방: 상단 한 줄(미니 바 + 검색·안내 아이콘), 말풍선 영역이 남는 높이를 다 차지하고 안에서 스크롤,
+   하단은 한 줄 입력창 + 보내기 + 작은 ‘지시’ 토글만 둔다. AI 배지·기술 안내는 안내 아이콘을 누를 때만 펼친다. */
+main.chat-main { padding: 4px 12px 12px; }
+.chat-room { position: relative; display: flex; flex-direction: column; gap: 6px; height: calc(100dvh - var(--top-h, 56px) - 61px - env(safe-area-inset-bottom) - 16px); min-height: 0; }
+.chat-top { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chat-top .chat-mini { position: static; flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: 4px; margin: 0; padding: 0 10px; overflow: hidden; }
+.chat-top .chat-mini > span { white-space: nowrap; }
+.chat-icon { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 999px; background: none; color: var(--muted); }
+.chat-icon:hover:not(:disabled) { background: var(--fill); color: var(--ink); }
+.chat-icon[aria-expanded='true'] { background: var(--fill-2); color: var(--ink); }
+.chat-icon svg { width: 20px; height: 20px; }
+.chat-room .push-nudge { flex: none; margin-bottom: 0; }
+.chat-room .chat-search-wrap { position: static; flex: none; margin: 0; padding: 0; background: none; }
+.chat-info { flex: none; display: grid; gap: 6px; max-height: 42%; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); }
+.chat-info .note { margin: 0; font-size: 0.75rem; line-height: 1.5; }
+.chat-room .chat-card { flex: 1 1 auto; min-height: 0; margin: 0; padding: 12px 12px 6px; overflow-y: auto; overscroll-behavior: contain; background: none; box-shadow: none; }
+.chat-room .chat-form { flex: none; display: grid; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 14px; background: var(--surface); box-shadow: var(--lift), inset 0 0 0 1px var(--line); }
+.chat-room .chat-send-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.chat-room .chat-send-row input { flex: 1 1 0; min-width: 0; }
+.chat-send { flex: none; padding: 0 12px; white-space: nowrap; }
+.chat-force { flex: none; display: inline-flex; align-items: center; gap: 3px; min-height: 44px; padding: 0 2px; color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.chat-force input { width: 18px; height: 18px; }
+.chat-force:has(input:checked) { color: var(--ink); }
+.chat-room .chat-form .assign { margin: 0; font-size: 0.75rem; line-height: 1.4; }
+.chat-room .chat-down { position: absolute; right: 8px; bottom: 68px; z-index: 7; }
+@media (min-width: 768px) {
+  main.chat-main { padding: 16px 24px; }
+  .chat-room { height: calc(100dvh - var(--top-h, 92px) - 32px); }
+  .chat-room .chat-down { bottom: 70px; right: 16px; }
+}
+@media (min-width: 1200px) {
+  main.chat-main { padding: 20px 28px; }
+  .chat-room { height: calc(100dvh - 40px); }
+}
+
+
+/* v2.25.2 새벽 점검 보너스: 390px 저장소 카드의 새로고침 버튼이 두 줄(새로/고침)로 접히지 않게 */
+.no-shrink { flex: none; white-space: nowrap; }
+/* v2.25.2 채팅 탭: 하단 저장 안내·설정은 기본 화면(탭바 위 고정) 밖으로 밀어 두어 기본 뷰에 뜨지 않게 한다 */
+main.chat-main + footer { margin-top: calc(77px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { main.chat-main + footer { margin-top: 16px; } }

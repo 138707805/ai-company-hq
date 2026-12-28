@@ -172,37 +172,45 @@ describe('v2.22.0 첫 화면 비서실 채팅', () => {
     expect(styles).toMatch(/\.chat-row\.right \.bubble\s*\{[^}]*margin-left:\s*auto/)
   })
 
-  it('열릴 때와 새 말풍선이 도착하면 맨 아래로 내려가고, 위로 올리면 ↓ 맨 아래로 버튼이 뜬다', async () => {
-    const scrolled: Element[] = []
-    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-      scrolled.push(this)
-    })
+  it('열릴 때와 새 말풍선이 도착하면 말풍선 영역을 맨 아래로 내리고, 위로 올리면 ↓ 맨 아래로 버튼이 뜬다', async () => {
     let extra = false
     chatServer((url) => (url === '/api/chat' && extra ? Response.json({ configured: true, messages: [...messages, { id: 'm3', at: '2026-12-27T06:05:00Z', role: 'secretary', kind: 'reply', via: 'rule', text: '새 보고가 도착했습니다.' }] }) : undefined))
-    await openSigned()
-    await waitFor(() => expect(screen.getByRole('list', { name: '비서실 채팅 대화' })).toBeVisible())
-    const isEnd = (el: Element) => el.getAttribute('aria-hidden') === 'true' && el.tagName === 'DIV'
-    expect(scrolled.some(isEnd)).toBe(true) // 열릴 때 끝 표시로 맨 아래로
+    // v2.25.2: 말풍선 영역(.chat-card)이 안에서 스크롤하므로 그 칸의 높이를 준다.
+    const heightOf = (proto: object, key: 'scrollHeight' | 'clientHeight', value: number) =>
+      Object.defineProperty(proto, key, { configurable: true, get(this: HTMLElement) { return this.classList?.contains('chat-card') ? value : 0 } })
+    const prevScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+    const prevClient = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    heightOf(HTMLElement.prototype, 'scrollHeight', 1200)
+    heightOf(HTMLElement.prototype, 'clientHeight', 500)
+    try {
+      await openSigned()
+      await waitFor(() => expect(screen.getByRole('list', { name: '비서실 채팅 대화' })).toBeVisible())
+      const box = screen.getByRole('region', { name: '비서실 채팅 말풍선' })
+      expect(box).toHaveClass('chat-card')
+      await waitFor(() => expect(box.scrollTop).toBeGreaterThan(0)) // 열릴 때 맨 아래로
 
-    // 위로 올려 읽는 중이면 버튼이 뜬다.
-    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 3000 })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 })
-    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
-    act(() => {
-      window.dispatchEvent(new Event('scroll'))
-    })
-    const down = screen.getByRole('button', { name: '맨 아래로' })
-    expect(down).toHaveTextContent('↓ 맨 아래로')
-    scrolled.length = 0
-    fireEvent.click(down)
-    expect(scrolled.some(isEnd)).toBe(true)
+      // 위로 올려 읽는 중이면 버튼이 뜬다.
+      box.scrollTop = 0
+      fireEvent.scroll(box)
+      const down = screen.getByRole('button', { name: '맨 아래로' })
+      expect(down).toHaveTextContent('↓ 맨 아래로')
+      fireEvent.click(down)
+      expect(box.scrollTop).toBeGreaterThan(0)
+      fireEvent.scroll(box)
+      await waitFor(() => expect(screen.queryByRole('button', { name: '맨 아래로' })).toBeNull())
 
-    // 새 말풍선이 도착하면 다시 맨 아래로 내려간다.
-    scrolled.length = 0
-    extra = true
-    fireEvent.click(screen.getByRole('button', { name: '새로고침' }))
-    await waitFor(() => expect(screen.getByText('새 보고가 도착했습니다.')).toBeVisible())
-    expect(scrolled.some(isEnd)).toBe(true)
+      // 새 말풍선이 도착하면 다시 맨 아래로 내려간다(화면으로 돌아올 때 다시 읽는다).
+      box.scrollTop = 0
+      extra = true
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await waitFor(() => expect(screen.getByText('새 보고가 도착했습니다.')).toBeVisible())
+      await waitFor(() => expect(box.scrollTop).toBeGreaterThan(0))
+    } finally {
+      if (prevScroll) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', prevScroll)
+      if (prevClient) Object.defineProperty(HTMLElement.prototype, 'clientHeight', prevClient)
+    }
   })
 
   it('대화내용을 키워드로 찾아 하이라이트하고 이전·다음으로 결과 사이를 돈다', async () => {
@@ -213,6 +221,12 @@ describe('v2.22.0 첫 화면 비서실 채팅', () => {
     chatServer()
     await openSigned()
     await waitFor(() => expect(screen.getByRole('list', { name: '비서실 채팅 대화' })).toBeVisible())
+    // v2.25.2: 검색 바는 기본 접힘이고, 상단 검색 아이콘을 누르면 펼쳐진다.
+    expect(screen.queryByRole('searchbox', { name: '대화 검색' })).toBeNull()
+    const toggle = screen.getByRole('button', { name: '대화 검색' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const box = screen.getByRole('searchbox', { name: '대화 검색' })
     fireEvent.change(box, { target: { value: '지시' } })
     const marks = () => [...screen.getByRole('list', { name: '비서실 채팅 대화' }).querySelectorAll<HTMLElement>('mark.hit')]
@@ -235,6 +249,14 @@ describe('v2.22.0 첫 화면 비서실 채팅', () => {
     expect(screen.getByRole('button', { name: '다음 검색 결과' })).toBeDisabled()
     fireEvent.change(box, { target: { value: '' } })
     expect(within(screen.getByRole('search')).queryByRole('status')).toBeNull()
+    expect(marks()).toHaveLength(0)
+
+    // 다시 누르면 검색 바를 접고 검색어도 지운다.
+    fireEvent.change(box, { target: { value: '지시' } })
+    expect(marks().length).toBeGreaterThan(0)
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('search')).toBeNull()
     expect(marks()).toHaveLength(0)
   })
 })

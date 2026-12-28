@@ -402,7 +402,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main id="main" ref={main} tabIndex={-1}>
+      <main id="main" ref={main} tabIndex={-1} className={tab === 'chat' ? 'chat-main' : undefined}>
         {WORK.includes(tab) && (
           <ul className="work" aria-label="업무 화면 전환" hidden>
             {WORK.map((id) => (

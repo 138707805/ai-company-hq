@@ -5,6 +5,7 @@ import CommandDetail, { type DetailCommand } from '../CommandDetail'
 import { APPROVAL_NOTICE, chatBubbles, chatMessages, isInstruction, riskyInstruction, riskyIntent, type Bubble, type ChatMessage } from '../chat'
 import { assigneeName, classify, toolOf } from '../commands'
 import { remoteCommands, type RemoteCommand } from '../commandStatus'
+import Icon from '../Icon'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
 import { kstMinute, mergeProjects } from '../logic'
 import { LoginForm } from '../Login'
@@ -116,9 +117,12 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [nearBottom, setNearBottom] = useState(true)
+  // v2.25.2 카톡형 채팅방: 검색 바와 AI 배지·기술 안내는 기본 접힘, 아이콘을 누르면 펼친다.
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const turn = useRef(0)
   const list = useRef<HTMLOListElement>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLElement>(null)
 
   async function load() {
     const mine = ++turn.current
@@ -152,17 +156,20 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
   const { hits, byKey } = useMemo(() => findHits(bubbles, needle), [bubbles, needle])
   const activeIndex = hits.length ? Math.min(active, hits.length - 1) : 0
 
-  /** 맨 아래로. smooth면 부드럽게 내려간다. */
+  /** 말풍선 영역(안에서 스크롤)을 맨 아래로. smooth면 부드럽게 내려간다. */
   function toBottom(smooth: boolean) {
-    const behavior = smooth ? 'smooth' : 'auto'
-    end.current?.scrollIntoView?.({ block: 'end', behavior })
-    // 끝 표시 아래에 입력 폼과 저장 안내가 더 있어, 문서 끝까지 내려야 ‘맨 아래로’ 버튼이 사라진다.
-    if (typeof window.scrollTo === 'function' && document.documentElement.scrollHeight > window.innerHeight) window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
+    const box = card.current
+    if (!box) return
+    if (smooth && typeof box.scrollTo === 'function') box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+    else box.scrollTop = box.scrollHeight
   }
   // 열릴 때와 새 말풍선이 도착할 때마다 마지막 대화가 보이게 맨 아래로 내린다.
   const bubbleCount = bubbles.length
   useEffect(() => {
-    if (bubbleCount > 0) toBottom(false)
+    if (bubbleCount > 0) {
+      setNearBottom(true)
+      toBottom(false)
+    }
   }, [bubbleCount])
 
   // 헤더 높이를 CSS 변수로 넘겨 미니 바가 헤더 바로 아래에 붙어 있게 한다.
@@ -177,16 +184,18 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
     return () => observer.disconnect()
   }, [])
 
-  // 위로 올려 읽는 중이면 ‘맨 아래로’ 버튼을 보여 준다.
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement
-      setNearBottom(doc.scrollHeight - (window.scrollY + window.innerHeight) < 240)
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  // 말풍선 영역을 위로 올려 읽는 중이면 ‘맨 아래로’ 버튼을 보여 준다.
+  function onChatScroll() {
+    const box = card.current
+    if (!box) return
+    setNearBottom(box.scrollHeight - box.scrollTop - box.clientHeight < 80)
+  }
+
+  /** 검색 아이콘: 검색 바를 접거나 펼친다. 접을 때는 검색어도 지운다. */
+  function toggleSearch() {
+    if (searchOpen) search('')
+    setSearchOpen(!searchOpen)
+  }
 
   // 검색 결과의 현재 위치로 이동한다.
   useEffect(() => {
@@ -237,27 +246,33 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
 
   return (
     <>
-      <a className="chat-mini" {...link({ tab: 'overview' })} aria-label={`결재 ${urgent.approval} · D-7 ${urgent.due} · 가동 ${activeCount} — 상황판 열기`}>
-        <span>
-          결재 <b>{urgent.approval}</b>
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          D-7 <b>{urgent.due}</b>
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          가동 <b>{activeCount}</b>
-        </span>
-      </a>
-      <div className="head">
-        <h2>비서실 채팅</h2>
-        {signed && (
-          <button type="button" onClick={() => void load()} aria-busy={loading}>
-            새로고침
-          </button>
-        )}
-      </div>
+      <div className="chat-room">
+        <div className="chat-top">
+          <h2 className="sr">비서실 채팅</h2>
+          <a className="chat-mini" {...link({ tab: 'overview' })} aria-label={`결재 ${urgent.approval} · D-7 ${urgent.due} · 가동 ${activeCount} — 상황판 열기`}>
+            <span>
+              결재 <b>{urgent.approval}</b>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              D-7 <b>{urgent.due}</b>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              가동 <b>{activeCount}</b>
+            </span>
+          </a>
+          {signed && (
+            <>
+              <button type="button" className="chat-icon" aria-label="대화 검색" aria-expanded={searchOpen} aria-controls="chat-search" onClick={toggleSearch}>
+                <Icon name="search" />
+              </button>
+              <button type="button" className="chat-icon" aria-label="채팅 안내" aria-expanded={infoOpen} aria-controls="chat-info" onClick={() => setInfoOpen(!infoOpen)}>
+                <Icon name="info" />
+              </button>
+            </>
+          )}
+        </div>
 
       {nudge && (
         <div className="push-nudge" role="region" aria-label="잠금화면 완료 알림 안내">
@@ -285,40 +300,49 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
               {error} <button type="button" onClick={() => void load()}>다시 시도</button>
             </p>
           )}
-          <div className="chat-search-wrap">
-            <div className="chat-search" role="search">
-              <input
-                type="search"
-                aria-label="대화 검색"
-                placeholder="대화 내용에서 찾기"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    jump(e.shiftKey ? -1 : 1)
-                  } else if (e.key === 'Escape') {
-                    search('')
-                  }
-                }}
-                maxLength={100}
-                autoComplete="off"
-                enterKeyHint="search"
-              />
-              {needle && (
-                <span className="chat-search-count" role="status" aria-live="polite">
-                  {hits.length ? `${activeIndex + 1}/${hits.length}` : '0건'}
-                </span>
-              )}
-              <button type="button" aria-label="이전 검색 결과" disabled={!hits.length} onClick={() => jump(-1)}>
-                이전
-              </button>
-              <button type="button" aria-label="다음 검색 결과" disabled={!hits.length} onClick={() => jump(1)}>
-                다음
-              </button>
+          {searchOpen && (
+            <div className="chat-search-wrap" id="chat-search">
+              <div className="chat-search" role="search">
+                <input
+                  type="search"
+                  aria-label="대화 검색"
+                  placeholder="대화 내용에서 찾기"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      jump(e.shiftKey ? -1 : 1)
+                    } else if (e.key === 'Escape') {
+                      search('')
+                    }
+                  }}
+                  maxLength={100}
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  autoFocus
+                />
+                {needle && (
+                  <span className="chat-search-count" role="status" aria-live="polite">
+                    {hits.length ? `${activeIndex + 1}/${hits.length}` : '0건'}
+                  </span>
+                )}
+                <button type="button" aria-label="이전 검색 결과" disabled={!hits.length} onClick={() => jump(-1)}>
+                  이전
+                </button>
+                <button type="button" aria-label="다음 검색 결과" disabled={!hits.length} onClick={() => jump(1)}>
+                  다음
+                </button>
+              </div>
             </div>
-          </div>
-          <section className="card chat-card" aria-label="비서실 채팅 말풍선">
+          )}
+          {infoOpen && (
+            <div className="chat-info" id="chat-info" role="region" aria-label="채팅 안내">
+              <ProviderChain providers={providers} />
+              <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 즉석 응답은 0원 폴백(Workers AI → Groq → OpenRouter :free → Gemini)으로 답하고, 모두 실패하면 규칙 기반 요약으로 답합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고, 지시면 보류로 남깁니다.</p>
+            </div>
+          )}
+          <section className="card chat-card" aria-label="비서실 채팅 말풍선" ref={card} aria-busy={loading} onScroll={onChatScroll}>
             {bubbles.length ? (
               <ol className="chat-log" aria-label="비서실 채팅 대화" ref={list}>
                 {bubbles.map((b) => (
@@ -328,7 +352,6 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
             ) : (
               <p className="empty">{messages === undefined ? '대화를 불러오는 중이에요.' : '아직 대화가 없습니다. 아래에 메시지를 보내 보세요.'}</p>
             )}
-            <div ref={end} aria-hidden="true" />
           </section>
           {!nearBottom && (
             <button type="button" className="chat-down" aria-label="맨 아래로" onClick={() => toBottom(true)}>
@@ -336,23 +359,21 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
             </button>
           )}
           <form className="card chat-form" aria-label="비서실 채팅 보내기" onSubmit={send}>
-            <label htmlFor="chat-input">메시지</label>
             <div className="chat-send-row">
-              <input id="chat-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} autoComplete="off" enterKeyHint="send" placeholder="예: 오늘 대기 중인 지시 정리해 줘 · 권한대행 모드가 뭐야?" />
-              <button type="submit" className="primary" disabled={!trimmed || sending}>
+              <input id="chat-input" aria-label="메시지" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} autoComplete="off" enterKeyHint="send" placeholder="메시지 입력..." />
+              <button type="submit" className="primary chat-send" disabled={!trimmed || sending}>
                 {sending ? '보내는 중' : '보내기'}
               </button>
+              <label className="chat-force" title="지시로 보내기">
+                <input type="checkbox" aria-label="지시로 보내기" checked={force} onChange={() => setForce(!force)} />
+                <span aria-hidden="true">지시</span>
+              </label>
             </div>
-            <label className="check">
-              <input type="checkbox" checked={force} onChange={() => setForce(!force)} />
-              <span>지시로 보내기</span>
-            </label>
-            <p className="assign" aria-live="polite">{hint}</p>
-            <ProviderChain providers={providers} />
-            <p className="note">대화는 서버 KV(hq:chat)에 최근 60건까지 저장합니다. 즉석 응답은 0원 폴백(Workers AI → Groq → OpenRouter :free → Gemini)으로 답하고, 모두 실패하면 규칙 기반 요약으로 답합니다. 결제·전화·외부 발송·삭제·최종 제출은 채팅에서 실행하지 않고, 지시면 보류로 남깁니다.</p>
+            {hint && <p className="assign" aria-live="polite">{hint}</p>}
           </form>
         </>
       )}
+      </div>
       {detail && <CommandDetail key={`${detail.id}-${detail.status}`} item={detail} onClose={() => setDetail(null)} />}
     </>
   )

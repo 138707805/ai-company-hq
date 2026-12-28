@@ -99,7 +99,7 @@ export default function ReposCard({ kv, setKv }: Pick<ViewProps, 'kv' | 'setKv'>
     <section className="card stack" aria-labelledby="repos-title">
       <h3 id="repos-title">GitHub 전체 저장소 (@{GITHUB_OWNER})</h3>
       <div className="form-actions">
-        <button type="button" onClick={() => { recheck.current = true; setTurn(turn + 1) }} aria-busy={loading}>
+        <button type="button" className="no-shrink" onClick={() => { recheck.current = true; setTurn(turn + 1) }} aria-busy={loading}>
           {loading ? '불러오는 중' : '새로고침'}
         </button>
         {board && (
