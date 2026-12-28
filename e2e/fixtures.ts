@@ -1,7 +1,7 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import { PERSONAL } from '../src/test-personal'
 
-export const VERSION = '2.25.2'
+export const VERSION = '2.26.0'
 export const TOKEN = 'e2e-only-value'
 /** 로그인(/api/auth)을 뺀 서버 요청. 로그인은 아래의 가짜 서버가 답한다. */
 export const API = /\/api\/(?!auth\/)/
@@ -127,7 +127,7 @@ export const openSettings = (page: Page) => page.getByText('저장 안내·설�
 /** 2.22.0 상황판의 상세 현황(좁은 폰에서는 접혀 있다)을 필요할 때만 편다. */
 export async function openBoardDetails(page: Page) {
   const details = page.locator('details.board-more')
-  if ((await details.count()) && !(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator('summary').click()
+  if ((await details.count()) && !(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator(':scope > summary').click()
   await expect(details).toHaveAttribute('open', '')
 }
 

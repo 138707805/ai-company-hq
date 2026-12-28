@@ -941,6 +941,32 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
 .acting-line small { color: inherit; font-size: 0.6875rem; line-height: 16px; }
 .acting-panel { margin-bottom: 12px; }
 .acting-panel > .badge, .acting-panel .form-actions { justify-self: start; flex-wrap: wrap; white-space: normal; }
+/* v2.26.0 3색 자율 판단 기준표·최근 판단 로그(390px에서도 넘침 0) */
+.autonomy { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.autonomy-tiers { display: grid; gap: 4px; font-size: 0.8125rem; }
+.autonomy-tiers li { display: grid; grid-template-columns: 8px auto 1fr; align-items: baseline; gap: 0 6px; line-height: 1.5; }
+.autonomy-tiers small { color: var(--muted); font-size: 0.8125rem; }
+.tier-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); align-self: center; }
+.tier-dot.green { background: var(--ok); }
+.tier-dot.yellow { background: var(--gold); }
+.tier-dot.red { background: var(--hot); }
+.badge.tier-green, .badge.tier-yellow, .badge.tier-red { padding: 0 7px; font-size: 0.6875rem; line-height: 20px; white-space: normal; }
+.badge.tier-green { background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ok); }
+.badge.tier-yellow { background: var(--gold-soft); color: var(--gold); }
+.badge.tier-red { background: var(--accent-soft); color: var(--accent); }
+.autonomy-log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.autonomy-log-head .tiny { flex: none; padding: 0 10px; font-size: 0.75rem; white-space: nowrap; }
+.autonomy-log li { padding: 8px 0; align-items: flex-start; }
+.autonomy-log div { display: grid; gap: 2px; min-width: 0; }
+.autonomy-log .badge { padding: 0 7px; font-size: 0.6875rem; line-height: 20px; white-space: normal; }
+.autonomy-log small { display: block; color: var(--label); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.autonomy-test { display: grid; gap: 6px; justify-items: start; font-size: 0.8125rem; }
+.autonomy-test .tiny { padding: 0 10px; font-size: 0.75rem; white-space: nowrap; }
+.autonomy-test form { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; width: 100%; }
+.autonomy-test input { flex: 1 1 10rem; min-width: 0; }
+.autonomy-test button { flex: none; white-space: nowrap; }
+.autonomy-probe { padding: 8px 10px; border-radius: var(--r-s); background: var(--fill); font-size: 0.8125rem; color: var(--ink); overflow-wrap: anywhere; }
+.transition-detail { display: block; margin-top: 2px; color: var(--label); font-size: 0.75rem; }
 .handoff { padding: 10px 12px; border-radius: var(--r-s); background: var(--fill); font-size: 0.875rem; overflow-wrap: anywhere; }
 .handoff p { margin-top: 4px; white-space: pre-wrap; }
 .acting-board { display: grid; gap: 10px; margin-block: 12px; }

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { aiName, type LeadId, type AssistantId } from './agents'
 import type { ViewProps } from './App'
+import type { LiveAutonomy } from './autonomy'
 import type { Probe, Probes } from './diagnose'
 import { api } from './kv'
 import { agentKey, compare, exchange, flatten, helper, loadSync, merge, pending, pinActing, portion, readActing, type Change, type Items, type LiveActing, type LiveAgent, type LiveCheck, type LiveEvent } from './live'
@@ -69,6 +70,8 @@ interface Live {
   checks: LiveCheck[]
   /** 서버가 신호로 정한 지금 총괄. 받은 적이 없으면 null */
   duty: LiveActing | null
+  /** v2.26.0 서버가 실어 준 3색 자율 판단 정책과 최근 기록. 없으면 null */
+  autonomy: LiveAutonomy | null
 }
 export interface LiveControl extends Live {
   probes: Probes
@@ -89,7 +92,7 @@ export interface LiveControl extends Live {
   /** 서버를 한 번 더 읽고 KV를 확인한다. 아무것도 쓰지 않고, 받은 항목도 넣지 않는다. */
   diagnose: () => Promise<Probes>
 }
-const OFF: Live = { on: false, events: [], agents: [], checks: [], duty: null }
+const OFF: Live = { on: false, events: [], agents: [], checks: [], duty: null, autonomy: null }
 
 /** 걸린 시간을 함께 잰다. */
 async function timed<T extends { error?: string }>(ask: Promise<T>): Promise<[T, Probe]> {
@@ -159,7 +162,7 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       quietStart.current = false
     }
     rememberDuty(data.duty)
-    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty })
+    setLive({ on: true, at: data.at, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty, autonomy: data.autonomy ?? null })
   })
 
   const sync = useEffectEvent(async () => {
@@ -250,7 +253,7 @@ export function useLive({ state, token, setToken, expire, update, announce, back
       // 항목(items)은 다음 차례의 폴링이 받는다. 여기서는 읽기만 하는 값만 새로 고친다.
       if (data) {
         if (data.duty) rememberDuty(data.duty)
-        setLive((l) => (l.on && l.at ? { ...l, at: data.at, error: undefined, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty } : l))
+        setLive((l) => (l.on && l.at ? { ...l, at: data.at, error: undefined, events: data.events, agents: data.agents, checks: data.checks, duty: data.duty, autonomy: data.autonomy ?? null } : l))
       }
       return result
     },

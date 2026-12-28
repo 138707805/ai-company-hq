@@ -48,7 +48,7 @@ describe('하트비트와 자동 복귀', () => {
     expect((await call(agent, 'agent/heartbeat', claude)).status).toBe(405)
   })
 
-  it('피클이 끊기면 듀엣, 듀엣도 끊기면 뮤즈가 맡고, 돌아온 순서대로 바로 되찾는다', async () => {
+  it('피클이 끊기면 듀엣, 듀엣도 끊기면 뮤즈가 맡고, 돌아온 순서대로 되찾는다(자동 복귀는 5분 쿨다운)', async () => {
     const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
     for (const code of [pickle, claude, muse]) await beat(code)
     at(14)
@@ -61,12 +61,16 @@ describe('하트비트와 자동 복귀', () => {
     at(30)
     expect((await sync()).acting).toBe('muse')
     at(31)
-    expect((await beat(claude)).data.head).toBe('claude')
+    expect((await beat(claude)).data.head).toBe('muse') // 쿨다운(5분) 안의 자동 복귀는 참는다(핑퐁 방지).
+    at(36)
+    expect((await sync()).acting).toBe('claude') // 쿨다운이 지나면 한 번만 되찾는다.
     at(42)
-    expect((await work(pickle)).head).toBe('pickle') // 읽기도 하트비트다.
+    expect((await work(pickle)).head).toBe('pickle')
     const reply = await sync()
     expect(moves(reply)).toEqual(['claude>pickle failback', 'muse>claude failback', 'claude>muse timeout', 'pickle>claude timeout'])
     expect(reply.transitions[0].at).toBe('2026-12-24T22:42:00.000Z')
+    expect(reply.transitions[0].detail).toContain('인계 업무')
+    expect(reply.transitions.every((t) => t.source === 'real')).toBe(true)
     await Promise.all([sync(), sync(), sync()])
     expect(moves(await sync())).toHaveLength(4) // 같은 전환은 한 번만 남는다.
   })
@@ -76,6 +80,8 @@ describe('하트비트와 자동 복귀', () => {
     const { rev } = await sync(0, [order('a', { ai: ['claude'] })])
     await beat(muse)
     expect((await call(agent, 'agent/report', claude, { id: 'a', state: 'doing' })).status).toBe(200)
+    expect((await sync(rev)).acting).toBe('muse') // 쿨다운 안이라 자동 복귀를 참는다.
+    at(6)
     const reply = await sync(rev)
     expect(reply.acting).toBe('claude')
     expect(moves(reply)).toEqual(['muse>claude failback', 'pickle>muse timeout'])
@@ -115,6 +121,20 @@ describe('CEO의 수동 고정', () => {
     for (const bad of [muse, 'wrong']) expect((await pin('muse', bad)).status).toBe(401)
     for (const ai of ['gpt', undefined, 1]) expect(await pin(ai)).toEqual({ status: 400, data: { error: 'invalid_agent' } })
     expect((await sync()).auto).toBe(true)
+  })
+
+  it('점검·스모크 전환은 source:test로 남아 화면에서 기본 숨기고, 왜 바뀌었는지 맥락을 붙인다', async () => {
+    const pickle = await connect('pickle')
+    await beat(pickle)
+    expect((await call(agent, 'agent/acting', TOKEN, { ai: 'muse', source: 'nope' })).status).toBe(400)
+    const { data } = await call(agent, 'agent/acting', TOKEN, { ai: 'muse', source: 'test' })
+    expect(data.transitions[0]).toMatchObject({ from: 'pickle', to: 'muse', reason: 'manual_override', source: 'test' })
+    expect(data.transitions[0].detail).toContain('CEO 수동 고정')
+    expect(data.transitions[0].detail).toContain('인계 업무')
+    // 테스트 고정도 즉시 반영되고, 해제(source:test)는 즉시 자동 복귀로 돌아온다.
+    const back = await call(agent, 'agent/acting', TOKEN, { ai: null, source: 'test' })
+    expect(back.data).toMatchObject({ acting: 'pickle', auto: true })
+    expect(back.data.transitions[0]).toMatchObject({ from: 'muse', to: 'pickle', reason: 'failback', source: 'test' })
   })
 })
 

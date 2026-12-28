@@ -2,7 +2,18 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.25.2`
+- 버전: `2.26.0`
+
+## 2.26.0에서 바뀐 것
+
+- **3색 자율 판단 규칙(`src/autonomy.ts`)**: 규칙이 먼저입니다. 빨강(무조건 보류: 돈·결제·유료 크레딧·전화·삭제/취소·소속기관 승인·계정/비밀번호 변경·개인정보) → 노랑(준비 후 1탭 대기: PR 머지·외부 문의/메일 초안·공모전 제출 패키지·저장소/앱 설정 변경·리메이크 결정·코드 변경) → 초록(자동 실행: 0원 조회·요약·초안·버그/CI 진단·일정 충돌·마감 확인) 순으로 판정합니다. 빨강 규칙에 걸리면 AI가 이를 낮출 수 없습니다. 규칙에 없는 문장은 노랑으로 둡니다.
+- **서버 무인 판단 엔진(`POST /api/autonomy/triage`)**: CEO Bearer·로그인 쿠키·AI 연결 키로만 부릅니다. **권한대행 ON(auto=true, 앱 스위치 꺼짐 아님)일 때만** 실제로 판단하고, 꺼져 있으면 `{ skipped: true, reason: "delegation_off" }`로 멈춥니다. `{ commandId }`·`{ text }`·지정 없음(대기 지시 최대 5건)을 받고 `dryRun: true`는 아무것도 쓰지 않는 미리보기입니다. 초록·노랑만 0원 독립 폴백 체인(Workers AI → Groq → OpenRouter :free → Gemini)으로 1~3줄 초안을 만들고, 모두 실패하면 규칙 초안(`provider: "rule"`)으로 내려갑니다. 빨강은 AI를 부르지 않습니다. 전화·결제·발송·삭제·머지는 절대 하지 않습니다.
+- **무인 진입 훅**: `POST /api/command`·`POST /api/chat`으로 새 지시가 들어올 때 권한대행 ON이고 피클이 15분 넘게 끊겼거나 자동 대행 중이면, 응답 뒤(`waitUntil`)로 그 지시 1건만 안전하게 분류·초안하고 지시 메모(`[자율판단] …`)·보고·BY 알림으로 남깁니다.
+- **판단 감사 기록(`HQ_KV` `hq:autonomy:logs` 50건 링버퍼)**: 모든 실제 판단은 `{ id, at, actor, commandId, commandPreview, tier, why, inferredIntent?, decision, actionTaken, result, recommendedNext?, remainingRisk, provider, source }`를 빠짐없이 남기고, 지시 원문을 지키며 메모·`autonomy` 메타를 붙여 홈 `최근 보고`와 게시판(D1)에 보입니다. 실제 판단만 BY 알림을 한 번 시도합니다. `source: "test"`는 테스트 기록으로만 남겨 기본 목록에서 숨기고(`GET /api/autonomy/logs?includeTest=1`로 확인), 알림·지시·보고를 바꾸지 않습니다. `dryRun: true`는 아무 기록도 남기지 않습니다.
+- **의도 유추 원칙(추상·비식별)**: 애매하고 짧은 초록·노랑 요청은 `INTENT_PRINCIPLES`(실용·0원 고수·솔직/냉정·짧고 순차적·개발 위임·소극적 정비)으로 의도를 유추해 `inferredIntent`와 메모(`의도 유추: …`)에 명시합니다. 빨강에는 쓰지 않습니다. `GET /api/handover`와 MCP `hq_get_handover`가 `autonomyPolicy`·`intentPrinciples`·`recentDecisions`(실제만 최신 10건)·`unattendedSummary`(등급별 건수·마지막 시각·테스트 수)를 함께 돌려줍니다.
+- **핑퐁 방지 5분 쿨다운 + 테스트 전환 분리**: 자동 복귀(failback)가 직전 전환 뒤 5분 안에 되돌아오면 참고(지금 맡은 AI의 신호가 정말 끊겼으면 즉시 넘김), CEO의 수동 고정·해제는 즉시 반영합니다. 같은 전환은 60초 안에 하나로 합치고, `POST /api/agent/acting`에 `source: "test"`(또는 `X-HQ-Test: 1`)를 주면 점검 전환이 `source: "test"`로 남아 `권한대행 현황`의 `테스트 이력 보기` 뒤에만 보입니다. 전환마다 맥락 한 줄(신호 경과/복귀·인계 업무 수)이 붙습니다.
+- **권한대행 현황 컴팩트 UI**: 3색 판단 기준표(색 점 + 3줄), 최근 자율 판단 로그(누가·등급·왜·결정·실행·남은 위험), `테스트 이력 보기` 토글, `지금 분류 테스트`(테스트 기록으로만) 추가. 390px 가로 넘침 0.
+- 버전 `2.26.0` 범프(package.json·sw.js·헤더·MCP·README).
 
 ## 2.25.2에서 바뀐 것
 

@@ -1,5 +1,5 @@
 // 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
-import { actingOf, reasonOf, type Duty, type Heartbeat, type Transition } from '../../src/acting'
+import { actingOf, coalesceTransitions, nextTransition, transitionDetail, type Duty, type Heartbeat, type LastTransition, type Transition, type TransitionSource } from '../../src/acting'
 import { headOf, type LeadId } from '../../src/agents'
 import type { DB } from '../../src/boardSync'
 import type { ModeId } from '../../src/data'
@@ -7,6 +7,7 @@ import { unitFreshness } from '../../src/freshness'
 import { WATCHED, isChanges, type Change, type LiveActing, type LiveCheck } from '../../src/live'
 import { accept, json, serveLater, synced, type Env, type Later } from './hq'
 import { collect, type Run } from './research'
+import { liveAutonomyOf } from './autonomy/engine'
 
 export type { DB }
 /** Pages secret에만 둔다. */
@@ -30,9 +31,21 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, hash TEXT NOT NULL, seen TEXT) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, status INTEGER NOT NULL, at TEXT NOT NULL) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, run TEXT, at TEXT NOT NULL) WITHOUT ROWID', // Gemini가 아직 조사하는 지시
-  'CREATE TABLE IF NOT EXISTS acting_transitions (id INTEGER PRIMARY KEY, prev TEXT NOT NULL, next TEXT NOT NULL, at TEXT NOT NULL, reason TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS acting_transitions (id INTEGER PRIMARY KEY, prev TEXT NOT NULL, next TEXT NOT NULL, at TEXT NOT NULL, reason TEXT NOT NULL, source TEXT, detail TEXT)',
   'CREATE TABLE IF NOT EXISTS acting_override (id TEXT PRIMARY KEY, ai TEXT NOT NULL, at TEXT NOT NULL) WITHOUT ROWID', // CEO가 고정한 총괄. 없으면 자동 복귀
 ]
+/** v2.26.0에서 이미 있던 acting_transitions 표에 source·detail 칸을 더한다. DB마다 한 번만 시도한다. */
+const migrated = new WeakSet<object>()
+async function ensureTransitionColumns(db: DB): Promise<void> {
+  if (migrated.has(db)) return
+  migrated.add(db)
+  try {
+    await db.batch([db.prepare('ALTER TABLE acting_transitions ADD COLUMN source TEXT'), db.prepare('ALTER TABLE acting_transitions ADD COLUMN detail TEXT')])
+  } catch {
+    // 새 표에는 이미 칸이 있거나, 다른 인스턴스가 먼저 더했다.
+  }
+}
+
 /** 표가 없으면 만들고, 모두 한 트랜잭션으로 돌린다. */
 export const run = async (db: DB, ...list: [sql: string, ...values: (string | number)[]][]) =>
   (await db.batch([...SCHEMA.map((sql) => db.prepare(sql)), ...list.map(([sql, ...values]) => db.prepare(sql).bind(...values))])).slice(SCHEMA.length).map((r) => r.results)
@@ -42,27 +55,49 @@ const SAVE = `INSERT INTO items (key, value, rev)
   SELECT value ->> 0, value ->> 1, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) FROM json_each(?1) WHERE true
   ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev WHERE items.rev <= ?2`
 
-/** 지금 총괄을 다시 정하고, 바뀌었으면 까닭과 함께 한 번만 남긴다. 화면이 받는 번호(rev)는 올리지 않는다. */
-export async function settle(db: DB, now: number): Promise<LiveActing & { duty: Duty }> {
-  const [agents, [pinned], [mode], [last]] = await run(
+const TRANSITION_COLUMNS = `prev AS "from", next AS "to", at, reason, COALESCE(source, 'real') AS source, detail`
+
+/**
+ * 지금 총괄을 다시 정하고, 바뀌었으면 까닭과 함께 한 번만 남긴다. 화면이 받는 번호(rev)는 올리지 않는다.
+ * v2.26.0: 자동 복귀가 쿨다운(5분) 안에 되돌아가는 핑퐁은 참고, CEO의 수동 고정·해제(force)는 즉시 반영한다.
+ * 테스트·점검 전환은 source='test'로 남겨 화면에서 기본으로 숨긴다.
+ */
+export async function settle(db: DB, now: number, opts: { force?: boolean; source?: TransitionSource } = {}): Promise<LiveActing & { duty: Duty }> {
+  await ensureTransitionColumns(db)
+  const [agents, [pinned], [mode], lastRows, [activeRow]] = await run(
     db,
     ['SELECT id, seen FROM agents'],
     ["SELECT ai FROM acting_override WHERE id = 'now'"],
     ["SELECT value ->> '$.id' AS id FROM items WHERE key = 'mode:now'"],
-    ['SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1'],
+    [`SELECT prev AS "from", next AS "to", at, reason FROM acting_transitions ORDER BY id DESC LIMIT 1`],
+    ["SELECT COUNT(*) AS n FROM items WHERE key LIKE 'command:%' AND value IS NOT NULL AND COALESCE(json_extract(value, '$.done'), 0) = 0"],
   )
   const duty: Duty = { agents: agents as unknown as Heartbeat[], manual: (pinned?.ai as LeadId) ?? null, mode: (mode?.id as ModeId) ?? undefined, now }
-  const from = (last?.next as LeadId) ?? headOf(duty.mode)
-  const acting = actingOf(duty)
-  const [, , transitions] = await run(
-    db,
-    // 동시에 온 요청이 같은 전환을 두 번 남기지 않는다.
-    [`INSERT INTO acting_transitions (prev, next, at, reason) SELECT ?1, ?2, ?3, ?4
-      WHERE ?1 <> ?2 AND COALESCE((SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1), ?1) = ?1`, from, acting, new Date(now).toISOString(), reasonOf(from, acting, duty)],
-    ['DELETE FROM acting_transitions WHERE id <= (SELECT MAX(id) FROM acting_transitions) - ?1', MAX_TRANSITIONS],
-    ['SELECT prev AS "from", next AS "to", at, reason FROM acting_transitions ORDER BY id DESC LIMIT ?1', MAX_TRANSITIONS],
-  )
-  return { acting, auto: !duty.manual, transitions: transitions as unknown as Transition[], duty }
+  const last = (lastRows?.[0] as unknown as LastTransition | undefined) ?? null
+  const prev = last?.to ?? headOf(duty.mode)
+  const candidate = actingOf(duty)
+  const verdict = nextTransition({ prev, candidate, last, duty, now, force: opts.force })
+  const acting = verdict.acting
+  let transitions: Transition[]
+  if (verdict.record && verdict.reason) {
+    const active = Number(activeRow?.n) || 0
+    const detail = transitionDetail(verdict.reason, prev, acting, active)
+    const [, , rows] = await run(
+      db,
+      // 동시에 온 요청이 같은 전환을 두 번 남기지 않는다. 직전과 같은 from>to·reason이 60초 안에 겹쳐도 한 번만 남긴다.
+      [`INSERT INTO acting_transitions (prev, next, at, reason, source, detail) SELECT ?, ?, ?, ?, ?, ?
+        WHERE ? <> ? AND COALESCE((SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1), ?) = ?
+          AND NOT EXISTS (SELECT 1 FROM acting_transitions WHERE prev = ? AND next = ? AND reason = ? AND at > ?)`,
+        prev, acting, new Date(now).toISOString(), verdict.reason, opts.source ?? 'real', detail, prev, acting, prev, prev, prev, acting, verdict.reason, new Date(now - 60_000).toISOString()],
+      ['DELETE FROM acting_transitions WHERE id <= (SELECT MAX(id) FROM acting_transitions) - ?', MAX_TRANSITIONS],
+      [`SELECT ${TRANSITION_COLUMNS} FROM acting_transitions ORDER BY id DESC LIMIT ?`, MAX_TRANSITIONS],
+    )
+    transitions = coalesceTransitions(rows as unknown as Transition[])
+  } else {
+    const [rows] = await run(db, [`SELECT ${TRANSITION_COLUMNS} FROM acting_transitions ORDER BY id DESC LIMIT ?`, MAX_TRANSITIONS])
+    transitions = coalesceTransitions(rows as unknown as Transition[])
+  }
+  return { acting, auto: !duty.manual, transitions, duty }
 }
 
 /** pages.dev는 이름(User-Agent) 없는 요청을 막을 수 있다. */
@@ -99,11 +134,12 @@ async function live(request: Request, env: LiveEnv, later?: Later): Promise<Resp
     await run(db, ['INSERT OR REPLACE INTO checks (id, status, at) SELECT value ->> \'$.id\', value ->> \'$.status\', value ->> \'$.at\' FROM json_each(?1)', JSON.stringify(fresh)])
     checks = [...checks.filter((c) => !fresh.some((f) => f.id === c.id)), ...fresh]
   }
-  const [{ acting, auto, transitions }, updatedAt] = await Promise.all([
+  const [{ acting, auto, transitions }, updatedAt, autonomy] = await Promise.all([
     settle(db, now), // 신호가 끊긴 것은 AI가 아니라 화면이 읽을 때 알게 된다.
     synced(accepted.kv).then(([, at]) => at, () => null), // KV가 잠시 안 돼도 D1에서 읽은 것은 준다.
+    liveAutonomyOf(accepted.kv).catch(() => null), // 3색 자율 판단 정책·최근 기록(실제만 기본 10건)
   ])
-  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks, acting, auto, transitions, updatedAt, freshness: unitFreshness(now, updatedAt) })
+  return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks, acting, auto, transitions, updatedAt, freshness: unitFreshness(now, updatedAt), autonomy })
 }
 
 export const onRequest = serveLater([['/api/live', 'POST', live]])
