@@ -65,7 +65,7 @@ describe('v2.25.0 조직도 실제 사용 도구 태그', () => {
     }
     expect(tree.querySelectorAll('.org-tools')).toHaveLength(11)
     // 기존 배지·칩 수는 그대로다.
-    expect(tree.querySelectorAll('.ai-badge')).toHaveLength(26)
+    expect(tree.querySelectorAll('.ai-badge')).toHaveLength(30)
     expect(tree.querySelectorAll('.team-chip')).toHaveLength(13 + 3)
   })
 

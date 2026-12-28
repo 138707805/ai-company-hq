@@ -11,10 +11,10 @@ test('v2.24.0 조직도: 로그인하면 0원 AI 5곳의 서버 등록 상태(/a
   await go(page, 'org')
   const tree = page.getByRole('list', { name: '전사 조직도' })
   const card = (name: string) => tree.locator('.node').filter({ has: page.getByRole('link', { name: `${name}, 화면 열기` }) })
-  await expect(card('정보부').locator('.ai-badge')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 독립 연동됨', 'Groq· 독립 연동됨'])
-  await expect(card('검수실').locator('.ai-badge')).toHaveText(['GPT 닷츠· 연결됨', 'Workers AI· 도구', 'OpenRouter :free· 독립 연동됨', '어사이드· 미연결'])
+  await expect(card('정보부').locator('.ai-badge')).toHaveText(['Claude· 도구', 'Workers AI· 도구', 'Gemini· 독립 연동됨', 'Groq· 독립 연동됨', '클로드 듀엣· 연결됨'])
+  await expect(card('검수실').locator('.ai-badge')).toHaveText(['GPT 닷츠· 연결됨', 'Workers AI· 도구', 'OpenRouter :free· 독립 연동됨', '어사이드· 미연결', '클로드 듀엣· 연결됨'])
   await expect(card('영상·미디어부').locator('.ai-badge')).toHaveText(['클로드 코드· 도구', '내장 AI· 도구', 'Google Flow· 수동', 'Groq· 독립 연동됨'])
-  await expect(card('공모전·전략부').locator('.ai-badge')).toHaveText(['Claude Code· 도구', 'Gamma· 독립 연동됨'])
+  await expect(card('공모전·전략부').locator('.ai-badge')).toHaveText(['Claude Code· 도구', 'Gamma· 독립 연동됨', '클로드 듀엣· 연결됨'])
   await expect(card('커리어·학습부').locator('.ai-badge')).toHaveText(['Claude Code· 도구', '피클· 연결됨', 'Gamma· 독립 연동됨'])
   await expect(tree.locator('.ai-badge.independent')).toHaveCount(6) // Groq 2 · OpenRouter 1 · Gemini 1 · Gamma 2
   // 배지 색 안내에 독립 연동이 있다

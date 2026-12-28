@@ -29,7 +29,7 @@ for (const tab of ['overview', 'org'] as const)
     await expect(nodes).toHaveCount(NODES.length)
     for (const [i, texts] of NODES.entries()) for (const text of texts) await expect(nodes.nth(i)).toContainText(text)
     await expect(page.locator('.tree .team-chip')).toHaveCount(13 + 3) // 산하 팀 13개와 ‘산하 팀 없음’ 3개
-    await expect(page.locator('.tree .ai-badge')).toHaveCount(26)
+    await expect(page.locator('.tree .ai-badge')).toHaveCount(30)
     if (tab === 'overview') await page.getByRole('heading', { name: '조직도' }).evaluate((el) => el.scrollIntoView())
     else expect(await page.evaluate('scrollY')).toBe(0)
 

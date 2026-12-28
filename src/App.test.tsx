@@ -42,15 +42,15 @@ describe('헤더와 개요', () => {
     expect([...tree.querySelectorAll('.node')].map((n) => n.textContent)).toEqual([
       'CEO (범용)', '총괄 비서실',
       '보안실직속조치 완료 6 원격·인프라팀도구VaultGitHub WebhookChrome 원격 데스크톱privacy.test.ts브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
-      '검수실직속검수 큐 6건 탈AI·자연스러움 검수팀도구Playwrightvitest탈AI 5대 게이트FFmpeg 오디오/프레임 확인GPT 닷츠· 연결됨Workers AI· 도구OpenRouter :free· 확인 전어사이드· 미연결',
+      '검수실직속검수 큐 6건 탈AI·자연스러움 검수팀도구Playwrightvitest탈AI 5대 게이트FFmpeg 오디오/프레임 확인GPT 닷츠· 연결됨Workers AI· 도구OpenRouter :free· 확인 전어사이드· 미연결클로드 듀엣· 연결됨',
       '법무실직속점검 0/19 0원 법률 허브도구국가법령정보센터 무료 API로톡 공개 검색 링크브라우저 로컬 분석· 도구클로드 듀엣· 연결됨',
       '개발부활성 2 유지보수팀도구GitHubCloudflare Pages/Workers/KV/D1PlaywrightTypeScriptClaude Code· 도구',
-      '공모전·전략부공모전 3건 승인 대기 2산하 팀 없음 · 부 자체 수행도구HWP/HWPX·PDF 생성기Google FormYouTube Studio투명 서명 PNGClaude Code· 도구Gamma· 확인 전',
+      '공모전·전략부공모전 3건 승인 대기 2산하 팀 없음 · 부 자체 수행도구HWP/HWPX·PDF 생성기Google FormYouTube Studio투명 서명 PNGClaude Code· 도구Gamma· 확인 전클로드 듀엣· 연결됨',
       '영상·미디어부완료 자산 4편 승인 대기 4산하 팀 없음 · 부 자체 수행도구FFmpegPython(Pillow·NumPy)Google Flow(수동)Google Drive클로드 코드· 도구내장 AI· 도구Google Flow· 수동Groq· 확인 전',
       '커리어·학습부학습 앱 2·공고 3 해외 대학원팀도구Cloudflare PagesPDF 생성기공식 대학원 요강 링크SpeakFlowClaude Code· 도구피클· 연결됨Gamma· 확인 전',
-      '정보부OSINT 4묶음 OSINT팀GEOINT·IMINT팀재난정보팀사이버방어팀도구RSS·공개 뉴스기상청·재난문자공개 OSINTApple Weather·AirKoreaClaude· 도구Workers AI· 도구Gemini· 확인 전Groq· 확인 전',
+      '정보부OSINT 4묶음 OSINT팀GEOINT·IMINT팀재난정보팀사이버방어팀도구RSS·공개 뉴스기상청·재난문자공개 OSINTApple Weather·AirKoreaClaude· 도구Workers AI· 도구Gemini· 확인 전Groq· 확인 전클로드 듀엣· 연결됨',
       '일정관리부다음 일정 D-1 캘린더 통합팀대외협력·예약팀건강관리팀도구Google CalendarNAVER CalendarTimeTree (Wonderful 3)Maps피클· 연결됨',
-      '비용관리부$171.78 · −725분 산하 팀 없음 · 부 자체 수행도구Cloudflare 한도 알림GitHub Actions 사용량0원 모드 게이트Workers AI· 도구',
+      '비용관리부$171.78 · −725분 산하 팀 없음 · 부 자체 수행도구Cloudflare 한도 알림GitHub Actions 사용량0원 모드 게이트Workers AI· 도구클로드 듀엣· 연결됨',
       '실익관리부만료 혜택 3·지원금 2 마케팅팀 (예비 · 휴면)무료 증정·할인·쿠폰·청년/안양시/지원 혜택 자동 추적도구무료·할인·청년/안양시 혜택 추적공모전 상금 기대값 표피클· 연결됨Workers AI· 도구',
     ])
     expect(within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getByRole('link', { name: /D-7 이내 마감 2건/ })).toBeVisible()
