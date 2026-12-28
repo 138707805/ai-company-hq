@@ -1632,3 +1632,11 @@ main.chat-main + footer { margin-top: calc(77px + env(safe-area-inset-bottom)); 
 .wall-legend .tier-dot.red { background: #ee6748; }
 .wall-exit { position: fixed; top: max(calc(env(safe-area-inset-top) + 4px), 6px); right: 8px; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 8px; border-radius: 8px; color: #55555f; font-size: 0.6875rem; font-weight: 500; text-decoration: none; opacity: 0.55; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .wall-exit:hover { color: #9a9aa4; opacity: 1; }
+
+/* v2.26.3 채팅·상황판 맨 위의 한 번 터치 총괄 교대 */
+.duty-switch { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.board-head + .duty-switch { margin-bottom: 10px; }
+.duty-picks { flex: none; display: flex; gap: 2px; border-radius: 10px; background: var(--fill); }
+.duty-picks button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: none; color: var(--muted); font-size: 0.875rem; }
+.duty-picks button[aria-pressed='true'] { background: var(--surface); box-shadow: var(--lift); color: var(--ink); font-weight: 700; }
+.duty-switch p { min-width: 0; font-size: 0.8125rem; line-height: 1.35; word-break: keep-all; }

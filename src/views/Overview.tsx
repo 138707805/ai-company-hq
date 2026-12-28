@@ -14,7 +14,7 @@ import { COST, LIMITS, MEASURED } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { urgentOf } from '../urgent'
-import { ActingNow, ActingPicker, ActingRules, PowerTable, dutyOf, headLabel } from './Acting'
+import { ActingNow, ActingPicker, ActingRules, DutySwitch, PowerTable, dutyOf, headLabel } from './Acting'
 import { NoteText } from './Agents'
 import LiveBoard from './Live'
 import { OrgTree } from './Org'
@@ -56,6 +56,7 @@ export default function Overview(props: ViewProps) {
       <div className="head board-head">
         <h2>상황판</h2>
       </div>
+      <DutySwitch live={live} kv={kv} />
 
       <div className="board-chips" role="group" aria-label="상황판 숫자 칩">
         {chips.map((chip) => (
