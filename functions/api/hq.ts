@@ -4,7 +4,7 @@ import { AIS, MCP_AIS, aiName, isAis, isAssistant, isLead, isTaskAi, type Assist
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { APPROVAL_NOTICE, HELD_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, riskyInstruction, type ChatMessage } from '../../src/chat'
-import { classify, toolOf } from '../../src/commands'
+import { classify, assignLabel, toolOf } from '../../src/commands'
 import { MODES, UNITS, isMode, isUnitId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { stable } from '../../src/live'
@@ -30,7 +30,7 @@ import { isOpen, isVerdict, qaItems, type QaItem, type QaMark } from '../../src/
 import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
 import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRouterModel, type ChatProvider, type ProviderStatus } from '../../src/providers'
 import { pushAll, APP, noticeTitle } from './notify'
-import { handoverAutonomyOf, scheduleAutonomyArrival } from './autonomy/engine'
+import { decisionView, handoverAutonomyOf, notifyUrgent, scheduleAutonomyArrival, urgentIntake } from './autonomy/engine'
 
 export interface KV {
   get(key: string): Promise<string | null>
@@ -447,6 +447,9 @@ async function command(request: Request, env: Env, later?: Later): Promise<Respo
   const assisted = body.mode === 'assist'
   const { action = assisted ? 'instruct' : undefined } = body
   const at = new Date(now).toISOString()
+  // v2.26.1 긴급 명령(priority: 'urgent'). normal은 보통 우선순위로 남기기만 한다.
+  if (body.priority !== undefined && body.priority !== 'urgent' && body.priority !== 'normal') return json({ error: 'invalid_priority' }, 400)
+  const urgent = body.priority === 'urgent'
 
   if (action === 'sync') {
     if (!isRecord(body.state)) return json({ error: 'state_required' }, 400)
@@ -467,13 +470,21 @@ async function command(request: Request, env: Env, later?: Later): Promise<Respo
   const ais = [...new Set(Array.isArray(ai) ? (ai as TaskAi[]) : [])]
 
   const id = crypto.randomUUID()
-  const entry = { id, at, action, ...(action === 'instruct' && { status: 'queued' }), ...Object.fromEntries(FIELDS[action].map((f) => [f, cleanText(body[f], f === 'text' ? MAX_TEXT : 200)])), ...(action === 'instruct' && ais.length && { ai: ais }) }
+  const entry = { id, at, action, ...(action === 'instruct' && { status: 'queued' }), ...Object.fromEntries(FIELDS[action].map((f) => [f, cleanText(body[f], f === 'text' ? MAX_TEXT : 200)])), ...(action === 'instruct' && ais.length && { ai: ais }), ...(action === 'instruct' && urgent && { priority: 'urgent' }) }
   const log = await read(kv, COMMANDS)
   // shortcut: KV에는 원자적 추가가 없어 같은 순간에 온 두 건 중 하나가 빠질 수 있다. 여러 사람이 쓰게 되면 D1으로 옮긴다.
   await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
   if (action === 'mode') {
     const saved = await read(kv, STATE)
     await kv.put(STATE, JSON.stringify({ ...(isRecord(saved) && saved), mode: body.mode })) // 다른 기기가 GET /api/state로 읽는다.
+  }
+  // v2.26.1 긴급 명령: 0원 폴백 체인으로 즉시 1차 접수·분류하고 BY 푸시를 바로 시도한다(빨강은 blocked 보류).
+  if (action === 'instruct' && urgent) {
+    const result = await urgentIntake(env, kv, id, cleanText(body.text, MAX_TEXT), now)
+    if (result) await notifyUrgent(env, kv, result.entry, result.judged, now)
+    const status = result?.status ?? 'queued'
+    const triage = result ? decisionView(result.judged) : null
+    return json({ configured: true, ok: true, id, priority: 'urgent', status, triage, ...(result && { queued: result.entry }), ...(assisted && { assist: await advise(env, kv, cleanText(body.text, MAX_TEXT), now) }) })
   }
   // v2.26.0: 권한대행 ON이고 피클이 끊겼거나 자동 대행 중이면 새 지시를 무인 분류한다(응답 뒤, 최대 1건, 외부 부작용 없음).
   if (action === 'instruct') scheduleAutonomyArrival(env, kv, entry, now, later)
@@ -495,16 +506,17 @@ async function commands(request: Request, env: Env): Promise<Response> {
   const log = await read(allowed.kv, COMMANDS)
   const list = (Array.isArray(log) ? log : [])
     .filter(isRecord)
-    .map(({ status, note, updatedAt, artifacts, action, ...entry }) => {
+    .map(({ status, note, updatedAt, artifacts, action, priority, ...entry }) => {
       const [memo, changed] = [cleanNote(note), cleanText(updatedAt, 40)]
       const files = cleanArtifacts(artifacts)
       // 2.8까지 저장한 지시에는 status가 없다.
-      return { ...entry, ...(typeof action === 'string' && { action }), status: typeof status === 'string' && STATUSES.includes(status) ? status : 'queued', ...(memo && { note: memo }), ...(changed && { updatedAt: changed }), ...(files.length && { artifacts: files }) }
+      return { ...entry, ...(typeof action === 'string' && { action }), status: typeof status === 'string' && STATUSES.includes(status) ? status : 'queued', ...(memo && { note: memo }), ...(changed && { updatedAt: changed }), ...(files.length && { artifacts: files }), ...(priority === 'urgent' && { priority: 'urgent' as const }) }
     })
     .filter(({ status, action }) => (wantedAction === null || action === wantedAction) && (wanted === null || status === wanted) && !(pending && CLOSED.includes(status)))
     .toReversed()
-    .slice(0, limit >= 1 ? Math.min(limit, 200) : 50)
-  return json({ configured: true, commands: list })
+  // v2.26.1 긴급(미종료) 지시를 대기열 맨 앞으로. 안정 정렬이라 같은 급은 최신순을 지킨다.
+  list.sort((a, b) => Number(b.priority === 'urgent' && !CLOSED.includes(b.status)) - Number(a.priority === 'urgent' && !CLOSED.includes(a.status)))
+  return json({ configured: true, commands: list.slice(0, limit >= 1 ? Math.min(limit, 200) : 50) })
 }
 
 /** 보고를 붙였을 때의 부서 이름. GPT 검수는 검수실 이름으로 올린다. */
@@ -1018,6 +1030,8 @@ async function chatPost(request: Request, env: Env, later?: Later): Promise<Resp
   const text = cleanText(body.text, MAX_TEXT)
   if (!text) return json({ error: 'missing_field' }, 400)
   if (body.instruct !== undefined && typeof body.instruct !== 'boolean') return json({ error: 'invalid_instruct' }, 400)
+  if (body.priority !== undefined && body.priority !== 'urgent' && body.priority !== 'normal') return json({ error: 'invalid_priority' }, 400)
+  const urgent = body.priority === 'urgent'
   const at = new Date(now).toISOString()
   const history = chatMessages(await read(kv, CHAT))
   const user: ChatMessage = { id: crypto.randomUUID(), at, role: 'user', kind: 'question', text }
@@ -1038,13 +1052,30 @@ async function chatPost(request: Request, env: Env, later?: Later): Promise<Resp
   // 3. 실행 지시는 hq:commands에 queued 지시로 넣고, 위험 낱말이 있으면 blocked로 넣는다. 부서·도구는 명령창과 같은 규칙으로 정한다.
   if (risky || body.instruct === true || isInstruction(text)) {
     const division = classify(text)
-    const entry = { id: crypto.randomUUID(), at, action: 'instruct', status: risky ? 'blocked' : 'queued', projectId: '', name: '', division: division ?? '', tool: toolOf(division) ?? '', text, ...(risky && { note: withSenderPrefix(HELD_NOTICE, division) }) }
+    const entry = { id: crypto.randomUUID(), at, action: 'instruct', status: risky ? 'blocked' : 'queued', projectId: '', name: '', division: division ?? '', tool: toolOf(division) ?? '', text, ...(risky && { note: withSenderPrefix(HELD_NOTICE, division) }), ...(urgent && { priority: 'urgent' as const }) }
     const log = await read(kv, COMMANDS)
     await kv.put(COMMANDS, JSON.stringify([...(Array.isArray(log) ? log : []), entry].slice(-MAX_COMMANDS)))
-    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: risky ? 'approval' : 'instruct', commandId: entry.id, text: risky ? HELD_NOTICE : instructAck(division, text) }
-    // v2.26.0: 위험으로 막히지 않은 대기 지시만, 권한대행 ON·피클 오프라인일 때 무인 분류한다.
-    if (!risky) scheduleAutonomyArrival(env, kv, entry, now, later)
-    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, status: entry.status, trigger: 'queue' })
+    let status: string = entry.status
+    let replyText = risky ? HELD_NOTICE : instructAck(division, text)
+    let triage: ReturnType<typeof decisionView> | null = null
+    if (urgent) {
+      // v2.26.1 긴급: 0원 폴백 체인으로 즉시 1차 접수·분류하고 BY 푸시를 바로 시도한다. 빨강 규정 위반은 blocked 보류 그대로 둔다.
+      const result = await urgentIntake(env, kv, entry.id, text, now)
+      if (result) {
+        await notifyUrgent(env, kv, result.entry, result.judged, now)
+        status = result.status
+        triage = decisionView(result.judged)
+        replyText = risky
+          ? HELD_NOTICE
+          : result.status === 'blocked'
+            ? `[긴급] 무조건 보류 · ${result.judged.log.why} · 대표 승인 전에는 실행하지 않습니다.`
+            : `[긴급] 접수됨 · ${assignLabel(division, text)} · 1차 분류 ${result.judged.log.decision} (${result.judged.log.why}) · 상단 우선 정렬 · 15분 주기 본체 수거 대기`
+      }
+    }
+    const reply: ChatMessage = { id: crypto.randomUUID(), at, role: 'secretary', kind: risky ? 'approval' : 'instruct', commandId: entry.id, text: replyText }
+    // v2.26.0: 위험으로 막히지 않은 대기 지시만, 권한대행 ON·피클 오프라인일 때 무인 분류한다(긴급은 이미 1차 분류했다).
+    if (!risky && !urgent) scheduleAutonomyArrival(env, kv, entry, now, later)
+    return save(reply, { instruction: true, commandId: entry.id, division: division ?? null, status, trigger: 'queue', ...(urgent && { priority: 'urgent', triage }) })
   }
 
   // 4. 질문에는 짧게 답한다. 0원 폴백 체인(Workers AI → Groq → OpenRouter :free → Gemini)이 모두 실패하거나 없으면 규칙 기반 요약으로 폴백한다.

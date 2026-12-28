@@ -107,6 +107,8 @@ export interface Bubble {
   model?: string
   /** 이 말풍선이 이어진 명령·보고. 누르면 상세 창(타임라인·전문·결과물)을 연다. */
   detail?: RemoteCommand
+  /** v2.26.1 긴급 명령 말풍선이면 ‘긴급’ 배지를 붙인다. */
+  urgent?: boolean
 }
 
 const unitName = (division?: string) => (division ? divisionName(division as UnitId) : '미분류')
@@ -133,8 +135,9 @@ export function chatBubbles(commands: RemoteCommand[], messages: ChatMessage[]):
   const known = new Set<string>()
   for (const c of commands) {
     known.add(c.id)
-    bubbles.push({ key: `c-${c.id}-q`, at: c.at, side: 'right', kind: 'question', text: c.text, detail: c })
-    bubbles.push(replyOf(c, c.updatedAt ?? c.at))
+    const urgent = c.priority === 'urgent' ? { urgent: true } : {}
+    bubbles.push({ key: `c-${c.id}-q`, at: c.at, side: 'right', kind: 'question', text: c.text, detail: c, ...urgent })
+    bubbles.push({ ...replyOf(c, c.updatedAt ?? c.at), ...urgent })
   }
   for (const m of messages) {
     if (m.commandId && known.has(m.commandId)) continue

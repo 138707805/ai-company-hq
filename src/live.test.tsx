@@ -373,7 +373,7 @@ describe('실시간 연결', () => {
     fireEvent.click(now().getByRole('button', { name: '뮤즈 수동 고정' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }))
     await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('뮤즈 (3순위) · 자동 복귀 OFF'))
-    expect(document.querySelector('.mode-now')).toHaveTextContent('지금 뮤즈 총괄') // 고른 운영 모드가 아니라 실제 총괄
+    expect(document.querySelector('.mode-now')).toHaveTextContent('수동 · 뮤즈') // 고른 운영 모드가 아니라 실제 총괄
     expect(now().getByRole('button', { name: '뮤즈 수동 고정' })).toHaveAttribute('aria-pressed', 'true')
     expect(log()[0]).toMatch(/^피클 → 뮤즈 · 수동 고정/)
     expect(screen.getByText(/지금 총괄 비서실은 뮤즈입니다/)).toBeVisible()

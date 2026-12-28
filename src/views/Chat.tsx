@@ -7,8 +7,9 @@ import { assigneeName, classify, toolOf } from '../commands'
 import { remoteCommands, type RemoteCommand } from '../commandStatus'
 import Icon from '../Icon'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from '../kv'
-import { kstMinute, mergeProjects } from '../logic'
+import { isRecord, kstMinute, mergeProjects } from '../logic'
 import { LoginForm } from '../Login'
+import { nextPickup, pickupLabel } from '../pickup'
 import { ProviderChain } from '../ProviderStatus'
 import { providerName } from '../providers'
 import { useProviders } from '../useProviders'
@@ -55,6 +56,7 @@ function BubbleItem({ bubble, onOpen, needle, hits, active }: { bubble: Bubble; 
       <article className={open ? 'bubble openable' : 'bubble'} aria-label={bubble.side === 'right' ? '대표 말풍선' : '비서실 말풍선'} tabIndex={open ? 0 : undefined} onClick={open} onKeyDown={onKeyDown}>
         <p className="bubble-meta">
           <b>{bubble.side === 'right' ? '대표' : (bubble.sender ?? '총괄 비서실')}</b>
+          {bubble.urgent && <span className="badge urgent">긴급</span>}
           {bubble.status && <span className={toneOf(bubble.status)}>{bubble.status}</span>}
           <time dateTime={bubble.at}>{kstMinute(Date.parse(bubble.at))}</time>
         </p>
@@ -100,7 +102,7 @@ function findHits(bubbles: Bubble[], needle: string) {
   return { hits, byKey }
 }
 
-export default function Chat({ kv, setKv, connect, announce, state, now, link }: ViewProps) {
+export default function Chat({ kv, setKv, connect, announce, state, now, link, live }: ViewProps) {
   const signed = signedIn(kv)
   const providers = useProviders(kv)
   const push = usePush({ kv, setKv })
@@ -111,6 +113,8 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
   const [error, setError] = useState<string>()
   const [text, setText] = useState('')
   const [force, setForce] = useState(false)
+  // v2.26.1 긴급 명령 토글(기본 OFF). 켜면 priority: 'urgent'로 보내고 보낸 뒤에는 다시 끈다.
+  const [urgentOn, setUrgentOn] = useState(false)
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<DetailCommand | null>(null)
@@ -218,7 +222,8 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
     if (!value || sending) return
     setSending(true)
     setError(undefined)
-    const { data, error: failed } = await api('chat', kv.token, { text: value, ...(force && { instruct: true }) })
+    const urgent = urgentOn
+    const { data, error: failed } = await api('chat', kv.token, { text: value, ...(force && { instruct: true }), ...(urgent && { priority: 'urgent' }) })
     setSending(false)
     if (failed) {
       if (failed === UNAUTHORIZED) setKv(linkAfter(failed))
@@ -226,12 +231,24 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
       return
     }
     setText('')
+    if (urgent) setUrgentOn(false)
     const instruction = data?.instruction === true
-    announce(data?.status === 'blocked' ? '보류로 접수했습니다. 대표 승인 전에는 실행하지 않습니다.' : instruction ? '지시를 접수했습니다. 부서가 처리하면 채팅에 보고가 붙습니다.' : '비서실이 답했습니다.')
+    const triage = data?.triage && isRecord(data.triage) ? `${String(data.triage.label ?? '')} · ${String(data.triage.reason ?? '')}` : ''
+    announce(
+      data?.status === 'blocked'
+        ? '보류로 접수했습니다. 대표 승인 전에는 실행하지 않습니다.'
+        : urgent
+          ? `긴급 접수 · 1차 분류 ${triage || '완료'} · 즉시 푸시 시도`
+          : instruction
+            ? '지시를 접수했습니다. 부서가 처리하면 채팅에 보고가 붙습니다.'
+            : '비서실이 답했습니다.',
+    )
     await load()
   }
 
   const urgent = urgentOf(state, now)
+  // v2.26.1 다음 수거 예상: 피클 감시기(15분 주기)의 마지막 신호 또는 다음 15분 경계 기준
+  const pickup = pickupLabel(nextPickup(now, live.agents.find((a) => a.id === 'pickle')?.seen))
   const activeCount = mergeProjects(state.projects).filter((p) => p.status === 'active').length
   const trimmed = text.trim()
   const hint = !trimmed
@@ -273,6 +290,12 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
             </>
           )}
         </div>
+
+        {signed && (
+          <p className="chat-eta" title="피클 명령큐 감시기는 15분 주기로 대기 지시를 수거합니다. 마지막 신호와 15분 경계로 계산한 예상 시각입니다.">
+            {pickup}
+          </p>
+        )}
 
       {nudge && (
         <div className="push-nudge" role="region" aria-label="잠금화면 완료 알림 안내">
@@ -368,7 +391,15 @@ export default function Chat({ kv, setKv, connect, announce, state, now, link }:
                 <input type="checkbox" aria-label="지시로 보내기" checked={force} onChange={() => setForce(!force)} />
                 <span aria-hidden="true">지시</span>
               </label>
+              <button type="button" className={urgentOn ? 'chat-urgent on' : 'chat-urgent'} aria-pressed={urgentOn} title="긴급 명령 · 즉시 1차 접수·분류" onClick={() => setUrgentOn(!urgentOn)}>
+                긴급
+              </button>
             </div>
+            {urgentOn && (
+              <p className="urgent-note" role="note">
+                피클 본체 수거는 15분 주기 · 긴급은 즉시 1차 접수·상단 우선 정렬됩니다.
+              </p>
+            )}
             {hint && <p className="assign" aria-live="polite">{hint}</p>}
           </form>
         </>

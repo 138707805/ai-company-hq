@@ -12,7 +12,7 @@ export const RELEASES = [
   { projectId: 'ironfront', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'today-space', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
   { projectId: 'vivi', tests: UNKNOWN, deploy: '라이브 응답 200 확인(2026-12-27)' },
-  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.26.0)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
+  { projectId: 'ceo-hq', tests: '단위·E2E 전부 통과(2.26.1)', deploy: 'main에 머지하면 Cloudflare Pages가 배포' },
 ] as const
 /** 배포한 앱을 지키는 개발부 산하 팀 */
 export const MAINTENANCE = {

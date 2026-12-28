@@ -29,9 +29,9 @@ describe('헤더와 개요', () => {
     const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
     expect(chips.map((a) => a.textContent)).toEqual(['결재3', 'D-72', '가동3']) // D-7 2건: 견본 여행, Cell-Scientist
     expect(chips.map((a) => a.getAttribute('href'))).toEqual(['#/qa', '#/schedule', '#/projects?status=active'])
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.26.0')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.26.0' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.26.0')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.26.1')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.26.1' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.26.1')
     expect(screen.getByRole('heading', { level: 2, name: '상황판' })).toBeVisible()
   })
 
@@ -521,21 +521,21 @@ describe('운영 모드와 듀엣 인수인계', () => {
 
   it('피클 총괄로 시작하고, 바꾸면 개요의 운영 모드 배지만 따라가며 새로고침해도 남는다', () => {
     const { unmount } = open('overview')
-    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 피클 총괄'])
+    expect(badges()).toEqual(['총괄 미확인', '총괄 미확인 · 피클 총괄'])
     expect(within(screen.getByRole('radiogroup', { name: '운영 모드' })).getAllByRole('radio')).toHaveLength(5)
     fireEvent.click(screen.getByRole('radio', { name: /클로드 메인 · 피클 보조 모드/ }))
-    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 클로드 메인'])
+    expect(badges()).toEqual(['총괄 미확인', '총괄 미확인 · 클로드 메인'])
     expect(screen.getByText('운영 모드를 ‘클로드 메인 · 피클 보조 모드’로 바꿨습니다.')).toBeVisible()
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     fireEvent.click(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ }))
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).toHaveClass('primary')
     unmount()
     render(<App />)
-    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 듀엣 비상'])
+    expect(badges()).toEqual(['총괄 미확인', '총괄 미확인 · 듀엣 비상'])
     expect(screen.getByRole('radio', { name: /듀엣 단독 비상 모드/ })).toBeChecked()
     expect(loadState().state.mode).toBe('duet')
     fireEvent.click(screen.getByRole('link', { name: '프로젝트' }))
-    expect(badges()[0]).toBe('지금 총괄 미확인')
+    expect(badges()[0]).toBe('총괄 미확인')
   })
 
   it('뮤즈 비상 모드를 골라도 확인 전에는 실제 총괄로 적지 않고, 뮤즈에게 줄 인수인계문을 복사한다', async () => {
@@ -546,7 +546,7 @@ describe('운영 모드와 듀엣 인수인계', () => {
     const board = document.querySelector('.handover')!
     expect(board).toHaveTextContent('권한대행 서열 피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠. 지금 총괄은 실시간 연결을 켜야 확인합니다.')
     fireEvent.click(screen.getByRole('radio', { name: /뮤즈 단독 비상 모드/ }))
-    expect(badges()).toEqual(['지금 총괄 미확인', '총괄 미확인 · 뮤즈 비상'])
+    expect(badges()).toEqual(['총괄 미확인', '총괄 미확인 · 뮤즈 비상'])
     expect(screen.getByRole('button', { name: '뮤즈 대행 넘기기' })).toHaveClass('primary')
     expect(screen.getByRole('button', { name: '클로드 듀엣 대행 넘기기' })).not.toHaveClass('primary')
     click('뮤즈 대행 넘기기')

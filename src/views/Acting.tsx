@@ -21,6 +21,30 @@ export function dutyOf({ state, live, now }: Pick<ViewProps, 'state' | 'live' | 
 /** 배지에 적는 지금 총괄. 서버가 알려 주기 전에는 고른 운영 모드를 실제 총괄처럼 적지 않는다. */
 export const headLabel = ({ live }: Pick<ViewProps, 'live'>) => (live.duty ? `${shortOf(live.duty.acting)} 총괄` : '총괄 미확인')
 
+export type ActingTone = 'on' | 'manual' | 'off' | 'unknown'
+
+/** v2.26.1 헤더·배경화면의 권한대행 상태 배지. 예) ‘대행 ON · 피클’(초록) vs ‘수동 · 듀엣’(주황) vs ‘대행 OFF · 피클’(회색) */
+export function actingBadgeOf(
+  acting: boolean | undefined,
+  duty: Pick<LiveActing, 'acting' | 'auto'> | null | undefined,
+): { tone: ActingTone; label: string; detail: string } {
+  if (!duty) return { tone: 'unknown', label: '총괄 미확인', detail: '지금 총괄 미확인' }
+  const short = shortOf(duty.acting)
+  const full = aiName(duty.acting)
+  if (acting === false) return { tone: 'off', label: `대행 OFF · ${short}`, detail: `권한대행 OFF · 지금 총괄 ${full}` }
+  if (!duty.auto) return { tone: 'manual', label: `수동 · ${short}`, detail: `권한대행 수동 고정 · 지금 총괄 ${full}` }
+  return { tone: 'on', label: `대행 ON · ${short}`, detail: `권한대행 ON · 지금 총괄 ${full}` }
+}
+
+/** 헤더 배지를 누르면 상황판의 ‘권한대행 현황’ 카드로 내려간다. 좁은 화면에서 접혀 있으면 펼친다. */
+export function openActingPanel() {
+  setTimeout(() => {
+    const details = document.querySelector<HTMLDetailsElement>('details.board-more')
+    if (details && !details.open) details.querySelector<HTMLElement>(':scope > summary')?.click()
+    setTimeout(() => document.querySelector<HTMLElement>('[aria-label="권한대행 현황"]')?.scrollIntoView?.({ block: 'start' }), 60)
+  }, 0)
+}
+
 /** ‘지금 총괄: 피클 (1순위) · 자동 복귀 ON’. 실시간 연결 전에는 ‘지금 총괄: 확인 전’. */
 export function ActingNow(props: Pick<ViewProps, 'state' | 'live' | 'now'>) {
   const { acting, auto } = dutyOf(props)

@@ -22,6 +22,8 @@ export interface RemoteCommand {
   name?: string
   /** 상태가 마지막으로 바뀐 시각(ISO). 상태를 바꾼 적이 없는 지시에는 없다. */
   updatedAt?: string
+  /** v2.26.1 긴급 명령(priority: urgent). 대기열 맨 앞에 두고 ‘긴급’ 배지를 붙인다. */
+  priority?: 'urgent'
 }
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -47,7 +49,8 @@ export const remoteCommands = (list: unknown) =>
       const updatedAt = cleanText(c.updatedAt, 40)
       const tool = cleanText(c.tool, 120)
       const name = cleanText(c.name, 120)
-      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanNote(c.note), ...(division && { division }), ...(tool && { tool }), ...(name && { name }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
+      const priority = c.priority === 'urgent' ? ('urgent' as const) : undefined
+      return text ? [[c.id, { id: c.id, at: c.at, text, status: cleanText(c.status, 40), note: cleanNote(c.note), ...(division && { division }), ...(tool && { tool }), ...(name && { name }), ...(ai.length && { ai }), ...(artifacts.length && { artifacts }), ...(priority && { priority }), ...(updatedAt && !Number.isNaN(Date.parse(updatedAt)) && { updatedAt }) }] as const] : []
     }),
   )
 

@@ -10,8 +10,10 @@ import { PROJECTS } from './data'
 import { focusSoon } from './focus'
 import Icon from './Icon'
 import { BUSY, OFFLINE, UNAUTHORIZED, assistOf, signedIn, type Assist, type Reply } from './kv'
-import { kstMinute, toggle } from './logic'
+import { isRecord, kstMinute, toggle } from './logic'
 import { micProblem } from './mic'
+import { nextPickup, pickupLabel } from './pickup'
+import type { LiveControl } from './useLive'
 import { DISPATCH_TITLE } from './dispatch'
 import { LOGIN_NOTE, LoginForm, LoginState } from './Login'
 import Modal from './Modal'
@@ -42,6 +44,8 @@ interface Props extends Pick<ViewProps, 'kv' | 'now' | 'connect' | 'logout'> {
   /** [지시]로 열었으면 그 대상 */
   target?: Target
   acting?: boolean
+  /** v2.26.1 다음 수거 예상 표시와 긴급 안내에 쓰는 실시간 연결 상태 */
+  live?: LiveControl
   posts: Posts
   setPosts: Dispatch<SetStateAction<Posts>>
   /** 서버의 명령 기록에 올린다. 연결했거나, 연결했다가 끊겨 다시 보낼 때만 부른다. */
@@ -117,9 +121,10 @@ function ServerLink({ kv, now, connect, logout, onChange, children }: Pick<Props
   )
 }
 
-export default function CommandPanel({ log, save, run, ask, target, acting, kv, now, connect, logout, posts, setPosts, send, load, link, navigate, onClose }: Props) {
+export default function CommandPanel({ log, save, run, ask, target, acting, kv, now, connect, logout, live, posts, setPosts, send, load, link, navigate, onClose }: Props) {
   const prefix = target ? (target.text ?? `[${target.name}] `) : ''
   const [text, setText] = useState(prefix)
+  const [urgentOn, setUrgentOn] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean; assist?: Assist } | null>(null)
   const [problem, setProblem] = useState('') // 마이크 안내. 폰에서도 바로 보이게 버튼 아래에 따로 둔다.
   const [detail, setDetail] = useState<DetailCommand | null>(null)
@@ -137,13 +142,19 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
 
   const command = target ? null : screenCommand(text) // 대상을 정하고 연 창에서는 모두 업무 지시로 본다.
   const { division, tool } = assign(text)
+  const hot = (row: { c?: Command; r?: RemoteCommand }) =>
+    Boolean((row.c?.priority === 'urgent' && !row.c.done) || (row.r?.priority === 'urgent' && !['done', 'cancelled', 'rejected'].includes(row.r.status)))
   const known = (load && remote) || remoteCommands([])
   const queued = [...known.values()].filter((r) => r.status === 'queued').length
   const { matched, rest } = matchCommands(log, known)
   const sending = ({ id }: Command) => Boolean(posts[id] && !posts[id].error)
   // 2.8까지 보낸 지시는 서버의 목록을 봐야 알 수 있어 첫 답을 기다린다. 끝낸 지시는 AI가 다시 하지 않게 뺀다.
   const unsent = load && remote ? log.filter((c) => !c.remoteId && !c.done && !matched.has(c.id) && !sending(c)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []
-  const rows = [...log.map((c) => ({ at: c.at, c, r: matched.get(c.id) })), ...rest.map((r) => ({ at: r.at, c: undefined, r }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).toReversed()
+  const rows = [...log.map((c) => ({ at: c.at, c, r: matched.get(c.id) })), ...rest.map((r) => ({ at: r.at, c: undefined, r }))]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .toReversed()
+    // v2.26.1 긴급(미완료) 지시를 대기열 맨 앞에 둔다.
+    .sort((a, b) => Number(hot(b)) - Number(hot(a)))
 
   /** 이 항목의 상세 창에 넘길 값. 서버 기록이 있으면 그대로, 폰에만 있는 지시면 접수만 보여 준다. */
   function detailOf(c: Command | undefined, r: RemoteCommand | undefined): DetailCommand {
@@ -186,7 +197,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
   async function post(c: Command, name = posts[c.id]?.name ?? PROJECTS.find((p) => p.id === c.projectId)?.name) {
     const track = (state: Posts[string]) => setPosts((all) => ({ ...all, [c.id]: state }))
     track({ name })
-    const reply = await send({ action: 'instruct', projectId: c.projectId, name, text: c.text, division: c.division, tool: c.tool, ...(c.ai && { ai: c.ai }) })
+    const reply = await send({ action: 'instruct', projectId: c.projectId, name, text: c.text, division: c.division, tool: c.tool, ...(c.ai && { ai: c.ai }), ...(c.priority === 'urgent' && { priority: 'urgent' }) })
     if (reply.data?.id && isRemoteId(reply.data.id)) {
       const { commands = [] } = loadState().state // 기다리는 동안 지우거나 다른 기기에서 받은 지시를 되돌리지 않게 저장된 것을 다시 읽는다.
       if (commands.some((x) => x.id === c.id)) save(linkCommand(commands, c.id, reply.data.id))
@@ -233,15 +244,17 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
     if (!said.trim() || (!target?.text && said.trim() === prefix.trim())) return // 미리 채운 글은 그대로 보내도 뜻이 통한다.
     const command = target ? null : screenCommand(said)
     if (command) return run(command)
-    const next = addCommand(log, said, Date.now(), target, ai)
+    const next = addCommand(log, said, Date.now(), target, ai, urgentOn ? 'urgent' : undefined)
     const added = next.at(-1)!
     const saved = save(next)
     const result = saved ? `업무 지시로 저장했어요 · ${assignee(added)}` : '브라우저에 저장하지 못했어요. 새로고침하면 사라지니 먼저 복사해 두세요.'
     setText(target?.text ? '' : prefix) // 같은 글이 두 번 저장되지 않게 한다.
+    if (saved && urgentOn) setUrgentOn(false)
     setMessage({ text: result, error: !saved })
     if (!load) return
     const { data, error } = await post(added, target?.name)
-    setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}`, error: !saved || Boolean(error), assist: assistOf(data) })
+    const triage = data?.priority === 'urgent' && isRecord(data.triage) ? ` · 1차 분류 ${String(data.triage.label ?? '')} (${String(data.triage.reason ?? '')})` : ''
+    setMessage({ text: `${result} · ${error ? `KV에는 기록하지 못했어요. ${error}` : 'KV에도 기록했어요'}${triage}`, error: !saved || Boolean(error), assist: assistOf(data) })
     if (data) refresh()
   }
 
@@ -386,10 +399,18 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           <label htmlFor="command-input">화면 명령 또는 업무 지시</label>
           <input id="command-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="go" placeholder="예: 프로젝트 열어, 승인 대기, 다크모드" aria-describedby="command-assign" />
           <button type="submit" className="primary">실행</button>
+          <button type="button" className={urgentOn ? 'urgent-toggle on' : 'urgent-toggle'} aria-pressed={urgentOn} title="긴급 명령 · 즉시 1차 접수·분류" onClick={() => setUrgentOn(!urgentOn)}>
+            긴급
+          </button>
         </form>
         <p id="command-assign" className="assign">
           {!target && text.trim() && (command ? '화면 명령입니다. 바로 실행합니다' : `담당: ${assigneeName(division, text)} · 도구: ${tool ?? '비서실이 정합니다'}`)}
         </p>
+        {urgentOn && (
+          <p className="urgent-note" role="note">
+            피클 본체 수거는 15분 주기 · 긴급은 즉시 1차 접수·상단 우선 정렬됩니다.
+          </p>
+        )}
         <p className="assign-basis">
           분류 기준:{' '}
           <a
@@ -435,6 +456,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
           </h3>
           <p className="note">{load ? 'KV에 연결돼 있어 새 업무 지시는 서버의 명령 기록에도 남아요. 15분 이내 자동 수거 · 대기/진행/완료 상태가 여기에 반영됩니다' : '로그인하면 서버로 보낼 수 있고, 급하면 ‘비서 채팅용 복사’로 붙여넣어도 돼요'}</p>
           {load && <p className="note">대기 {queued}건 · 피클이 15분 넘게 멈추면 개요의 ‘서버 자동 대행 1회 실행’으로 무료 AI의 초안 메모를 받을 수 있어요</p>}
+          {live && <p className="note command-eta">{pickupLabel(nextPickup(now, live.agents.find((a) => a.id === 'pickle')?.seen))}</p>}
           <div className="copy">
             <Chips label="복사 범위" value={scope} onChange={(v) => setScope(v ?? 'open')} options={[['open', '미완료'], ['all', '전체']]} />
             <button type="button" onClick={copy} disabled={!chosen.length}>비서 채팅용 복사</button>
@@ -475,7 +497,7 @@ export default function CommandPanel({ log, save, run, ask, target, acting, kv, 
                   <span className="remote">{r.text}</span>
                 )}
                 <p>
-                  <time dateTime={at}>{kstMinute(Date.parse(at))} KST</time> {r && <StatusBadge status={r.status} />}
+                  <time dateTime={at}>{kstMinute(Date.parse(at))} KST</time> {(r?.priority === 'urgent' || c?.priority === 'urgent') && <span className="badge urgent">긴급</span>} {r && <StatusBadge status={r.status} />}
                   {c && !r && <SendBadge sending={sending(c)} sent={Boolean(c.remoteId)} on={loadable} />}{' '}
                   {c ? (
                     <>

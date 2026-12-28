@@ -257,7 +257,7 @@ dialog > .form-actions button { flex: 1; }
 .command-head button { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
 .mic { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 14px; font-size: 0.875rem; }
 .mic button { display: inline-flex; align-items: center; gap: 6px; padding-left: 12px; }
-.command-form { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
+.command-form { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; } /* v2.26.1: 실행 옆 긴급 토글 */
 .command-form label { grid-column: 1 / -1; font-size: 0.875rem; font-weight: 600; }
 .command-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; padding: 6px 0; font-size: 0.875rem; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); animation: blink 1.2s ease-in-out infinite alternate; }
@@ -1267,10 +1267,12 @@ a.qa-request::before { content: ''; display: inline-block; width: 6px; height: 6
   #root { padding-left: 224px; }
   .top { position: fixed; inset: 0 auto 0 0; flex-flow: row wrap; align-content: start; gap: 0; width: 224px; padding: 16px 12px; overflow-y: auto; border: 0; border-right: 1px solid var(--line); background: var(--surface); }
   .brand { flex: 1; padding-left: 8px; }
-  .brand { display: grid; grid-template-columns: auto auto 1fr; gap: 0 8px; }
-  .logo { grid-row: span 2; }
-  .brand h1 { grid-area: 1 / 2 / auto / span 2; }
-  .brand .badge { justify-self: start; padding: 0; background: none; font-size: 0.6875rem; line-height: 16px; font-weight: 500; }
+  .brand { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; }
+  .logo { grid-row: span 3; }
+  .brand h1 { grid-area: 1 / 2; }
+  .brand .badge { grid-column: 2; justify-self: start; padding: 0; background: none; font-size: 0.6875rem; line-height: 16px; font-weight: 500; }
+  /* v2.26.1: 좌사이드바 폭(224px)에서 ‘대행 OFF · 피클’ 같은 긴 배지가 테마 버튼을 밀지 않게 열 안에서 접어 준다 */
+  .brand .acting-badge { max-width: 100%; white-space: normal; }
   .command-open { flex-basis: 100%; gap: 8px; margin-block: 16px 12px; }
   nav { display: grid; grid-template-columns: 1fr; margin: 0; }
   nav a, nav .more { display: flex; justify-content: start; align-items: center; gap: 10px; padding: 0 10px; border-radius: var(--r-s); color: var(--muted); font-weight: 500; }
@@ -1555,3 +1557,67 @@ main.chat-main { padding: 4px 12px 12px; }
 /* v2.25.2 채팅 탭: 하단 저장 안내·설정은 기본 화면(탭바 위 고정) 밖으로 밀어 두어 기본 뷰에 뜨지 않게 한다 */
 main.chat-main + footer { margin-top: calc(77px + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { main.chat-main + footer { margin-top: 16px; } }
+
+/* v2.26.1 헤더 권한대행 상태 배지(대행 ON · 피클 / 수동 · 듀엣 / 대행 OFF · 피클). 누르면 권한대행 현황으로 간다. */
+.acting-badge { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.acting-badge::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 3px; background: var(--idle); }
+.acting-badge.tone-on::before { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent); }
+.acting-badge.tone-manual::before { background: var(--hot); }
+.acting-badge.tone-off::before, .acting-badge.tone-unknown::before { background: var(--idle); }
+.acting-badge.tone-manual { color: var(--accent); }
+.acting-badge.tone-on { color: var(--ink); }
+.acting-badge:hover { background: var(--fill-2); }
+@media (max-width: 767px) { .acting-badge { gap: 4px; } .acting-badge:hover { background: none; } }
+
+/* v2.26.1 긴급 명령: 토글 버튼·배지·정직한 1줄 안내, 채팅 상단 다음 수거 예상 */
+.urgent-toggle { min-height: 44px; padding: 0 12px; box-shadow: inset 0 0 0 1.5px transparent; color: var(--muted); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.urgent-toggle:hover:not(:disabled) { background: var(--fill-2); }
+.urgent-toggle.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--hot); color: var(--accent); }
+.chat-urgent { flex: none; min-height: 44px; padding: 0 9px; border-radius: var(--r-s); background: var(--fill); box-shadow: inset 0 0 0 1.5px transparent; color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.chat-urgent:hover:not(:disabled) { background: var(--fill-2); }
+.chat-urgent.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--hot); color: var(--accent); }
+.badge.urgent { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--hot); }
+.urgent-note { margin: 0; color: var(--accent); font-size: 0.75rem; font-weight: 500; line-height: 1.4; }
+.chat-eta { flex: none; margin: -2px 4px 0; color: var(--label); font-size: 0.75rem; line-height: 1.35; }
+.command-eta { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.wall-open-line { margin-top: 14px; font-size: 0.8125rem; }
+
+/* v2.26.1 #/wall: 크롬을 모두 숨긴 AMOLED 매트 블랙(#060608) 전체화면 조직도 배경화면.
+   갤럭시 19.5:9(1080×2340)처럼 긴 화면에서 위 27%(시계 위젯)·아래 22%(독)를 비우고 좌우 여백을 넉넉히 둔다. */
+.wall { position: fixed; inset: 0; z-index: 100; background: #060608; color: #ececf1; overflow: hidden; color-scheme: dark; }
+.wall-frame { display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 1.7dvh, 18px); width: 100%; max-width: 460px; height: 100dvh; margin-inline: auto; padding: 27dvh clamp(20px, 6vw, 34px) 22dvh; overflow: hidden; }
+.wall-head { display: grid; gap: 6px; }
+.wall-ceo { color: #8b8b95; font-size: clamp(0.6875rem, 2.8vw, 0.8125rem); font-weight: 500; letter-spacing: 0.02em; }
+.wall-secretariat { display: grid; gap: 5px; padding: 12px 14px; border-radius: 14px; background: #0d0d11; box-shadow: inset 0 0 0 1px #1f1f26; }
+.wall h1 { display: block; color: #f6f6f8; font-size: clamp(1.0625rem, 4.6vw, 1.375rem); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
+.wall-ranks { display: flex; flex-wrap: wrap; align-items: center; color: #8b8b95; font-size: clamp(0.6875rem, 2.9vw, 0.8125rem); font-weight: 500; line-height: 1.4; }
+.wall-ranks i { font-style: normal; color: #4b4b55; }
+.wall-ranks .now { color: #bfe6d4; font-weight: 700; }
+.wall-acting { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: #b9b9c3; font-size: clamp(0.6875rem, 2.9vw, 0.8125rem); font-weight: 600; line-height: 1.4; }
+.wall-acting small { color: #6f6f7a; font-size: 0.6875em; font-weight: 500; }
+.wall-acting.tone-on { color: #9fe3c2; }
+.wall-acting.tone-manual { color: #f0a487; }
+.wall-acting.tone-off, .wall-acting.tone-unknown { color: #8b8b95; }
+.wall-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4b4b55; }
+.wall-acting.tone-on .wall-dot { background: #4fd495; box-shadow: 0 0 8px rgb(79 212 149 / 0.7); animation: wallPulse 2.2s ease-in-out infinite; }
+.wall-acting.tone-manual .wall-dot { background: #ee6748; }
+.wall-login { color: #c9a174; font-size: 0.75rem; line-height: 1.4; }
+.wall-group { display: grid; gap: 6px; }
+.wall-caption { color: #6f6f7a; font-size: clamp(0.625rem, 2.5vw, 0.75rem); font-weight: 600; letter-spacing: 0.04em; }
+.wall-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.wall-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.wall-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: clamp(44px, 6.6dvh, 56px); padding: 6px 3px; border-radius: 11px; background: #0b0b0f; box-shadow: inset 0 0 0 1px #1c1c23; text-align: center; }
+.wall-card b { color: #c3c3cc; font-size: clamp(0.625rem, 2.7vw, 0.8125rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.wall-card .wall-dot { width: 6px; height: 6px; background: #3a3a43; }
+.wall-card.running { background: #0c1611; box-shadow: inset 0 0 0 1.5px rgb(79 212 149 / 0.55), 0 0 14px rgb(79 212 149 / 0.14); }
+.wall-card.running b { color: #eafff4; }
+.wall-card.running .wall-dot { background: #4fd495; box-shadow: 0 0 8px rgb(79 212 149 / 0.8); animation: wallPulse 1.6s ease-in-out infinite; }
+@keyframes wallPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+.wall-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding-top: 2px; color: #7c7c87; font-size: clamp(0.625rem, 2.5vw, 0.75rem); font-weight: 500; }
+.wall-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wall-legend .tier-dot { margin-top: 0; align-self: center; width: 7px; height: 7px; }
+.wall-legend .tier-dot.green { background: #4fd495; }
+.wall-legend .tier-dot.yellow { background: #e5bd5c; }
+.wall-legend .tier-dot.red { background: #ee6748; }
+.wall-exit { position: fixed; top: max(6px, env(safe-area-inset-top)); right: 10px; display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 8px; color: #4a4a53; font-size: 0.6875rem; font-weight: 500; text-decoration: none; opacity: 0.7; }
+.wall-exit:hover { color: #9a9aa4; opacity: 1; }

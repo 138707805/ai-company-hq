@@ -76,9 +76,11 @@ test.describe('v2.25.2 카톡형 채팅방 UI 다이어트', () => {
     expect((await send.boundingBox())!.height).toBeLessThanOrEqual(48) // 두 줄(보내/기)로 접히지 않는다
     await expect(form.getByRole('checkbox', { name: '지시로 보내기' })).toBeVisible()
     await expect(form.getByText('지시', { exact: true })).toBeVisible()
+    // v2.26.1 긴급 토글도 같은 줄에 작게 붙는다(기본 OFF).
+    await expect(form.getByRole('button', { name: '긴급', exact: true })).toHaveAttribute('aria-pressed', 'false')
     const row = await form.locator('.chat-send-row').evaluate((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)))
-    expect(row).toHaveLength(3)
-    expect(new Set(row).size).toBe(1) // 입력창·보내기·지시가 한 줄
+    expect(row).toHaveLength(4)
+    expect(new Set(row).size).toBe(1) // 입력창·보내기·지시·긴급이 한 줄
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     expect(await page.evaluate(() => scrollY)).toBe(0)
     // 저장 안내·설정 기본 줄은 탭바 밖(아래)에 있어 기본 화면에 뜨지 않는다
