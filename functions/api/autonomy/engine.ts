@@ -1,7 +1,7 @@
 // v2.26.0 자율 판단 엔진. 규칙 우선 3색 분류 → 초록·노랑만 0원 AI 초안(실패하면 규칙 초안) → 판단 기록(HQ_KV 링버퍼) → 지시 메모·보고·BY 알림.
 // 절대 외부 부작용(전화·결제·메일 발송·삭제·머지)을 하지 않는다. 권한대행 ON(auto=true)일 때만 자동 판단하고, 빨강은 AI를 부르지 않는다.
 import { actingOf, signalLeft, type Heartbeat } from '../../../src/acting'
-import { isLead, type LeadId } from '../../../src/agents'
+import { isLead, headOf, type LeadId } from '../../../src/agents'
 import {
   INTENT_PRINCIPLES,
   autonomyPolicyView,
@@ -20,11 +20,11 @@ import {
   type UnattendedSummary,
   isAutonomyLogEntry,
 } from '../../../src/autonomy'
-import { syncBoard } from '../../../src/boardSync'
+import { syncBoard, type DB } from '../../../src/boardSync'
 import { isMode } from '../../../src/data'
 import { cleanText, isRecord } from '../../../src/logic'
 import { pushAll } from '../notify'
-import { COMMANDS, MAX_COMMANDS, MAX_TEXT, askChain, json, limited, read, readBody, sameSecret, verifySession, sessionCookie, bearer, type Env, type KV, type Later } from '../hq'
+import { COMMANDS, MAX_COMMANDS, MAX_TEXT, askChain, json, limited, read, readBody, readShared, rememberShared, sameSecret, verifySession, sessionCookie, bearer, type Env, type KV, type Later } from '../hq'
 
 export const AUTONOMY_LOGS = 'hq:autonomy:logs'
 export const MAX_AUTONOMY_LOGS = 50
@@ -48,9 +48,20 @@ export interface HandoverAutonomy {
   unattendedSummary: UnattendedSummary
 }
 
+/** 폴링·인수인계용: 판단 기록을 인스턴스(아이솔레이트) 메모리에서 60초까지 재사용한다. 쓰기 경로는 readAutonomyLogs로 항상 새로 읽는다. */
+async function sharedAutonomyLogs(kv: KV | undefined | null, now: number): Promise<AutonomyLogEntry[]> {
+  if (!kv) return []
+  try {
+    const raw = await readShared(kv, AUTONOMY_LOGS, now)
+    return (Array.isArray(raw) ? raw : []).filter(isAutonomyLogEntry).slice(-MAX_AUTONOMY_LOGS)
+  } catch {
+    return []
+  }
+}
+
 /** GET /api/handover·MCP hq_get_handover에 싣는 자율 판단 요약(실제 기록만 기본 10건). */
-export async function handoverAutonomyOf(kv: KV | undefined | null): Promise<HandoverAutonomy> {
-  const logs = await readAutonomyLogs(kv)
+export async function handoverAutonomyOf(kv: KV | undefined | null, now = Date.now()): Promise<HandoverAutonomy> {
+  const logs = await sharedAutonomyLogs(kv, now)
   const policy = autonomyPolicyView()
   return {
     autonomyPolicy: policy,
@@ -61,8 +72,8 @@ export async function handoverAutonomyOf(kv: KV | undefined | null): Promise<Han
 }
 
 /** POST /api/live가 화면에 함께 실어 주는 자율 판단 스냅샷. */
-export async function liveAutonomyOf(kv: KV | undefined | null): Promise<LiveAutonomy> {
-  const logs = await readAutonomyLogs(kv)
+export async function liveAutonomyOf(kv: KV | undefined | null, now = Date.now()): Promise<LiveAutonomy> {
+  const logs = await sharedAutonomyLogs(kv, now)
   return { policy: autonomyPolicyView(), recentDecisions: recentAutonomyDecisions(logs, { limit: 10 }), summary: summarizeAutonomy(logs) }
 }
 
@@ -100,7 +111,10 @@ export async function delegationOf(env: Env, now: number): Promise<DelegationSta
     const toggleRaw = toggle.results?.[0]?.on
     const toggleOff = toggleRaw === 0 || toggleRaw === '0' || toggleRaw === false || toggleRaw === 'false' || toggleRaw === 'off'
     const auto = !manual
-    const acting = actingOf({ agents: list, manual, mode: isMode(d1Mode) ? d1Mode : undefined, now })
+    const modeId = isMode(d1Mode) ? d1Mode : undefined
+    // v2.26.5: 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없을 때 다음 순위로 내려가는 계산이 화면·인수인계와 같게 한다.
+    const prev = await lastActingOf(db, headOf(modeId))
+    const acting = actingOf({ agents: list, manual, mode: modeId, now, prev })
     const pickleSeen = list.find((a) => a.id === 'pickle')?.seen
     const pickleAlive = (signalLeft(pickleSeen, now) ?? -1) >= 0
     const failover = auto && acting !== 'pickle'
@@ -109,6 +123,17 @@ export async function delegationOf(env: Env, now: number): Promise<DelegationSta
   } catch {
     // 표가 아직 없거나 D1을 읽지 못하면 권한대행 ON을 확인할 수 없으므로 자동 판단하지 않는다.
     return off
+  }
+}
+
+/** 마지막 전환 기록의 도착지(지금 맡은 AI). 표가 없거나 기록이 없으면 fallback을 준다. */
+async function lastActingOf(db: DB, fallback: LeadId): Promise<LeadId> {
+  try {
+    const rows = await db.batch([db.prepare('SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1')])
+    const next = rows[0]?.results?.[0]?.next
+    return isLead(next) ? next : fallback
+  } catch {
+    return fallback
   }
 }
 
@@ -239,7 +264,9 @@ export async function commitDecisions(env: Env, kv: KV, items: { commandId?: str
   const logs = items.map((i) => i.judged.log)
   if (logs.length) {
     const existing = await readAutonomyLogs(kv)
-    await kv.put(AUTONOMY_LOGS, JSON.stringify([...existing, ...logs].slice(-MAX_AUTONOMY_LOGS)))
+    const next = [...existing, ...logs].slice(-MAX_AUTONOMY_LOGS)
+    await kv.put(AUTONOMY_LOGS, JSON.stringify(next))
+    rememberShared(kv, AUTONOMY_LOGS, next, now) // 폴링이 바로 새 기록을 본다.
   }
   const realItems = items.filter((i) => i.judged.real && i.commandId)
   if (realItems.length) {
@@ -308,7 +335,9 @@ export async function urgentIntake(env: Env, kv: KV, id: string, text: string, n
   const judged = await judge(env, { text, commandId: commandId || undefined, actor, source: 'manual', dryRun: false }, now)
   const log = judged.log
   const existing = await readAutonomyLogs(kv)
-  await kv.put(AUTONOMY_LOGS, JSON.stringify([...existing, log].slice(-MAX_AUTONOMY_LOGS)))
+  const nextLogs = [...existing, log].slice(-MAX_AUTONOMY_LOGS)
+  await kv.put(AUTONOMY_LOGS, JSON.stringify(nextLogs))
+  rememberShared(kv, AUTONOMY_LOGS, nextLogs, now) // 폴링이 바로 새 기록을 본다.
   const raw = await read(kv, COMMANDS)
   const list: unknown[] = Array.isArray(raw) ? raw : []
   const entry = list.find((c): c is Record<string, unknown> => isRecord(c) && c.id === id)

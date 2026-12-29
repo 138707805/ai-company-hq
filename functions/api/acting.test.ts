@@ -211,3 +211,92 @@ describe('공통 브릿지', () => {
     expect((await sync()).items).toEqual(expect.arrayContaining(changes))
   })
 })
+
+describe('v2.26.5 자동 승격 역행 수리 — 아무도 신호가 없으면 다음 순위로 내려간다', () => {
+  const seenAt = (min: number) => new Date(START + min * 60_000).toISOString()
+
+  it('듀엣이 끊기면 신호 없는 피클로 되돌아가지 않고 뮤즈·닷츠로 한 칸씩 내려간다', async () => {
+    const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
+    for (const code of [pickle, claude, muse]) await beat(code)
+    // GPT 닷츠는 MCP OAuth로 다녀간 기록이 남는다(같은 agents 표).
+    sqlite.exec(`INSERT OR REPLACE INTO agents (id, hash, seen) VALUES ('dots', 'oauth:test', '${seenAt(0)}')`)
+    at(14)
+    await beat(claude) // 피클(0분)은 15분이 지나 끊기고, 듀엣(14분)은 살아 있다.
+    at(16)
+    let reply = await sync()
+    expect(reply.acting).toBe('claude')
+    expect(moves(reply)).toEqual(['pickle>claude timeout'])
+    at(30) // 듀엣(14+15=29분)도 끊기고 아무도 살아 있지 않다 → 3순위 뮤즈 (예전에는 1순위 피클로 되돌아갔다)
+    reply = await sync()
+    expect(reply.acting).toBe('muse')
+    expect(moves(reply)[0]).toBe('claude>muse timeout')
+    expect(moves(reply)).not.toContain('claude>pickle timeout')
+    at(31) // 뮤즈의 신호도 없다 → 다음 순위 GPT 닷츠
+    reply = await sync()
+    expect(reply.acting).toBe('dots')
+    expect(moves(reply)[0]).toBe('muse>dots timeout')
+    at(32) // 마지막 순위 닷츠는 그대로 머문다(되돌아가지 않는다).
+    reply = await sync()
+    expect(reply.acting).toBe('dots')
+    expect(moves(reply)).toEqual(['muse>dots timeout', 'claude>muse timeout', 'pickle>claude timeout'])
+    expect(reply.auto).toBe(true)
+  })
+
+  it('핑퐁 없이 내려간 뒤 피클 신호가 돌아오면 쿨다운(5분) 뒤에 한 번만 자동 복귀한다', async () => {
+    const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
+    for (const code of [pickle, claude, muse]) await beat(code)
+    at(14)
+    await beat(claude)
+    await beat(muse)
+    at(16)
+    let reply = await sync()
+    expect(reply.acting).toBe('claude')
+    expect(moves(reply)).toEqual(['pickle>claude timeout'])
+    at(30) // 듀엣이 끊기고, 뮤즈는 29→30분에 다시 다녀가 살아 있다 → 뮤즈가 맡는다.
+    await beat(muse)
+    reply = await sync()
+    expect(reply.acting).toBe('muse')
+    expect(moves(reply)[0]).toBe('claude>muse timeout')
+    at(31) // 피클이 돌아왔지만 방금 바뀐 지 1분뿐이라 쿨다운에 막혀 아직 뮤즈가 맡는다.
+    expect(moves(await sync())).toEqual(['claude>muse timeout', 'pickle>claude timeout'])
+    expect((await beat(pickle)).data).toMatchObject({ head: 'muse', auto: true })
+    at(36) // 쿨다운이 지나면 피클로 한 번만 복귀한다.
+    reply = await sync()
+    expect(reply.acting).toBe('pickle')
+    expect(moves(reply)).toEqual(['muse>pickle failback', 'claude>muse timeout', 'pickle>claude timeout'])
+  })
+
+  it('수동 고정을 풀 때도 모두 끊겼으면 고정했던 AI의 다음 순위로 내려간다', async () => {
+    const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
+    for (const code of [pickle, claude, muse]) await beat(code)
+    await pin('claude')
+    at(40) // 셋 다 끊긴 상태에서 고정을 푼다.
+    const { data } = await pin(null)
+    expect(data).toMatchObject({ acting: 'muse', auto: true })
+    expect(moves(data)[0]).toBe('claude>muse timeout')
+  })
+})
+
+describe('v2.26.5 POST /api/agent/acting의 auto:true 명시 처리', () => {
+  it('auto:true를 보내면 ai가 함께 와도 고정을 풀어 자동 교대로 돌아간다', async () => {
+    const pickle = await connect('pickle')
+    await beat(pickle)
+    expect((await call(agent, 'agent/acting', TOKEN, { ai: 'muse' })).data).toMatchObject({ ok: true, acting: 'muse', auto: false })
+    const released = await call(agent, 'agent/acting', TOKEN, { ai: 'pickle', auto: true })
+    expect(released.status).toBe(200)
+    expect(released.data).toMatchObject({ ok: true, acting: 'pickle', auto: true })
+    expect(moves(released.data)[0]).toBe('muse>pickle failback')
+    // 기존 호출도 그대로다: {ai:null} → 자동, {ai, auto:false} → 수동 고정.
+    expect((await call(agent, 'agent/acting', TOKEN, { ai: 'muse', auto: false })).data).toMatchObject({ acting: 'muse', auto: false })
+    expect((await call(agent, 'agent/acting', TOKEN, { ai: null })).data).toMatchObject({ acting: 'pickle', auto: true })
+  })
+
+  it('잘못된 auto와 모순된 요청은 거절한다', async () => {
+    const pickle = await connect('pickle')
+    await beat(pickle)
+    expect(await call(agent, 'agent/acting', TOKEN, { ai: 'muse', auto: 'yes' })).toEqual({ status: 400, data: { error: 'invalid_auto' } })
+    expect(await call(agent, 'agent/acting', TOKEN, { ai: null, auto: false })).toEqual({ status: 400, data: { error: 'invalid_agent' } })
+    expect(await call(agent, 'agent/acting', TOKEN, { ai: 'gpt', auto: true })).toEqual({ status: 400, data: { error: 'invalid_agent' } })
+    expect((await sync()).auto).toBe(true)
+  })
+})

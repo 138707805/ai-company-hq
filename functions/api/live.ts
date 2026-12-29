@@ -5,7 +5,7 @@ import type { DB } from '../../src/boardSync'
 import type { ModeId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
 import { WATCHED, isChanges, type Change, type LiveActing, type LiveCheck } from '../../src/live'
-import { accept, json, serveLater, synced, type Env, type Later } from './hq'
+import { accept, json, serveLater, sharedUpdatedAt, type Env, type Later } from './hq'
 import { collect, type Run } from './research'
 import { liveAutonomyOf } from './autonomy/engine'
 
@@ -75,7 +75,8 @@ export async function settle(db: DB, now: number, opts: { force?: boolean; sourc
   const duty: Duty = { agents: agents as unknown as Heartbeat[], manual: (pinned?.ai as LeadId) ?? null, mode: (mode?.id as ModeId) ?? undefined, now }
   const last = (lastRows?.[0] as unknown as LastTransition | undefined) ?? null
   const prev = last?.to ?? headOf(duty.mode)
-  const candidate = actingOf(duty)
+  // v2.26.5: 아무도 신호가 없을 때 지금 맡은 AI(prev)의 다음 순위로 내려가게 prev를 넘긴다(1순위로 되돌아가던 핑퐁 수리).
+  const candidate = actingOf({ ...duty, prev })
   const verdict = nextTransition({ prev, candidate, last, duty, now, force: opts.force })
   const acting = verdict.acting
   let transitions: Transition[]
@@ -136,8 +137,8 @@ async function live(request: Request, env: LiveEnv, later?: Later): Promise<Resp
   }
   const [{ acting, auto, transitions }, updatedAt, autonomy] = await Promise.all([
     settle(db, now), // 신호가 끊긴 것은 AI가 아니라 화면이 읽을 때 알게 된다.
-    synced(accepted.kv).then(([, at]) => at, () => null), // KV가 잠시 안 돼도 D1에서 읽은 것은 준다.
-    liveAutonomyOf(accepted.kv).catch(() => null), // 3색 자율 판단 정책·최근 기록(실제만 기본 10건)
+    sharedUpdatedAt(accepted.kv, now).catch(() => null), // v2.26.5: 30초 폴링마다 KV를 새로 읽지 않고 60초 인스턴스 캐시를 쓴다. KV가 잠시 안 돼도 D1에서 읽은 것은 준다.
+    liveAutonomyOf(accepted.kv, now).catch(() => null), // 3색 자율 판단 정책·최근 기록(실제만 기본 10건) — 판단 기록도 60초 캐시
   ])
   return json({ rev, at: new Date().toISOString(), items: items.map(({ key, value }) => [key, value] as Change), events, agents, checks, acting, auto, transitions, updatedAt, freshness: unitFreshness(now, updatedAt), autonomy })
 }

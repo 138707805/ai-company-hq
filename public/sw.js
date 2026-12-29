@@ -1,6 +1,6 @@
 // 화면은 늘 서버에서 먼저 받고, 오프라인일 때만 저장해 둔 것을 연다. /api는 건드리지 않는다.
 // 이 버전은 package.json과 함께 올린다. 파일이 바뀌어야 브라우저가 새 워커를 설치하고 옛 캐시를 지운다.
-const VERSION = '2.26.4'
+const VERSION = '2.26.5'
 const CACHE = `hq-shell-${VERSION}`
 
 self.addEventListener('install', () => self.skipWaiting())
