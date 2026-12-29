@@ -1,9 +1,9 @@
-// v2.27.1 #/wall 4AI 점등 바 · 새 창 링크 · 0.8초 길게 누르기 · 벽 모드 워치독 · 벽 위 AI 쪽지함.
+// v2.27.1 #/wall 4AI 점등 바 · 새 창 링크 · 벽 모드 워치독 · 벽 위 AI 쪽지함(v2.27.3부터 승인·권한대행은 두 번 탭).
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signSession } from '../functions/api/hq'
 import App from './App'
-import { HOLD_HINT, HOLD_MS } from './HoldButton'
+import { TAP_HINT, TAP_WINDOW_MS } from './TapTwiceButton'
 import { hashOf, outsideHash, readEntry } from './history'
 import type { RelayMessage } from './relayBridge'
 import { TOKEN, jar, mockServer } from './test-session'
@@ -142,73 +142,92 @@ describe('② #/wall 링크는 새 창', () => {
   })
 })
 
-describe('③ 0.8초 길게 누르기', () => {
-  it('승인: 0.8초 전에는 실행되지 않고, 0.8초에 한 번만 실행된다. 손을 뗄 때의 click은 아무 일도 하지 않는다', async () => {
+describe('③ 두 번 탭(더블탭) 실행 — v2.27.3', () => {
+  it('승인: 첫 탭은 무장(armed·한 번 더·하단 안내)만 하고, 1.2초 안 두 번째 탭에 한 번 실행된다', async () => {
     await open('#/wall', false)
     fakeTimers()
     const button = approve()!
-    fireEvent.pointerDown(button)
-    expect(button).toHaveClass('holding')
-    await pass(HOLD_MS - 1)
-    expect(approve()).not.toBeNull()
+    fireEvent.click(button)
+    expect(button).toHaveClass('armed')
+    expect(button).toHaveTextContent('한 번 더')
+    expect(button).toHaveAccessibleName('Cell-Scientist 승인')
+    expect(screen.getByText(TAP_HINT)).toBeVisible()
     expect(localStorage.getItem('ai-company-hq:v1:projects')).toBeNull()
-    await pass(1)
+    await pass(TAP_WINDOW_MS - 1)
+    fireEvent.click(approve()!)
     expect(approve()).toBeNull()
     expect(screen.getByText(/‘Cell-Scientist’ 승인 → /)).toBeVisible()
-    // 같은 자리로 올라온 다음 줄의 버튼에서 손을 떼도 이어서 승인되지 않는다.
+    // 같은 자리로 올라온 다음 줄 버튼은 한 번 탭에 무장만 하고 실행되지 않는다.
     const next = screen.getAllByRole('button', { name: / 승인$/ })
-    fireEvent.pointerUp(next[0])
     fireEvent.click(next[0])
-    await pass(HOLD_MS * 2)
+    expect(next[0]).toHaveClass('armed')
+    await pass(TAP_WINDOW_MS * 2)
     expect(screen.getAllByRole('button', { name: / 승인$/ })).toHaveLength(next.length)
-    expect(screen.queryByText(HOLD_HINT)).toBeNull()
+    expect(next[0]).not.toHaveClass('armed')
   })
 
-  it.each(['pointerUp', 'pointerLeave', 'pointerCancel'] as const)('0.8초 전에 %s면 취소하고 안내한다', async (end) => {
+  it('1.2초가 지나면 무장이 스스로 풀리고, 그 뒤 한 번 탭은 다시 무장만 한다', async () => {
     await open('#/wall', false)
     fakeTimers()
     const button = approve()!
-    fireEvent.pointerDown(button)
-    await pass(HOLD_MS - 100)
-    fireEvent[end](button)
     fireEvent.click(button)
-    expect(button).not.toHaveClass('holding')
-    expect(screen.getByText(HOLD_HINT)).toBeVisible()
-    await pass(HOLD_MS * 2)
+    expect(button).toHaveClass('armed')
+    await pass(TAP_WINDOW_MS)
     expect(approve()).not.toBeNull()
+    expect(button).not.toHaveClass('armed')
+    expect(button).toHaveTextContent('승인')
+    fireEvent.click(button)
+    expect(button).toHaveClass('armed')
+    expect(approve()).not.toBeNull()
+    await pass(TAP_WINDOW_MS - 1)
+    fireEvent.click(approve()!)
+    expect(approve()).toBeNull()
   })
 
-  it('권한대행: 두 번 탭해도 바뀌지 않고, 길게 누르면 한 번 바뀐다', async () => {
+  it('권한대행: 첫 탭은 무장만, 1.2초 안 두 번째 탭에 한 번 전환한다', async () => {
     await open('#/wall')
     await waitFor(() => expect(toggle()).toHaveTextContent('대행 ON · 피클'))
-    expect(toggle()).toHaveAccessibleName('대행 ON · 피클 — 0.8초 길게 누르면 권한대행 OFF 전환')
+    expect(toggle()).toHaveAccessibleName('대행 ON · 피클 — 두 번 탭하면 권한대행 OFF 전환')
     fakeTimers()
     fireEvent.click(toggle())
-    fireEvent.click(toggle())
-    await pass(HOLD_MS)
+    expect(toggle()).toHaveClass('armed')
+    expect(toggle()).toHaveTextContent('한 번 더')
+    expect(screen.getByText(TAP_HINT)).toBeVisible()
     expect(posts).toEqual([])
-    fireEvent.pointerDown(toggle())
-    await pass(HOLD_MS)
-    fireEvent.pointerUp(toggle())
+    await pass(TAP_WINDOW_MS - 1)
     fireEvent.click(toggle())
-    await pass(HOLD_MS)
+    await pass(0)
     expect(posts).toEqual([{ ai: 'pickle' }])
+    expect(toggle()).not.toHaveClass('armed')
     realTimers()
     await waitFor(() => expect(badge()).toHaveTextContent('수동 · 피클'))
     expect(toggle()).toHaveTextContent('대행 OFF · 피클')
   })
 
-  it('키보드는 Enter를 누르고 있으면 실행되고, 먼저 떼면 취소된다', async () => {
+  it('1.2초를 넘긴 두 번째 탭은 실행하지 않고 다시 무장만 한다', async () => {
+    await open('#/wall')
+    await waitFor(() => expect(toggle()).toHaveTextContent('대행 ON · 피클'))
+    fakeTimers()
+    fireEvent.click(toggle())
+    await pass(TAP_WINDOW_MS)
+    expect(posts).toEqual([])
+    fireEvent.click(toggle())
+    expect(posts).toEqual([])
+    expect(toggle()).toHaveClass('armed')
+    fireEvent.click(toggle())
+    await pass(0)
+    expect(posts).toEqual([{ ai: 'pickle' }])
+    realTimers()
+  })
+
+  it('키보드(Enter/Space)가 만드는 click도 두 번 탭과 똑같이 동작한다', async () => {
     await open('#/wall', false)
     fakeTimers()
-    fireEvent.keyDown(approve()!, { key: 'Enter' })
-    await pass(HOLD_MS - 1)
-    fireEvent.keyDown(approve()!, { key: 'Enter', repeat: true })
-    fireEvent.keyUp(approve()!, { key: 'Enter' })
-    await pass(HOLD_MS)
-    expect(approve()).not.toBeNull()
-    fireEvent.keyDown(approve()!, { key: 'Enter' })
-    await pass(HOLD_MS)
+    const button = approve()!
+    fireEvent.click(button) // 키보드 Enter/Space가 만드는 것과 같은 click
+    expect(button).toHaveClass('armed')
+    await pass(TAP_WINDOW_MS - 1)
+    fireEvent.click(approve()!)
     expect(approve()).toBeNull()
   })
 

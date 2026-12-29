@@ -315,7 +315,11 @@ describe('#/wall 관제 화면', () => {
     await open('#/wall')
     expect(await box('진행 중').findByText('작업 1')).toBeVisible()
     await waitFor(() => expect(mailButton()).toHaveTextContent('안 읽음 1'))
-    fireEvent.pointerDown(box(/^내 결재 대기/).getByRole('button', { name: 'Cell-Scientist 승인' })) // v2.27.1: 0.8초 길게 누르기
+    const approveButton = box(/^내 결재 대기/).getByRole('button', { name: 'Cell-Scientist 승인' })
+    fireEvent.click(approveButton) // v2.27.3: 첫 탭 무장
+    expect(approveButton).toHaveClass('armed')
+    expect(screen.queryByText(/‘Cell-Scientist’ 승인 → /)).toBeNull()
+    fireEvent.click(approveButton) // 두 번째 탭 실행
     expect(await screen.findByText(/‘Cell-Scientist’ 승인 → /, undefined, { timeout: 3000 })).toBeVisible()
     expect(document.querySelector('header.top')).toBeNull()
     // 쪽지함 안에서는 길게 눌러 붙여넣을 수 있고, 나머지는 메뉴를 막는다.

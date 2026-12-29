@@ -558,7 +558,7 @@ describe('/mcp OAuth 통합', () => {
     const init = await mcpCall(rpc('initialize', { protocolVersion: '2025-06-18' }), token)
     expect(init.status).toBe(200)
     const initBody = await init.json()
-    expect(initBody.result.serverInfo).toMatchObject({ name: 'ai-company-hq', version: '2.27.2' })
+    expect(initBody.result.serverInfo).toMatchObject({ name: 'ai-company-hq', version: '2.27.3' })
     const list = await mcpCall(rpc('tools/list'), token)
     expect((await list.json()).result.tools.map((t: { name: string }) => t.name)).toEqual([
       'hq_list_commands',
@@ -572,7 +572,7 @@ describe('/mcp OAuth 통합', () => {
     ])
     const status = await mcpCall(rpc('tools/call', { name: 'hq_get_status', arguments: {} }), token)
     const statusBody = await status.json()
-    expect(statusBody.result.structuredContent.version).toBe('2.27.2')
+    expect(statusBody.result.structuredContent.version).toBe('2.27.3')
     const commands = await mcpCall(rpc('tools/call', { name: 'hq_list_commands', arguments: {} }), token)
     expect((await commands.json()).result.structuredContent.commands.map((c: { id: string }) => c.id)).toEqual(['i1'])
     const report = await mcpCall(rpc('tools/call', { name: 'hq_submit_report', arguments: { id: 'i1', status: 'running', note: '시작합니다' } }), token)

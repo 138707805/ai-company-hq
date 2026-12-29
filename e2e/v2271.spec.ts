@@ -56,38 +56,28 @@ test('v2.27.1 4AI 점등 바: 위 20%를 비우고 시작하며, 폰은 2×2, �
   }
 })
 
-test('v2.27.1 길게 누르기: 손가락으로 0.8초를 채워야 승인되고, 밀어서 벗어나거나 먼저 떼면 취소된다', async ({ page, context }, info) => {
-  test.skip(info.project.name !== 'android', '손가락 누르기는 터치 화면에서만 본다')
+test('v2.27.3 두 번 탭: 손가락으로 첫 탭에 무장하고, 1.2초 안 두 번째 탭에 승인된다. 시간이 지나면 풀린다', async ({ page }, info) => {
+  test.skip(info.project.name !== 'android', '손가락 탭은 터치 화면에서만 본다')
   await page.route('**/api/command', (route) => route.fulfill({ json: { ok: true, id: 'c9' } }))
   await openWall(page)
   const button = page.getByRole('button', { name: 'Cell-Scientist 승인' })
   await button.scrollIntoViewIfNeeded()
-  const cdp = await context.newCDPSession(page)
-  const spot = async () => {
-    const r = (await button.boundingBox())!
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-  }
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
-  const hint = page.getByText('0.8초 길게 누르면 실행됩니다')
+  const hint = page.getByText('한 번 더 누르면 실행됩니다')
 
   await button.tap()
+  await expect(button).toHaveClass(/armed/)
+  await expect(button).toHaveText('한 번 더')
   await expect(hint).toBeVisible()
-  await page.getByRole('button', { name: '알림 닫기' }).click()
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  // 1.2초가 지나면 스스로 풀린다.
+  await page.waitForTimeout(1300)
+  await expect(button).not.toHaveClass(/armed/)
+  await expect(button).toHaveText('승인')
 
-  const at = await spot()
-  await touch('touchStart', at)
-  await expect(button).toHaveClass(/holding/)
-  expect(await page.evaluate(() => document.getAnimations().map((a) => a.effect!.getTiming().duration))).toEqual([800]) // 막대 한 번뿐이다.
-  await touch('touchMove', { x: at.x - 120, y: at.y })
-  await expect(button).not.toHaveClass(/holding/)
-  await page.waitForTimeout(1000)
-  await touch('touchEnd')
-  await expect(hint).toBeVisible()
-  await expect(button).toBeVisible()
-
-  await touch('touchStart', await spot())
-  await page.waitForTimeout(1000)
-  await touch('touchEnd')
+  // 첫 탭 뒤 1.2초 안 두 번째 탭이면 실행된다.
+  await button.tap()
+  await expect(button).toHaveClass(/armed/)
+  await button.tap()
   await expect(button).toHaveCount(0)
   await expect(page.getByText(/‘Cell-Scientist’ 승인 → /)).toBeVisible()
   await expect(page.getByRole('button', { name: / 승인$/ })).toHaveCount(2) // 올라온 다음 줄은 그대로다.
