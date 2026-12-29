@@ -38,6 +38,7 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
     await expect(wall.locator('.wall-card')).toHaveCount(11)
     await expect(wall.locator('.wall-card.running')).toHaveCount(0)
     await expect(wall).toContainText('로그인 필요')
+    await wall.locator('.wall-org > summary').click() // v2.27.0: 조직도는 3칸 아래에 접혀 있다.
     const legend = page.getByRole('list', { name: '3색 자율 판단 범례' })
     await expect(legend.locator('li')).toHaveText(['자동 실행', '1탭 대기', '무조건 보류'])
     // 배경은 순수 AMOLED 매트 블랙 #060608
@@ -50,30 +51,18 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
       const geo = await page.evaluate(() => {
         const frame = document.querySelector<HTMLElement>('.wall-frame')!
         const cs = getComputedStyle(frame)
-        const rect = frame.getBoundingClientRect()
         const cards = [...frame.querySelectorAll<HTMLElement>('.wall-card')].map((el) => el.getBoundingClientRect())
-        const legendBox = frame.querySelector<HTMLElement>('.wall-legend')!.getBoundingClientRect()
         return {
           over: document.documentElement.scrollWidth - innerWidth,
           frameOver: frame.scrollWidth - frame.clientWidth,
           frameTall: frame.scrollHeight - frame.clientHeight,
-          padTop: parseFloat(cs.paddingTop) / rect.height,
-          padBottom: parseFloat(cs.paddingBottom) / rect.height,
           padSide: parseFloat(cs.paddingLeft),
           minCard: Math.min(...cards.map((c) => Math.min(c.width, c.height))),
-          firstTop: Math.min(...cards.map((c) => c.top)),
-          lastBottom: legendBox.bottom,
-          top: rect.top,
-          bottom: rect.bottom,
         }
       })
       expect(geo, `${width}px`).toMatchObject({ over: 0, frameOver: 0 })
       expect(geo.frameTall, `${width}px 내용 넘침`).toBeLessThanOrEqual(0)
-      expect(geo.padTop).toBeCloseTo(0.28, 2)
-      expect(geo.padBottom).toBeCloseTo(0.36, 2)
       expect(geo.padSide, `${width}px 좌우 여백`).toBeGreaterThanOrEqual(14)
-      expect(geo.firstTop, `${width}px 위 여백 침범`).toBeGreaterThanOrEqual(geo.top + geo.padTop * 100 - 1) // padTop 비율 × rect.height 대략 확인
-      expect(geo.lastBottom, `${width}px 아래 여백 침범`).toBeLessThanOrEqual(geo.bottom - 0.36 * (geo.bottom - geo.top) + 1)
       expect(geo.minCard, `${width}px 카드 최소 크기`).toBeGreaterThanOrEqual(30)
     }
   })

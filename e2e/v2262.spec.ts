@@ -19,21 +19,18 @@ async function loginTo(page: Page, tab: 'chat' | 'wall') {
   else await go(page, tab)
 }
 
-test.describe('v2.26.2 #/wall 초경량 · 홈 화면 맞춤 압축', () => {
-  test('비로그인 #/wall 390×844·412×915: 위 28%·아래 36% 사이에 전체 조직도·범례가 들어오고 넘침 0, 터치 선택·애니메이션·glow 없음', async ({ page }, info) => {
+test.describe('v2.26.2 #/wall 초경량', () => {
+  test('비로그인 #/wall 390×844·412×915: 펼친 조직도·범례까지 넘침 0, 터치 선택·애니메이션·glow 없음', async ({ page }, info) => {
     await page.goto('/#/wall')
     const wall = page.getByTestId('wall')
     await expect(wall).toBeVisible()
     await expect(wall.locator('.wall-login span')).toHaveCount(2)
+    await wall.locator('.wall-org > summary').click() // v2.27.0: 조직도는 3칸 아래에 접혀 있다.
     for (const [width, height] of info.project.name === 'desktop' ? [[390, 844], [412, 915], [1440, 900]] : [[390, 844], [412, 915]] as [number, number][]) {
       await page.setViewportSize({ width, height })
       const d = await page.evaluate(() => {
         const wallEl = document.querySelector<HTMLElement>('.wall')!
         const frame = document.querySelector<HTMLElement>('.wall-frame')!
-        const cs = getComputedStyle(frame)
-        const rect = frame.getBoundingClientRect()
-        const headTop = document.querySelector<HTMLElement>('.wall-ceo')!.getBoundingClientRect().top
-        const legend = document.querySelector<HTMLElement>('.wall-legend')!.getBoundingClientRect()
         const spans = [...document.querySelectorAll<HTMLElement>('.wall-login span')].map((s) => s.getBoundingClientRect())
         const exit = document.querySelector<HTMLElement>('.wall-exit')!.getBoundingClientRect()
         const shadows = [...document.querySelectorAll<HTMLElement>('.wall, .wall *')].map((el) => getComputedStyle(el).boxShadow).filter((s) => s !== 'none')
@@ -41,10 +38,6 @@ test.describe('v2.26.2 #/wall 초경량 · 홈 화면 맞춤 압축', () => {
         const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
         const menuAllowed = wallEl.querySelector<HTMLElement>('.wall-card')!.dispatchEvent(ev)
         return {
-          padTop: parseFloat(cs.paddingTop) / rect.height,
-          padBottom: parseFloat(cs.paddingBottom) / rect.height,
-          headTopRatio: headTop / innerHeight,
-          legendBottomRatio: legend.bottom / innerHeight,
           frameTall: frame.scrollHeight - frame.clientHeight,
           docOver: document.documentElement.scrollWidth - innerWidth,
           userSelect: getComputedStyle(wallEl).userSelect,
@@ -55,16 +48,10 @@ test.describe('v2.26.2 #/wall 초경량 · 홈 화면 맞춤 압축', () => {
           menuAllowed,
           spanLines: spans.map((s) => ({ top: Math.round(s.top), bottom: Math.round(s.bottom), right: Math.round(s.right), left: Math.round(s.left) })),
           exitRight: Math.round(exit.right),
-          exitTop: Math.round(exit.top),
           exitMinHeight: Math.round(exit.height),
           exitMinWidth: Math.round(exit.width),
-          legendTop: Math.round(legend.top),
         }
       })
-      expect(d.padTop, `${width}px 위 여백`).toBeCloseTo(0.28, 2)
-      expect(d.padBottom, `${width}px 아래 여백`).toBeCloseTo(0.36, 2)
-      expect(d.headTopRatio, `${width}px 위 여백 침범`).toBeGreaterThanOrEqual(0.279)
-      expect(d.legendBottomRatio, `${width}px 아래 여백 침범`).toBeLessThanOrEqual(0.641)
       expect(d.frameTall, `${width}px 내용 넘침`).toBeLessThanOrEqual(0)
       expect(d.docOver, `${width}px 가로 넘침`).toBe(0)
       expect(d.userSelect, `${width}px wall user-select`).toBe('none')
@@ -80,7 +67,7 @@ test.describe('v2.26.2 #/wall 초경량 · 홈 화면 맞춤 압축', () => {
         expect(s.left).toBeGreaterThanOrEqual(0)
         expect(s.right, `${width}px 안내 오른쪽 잘림`).toBeLessThanOrEqual(width)
       }
-      // 우상단 조직도 링크는 터치 영역을 넓히고 화면 밖으로 나가지 않는다.
+      // 조직도 링크는 터치 영역을 넓히고 화면 밖으로 나가지 않는다.
       expect(d.exitRight).toBeLessThanOrEqual(width)
       expect(d.exitMinHeight).toBeGreaterThanOrEqual(36)
       expect(d.exitMinWidth).toBeGreaterThanOrEqual(44)
@@ -225,18 +212,17 @@ test.describe('v2.26.2 #/wall 더블탭 권한대행 ON/OFF 스위치', () => {
     // 초경량 유지: wall 안에 애니메이션·그림자 없음
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
     expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.wall, .wall *')].map((el) => getComputedStyle(el).boxShadow).filter((s) => s !== 'none'))).toEqual([])
-    // 1탭 안내가 떠 있는 동안에도 390·412에서 아래 36%를 넘지 않는다.
+    // 1탭 안내가 떠 있는 동안에도 390·412에서 넘치지 않는다.
     await sw.click()
     await expect(page.locator('.wall-switch-msg')).toBeVisible()
     for (const [w, h] of [[390, 844], [412, 915]] as const) {
       await page.setViewportSize({ width: w, height: h })
       const tall = await page.evaluate(() => {
         const f = document.querySelector<HTMLElement>('.wall-frame')!
-        const legend = document.querySelector<HTMLElement>('.wall-legend')!.getBoundingClientRect()
-        return { over: f.scrollHeight - f.clientHeight, bottom: legend.bottom / innerHeight }
+        return { over: f.scrollHeight - f.clientHeight, wide: f.scrollWidth - f.clientWidth }
       })
       expect(tall.over, `${w}px`).toBeLessThanOrEqual(0)
-      expect(tall.bottom, `${w}px`).toBeLessThanOrEqual(0.641)
+      expect(tall.wide, `${w}px`).toBe(0)
     }
   })
 })

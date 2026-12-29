@@ -1,19 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ViewProps } from './App'
-import { isLead } from './agents'
 import { UNAUTHORIZED, api, linkAfter, signedIn } from './kv'
-import { isRecord, kstMinute } from './logic'
-import { isRelayStatus, relayAiName, type RelayMessage } from './relayBridge'
-
-const isRelayMessage = (v: unknown): v is RelayMessage =>
-  isRecord(v) &&
-  typeof v.id === 'string' &&
-  isLead(v.from) &&
-  isLead(v.to) &&
-  typeof v.topic === 'string' &&
-  typeof v.body === 'string' &&
-  typeof v.createdAt === 'string' &&
-  isRelayStatus(v.status)
+import { kstMinute } from './logic'
+import { isRelayMessage, relayAiName, type RelayMessage } from './relayBridge'
 
 /**
  * 권한대행 설정 아래의 접기 가능한 ‘AI 간 쪽지’ 목록(v2.26.7).

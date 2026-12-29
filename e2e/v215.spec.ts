@@ -50,7 +50,8 @@ test('로그인하면 최근 보고 3줄을 스스로 불러와 보여 주고, �
   ]
   const calls: string[] = []
   await page.route('**/api/commands?*', (route) => {
-    calls.push(new URL(route.request().url()).search)
+    const { search } = new URL(route.request().url())
+    if (search.includes('limit=5')) calls.push(search) // 3칸 관제판(v2.27.0)이 읽는 진행 중·오늘 완료는 따로 센다.
     return route.fulfill({ json: { configured: true, commands } })
   })
   await page.goto('/#/security')
@@ -61,7 +62,7 @@ test('로그인하면 최근 보고 3줄을 스스로 불러와 보여 주고, �
   await expect(jobs(page).first()).toContainText('완료')
   await expect(jobs(page).first()).toContainText('지시 1')
   await expect(jobs(page).nth(1)).toContainText('처리 중')
-  await expect(jobs(page).first()).toBeInViewport({ ratio: 1 }) // 넘기지 않아도 가장 최근 결과가 보인다.
+  if (info.project.name === 'desktop') await expect(jobs(page).first()).toBeInViewport({ ratio: 1 }) // 넓은 화면에서는 넘기지 않아도 가장 최근 결과가 보인다.
   expect(calls).toEqual(['?action=instruct&limit=5'])
   for (const width of WIDTHS[info.project.name as keyof typeof WIDTHS]) {
     await page.setViewportSize({ width, height: 700 })
@@ -156,7 +157,7 @@ test('정보부는 담당 AI·도구로 Claude를 적고, 헤더의 버전은 �
   await page.goto('/#/intel')
   await expect(page.getByRole('main')).toContainText(`담당 AI·도구 ${INTEL_TOOL}`)
   await expect(page.getByTestId('app-version')).toHaveText(`v${VERSION}`)
-  expect(VERSION).toBe('2.26.7')
+  expect(VERSION).toBe('2.27.0')
   expect(await over(page)).toBeLessThanOrEqual(0)
 })
 

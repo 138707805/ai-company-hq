@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures'
 
-test('v2.26.4 #/wall: 배경 상자가 화면보다 짧게 멈춰도 밀리지 않고, 밝은 바탕 없이 조직도가 다 보인다', async ({ page }) => {
+test('v2.26.4 #/wall: 배경 상자가 화면보다 짧게 멈춰도 바탕은 밀리지 않고, 밝은 바탕 없이 맨 아래까지 스크롤된다', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/#/wall')
   await expect(page.getByTestId('wall')).toBeVisible()
@@ -13,15 +13,15 @@ test('v2.26.4 #/wall: 배경 상자가 화면보다 짧게 멈춰도 밀리지 �
     window.scrollTo(0, 9999)
     return {
       height: wall.getBoundingClientRect().height,
-      moved: [wall.scrollTop, window.scrollY],
+      moved: [wall.scrollTop > 0, window.scrollY], // v2.27.0: 배경 상자 안만 세로로 스크롤된다.
       page: getComputedStyle(document.documentElement).backgroundColor,
-      cut: [...document.querySelectorAll('.wall-ceo, .wall-card, .wall-legend')].filter((el) => {
+      cut: [...document.querySelectorAll('.wall-links a')].filter((el) => {
         const r = el.getBoundingClientRect()
         return r.top < 0 || r.bottom > 360
       }).length,
     }
   })
-  expect(stuck).toEqual({ height: 360, moved: [0, 0], page: 'rgb(6, 6, 8)', cut: 0 })
+  expect(stuck).toEqual({ height: 360, moved: [true, 0], page: 'rgb(6, 6, 8)', cut: 0 })
 })
 
 test('v2.26.4 #/wall을 나가면 바탕색과 스크롤이 원래대로 돌아온다', async ({ page }) => {

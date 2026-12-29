@@ -220,7 +220,7 @@ test('상황판 숫자 칩: 세 수를 보이고 그 화면으로 가며, 수치
     await expectTab(page, tab, query)
     await page.goBack()
     await expectTab(page, 'overview')
-    await expect(chips.nth(i)).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('main .c3-box').first()).toBeInViewport({ ratio: 1 }) // 돌아오면 맨 위부터 보인다(v2.27.0: 맨 위는 3칸 관제판).
   }
 
   // 준비된 지시를 결재로 넘기면 승인 대기가 줄어 숫자 칩이 바로 따라간다.
@@ -231,7 +231,7 @@ test('상황판 숫자 칩: 세 수를 보이고 그 화면으로 가며, 수치
 })
 
 for (const now of ['2026-12-27T15:00:00+09:00'])
-  test(`390×700의 첫 화면(${now.slice(0, 10)})은 채팅이고, 상황판은 숫자 칩·최근 보고 3줄이 접힌 상세 현황과 함께 스크롤 없이 보이며, 320px에서도 넘치지 않는다`, async ({ page }) => {
+  test(`390×700의 첫 화면(${now.slice(0, 10)})은 채팅이고, 상황판은 내 결재 대기 칸이 스크롤 없이 보이고 상세 현황이 접혀 있으며, 320px에서도 넘치지 않는다`, async ({ page }) => {
     await seed(page)
     await page.clock.setFixedTime(new Date(now))
     await page.setViewportSize({ width: 390, height: 700 })
@@ -251,7 +251,7 @@ for (const now of ['2026-12-27T15:00:00+09:00'])
           return r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth
         }).map((el) => el.className || el.textContent)
       }, selector)
-    expect(await hidden('main a.board-chip, .day, .day :is(a, button)')).toEqual([]) // 넘기지 않아도 칩과 최근 보고가 다 보인다.
+    expect(await hidden('main .c3-box:first-child, main .c3-box:first-child :is(a, button)')).toEqual([]) // v2.27.0: 맨 위는 3칸 관제판이고, 넘기지 않아도 내 결재 대기가 다 보인다.
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 700 })
       expect(await layout(page), `${width}px`).toEqual(fine)

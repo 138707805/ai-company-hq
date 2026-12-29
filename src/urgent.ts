@@ -2,7 +2,7 @@
 // 승인 대기는 홈의 `결재 대기`와 같은 정의(검수·승인 대기 프로젝트 수)를 쓰고, 거기에 어느 프로젝트에도 붙지 않은 릴레이 ④ 지시를 더한다.
 import { mergeProjects } from './logic'
 import { agenda, countDueSoon } from './ops'
-import { qaItems, qaWaiting } from './qa'
+import { qaWaiting } from './qa'
 import { CHECKPOINT, RELAY, relayOf } from './relay'
 import type { State } from './storage'
 
@@ -17,21 +17,23 @@ export interface Urgent {
 /** 홈의 ‘결재 대기’: 검수·승인 대기 상태인 프로젝트 수. */
 export const waitingReviews = (state: Pick<State, 'projects'>) => mergeProjects(state.projects).filter((p) => p.status === 'review').length
 /** 완료로 표시한 지시는 대표가 끝낸 일이라 세지 않는다. */
-export function urgentOf(state: State, now: number): Urgent {
-  const waiting = qaWaiting(state.qa, state.projects).map((i) => i.id)
+const openRelays = (state: State) => (state.commands ?? []).filter((c) => !c.done).map((command) => ({ command, ...relayOf(command, state) }))
+/** 승인을 기다리는 것 셋: 검수·승인 대기 프로젝트, 어느 승인 대기 프로젝트에도 붙지 않은 검수 통과 항목(예: AI 지시의 검수 항목), 그 항목으로 세지 않은 릴레이 ④ 지시. */
+export function approvalsOf(state: State) {
   const reviews = mergeProjects(state.projects).filter((p) => p.status === 'review')
-  const reviewIds = new Set(reviews.map((p) => p.id))
-  // 검수를 통과했는데 어느 승인 대기 프로젝트에도 붙지 않은 항목(예: AI 지시의 검수 항목)은 따로 센다.
-  const items = qaItems(state.qa)
-  const alone = waiting.filter((id) => {
-    const linked = items.find((i) => i.id === id)?.linkedProject
-    return !linked || !reviewIds.has(linked)
-  }).length
-  const open = (state.commands ?? []).filter((c) => !c.done).map((c) => relayOf(c, state))
+  const waiting = qaWaiting(state.qa, state.projects)
+  return {
+    reviews,
+    alone: waiting.filter((i) => !reviews.some((p) => p.id === i.linkedProject)),
+    relays: openRelays(state).filter((c) => c.stage === CHECKPOINT && !waiting.some((i) => i.id === c.item?.id)).map((c) => c.command),
+  }
+}
+export function urgentOf(state: State, now: number): Urgent {
+  const { reviews, alone, relays } = approvalsOf(state)
   return {
     due: countDueSoon(agenda(state, now)),
-    approval: reviews.length + alone + open.filter((c) => c.stage === CHECKPOINT && !(c.item && waiting.includes(c.item.id))).length,
-    fix: open.filter((c) => c.warned && c.stage < RELAY.length).length,
+    approval: reviews.length + alone.length + relays.length,
+    fix: openRelays(state).filter((c) => c.warned && c.stage < RELAY.length).length,
   }
 }
 /** 배너를 닫을 때 저장하는 값. 수가 하나라도 바뀌면 달라져 다시 보인다. */
