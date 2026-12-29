@@ -138,6 +138,17 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(html).not.toMatch(/fonts\.googleapis|@font-face|@import/)
   })
 
+  it('상태 줄에 무인 폴백 엔진의 마지막 실제 실행을 정직하게 보여 준다(OK · 시험 OK · 오류 · 대기)', () => {
+    expect(script).toContain('h.data.failover')
+    expect(script).toContain('function failoverLabel()')
+    expect(script).toContain("if (!f || !f.last) return '무인엔진 대기'")
+    expect(script).toContain("if (!f.last.ok) return '무인엔진 오류 · ' + tm")
+    expect(script).toContain("'무인엔진 ' + (f.last.trigger === 'force-test' ? '시험 OK' : 'OK') + ' · ' + tm")
+    expect(script).toContain("' · ' + failoverLabel()")
+    // 30초 자동 갱신 문구를 빼서 상태 줄을 한 줄로 유지한다.
+    expect(script).not.toContain('30초마다 자동 갱신')
+  })
+
   it('_headers: /wall.html no-store · CSP가 이 인라인 스크립트 해시를 허용한다', async () => {
     expect(headers).toContain('/wall.html\n  Cache-Control: no-cache, no-store, must-revalidate')
     // index.html의 해시는 그대로 남는다.

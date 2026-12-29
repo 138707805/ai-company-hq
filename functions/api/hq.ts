@@ -32,6 +32,7 @@ import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRoute
 import { pushAll, APP, noticeTitle } from './notify'
 import { decisionView, handoverAutonomyOf, notifyUrgent, scheduleAutonomyArrival, urgentIntake } from './autonomy/engine'
 import { relayAck, relayGet, relayPost, relaySummaryOf } from './relay'
+import { failoverStatusView } from './failover'
 
 export interface KV {
   get(key: string): Promise<string | null>
@@ -977,6 +978,7 @@ async function handoverGet(request: Request, env: Env): Promise<Response> {
     packet: await handoverPacketOf(env, now),
     ...(await handoverAutonomyOf(allowed.kv, now)),
     unreadRelay: await relaySummaryOf(allowed.kv, allowed.caller),
+    failover: await failoverStatusView(allowed.kv, now),
   })
 }
 

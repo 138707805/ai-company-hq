@@ -83,6 +83,8 @@ export interface DelegationState {
   auto: boolean
   acting: LeadId
   pickleAlive: boolean
+  /** 피클이 마지막으로 다녀간 시각(ISO). 없으면 null. 무인 폴백의 25분 기준이 이 값이다. */
+  pickleSeen: string | null
   failover: boolean
   reason?: 'delegation_off'
 }
@@ -92,7 +94,7 @@ export interface DelegationState {
  * 앱의 권한대행 스위치(acting:now.on)가 명시적으로 꺼져 있어도 멈춘다.
  */
 export async function delegationOf(env: Env, now: number): Promise<DelegationState> {
-  const off: DelegationState = { on: false, auto: false, acting: 'pickle', pickleAlive: false, failover: false, reason: 'delegation_off' }
+  const off: DelegationState = { on: false, auto: false, acting: 'pickle', pickleAlive: false, pickleSeen: null, failover: false, reason: 'delegation_off' }
   const db = env.HQ_DB
   if (!db) return off
   try {
@@ -115,11 +117,11 @@ export async function delegationOf(env: Env, now: number): Promise<DelegationSta
     // 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없으면 지금 총괄이 그대로 맡는 계산이 화면·인수인계와 같게 한다.
     const prev = await lastActingOf(db, headOf(modeId))
     const acting = actingOf({ agents: list, manual, mode: modeId, now, prev })
-    const pickleSeen = list.find((a) => a.id === 'pickle')?.seen
+    const pickleSeen = list.find((a) => a.id === 'pickle')?.seen ?? null
     const pickleAlive = (signalLeft(pickleSeen, now) ?? -1) >= 0
     const failover = auto && acting !== 'pickle'
     const on = auto && !toggleOff
-    return { on, auto, acting, pickleAlive, failover, ...(!on ? { reason: 'delegation_off' as const } : {}) }
+    return { on, auto, acting, pickleAlive, pickleSeen, failover, ...(!on ? { reason: 'delegation_off' as const } : {}) }
   } catch {
     // 표가 아직 없거나 D1을 읽지 못하면 권한대행 ON을 확인할 수 없으므로 자동 판단하지 않는다.
     return off

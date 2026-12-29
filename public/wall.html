@@ -160,6 +160,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
     unread: null,
     handoverUnread: null,
     unitCounts: { dev: 0, contest: 0, benefits: 0, security: 0 },
+    failover: null,
     signedOut: false,
     error: '',
     at: 0
@@ -181,6 +182,15 @@ small.time{flex:none;font-size:11px;color:#77778a}
     return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
   }
   function stamp(c) { return Date.parse(c.updatedAt || c.at || '') || 0; }
+  /** 무인 폴백 엔진 상태 한 줄: 실제로 결과를 남긴 마지막 실행만 OK로 보여 준다. 없으면 대기. */
+  function failoverLabel() {
+    var f = state.failover;
+    if (!f || !f.last) return '무인엔진 대기';
+    var p = kstParts(f.last.at);
+    var tm = p ? p.time : '';
+    if (!f.last.ok) return '무인엔진 오류 · ' + tm;
+    return '무인엔진 ' + (f.last.trigger === 'force-test' ? '시험 OK' : 'OK') + ' · ' + tm;
+  }
   function showToast(text, ms) {
     var t = el('toast');
     t.textContent = text;
@@ -251,6 +261,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
       state.recentDone = [];
       state.handoverUnread = null;
     }
+    state.failover = h.ok && h.data && h.data.failover ? h.data.failover : null;
 
     var cmds = c.ok && c.data && Array.isArray(c.data.commands) ? c.data.commands : [];
     var pending = [];
@@ -420,7 +431,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
     }
 
     if (state.error) el('status').textContent = state.error + ' · 잠시 뒤 다시 시도합니다';
-    else if (state.loaded) el('status').textContent = '마지막 갱신 ' + kstParts(new Date(state.at).toISOString()).time + ' KST · 30초마다 자동 갱신';
+    else if (state.loaded) el('status').textContent = '마지막 갱신 ' + kstParts(new Date(state.at).toISOString()).time + ' · ' + failoverLabel();
   }
 
   function load() {
