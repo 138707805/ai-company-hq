@@ -976,7 +976,7 @@ async function handoverGet(request: Request, env: Env): Promise<Response> {
     configured: true,
     packet: await handoverPacketOf(env, now),
     ...(await handoverAutonomyOf(allowed.kv, now)),
-    unreadRelay: await relaySummaryOf(allowed.kv, allowed.caller, now),
+    unreadRelay: await relaySummaryOf(allowed.kv, allowed.caller),
   })
 }
 

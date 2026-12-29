@@ -160,6 +160,6 @@ describe('v2.26.5 KV 폴링 캐시 — 매 폴링마다 새로 읽지 않는다'
     gets = []
     vi.setSystemTime(NOW + 20_000)
     expect((await call('handover', { Authorization: `Bearer ${TOKEN}` })).status).toBe(200)
-    expect(gets).toEqual(['hq:commands']) // 두 번째 호출은 명령 목록 1번만 (예전에는 4번)
+    expect(gets.sort()).toEqual(['hq:commands', 'hq:relay']) // 두 번째 호출은 명령 목록과 미읽음 쪽지만 (예전에는 4번)
   })
 })
