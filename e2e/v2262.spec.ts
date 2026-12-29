@@ -148,8 +148,9 @@ test.describe('v2.26.2 채팅: 대기 접수 ETA · 중복 대표 말풍선 제�
   })
 })
 
-test.describe('v2.26.2 #/wall 더블탭 권한대행 ON/OFF 스위치', () => {
-  test('비로그인은 무시 · 1탭은 안내만(2.5초 리셋) · 2탭에 POST /api/agent/acting 전환과 /api/handover 반영', async ({ page }) => {
+// v2.27.1: 벽에서는 두 번 탭 대신 0.8초 길게 누르기로 전환한다.
+test.describe('v2.26.2 #/wall 권한대행 ON/OFF 스위치', () => {
+  test('비로그인은 무시 · 탭은 안내만 · 0.8초 길게 누르면 POST /api/agent/acting 전환과 /api/handover 반영', async ({ page }) => {
     const posted: unknown[] = []
     let manual = false
     let handoverCalls = 0
@@ -179,32 +180,26 @@ test.describe('v2.26.2 #/wall 더블탭 권한대행 ON/OFF 스위치', () => {
     await expect(page.locator('.wall-acting')).toContainText('총괄 미확인')
     expect(posted).toHaveLength(0)
 
-    // 2) 로그인: 1탭 안내만 → 2.5초 지나면 안내가 사라지고 리셋
+    // 2) 로그인: 몇 번을 탭해도 안내만
     await loginTo(page, 'wall')
     const sw = page.locator('.wall-switch')
     await expect(page.locator('.wall-acting')).toContainText('대행 ON · 피클')
     await sw.click()
-    await expect(page.locator('.wall-switch-msg')).toHaveText('한 번 더 누르면 대행 OFF 전환 (2.5초)')
+    await sw.click()
+    await expect(page.getByText('0.8초 길게 누르면 실행됩니다')).toBeVisible()
+    await page.waitForTimeout(1000)
     await expect(page.locator('.wall-acting')).toContainText('대행 ON · 피클')
     expect(posted).toHaveLength(0)
-    await page.waitForTimeout(2700)
-    await expect(page.locator('.wall-switch-msg')).toHaveCount(0)
-    // 리셋 뒤 첫 탭은 다시 안내만
-    await sw.click()
-    expect(posted).toHaveLength(0)
-    await expect(page.locator('.wall-switch-msg')).toHaveText('한 번 더 누르면 대행 OFF 전환 (2.5초)')
-    // 2.5초 안 두 번째 탭 → auto OFF(지금 총괄 피클 유지)
-    await sw.click()
+    // 0.8초 길게 누르기 → auto OFF(지금 총괄 피클 유지)
+    await sw.click({ delay: 1000 })
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0]).toEqual({ ai: 'pickle' })
     await expect(page.locator('.wall-acting')).toContainText('대행 OFF · 피클')
     await expect(page.locator('.wall-acting')).toHaveClass(/tone-off/)
     await expect(page.locator('.wall-switch-msg')).toHaveText('대행 OFF · 총괄 피클')
     expect(handoverCalls).toBeGreaterThanOrEqual(1)
-    // 3) 다시 두 번 탭 → auto ON(고정 해제)
-    await sw.click()
-    await expect(page.locator('.wall-switch-msg')).toHaveText('한 번 더 누르면 대행 ON 전환 (2.5초)')
-    await sw.click()
+    // 3) 다시 길게 누르기 → auto ON(고정 해제)
+    await sw.click({ delay: 1000 })
     await expect.poll(() => posted.length).toBe(2)
     expect(posted[1]).toEqual({ ai: null })
     await expect(page.locator('.wall-acting')).toContainText('대행 ON · 피클')
@@ -212,8 +207,8 @@ test.describe('v2.26.2 #/wall 더블탭 권한대행 ON/OFF 스위치', () => {
     // 초경량 유지: wall 안에 애니메이션·그림자 없음
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
     expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.wall, .wall *')].map((el) => getComputedStyle(el).boxShadow).filter((s) => s !== 'none'))).toEqual([])
-    // 1탭 안내가 떠 있는 동안에도 390·412에서 넘치지 않는다.
-    await sw.click()
+    // 전환 안내가 떠 있는 동안에도 390·412에서 넘치지 않는다.
+    await sw.click({ delay: 1000 })
     await expect(page.locator('.wall-switch-msg')).toBeVisible()
     for (const [w, h] of [[390, 844], [412, 915]] as const) {
       await page.setViewportSize({ width: w, height: h })

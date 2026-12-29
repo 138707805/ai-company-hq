@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ViewProps } from '../App'
+import HoldButton, { HOLD_HINT } from '../HoldButton'
 import RelayPanel from '../RelayPanel'
 import { aiName, isLead, isTaskAi, rankShort, type LeadId } from '../agents'
 import { remoteCommands, statusOf, type RemoteCommand } from '../commandStatus'
@@ -12,6 +13,7 @@ import { agenda, expiring, leftOf, upcoming } from '../ops'
 import { isRelayMessage, type RelayMessage } from '../relayBridge'
 import { approvalsOf } from '../urgent'
 import { actingBadgeOf } from './Acting'
+import WallMail, { MAIL_BUTTON } from './WallMail'
 
 const EVERY = 60_000
 const MAX_JOBS = 5
@@ -58,9 +60,11 @@ const changedAt = (c: RemoteCommand) => c.updatedAt ?? c.at
  * v2.27.0 초단순 3칸 관제판: 내 결재 대기 · 진행 중 · 오늘 실적과 AI 쪽지함. `#/wall`과 상황판 맨 위가 함께 쓴다.
  * 결재 대기는 이 기기에 있는 값으로 그리고, 나머지 두 칸은 로그인한 동안 화면이 보일 때만 60초마다 읽는다.
  * 폰에서 버벅이지 않게 그림자·흐림·애니메이션 없이 테두리와 정적 점만 쓴다.
+ * v2.27.1 wallMode(`#/wall`)면 승인과 권한대행은 0.8초 길게 눌러야 실행되고, 쪽지함은 벽 아래쪽에 열린다.
+ * onJobs는 60초마다 읽은 끝나지 않은 지시를 넘긴다. 읽지 못했으면 undefined다.
  */
-export default function Control3(props: ViewProps & { duty: LiveActing | null; onDuty: (duty: LiveActing) => void }) {
-  const { state, update, now, link, kv, setKv, live, duty, onDuty } = props
+export default function Control3(props: ViewProps & { duty: LiveActing | null; onDuty: (duty: LiveActing) => void; wallMode?: boolean; onJobs?: (jobs?: RemoteCommand[]) => void }) {
+  const { state, update, now, link, kv, setKv, live, duty, onDuty, wallMode, onJobs, announce } = props
   const signed = signedIn(kv)
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState(false)
@@ -81,8 +85,9 @@ export default function Control3(props: ViewProps & { duty: LiveActing | null; o
     ])
     if (mine !== turn.current) return
     if ([going, finished, relay].some((r) => r.error === UNAUTHORIZED)) setKv(linkAfter(UNAUTHORIZED))
-    if (going.data) {
-      const list = [...remoteCommands(going.data.commands).values()]
+    const list = going.data && [...remoteCommands(going.data.commands).values()]
+    onJobs?.(list)
+    if (list) {
       setJobs(list.sort((a, b) => Date.parse(changedAt(b)) - Date.parse(changedAt(a))).slice(0, MAX_JOBS))
     }
     const today = kstDate(Date.now())
@@ -174,10 +179,27 @@ export default function Control3(props: ViewProps & { duty: LiveActing | null; o
     }, 2500)
   }
 
+  function approved(approve: () => void) {
+    approve()
+    focusSoon('c3-wait') // 누른 버튼은 목록에서 사라진다.
+  }
+
   const plans = upcoming(agenda(state, now))
   const next = plans.at(0)
   const rows = waitingRows(props, plans)
   const unread = signed ? mail?.filter((m) => m.status === 'unread').length : undefined
+  const onShort = () => announce(HOLD_HINT)
+  const toggle = {
+    className: `wall-acting wall-switch tone-${badge.tone}`,
+    children: (
+      <>
+        <span className="wall-dot" aria-hidden="true" />
+        {badge.label}
+      </>
+    ),
+  }
+  const toggleLabel = (how: string) => `${badge.label} — ${signed ? `${how} 권한대행 ${actingOn ? 'OFF' : 'ON'} 전환` : '로그인하면 권한대행을 전환할 수 있습니다'}`
+  const relay = <RelayPanel kv={kv} setKv={setKv} link={link} messages={mail} error={errors.mail} onChange={changeMail} />
 
   return (
     <section className="control3" aria-label="3칸 관제판">
@@ -198,19 +220,16 @@ export default function Control3(props: ViewProps & { duty: LiveActing | null; o
                   <a className="c3-row" {...(to ? link(to) : { href: url, target: '_blank', rel: 'noopener noreferrer' })}>
                     <span className="badge">{kind}</span> <span className="c3-name">{name}</span> {!approve && <span className="c3-go">확인</span>}
                   </a>
-                  {approve && (
-                    <button
-                      type="button"
-                      className="c3-go"
-                      aria-label={`${name} 승인`}
-                      onClick={() => {
-                        approve()
-                        focusSoon('c3-wait') // 누른 버튼은 목록에서 사라진다.
-                      }}
-                    >
-                      승인
-                    </button>
-                  )}
+                  {approve &&
+                    (wallMode ? (
+                      <HoldButton className="c3-go" label={`${name} 승인`} onHold={() => approved(approve)} onShort={onShort}>
+                        승인
+                      </HoldButton>
+                    ) : (
+                      <button type="button" className="c3-go" aria-label={`${name} 승인`} onClick={() => approved(approve)}>
+                        승인
+                      </button>
+                    ))}
                 </li>
               ))}
             </ul>
@@ -258,19 +277,14 @@ export default function Control3(props: ViewProps & { duty: LiveActing | null; o
           <p className="c3-done">
             <b>{signed && done !== undefined ? `${done}건` : '—'}</b> 완료·제출
           </p>
-          <button type="button" className="c3-mail" aria-expanded={open} aria-controls="relay-panel" onClick={() => setOpen(!open)}>
+          <button id={MAIL_BUTTON} type="button" className="c3-mail" aria-haspopup={wallMode && 'dialog'} aria-expanded={open} aria-controls="relay-panel" onClick={() => setOpen(!open)}>
             AI 쪽지함 <b className={unread ? 'some' : undefined}>안 읽음 {unread ?? '—'}</b>
           </button>
-          <button
-            type="button"
-            className={`wall-acting wall-switch tone-${badge.tone}`}
-            aria-disabled={!signed || switching}
-            aria-label={`${badge.label} — ${signed ? `두 번 탭하면 권한대행 ${actingOn ? 'OFF' : 'ON'} 전환` : '로그인하면 권한대행을 전환할 수 있습니다'}`}
-            onClick={tapActing}
-          >
-            <span className="wall-dot" aria-hidden="true" />
-            {badge.label}
-          </button>
+          {wallMode ? (
+            <HoldButton {...toggle} label={toggleLabel('0.8초 길게 누르면')} disabled={!signed || switching} onHold={() => void switchActing(actingOn ? 'off' : 'on')} onShort={onShort} />
+          ) : (
+            <button type="button" {...toggle} aria-disabled={!signed || switching} aria-label={toggleLabel('두 번 탭하면')} onClick={tapActing} />
+          )}
           {switchMsg && (
             <p className={switchMsg.error ? 'wall-switch-msg error' : 'wall-switch-msg'} role="status">
               {switchMsg.text}
@@ -278,7 +292,7 @@ export default function Control3(props: ViewProps & { duty: LiveActing | null; o
           )}
         </section>
       </div>
-      {open && <RelayPanel kv={kv} setKv={setKv} link={link} messages={mail} error={errors.mail} onChange={changeMail} />}
+      {open && (wallMode ? <WallMail onClose={() => setOpen(false)}>{relay}</WallMail> : relay)}
     </section>
   )
 }

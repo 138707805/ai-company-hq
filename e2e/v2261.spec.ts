@@ -101,7 +101,7 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
     }
   })
 
-  test('수동 고정이면 ‘수동 · 뮤즈’, 조직도의 ‘배경화면 모드 열기’로 들어오고 돌아가기 링크로 조직도에 돌아온다', async ({ page }) => {
+  test('수동 고정이면 ‘수동 · 뮤즈’, 조직도의 ‘배경화면 모드 열기’로 들어오고 돌아가기 링크는 조직도를 새 창으로 연다', async ({ page }) => {
     await live(page, { acting: 'muse', auto: false, transitions: [] }, [{ id: 'muse', seen: at }])
     await page.goto('/#/security')
     await logIn(page)
@@ -113,10 +113,13 @@ test.describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', (
     await expect(page.locator('header.top')).toHaveCount(0)
     await expect(page.locator('.wall-acting')).toContainText('수동 · 뮤즈')
     await expect(page.locator('.wall-ranks .now')).toHaveText('뮤즈')
+    const opened = page.waitForEvent('popup')
     await page.getByRole('link', { name: '조직도로 돌아가기' }).click()
-    await expect(page.getByRole('heading', { level: 2, name: '조직도' })).toBeVisible()
-    await expect(page.locator('header.top')).toHaveCount(1)
-    expect(new URL(page.url()).hash).toBe('#/org')
+    const popup = await opened
+    await expect(popup.getByRole('heading', { level: 2, name: '조직도' })).toBeVisible()
+    await expect(popup.locator('header.top')).toHaveCount(1)
+    expect(new URL(popup.url()).hash).toBe('#/org')
+    await expect(page.getByTestId('wall')).toBeVisible() // v2.27.1: 벽 창은 그대로다.
   })
 })
 

@@ -36,6 +36,7 @@ import Schedule from './views/Schedule'
 import Security from './views/Security'
 import { UnitNav } from './views/Unit'
 import Wall from './views/Wall'
+import { WALL_IDLE_MS, rememberWall, wallModeOn } from './wallMode'
 
 /** bar가 있는 네 개만 좁은 화면의 탭바에 그 이름으로 나오고, 나머지는 업무 칩(WORK)이나 더보기 시트(MORE)로 간다. 아이콘은 id와 이름이 같다. */
 const TABS: { id: TabId; bar?: string; label: string; View: (props: ViewProps) => ReactNode }[] = [
@@ -71,8 +72,8 @@ export interface ViewProps {
   now: number
   route: Route
   navigate: (to: Route) => void
-  /** 앱 안에서 이동하는 <a>의 속성 */
-  link: (to: Route) => { href: string; onClick: (e: MouseEvent) => void }
+  /** 앱 안에서 이동하는 <a>의 속성. `#/wall`에서는 새 창으로 연다(target·rel). */
+  link: (to: Route) => { href: string; target?: string; rel?: string; onClick: (e: MouseEvent) => void }
   /** 프로젝트를 바로 승인하거나 보류한다. */
   decide: (project: Project, action: Decision) => void
   /** 일정의 완료 표시를 뒤집고, 완료했고 KV에 연결돼 있으면 거기에도 남긴다. */
@@ -160,6 +161,41 @@ export default function App() {
     addEventListener('keydown', listener)
     return () => removeEventListener('keydown', listener)
   }, [])
+
+  // v2.27.1 벽 모드: `#/wall`에 들어가면 켜지고, 그 뒤 다른 화면으로 벗어나 30초 동안 입력이 없으면 `#/wall`로 돌아간다.
+  // `?wall=0`은 그 주소로 창을 열었을 때만 끈다. 새 창을 못 여는 배경화면 앱이 링크를 벽 창에서 바로 열어도 돌아올 수 있어야 한다.
+  const [wallMode, setWallMode] = useState(() => !route.wallOff && wallModeOn())
+  const strayed = wallMode && !route.wall
+  useEffect(() => {
+    if (route.wallOff) rememberWall(false)
+  }, [])
+  useEffect(() => {
+    if (!route.wall) return
+    rememberWall(true)
+    setWallMode(true)
+  }, [route.wall])
+  function toWall() {
+    setMore(false)
+    setCommanding(null)
+    setQuestion(null)
+    navigate({ tab: 'chat', wall: true })
+  }
+  const onIdle = useEffectEvent(toWall)
+  useEffect(() => {
+    if (!strayed) return
+    let timer: number
+    const wait = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => onIdle(), WALL_IDLE_MS)
+    }
+    wait()
+    const inputs = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input'] // input은 키를 누르지 않는 음성·한글 입력
+    for (const type of inputs) addEventListener(type, wait, { capture: true, passive: true })
+    return () => {
+      clearTimeout(timer)
+      for (const type of inputs) removeEventListener(type, wait, { capture: true })
+    }
+  }, [strayed])
 
   const update: ViewProps['update'] = (key, value) => {
     setState((s) => ({ ...s, [key]: value }))
@@ -494,6 +530,11 @@ export default function App() {
         </details>
       </footer>
 
+      {strayed && (
+        <button type="button" className="to-wall" onClick={toWall}>
+          벽으로
+        </button>
+      )}
       {noticeBar}
 
       {more && <MoreSheet items={MORE.map((id) => ({ id, label: labelOf(id) }))} tab={tab} link={link} onSettings={openSettings} onClose={() => setMore(false)} />}
