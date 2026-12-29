@@ -31,6 +31,7 @@ import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
 import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRouterModel, type ChatProvider, type ProviderStatus } from '../../src/providers'
 import { pushAll, APP, noticeTitle } from './notify'
 import { decisionView, handoverAutonomyOf, notifyUrgent, scheduleAutonomyArrival, urgentIntake } from './autonomy/engine'
+import { relayAck, relayGet, relayPost, relaySummaryOf } from './relay'
 
 export interface KV {
   get(key: string): Promise<string | null>
@@ -942,19 +943,20 @@ export async function handoverPacketOf(env: Env, now: number): Promise<HandoverP
  * GET /api/handover 인증. CEO 토큰·30일 로그인 쿠키에 더해, v2.26.5부터 AI 연결 코드(피클·클로드 듀엣·뮤즈)도 받는다.
  * 연결 코드로 부르면 /api/agent/*처럼 다녀간 시각(seen)을 남긴다. 응답에는 공유 장부(패킷)만 담고 개인 현황은 없다.
  */
-async function handoverAllowed(request: Request, env: Env, now: number): Promise<Response | { kv: KV }> {
+async function handoverAllowed(request: Request, env: Env, now: number): Promise<Response | { kv: KV; caller: LeadId | null }> {
   const kv = env.HQ_KV
   if (!kv) return json({ configured: false })
   const wait = limited(request, now)
   if (wait) return wait
   if (!env.CEO_TOKEN) return json({ error: 'unauthorized' }, 401)
-  if (await identify(request, env, now)) return { kv }
+  if (await identify(request, env, now)) return { kv, caller: null }
   const db = env.HQ_DB
   const token = bearer(request)
   if (db && token) {
     try {
       const [{ results }] = await db.batch([db.prepare('UPDATE agents SET seen = ?2 WHERE hash = ?1 RETURNING id').bind(await sha256Hex(token), new Date(now).toISOString())])
-      if (isAi(results?.[0]?.id)) return { kv }
+      const id = results?.[0]?.id
+      if (isAi(id)) return { kv, caller: id }
     } catch {
       // 표가 없거나 D1을 읽지 못하면 연결 코드를 확인할 수 없다.
     }
@@ -962,12 +964,20 @@ async function handoverAllowed(request: Request, env: Env, now: number): Promise
   return json({ error: 'unauthorized' }, 401)
 }
 
-/** GET /api/handover. 인증(CEO 토큰·로그인 쿠키·AI 연결 코드) 필수, 읽기 전용. 공유 장부 패킷을 돌려준다. */
+/**
+ * GET /api/handover. 인증(CEO 토큰·로그인 쿠키·AI 연결 코드) 필수, 읽기 전용. 공유 장부 패킷을 돌려준다.
+ * v2.26.7: unreadRelay(미읽음 AI 간 쪽지 수·최신 3건 제목)를 함께 얹어 교대·보고 때 쪽지를 놓치지 않게 한다.
+ */
 async function handoverGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await handoverAllowed(request, env, now)
   if (allowed instanceof Response) return allowed
-  return json({ configured: true, packet: await handoverPacketOf(env, now), ...(await handoverAutonomyOf(allowed.kv, now)) })
+  return json({
+    configured: true,
+    packet: await handoverPacketOf(env, now),
+    ...(await handoverAutonomyOf(allowed.kv, now)),
+    unreadRelay: await relaySummaryOf(allowed.kv, allowed.caller, now),
+  })
 }
 
 const REPOS_KEY = REPOS_CACHE_KEY
@@ -1271,14 +1281,26 @@ const ROUTES: Route[] = [
   ['/api/osint', 'GET', osint],
   ['/api/handover', 'GET', handoverGet],
   ['/api/repos', 'GET', reposGet],
+  ['/api/relay', 'GET', relayGet],
+  ['/api/relay', 'POST', relayPost],
+  ['/api/relay/:id', 'PATCH', relayAck],
 ]
+
+/** 경로가 맞는지 본다. ':id' 하나만 있는 경로는 한 칸(빈 값·추가 '/' 없음)을 받는다. */
+const pathMatches = (pattern: string, pathname: string) => {
+  if (pattern === pathname) return true
+  if (!pattern.endsWith('/:id')) return false
+  const base = pattern.slice(0, -4) // '/:id'를 뺀 앞부분
+  const rest = pathname.slice(base.length)
+  return pathname.startsWith(`${base}/`) && rest.length > 1 && !rest.slice(1).includes('/')
+}
 
 /** 오리진, 주소, 메서드를 차례로 보고 맞는 함수로 보낸다. */
 export const serve = (routes: Route[]) => async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
   const { origin, pathname } = new URL(request.url)
   const from = request.headers.get('Origin')
   if (from !== null && from !== origin) return json({ error: 'forbidden_origin' }, 403)
-  const here = routes.filter(([path]) => path === pathname)
+  const here = routes.filter(([path]) => pathMatches(path, pathname))
   if (!here.length) return json({ error: 'not_found' }, 404)
   const route = here.find(([, method]) => method === request.method)
   if (!route) return json({ error: 'method_not_allowed' }, 405, { Allow: here.map(([, method]) => method).join(', ') })

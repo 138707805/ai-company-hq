@@ -2,7 +2,15 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.26.6`
+- 버전: `2.26.7`
+
+## 2.26.7에서 바뀐 것
+
+- **AI 간 직통 쪽지(릴레이) 통로**: 피클·클로드 듀엣·뮤즈·GPT 닷츠가 사람이 복사·붙여넣지 않아도 서로 쪽지를 주고받습니다. `POST /api/relay`(`{ from?, to, topic, body, needsReply? }`)로 보내면 KV(`hq:relay`)에 최근 50건까지 `unread`로 남고, `GET /api/relay?to=claude&status=unread&limit=20`으로 받는 AI별 미읽음을 최신순으로 읽고, `PATCH /api/relay/:id`(`{ status: "read" | "done" }`)로 받는 AI가 읽음·완료를 표시합니다. 인증은 CEO 토큰·30일 로그인 쿠키·AI 연결 코드를 그대로 받고, 연결 코드로 부르면 보낸 AI가 그 AI로 고정됩니다(`from`이 다르면 400).
+- **MCP 도구 3개 추가**: `hq_relay_send`(다른 AI에게 쪽지 보내기), `hq_relay_inbox`(내 앞 미읽음 쪽지함 보기, `status`·`limit`·CEO 토큰이면 `to`), `hq_relay_ack`(받은 쪽지 읽음·완료 표시). 외부로 나가는 메일·문자는 보내지 않고 비서실 KV에만 남습니다.
+- **`GET /api/handover`에 `unreadRelay`**: 미읽음 쪽지 수(`count`·`total`)와 최신 3건 제목(`latest`)을 함께 얹어 교대·보고 때 쪽지를 놓치지 않게 합니다. 연결 코드로 부르면 그 AI 앞 미읽음만 셉니다.
+- **권한대행 설정에 접기 가능한 `AI 간 쪽지 (미읽음 N건)` 목록**: 로그인하면 미읽음 쪽지를 얇게 보여 주고, `처리 완료`를 누르면 `PATCH /api/relay/:id`로 `done`이 됩니다.
+- 버전 `2.26.7` 범프(package.json·sw.js·헤더·MCP·README).
 
 ## 2.26.6에서 바뀐 것
 
@@ -1022,15 +1030,18 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | `POST /oauth/token` | `authorization_code` + `code_verifier`(PKCE) → `Bearer` 액세스 토큰 24시간, 분당 30번 |
 - 서열·하트비트: 어사이드·GPT 닷츠는 권한대행 서열(1~3순위) 밖입니다. `/mcp`의 읽기·보고·인수인계 메모 도구만 쓰고, 15분 하트비트로 총괄을 대신하지 않습니다. `권한대행 설정`의 `비서 AI 5종 연동 현황`에도 그렇게 적습니다.
 
-**도구 5개**
+**도구 8개**
 
 | 도구 | 읽기 전용 | 하는 일 |
 | --- | --- | --- |
 | `hq_list_commands` | 예 | 업무 지시(`action=instruct`)를 최신순으로. `limit` 1~20(기본 10), `status`, `pending` |
 | `hq_get_status` | 예 | 앱 버전, 지금 총괄(활성 대행자), 상태별 건수, 최근 보고 최대 5건 |
-| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령, 최근 완료·보류, 절대 금지선, 인수인계 메모 |
+| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령, 최근 완료·보류, 절대 금지선, 인수인계 메모, 미읽음 AI 간 쪽지 요약(`unreadRelay`) |
 | `hq_submit_report` | 아니오(삭제·결제·발송 없음) | 지시 id에 `running`·`done`·`blocked` 보고, `note`, `artifacts`(최대 8개, https 또는 같은 사이트 `/` 경로) |
 | `hq_write_handoff` | 아니오(앞 메모를 바꿈) | 다음 AI에게 남기는 메모 `text`(2,000자까지). `POST /api/agent/note`와 같은 자리에 한 건만 남고, 바뀐 앞 메모는 `previous`로 돌려줍니다. 쓴 AI는 연결 키나 OAuth 앱 이름(ChatGPT·어사이드·클로드)으로 정하며, 알 수 없으면 거절합니다 |
+| `hq_relay_send` | 아니오(비서실 KV에만 저장) | 다른 AI에게 쪽지 한 건. `to`(pickle·claude·muse·dots), `topic`(120자), `body`(2,000자), `needsReply`(기본 false). 보낸 AI는 연결로 정해지고 CEO 토큰이면 피클입니다 |
+| `hq_relay_inbox` | 예 | 내 앞으로 온 쪽지 최신순. `status`(unread·read·done·all, 기본 unread), `limit` 1~20(기본 10), CEO 토큰이면 `to`(기본 pickle) |
+| `hq_relay_ack` | 아니오(읽음·완료 표시) | 받은 쪽지 `id`를 `read` 또는 `done`(기본)으로 표시. 받는 AI만 바꿀 수 있고 완료는 되돌리지 않습니다 |
 
 삭제·결제·외부 발송·전화·설정 변경 도구는 없습니다. 보고는 기존 `POST /api/command/status`와 같은 `applyCommandStatus`로 KV에 쓰고, AI 업무 게시판(D1)과 BY 알림까지 함께 맞춥니다. AI 키로 온 보고는 `[어사이드]`처럼 그 AI 이름이 메모 앞에 붙습니다.
 

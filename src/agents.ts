@@ -137,7 +137,7 @@ export const mcpGuide = (origin: string, id: McpAiId) =>
     `- 서버 주소: ${origin}${MCP_PATH} (Streamable HTTP, JSON-RPC 2.0)`,
     '- 인증: 모든 요청에 HTTP 헤더 `Authorization: Bearer <MCP 키>`를 붙여. MCP 키는 대화에 적지 말고 보안 저장소나 비밀값 칸에만 입력해.',
     '- 모든 요청에 `User-Agent: ceo-hq-agent/1.0`도 붙여. 없으면 Cloudflare가 막을 수 있어.',
-    '- 도구는 5개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_get_handover(4각 교대근무 인수인계 패킷: 서열·진행 중 명령·최근 완료/보류·절대 금지선, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부), hq_write_handoff(교대하거나 일을 멈출 때 다음 AI에게 남기는 인수인계 메모 한 건, 2,000자 이내).',
+    '- 도구는 8개야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_get_handover(4각 교대근무 인수인계 패킷: 서열·진행 중 명령·최근 완료/보류·절대 금지선, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부), hq_write_handoff(교대하거나 일을 멈출 때 다음 AI에게 남기는 인수인계 메모 한 건, 2,000자 이내), hq_relay_send(다른 AI에게 비서실 안쪽 쪽지 보내기), hq_relay_inbox(내 앞으로 온 쪽지함 보기, 읽기 전용), hq_relay_ack(받은 쪽지 읽음·완료 표시). 피클·듀엣·뮤즈·닷츠끼리 말을 전할 때는 사람이 복사할 필요 없이 hq_relay_send로 보내고 상대는 hq_relay_inbox로 읽어.',
     '- 삭제·결제·외부 발송·전화·설정 변경 도구는 없어. 하지 못한 일과 확인하지 못한 것은 보고에 그대로 적어.',
     `- 이 연결의 이름: ${aiName(id)} (${MCP_AIS.find((a) => a.id === id)!.title})`,
   ].join('\n')

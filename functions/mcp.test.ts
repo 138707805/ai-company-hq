@@ -92,7 +92,7 @@ describe('JSON-RPC와 MCP 방식', () => {
     const { jsonrpc, id, result } = await res.json()
     expect([jsonrpc, id]).toEqual(['2.0', 1])
     expect(result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ai-company-hq', version } })
-    expect(version).toBe('2.26.6')
+    expect(version).toBe('2.26.7')
     expect(result.instructions).toContain('hq_list_commands')
     expect(result.instructions).toContain('hq_get_handover')
     expect(JSON.stringify(result)).not.toContain(TOKEN)
@@ -110,20 +110,34 @@ describe('JSON-RPC와 MCP 방식', () => {
     expect([bad.status, (await bad.json()).error.code]).toEqual([400, -32600])
   })
 
-  it('tools/list는 안전한 도구 5개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
+  it('tools/list는 안전한 도구 8개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
     const { result } = await (await post(rpc('tools/list'))).json()
-    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report', 'hq_write_handoff'])
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'hq_list_commands',
+      'hq_get_status',
+      'hq_get_handover',
+      'hq_submit_report',
+      'hq_write_handoff',
+      'hq_relay_send',
+      'hq_relay_inbox',
+      'hq_relay_ack',
+    ])
     const by = Object.fromEntries(result.tools.map((t: { name: string }) => [t.name, t]))
     expect(by.hq_list_commands.annotations).toMatchObject({ readOnlyHint: true })
     expect(by.hq_get_status.annotations).toMatchObject({ readOnlyHint: true })
     expect(by.hq_get_handover.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     expect(by.hq_submit_report.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    expect(by.hq_relay_send.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    expect(by.hq_relay_inbox.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+    expect(by.hq_relay_ack.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     for (const tool of result.tools) {
       expect(tool.inputSchema.type).toBe('object')
     }
     expect(by.hq_submit_report.description).toContain('삭제·결제·외부 발송·전화·설정 변경은 하지 않습니다')
-    // 도구 이름에는 삭제·결제·발송·전화·설정 변경이 없다.
-    expect(JSON.stringify(result.tools.map((t: { name: string; title: string }) => `${t.name} ${t.title}`))).not.toMatch(/delete|remove|pay|send|call|결제|전화|발송|삭제|설정/i)
+    // 도구 이름에는 삭제·결제·발송·전화·설정 변경이 없다(비서실 안쪽 AI 간 쪽지 hq_relay_send는 외부로 나가지 않아 뺀다).
+    const named = result.tools.filter((t: { name: string }) => !t.name.startsWith('hq_relay_')).map((t: { name: string; title: string }) => `${t.name} ${t.title}`)
+    expect(JSON.stringify(named)).not.toMatch(/delete|remove|pay|send|call|결제|전화|발송|삭제|설정/i)
+    expect(by.hq_relay_send.description).toContain('외부로 나가는 메일·문자는 보내지 않습니다')
     expect(JSON.stringify(result)).not.toMatch(/hq_(delete|pay|send|call|cancel|set)/)
   })
 
@@ -219,7 +233,7 @@ describe('도구: 읽기', () => {
     const on = { ...env, HQ_DB: db }
     const res = await mcp({ request: new Request(`${ORIGIN}/mcp`, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.200', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(rpc('tools/call', { name: 'hq_get_status', arguments: {} })) }), env: on })
     const data = await readTool(res)
-    expect(data.payload.version).toBe('2.26.6')
+    expect(data.payload.version).toBe('2.26.7')
     expect(data.payload.acting).toEqual({ ai: 'pickle', name: '피클', auto: true })
     expect(data.payload.counts).toEqual({ queued: 1, running: 1, done: 4, blocked: 1, total: 7 })
     expect(data.payload.recentReports).toHaveLength(5)
@@ -332,7 +346,7 @@ describe('도구: 보고 기록(hq_submit_report)', () => {
     // 모르는 키와 서열 3종 키도 구분한다.
     expect((await callTool('hq_get_status', {}, 'not-a-key')).status).toBe(401)
     const muse = await keyFor('muse')
-    expect((await readTool(await callTool('hq_get_status', {}, muse))).payload.version).toBe('2.26.6')
+    expect((await readTool(await callTool('hq_get_status', {}, muse))).payload.version).toBe('2.26.7')
   })
 
   it('AI 키로 온 보고는 지시에 맡긴 AI가 아니라 보고한 AI 이름으로 남고, 기존 연결 키의 해시와 같은 규칙으로 찾는다', async () => {
