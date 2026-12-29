@@ -120,15 +120,15 @@ describe('v2.26.5 인수인계 패킷 — briefing·github·handoff·note를 한
     expect(packet.briefing.text).toContain('진행 중 1건')
   })
 
-  it('acting은 settle()와 같은 규칙으로 마지막 전환의 도착지(prev)에서 다음 순위로 내려간다', async () => {
+  it('acting은 settle()와 같은 규칙으로, 아무도 신호가 없으면 마지막 전환의 도착지(prev)가 그대로 맡는다', async () => {
     seed()
-    // 셋 다 15분이 지났고, 마지막 전환의 도착지가 듀엣(claude)이면 예전처럼 피클로 돌아가지 않고 뮤즈로 내려간다.
+    // 셋 다 15분이 지났고, 마지막 전환의 도착지가 듀엣(claude)이면 예전처럼 피클로 돌아가지도, 뮤즈로 내려가지도 않는다.
     touch('pickle', ago(40))
     touch('claude', ago(16))
     touch('muse', ago(20))
     sqlite.exec(`INSERT INTO acting_transitions (prev, next, at, reason, source, detail) VALUES ('pickle', 'claude', '${ago(16)}', 'timeout', 'real', '피클 신호 15분 경과')`)
     const { packet } = await (await call('handover', { Authorization: `Bearer ${TOKEN}` })).json()
-    expect(packet.acting).toMatchObject({ ai: 'muse', name: '뮤즈', auto: true })
+    expect(packet.acting).toMatchObject({ ai: 'claude', name: '클로드 듀엣', auto: true })
   })
 })
 

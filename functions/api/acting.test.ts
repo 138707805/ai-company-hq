@@ -212,10 +212,10 @@ describe('공통 브릿지', () => {
   })
 })
 
-describe('v2.26.5 자동 승격 역행 수리 — 아무도 신호가 없으면 다음 순위로 내려간다', () => {
+describe('아무도 신호가 없으면 지금 총괄이 그대로 맡는다', () => {
   const seenAt = (min: number) => new Date(START + min * 60_000).toISOString()
 
-  it('듀엣이 끊기면 신호 없는 피클로 되돌아가지 않고 뮤즈·닷츠로 한 칸씩 내려간다', async () => {
+  it('듀엣까지 끊긴 뒤 화면을 여러 번 확인해도 피클로 되돌아가거나 뮤즈·닷츠로 내려가지 않는다', async () => {
     const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
     for (const code of [pickle, claude, muse]) await beat(code)
     // GPT 닷츠는 MCP OAuth로 다녀간 기록이 남는다(같은 agents 표).
@@ -226,19 +226,12 @@ describe('v2.26.5 자동 승격 역행 수리 — 아무도 신호가 없으면 
     let reply = await sync()
     expect(reply.acting).toBe('claude')
     expect(moves(reply)).toEqual(['pickle>claude timeout'])
-    at(30) // 듀엣(14+15=29분)도 끊기고 아무도 살아 있지 않다 → 3순위 뮤즈 (예전에는 1순위 피클로 되돌아갔다)
-    reply = await sync()
-    expect(reply.acting).toBe('muse')
-    expect(moves(reply)[0]).toBe('claude>muse timeout')
-    expect(moves(reply)).not.toContain('claude>pickle timeout')
-    at(31) // 뮤즈의 신호도 없다 → 다음 순위 GPT 닷츠
-    reply = await sync()
-    expect(reply.acting).toBe('dots')
-    expect(moves(reply)[0]).toBe('muse>dots timeout')
-    at(32) // 마지막 순위 닷츠는 그대로 머문다(되돌아가지 않는다).
-    reply = await sync()
-    expect(reply.acting).toBe('dots')
-    expect(moves(reply)).toEqual(['muse>dots timeout', 'claude>muse timeout', 'pickle>claude timeout'])
+    for (const min of [30, 31, 32, 90]) {
+      at(min) // 듀엣(14+15=29분)도 끊겨 아무도 살아 있지 않다. 확인할 때마다 한 칸씩 내려가면 안 된다.
+      reply = await sync()
+      expect(reply.acting).toBe('claude')
+      expect(moves(reply)).toEqual(['pickle>claude timeout'])
+    }
     expect(reply.auto).toBe(true)
   })
 
@@ -266,14 +259,14 @@ describe('v2.26.5 자동 승격 역행 수리 — 아무도 신호가 없으면 
     expect(moves(reply)).toEqual(['muse>pickle failback', 'claude>muse timeout', 'pickle>claude timeout'])
   })
 
-  it('수동 고정을 풀 때도 모두 끊겼으면 고정했던 AI의 다음 순위로 내려간다', async () => {
+  it('수동 고정을 풀 때 모두 끊겼으면 고정했던 AI가 그대로 맡는다', async () => {
     const [pickle, claude, muse] = [await connect('pickle'), await connect('claude'), await connect('muse')]
     for (const code of [pickle, claude, muse]) await beat(code)
     await pin('claude')
     at(40) // 셋 다 끊긴 상태에서 고정을 푼다.
     const { data } = await pin(null)
-    expect(data).toMatchObject({ acting: 'muse', auto: true })
-    expect(moves(data)[0]).toBe('claude>muse timeout')
+    expect(data).toMatchObject({ acting: 'claude', auto: true })
+    expect(moves(data)).toEqual(['pickle>claude manual_override'])
   })
 })
 
