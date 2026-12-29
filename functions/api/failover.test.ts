@@ -241,6 +241,18 @@ describe('피클 부재 — 실제로 0원 AI로 일하고 KV · /api/relay에 �
     expect(stateOf().episode?.radarAt).toBe(iso(NOW + FAILOVER_RADAR_EVERY_MS))
   })
 
+  it('피클 침묵이 25분 전이라도 총괄이 이미 듀엣으로 넘어갔으면(15분 기준) 그때부터 깨어난다', async () => {
+    touch('pickle', 20 * MIN) // 15분 기준으로는 끊김, 25분 기준으로는 아직
+    touch('claude', 2 * MIN) // 듀엣이 살아 있어 지금 총괄이 듀엣으로 넘어간 상태
+    seedRelay([msg('m1', 'pickle', 'claude')])
+    const out = await runFailover(env, NOW)
+    expect(out.ran).toBe(true)
+    expect(out.run).toMatchObject({ trigger: 'auto', acting: 'claude', ok: true, processed: { relay: 1, commands: 0, radar: 0, alert: 1 } })
+    const alert = relaySaved().find((m) => m.from === RELAY_SYSTEM_ID)
+    expect(alert?.topic).toContain('피클 신호 끊김')
+    expect(alert?.body).toContain('20분째')
+  })
+
   it('현황(hq:state)이 없으면 마감 경보를 지어내지 않는다', async () => {
     touch('pickle', 30 * MIN)
     touch('claude', 2 * MIN)
