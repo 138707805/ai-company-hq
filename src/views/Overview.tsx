@@ -11,11 +11,13 @@ import HandoverPacketCard from '../HandoverPacketCard'
 import RelayInboxCard from '../RelayInboxCard'
 import Icon from '../Icon'
 import KakaoBackupCard from '../KakaoBackupCard'
+import type { LiveActing } from '../live'
 import { kstMinute, mergeProjects } from '../logic'
 import { COST, LIMITS, MEASURED } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { urgentOf } from '../urgent'
+import Control3 from './Control3'
 import { ActingNow, ActingPicker, ActingRules, DutySwitch, PowerTable, dutyOf, headLabel } from './Acting'
 import { NoteText } from './Agents'
 import LiveBoard from './Live'
@@ -25,11 +27,13 @@ import { ActingSwitch } from './Unit'
 
 const [CONSOLE, ...OTHERS] = LIMITS
 
-/** 상황판(개요). ① 숫자 칩 3개 ② 최근 보고 3줄 ③ 접기 가능한 상세 현황·명령 — 불필요한 것을 걷어 낸 초슬림 3단 카드. */
+/** 상황판(개요). 맨 위 3칸 관제판(내 결재 대기 · 진행 중 · 오늘 실적과 AI 쪽지함) 아래에 ① 숫자 칩 3개 ② 최근 보고 3줄 ③ 접기 가능한 상세 현황·명령. */
 export default function Overview(props: ViewProps) {
   const { state, update, announce, now, link, setMode, live, openCommand, kv, setKv } = props
   // 넓은 화면에서는 상세 현황을 펼쳐 두고, 좁은 폰에서는 초슬림 3단만 먼저 보이게 접어 둔다.
   const [more, setMore] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 0) >= 768)
+  /** 3칸에서 방금 바꾼 총괄. 실시간 연결이 새 값을 받으면(live.duty가 바뀌면) 그쪽을 따른다. */
+  const [held, setHeld] = useState<{ duty: LiveActing; over: LiveActing | null }>()
   const acting = state.acting ?? false
   const push = usePush(props)
   const mode = modeOf(state.mode)
@@ -58,6 +62,7 @@ export default function Overview(props: ViewProps) {
       <div className="head board-head">
         <h2>상황판</h2>
       </div>
+      <Control3 {...props} duty={held?.over === live.duty ? held.duty : live.duty} onDuty={(duty) => setHeld({ duty, over: live.duty })} />
       <DutySwitch live={live} kv={kv} />
 
       <div className="board-chips" role="group" aria-label="상황판 숫자 칩">

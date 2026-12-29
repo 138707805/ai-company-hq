@@ -74,8 +74,8 @@ test('상황판 숫자 칩과 비용·부 카드는 44px 이상이고, Tab으로
     expect(box.height).toBeGreaterThanOrEqual(44)
     expect(box.width).toBeGreaterThanOrEqual(44)
   }
-  await page.locator('main').focus()
-  // 상황판의 첫 포커스는 숫자 칩 세 개이고, Tab으로 차례로 닿아 Enter로 연다.
+  await page.locator('.control3 .wall-switch').focus()
+  // 3칸 관제판(v2.27.0) 바로 다음 포커스는 숫자 칩 세 개이고, Tab으로 차례로 닿아 Enter로 연다.
   for (const [i, name] of [/^결재 대기 \d+건, 검수실 열기$/, /^D-7 이내 마감 \d+건, 일정 열기$/, /^가동 중 프로젝트 \d+개, 프로젝트 보드 열기$/].entries()) {
     await page.keyboard.press('Tab')
     await expect(chips.nth(i)).toBeFocused()

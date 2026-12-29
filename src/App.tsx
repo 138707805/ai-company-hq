@@ -338,11 +338,57 @@ export default function App() {
     })
   }
 
-  const shown = notice ?? (newer ? { text: `새 버전 v${newer}가 있어요`, error: false, held: undefined } : null)
+  const shown = notice ?? (newer && !route.wall ? { text: `새 버전 v${newer}가 있어요`, error: false, held: undefined } : null)
+  const noticeBar = (
+    <div className="notice" role={shown?.error ? 'alert' : 'status'}>
+      {shown && (
+        <p className={shown.error ? 'error' : undefined}>
+          <span>{shown.text}</span>
+          {shown.held && (
+            <button type="button" className="undo" onClick={() => undoHold(shown.held!)}>
+              되돌리기
+            </button>
+          )}
+          {!notice && <button type="button" className="undo" onClick={() => location.reload()}>새로고침</button>}
+          <button type="button" onClick={() => (notice ? setNotice(null) : setNewer(undefined))} aria-label="알림 닫기">
+            <Icon name="close" />
+          </button>
+        </p>
+      )}
+    </div>
+  )
   const actingBadge = actingBadgeOf(state.acting, live.duty)
 
-  // v2.26.1 `#/wall`: 크롬(헤더·탭바·푸터·알림)을 모두 숨기고 AMOLED 검정 조직도 배경화면만 그린다.
-  if (route.wall) return <Wall state={state} kv={kv} live={live} link={link} update={update} />
+  const views: ViewProps = {
+    state,
+    update,
+    now,
+    announce,
+    ask,
+    route,
+    navigate,
+    link,
+    decide,
+    check,
+    requestQa,
+    judgeQa,
+    instruct: (target) => setCommanding({ target }),
+    openCommand: () => setCommanding({}),
+    setMode,
+    kv,
+    setKv,
+    connect,
+    logout,
+    live,
+  }
+  // `#/wall`: 크롬(헤더·탭바·푸터)을 모두 숨기고 AMOLED 검정 3칸 관제 화면만 그린다. 승인·저장 실패 같은 알림은 여기서도 보인다.
+  if (route.wall)
+    return (
+      <>
+        <Wall {...views} />
+        {noticeBar}
+      </>
+    )
 
   return (
     <>
@@ -429,28 +475,7 @@ export default function App() {
           </ul>
         )}
         {tab !== 'chat' && tab !== 'overview' && tab !== 'org' && <UnitNav route={route} link={link} />}
-        <View
-          state={state}
-          update={update}
-          now={now}
-          announce={announce}
-          ask={ask}
-          route={route}
-          navigate={navigate}
-          link={link}
-          decide={decide}
-          check={check}
-          requestQa={requestQa}
-          judgeQa={judgeQa}
-          instruct={(target) => setCommanding({ target })}
-          openCommand={() => setCommanding({})}
-          setMode={setMode}
-          kv={kv}
-          setKv={setKv}
-          connect={connect}
-          logout={logout}
-          live={live}
-        />
+        <View {...views} />
       </main>
 
       <footer>
@@ -459,7 +484,7 @@ export default function App() {
           <summary id="settings">
             저장 안내·설정 <span>v{version}</span>
           </summary>
-          <p>변경 내용은 이 브라우저에 저장합니다. 상황판에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 앱을 열 때는 로그인 상태와 새 버전을 확인하고, 로그인했으면 상황판의 보고와 알림 상태도 불러옵니다. 로그인해 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다. 스마트폰 알림은 상황판과 보안실에서 켜고 끕니다.</p>
+          <p>변경 내용은 이 브라우저에 저장합니다. 상황판에서 실시간 연결을 켜면 지시·승인·검수·일정·법무 체크·릴레이 단계를 서버 DB에도 저장해 다른 기기와 맞추고, 연결한 AI가 맡은 지시를 읽고 결과를 보고합니다. 앱을 열 때는 로그인 상태와 새 버전을 확인하고, 로그인했으면 상황판의 보고, 진행 중 지시, AI 쪽지와 알림 상태도 불러옵니다. 로그인해 KV에 연결했을 때만 동기화·결재·지시·검수·일정 완료·운영 모드를 이 사이트의 서버에도 남깁니다. 스마트폰 알림은 상황판과 보안실에서 켜고 끕니다.</p>
           <div className="form-actions">
             <button type="button" onClick={exportFile}>JSON 내보내기</button>
             <button type="button" onClick={() => fileInput.current?.click()}>JSON 가져오기</button>
@@ -469,22 +494,7 @@ export default function App() {
         </details>
       </footer>
 
-      <div className="notice" role={shown?.error ? 'alert' : 'status'}>
-        {shown && (
-          <p className={shown.error ? 'error' : undefined}>
-            <span>{shown.text}</span>
-            {shown.held && (
-              <button type="button" className="undo" onClick={() => undoHold(shown.held!)}>
-                되돌리기
-              </button>
-            )}
-            {!notice && <button type="button" className="undo" onClick={() => location.reload()}>새로고침</button>}
-            <button type="button" onClick={() => (notice ? setNotice(null) : setNewer(undefined))} aria-label="알림 닫기">
-              <Icon name="close" />
-            </button>
-          </p>
-        )}
-      </div>
+      {noticeBar}
 
       {more && <MoreSheet items={MORE.map((id) => ({ id, label: labelOf(id) }))} tab={tab} link={link} onSettings={openSettings} onClose={() => setMore(false)} />}
       {commanding && (

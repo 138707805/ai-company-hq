@@ -1,15 +1,19 @@
 // AI 간 직통 쪽지(릴레이) HTTP API. POST /api/relay · GET /api/relay · PATCH /api/relay/:id
 // 인증은 CEO 토큰·30일 로그인 쿠키·AI 연결 코드(피클·클로드 듀엣·뮤즈·닷츠)를 받는다.
+// 연결 코드는 자기 앞 쪽지와 전체 공지(all)만 읽고 표시할 수 있다. 다른 AI의 개인 쪽지는 403이다.
 // KV 한 칸(hq:relay)에 최근 50건을 두고, 쪽지를 보내면 unread, 읽으면 read, 끝내면 done이 된다.
 import { isLead, type LeadId } from '../../src/agents'
 import {
   RELAY_KEY,
   RELAY_MAX,
   cleanRelayList,
+  isRelayId,
   isRelayStatus,
   parseRelayDraft,
+  relayFor,
   relaySummary,
   type RelayDraft,
+  type RelayId,
   type RelayMessage,
   type RelayStatus,
   type RelaySummary,
@@ -54,16 +58,19 @@ export async function sendRelay(kv: KV, draft: RelayDraft & { id?: string }, now
 
 export type AckResult = { ok: true; message: RelayMessage } | { ok: false; error: 'not_found' | 'not_recipient' }
 
+/** 이 연결이 읽고 표시할 수 있는 받는 쪽. AI면 자기 앞과 전체 공지, null(CEO 토큰·로그인)이면 제한 없음. */
+export const relayScope = (actor: LeadId | null): readonly RelayId[] | null => (actor ? [actor, 'all'] : null)
+
 /**
- * 쪽지를 read 또는 done으로 표시한다. done은 되돌리지 않고, 받는 AI가 아니면(by가 있고 to와 다르면) 거절한다.
- * by가 null이면(CEO 토큰) 어느 쪽지든 바꿀 수 있다.
+ * 쪽지를 read 또는 done으로 표시한다. done은 되돌리지 않고, 받는 쪽이 scope(relayScope)에 없으면 거절한다.
+ * scope가 null이면(CEO 토큰) 어느 쪽지든 바꿀 수 있다.
  */
-export async function ackRelay(kv: KV, id: string, status: 'read' | 'done', by: LeadId | null, now: number): Promise<AckResult> {
+export async function ackRelay(kv: KV, id: string, status: 'read' | 'done', scope: readonly RelayId[] | null, now: number): Promise<AckResult> {
   const list = await loadRelay(kv)
   const index = list.findIndex((m) => m.id === id)
   if (index < 0) return { ok: false, error: 'not_found' }
   const current = list[index]
-  if (by && current.to !== by) return { ok: false, error: 'not_recipient' }
+  if (scope && !scope.includes(current.to)) return { ok: false, error: 'not_recipient' }
   const at = new Date(now).toISOString()
   const next: RelayMessage =
     status === 'done' || current.status === 'done'
@@ -75,18 +82,19 @@ export async function ackRelay(kv: KV, id: string, status: 'read' | 'done', by: 
   return { ok: true, message: next }
 }
 
-/** 받은 쪽지함. 최신순으로 거르고, 받는 AI 기준 미읽음 요약을 함께 돌려준다. */
+/** 받은 쪽지함. 최신순으로 거르고, 같은 받는 쪽 기준(includeAll 포함)의 미읽음 요약을 함께 돌려준다. */
 export async function relayInbox(
   kv: KV,
-  opts: { to: LeadId | null; from?: LeadId | null; status?: RelayStatus | 'all'; limit?: number },
+  opts: { to: RelayId | null; includeAll?: boolean; from?: RelayId | null; status?: RelayStatus | 'all'; limit?: number },
 ): Promise<{ messages: RelayMessage[]; unread: RelaySummary }> {
   const list = await loadRelay(kv)
   const limit = opts.limit ?? DEFAULT_LIMIT
   const messages = [...list]
     .reverse()
-    .filter((m) => (!opts.to || m.to === opts.to) && (!opts.from || m.from === opts.from) && (!opts.status || opts.status === 'all' || m.status === opts.status))
+    .filter(relayFor(opts.to, opts.includeAll))
+    .filter((m) => (!opts.from || m.from === opts.from) && (!opts.status || opts.status === 'all' || m.status === opts.status))
     .slice(0, limit)
-  return { messages, unread: relaySummary(list, opts.to) }
+  return { messages, unread: relaySummary(list, opts.to, opts.includeAll) }
 }
 
 /**
@@ -122,21 +130,26 @@ async function relayAllowed(request: Request, env: Env, now: number): Promise<Re
   return json({ error: 'unauthorized' }, 401)
 }
 
-const queryLead = (value: string | null) => (value === null || value === '' ? undefined : isLead(value) ? value : null)
+const queryId = (value: string | null) => (value === null || value === '' ? undefined : isRelayId(value) ? value : null)
 
-/** GET /api/relay?to=claude&status=unread&limit=20. AI 연결 코드로 부르면 to를 빼도 자기 앞 쪽지만 본다. */
+/**
+ * GET /api/relay?to=claude&includeAll=1&status=unread&limit=20. status=all은 거르지 않는 것과 같다.
+ * AI 연결 코드로 부르면 to를 빼도 자기 앞 쪽지만 보고, 다른 AI의 쪽지함은 403이다.
+ */
 export async function relayGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await relayAllowed(request, env, now)
   if (allowed instanceof Response) return allowed
   const url = new URL(request.url)
-  const to = queryLead(url.searchParams.get('to'))
-  const from = queryLead(url.searchParams.get('from'))
+  const to = queryId(url.searchParams.get('to'))
+  const from = queryId(url.searchParams.get('from'))
   if (to === null) return json({ error: 'invalid_to' }, 400)
   if (from === null) return json({ error: 'invalid_from' }, 400)
-  const statusParam = url.searchParams.get('status')
-  if (statusParam !== null && statusParam !== '' && !isRelayStatus(statusParam)) return json({ error: 'invalid_status' }, 400)
-  const status = statusParam === null || statusParam === '' ? undefined : (statusParam as RelayStatus)
+  const scope = relayScope(allowed.actor)
+  if (to && scope && !scope.includes(to)) return json({ error: 'forbidden_to' }, 403)
+  const includeAll = ['1', 'true'].includes(url.searchParams.get('includeAll') ?? '')
+  const status = url.searchParams.get('status') || undefined
+  if (status !== undefined && status !== 'all' && !isRelayStatus(status)) return json({ error: 'invalid_status' }, 400)
   const limitParam = url.searchParams.get('limit')
   let limit = DEFAULT_LIMIT
   if (limitParam !== null && limitParam !== '') {
@@ -144,7 +157,7 @@ export async function relayGet(request: Request, env: Env): Promise<Response> {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) return json({ error: 'invalid_limit' }, 400)
   }
   const target = to ?? allowed.actor ?? null
-  const { messages, unread } = await relayInbox(allowed.kv, { to: target, from: from ?? null, status, limit })
+  const { messages, unread } = await relayInbox(allowed.kv, { to: target, includeAll, from, status, limit })
   return json({ configured: true, count: messages.length, messages, unread })
 }
 
@@ -161,7 +174,7 @@ export async function relayPost(request: Request, env: Env): Promise<Response> {
   return json({ configured: true, ok: true, message }, 201)
 }
 
-/** PATCH /api/relay/:id { status: 'read' | 'done' } → 받는 AI(또는 CEO 토큰)가 읽음·완료 표시. */
+/** PATCH /api/relay/:id { status: 'read' | 'done' } → 받는 AI(전체 공지는 어느 AI나, 또는 CEO 토큰)가 읽음·완료 표시. */
 export async function relayAck(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await relayAllowed(request, env, now)
@@ -177,7 +190,7 @@ export async function relayAck(request: Request, env: Env): Promise<Response> {
   const body = await readBody(request, env.CEO_TOKEN ?? null)
   if (body instanceof Response) return body
   if (body.status !== 'read' && body.status !== 'done') return json({ error: 'invalid_status' }, 400)
-  const result = await ackRelay(allowed.kv, id, body.status, allowed.actor, now)
+  const result = await ackRelay(allowed.kv, id, body.status, relayScope(allowed.actor), now)
   if (!result.ok) return json({ error: result.error }, result.error === 'not_found' ? 404 : 403)
   return json({ configured: true, ok: true, message: result.message })
 }

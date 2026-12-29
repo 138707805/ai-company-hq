@@ -1,5 +1,5 @@
 // AI 간 직통 쪽지(릴레이)의 순수 로직. 서버 API(/api/relay) · MCP 도구(hq_relay_*) · 앱 쪽지함이 함께 쓴다.
-// 저장은 KV 한 칸(hq:relay)에 최근 50건. 사람이 복사·붙여넣지 않아도 피클·듀엣·뮤즈·닷츠가 서로 쪽지를 주고받는다.
+// 저장은 KV 한 칸(hq:relay)에 최근 50건. 사람이 복사·붙여넣지 않아도 피클·듀엣·뮤즈·닷츠가 서로, 또는 모두에게(all, 전체 공지) 쪽지를 남긴다.
 import { isLead, rankName, type LeadId } from './agents'
 import { cleanNote, cleanText, isRecord } from './logic'
 
@@ -12,12 +12,16 @@ export type RelayStatus = (typeof RELAY_STATUSES)[number]
 export const isRelayStatus = (v: unknown): v is RelayStatus => typeof v === 'string' && (RELAY_STATUSES as readonly string[]).includes(v)
 /** 쪽지를 주고받는 AI 넷. 권한대행 서열(RANKS)과 같은 순서다. */
 export const RELAY_AI_IDS = ['pickle', 'claude', 'muse', 'dots'] as const
-export const relayAiName = (id: LeadId) => rankName(id)
+/** 쪽지의 from·to 값. AI 넷과 전체 공지(all). 권한대행 서열에는 all이 없으므로 쪽지에서만 쓴다. */
+export const RELAY_IDS = [...RELAY_AI_IDS, 'all'] as const
+export type RelayId = LeadId | 'all'
+export const isRelayId = (v: unknown): v is RelayId => v === 'all' || isLead(v)
+export const relayAiName = (id: RelayId) => (id === 'all' ? '전체 공지' : rankName(id))
 
 export interface RelayMessage {
   id: string
-  from: LeadId
-  to: LeadId
+  from: RelayId
+  to: RelayId
   topic: string
   body: string
   needsReply: boolean
@@ -29,8 +33,8 @@ export interface RelayMessage {
 }
 
 export interface RelayDraft {
-  from: LeadId
-  to: LeadId
+  from: RelayId
+  to: RelayId
   topic: string
   body: string
   needsReply: boolean
@@ -50,9 +54,9 @@ export function parseRelayDraft(input: unknown, actor?: LeadId | null): RelayDra
   if (!isRecord(input)) return { ok: false, error: 'invalid_json' }
   if (actor && input.from !== undefined && input.from !== actor) return { ok: false, error: 'from_mismatch' }
   const from = actor ?? input.from
-  if (!isLead(from)) return { ok: false, error: 'invalid_from' }
+  if (!isRelayId(from)) return { ok: false, error: 'invalid_from' }
   const to = input.to
-  if (!isLead(to)) return { ok: false, error: 'invalid_to' }
+  if (!isRelayId(to)) return { ok: false, error: 'invalid_to' }
   if (typeof input.topic !== 'string' || !input.topic.trim()) return { ok: false, error: 'missing_topic' }
   if (input.topic.length > RELAY_TOPIC_MAX) return { ok: false, error: 'topic_too_long' }
   const topic = cleanText(input.topic, RELAY_TOPIC_MAX)
@@ -75,7 +79,7 @@ export function cleanRelayList(raw: unknown): RelayMessage[] {
   if (!Array.isArray(raw)) return []
   const list: RelayMessage[] = []
   for (const row of raw) {
-    if (!isRecord(row) || !isLead(row.from) || !isLead(row.to) || !isRelayStatus(row.status)) continue
+    if (!isRecord(row) || !isRelayId(row.from) || !isRelayId(row.to) || !isRelayStatus(row.status)) continue
     const id = cleanText(row.id, 80)
     const topic = cleanText(row.topic, RELAY_TOPIC_MAX)
     const body = cleanBody(row.body)
@@ -101,18 +105,32 @@ export function cleanRelayList(raw: unknown): RelayMessage[] {
   return list.slice(-RELAY_MAX)
 }
 
+/** 앱이 /api/relay에서 받은 한 줄이 화면에 그릴 수 있는 쪽지인지. */
+export const isRelayMessage = (v: unknown): v is RelayMessage =>
+  isRecord(v) &&
+  typeof v.id === 'string' &&
+  isRelayId(v.from) &&
+  isRelayId(v.to) &&
+  typeof v.topic === 'string' &&
+  typeof v.body === 'string' &&
+  typeof v.createdAt === 'string' &&
+  isRelayStatus(v.status)
+
+/** 받는 쪽 거르기. includeAll이면 그 AI 앞 쪽지에 전체 공지를 함께 넣는다. */
+export const relayFor = (to: RelayId | null | undefined, includeAll = false) => (m: Pick<RelayMessage, 'to'>) => !to || m.to === to || (includeAll && m.to === 'all')
+
 export interface RelaySummaryItem {
   id: string
-  from: LeadId
-  to: LeadId
+  from: RelayId
+  to: RelayId
   topic: string
   createdAt: string
   needsReply: boolean
 }
 
-/** 인수인계(/api/handover)와 화면에 싣는 미읽음 요약. to가 있으면 그 AI 앞으로 온 것만 센다. */
+/** 인수인계(/api/handover)와 화면에 싣는 미읽음 요약. to가 있으면 그 앞으로 온 것만, includeAll이면 전체 공지까지 센다. */
 export interface RelaySummary {
-  /** 이 요청자(to) 앞 미읽음. to가 없으면 전체 미읽음과 같다. */
+  /** 이 요청자(to) 앞 미읽음(includeAll이면 전체 공지 포함). to가 없으면 전체 미읽음과 같다. */
   count: number
   /** 받는 AI를 가리지 않은 전체 미읽음 */
   total: number
@@ -120,9 +138,9 @@ export interface RelaySummary {
   latest: RelaySummaryItem[]
 }
 
-export function relaySummary(list: RelayMessage[], to?: LeadId | null): RelaySummary {
+export function relaySummary(list: RelayMessage[], to?: RelayId | null, includeAll = false): RelaySummary {
   const unread = list.filter((m) => m.status === 'unread')
-  const mine = to ? unread.filter((m) => m.to === to) : unread
+  const mine = unread.filter(relayFor(to, includeAll))
   return {
     count: mine.length,
     total: unread.length,

@@ -249,7 +249,7 @@ export const PERKS: Order[] = [
   { name: '무료 전체 초기화권 1회', note: '12-25 16:59 만료로 이미 소멸 · 재발 방지 기록', at: claude.freeReset },
 ]
 /** 만료가 정해져 있고 아직 남은 무료 혜택 */
-const expiring = (now: number, own: Order[] = []) => [...PERKS, ...own].filter((p) => p.at && !isPast(p, now))
+export const expiring = (now: number, own: Order[] = []) => [...PERKS, ...own].filter((p) => p.at && !isPast(p, now))
 
 // 보안
 

@@ -260,7 +260,7 @@ test.describe('하단 탭바와 더보기', () => {
 })
 
 for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390, 700, '검수 통과·반려가 쌓인 뒤 ']] as const)
-  test(`${judged ?? ''}${width}×${height}의 첫 화면은 채팅이고, 상황판에는 숫자 칩 세 개와 최근 보고 3줄이 스크롤 없이 다 보인다`, async ({ page }) => {
+  test(`${judged ?? ''}${width}×${height}의 첫 화면은 채팅이고, 상황판에는 내 결재 대기 칸이 스크롤 없이 다 보이고 숫자 칩 세 개와 최근 보고 3줄이 그 아래에 있다`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.clock.setFixedTime(new Date('2026-12-25T17:30:00+09:00'))
     if (judged)
@@ -273,17 +273,18 @@ for (const [width, height, judged] of [[390, 700], [360, 800], [390, 844], [390,
     await expectTab(page, 'chat')
     await expect(page.getByRole('link', { name: /— 상황판 열기$/ })).toBeInViewport({ ratio: 1 })
     await go(page, 'overview')
-    // 초슬림 3단: 중복 배지·긴급 배너·요약 보고·KPI 없이 숫자 칩 3개와 최근 보고 3줄만 먼저 보이고 상세 현황은 접혀 있다.
+    // 중복 배지·긴급 배너·요약 보고·KPI 없이 3칸 관제판(v2.27.0), 숫자 칩 3개, 최근 보고 3줄 차례이고 상세 현황은 접혀 있다.
     await expect(page.locator('.report, .kpi, .urgent, .mode-on')).toHaveCount(0)
     await expect(page.locator('main a.board-chip')).toHaveCount(3)
     await expect(page.locator('details.board-more')).not.toHaveAttribute('open', '')
     await expect(page.getByRole('region', { name: '최근 보고' }).getByRole('heading', { level: 3 })).toHaveText('최근 보고')
     const safe = await page.evaluate(() => {
       const [top, bottom] = [document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('nav')!.getBoundingClientRect().top]
-      const rects = [...document.querySelectorAll('main a.board-chip, main section.day')].map((el) => el.getBoundingClientRect())
-      return { parts: rects.length, hidden: rects.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, scroll: scrollY }
+      const rects = [document.querySelector('main .c3-box')!].map((el) => el.getBoundingClientRect())
+      const order = [...document.querySelectorAll('main .control3, main a.board-chip, main section.day')].map((el) => el.classList[0] === 'card' ? 'day' : el.classList[0])
+      return { order, hidden: rects.filter((r) => r.top < top || r.bottom > bottom || r.left < 0 || r.right > innerWidth).length, scroll: scrollY }
     })
-    expect(safe).toEqual({ parts: 4, hidden: 0, scroll: 0 })
+    expect(safe).toEqual({ order: ['control3', 'board-chip', 'board-chip', 'board-chip', 'day'], hidden: 0, scroll: 0 })
     expect(await over(page)).toBe(0)
   })
 
