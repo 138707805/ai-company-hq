@@ -8,8 +8,7 @@ import { DUTY_MAX, type Duty, type WakeLog } from '../../src/duties'
 import { stable } from '../../src/live'
 import { cleanText, isRecord, kstDate } from '../../src/logic'
 import { withSenderPrefix } from '../../src/sender'
-import { triageWaiting } from './autonomy/triage'
-import { delegationOf } from './autonomy/engine'
+import { runFailover } from './failover'
 import { COMMANDS, MAX_COMMANDS, accept, authorize, json, read, serve, type Env, type KV } from './hq'
 
 /** 만든 지시를 맡을 AI. 웹을 깊이 찾는 일은 앱이 못 하므로 MCP hq_list_commands로 지시를 받아 가는 클로드 듀엣에게 맡긴다. */
@@ -68,17 +67,18 @@ async function start(kv: KV, db: DB, duties: Duty[], now: number): Promise<numbe
   return made.length
 }
 
-/** 한 번 깨어나서 하는 일: 시각이 된 일을 지시로 만들고, 아직 보지 않은 대기 지시를 자율 판단한다. 밖으로 보내거나 지우지 않는다. */
+/**
+ * 한 번 깨어나서 하는 일: 시각이 된 일을 지시로 만들고, 24시간 무인 폴백 엔진을 돌린다(대기 지시 자율 판단 포함).
+ * 피클이 25분 넘게 끊겼거나 지금 총괄이 피클이 아니면 0원 AI로 쪽지 요약·대기 지시 초안·마감 경보를 처리한다. 밖으로 보내거나 지우지 않는다.
+ */
 export async function wake(env: Env, now: number): Promise<WakeLog | null> {
   const { HQ_KV: kv, HQ_DB: db } = env
   if (!kv || !db) throw new Error('not_configured')
   const { on, duties } = await load(db)
   if (!on) return null
   const started = await start(kv, db, duties, now)
-  // 자율 판단은 새 지시가 들어올 때(autoTriageArrival)와 같은 조건에서만 한다.
-  const { on: delegated, pickleAlive, failover } = await delegationOf(env, now)
-  const judged = delegated && (!pickleAlive || failover) ? (await triageWaiting(env, kv, 'schedule', 'auto', now)).length : 0
-  const log = { at: new Date(now).toISOString(), started, judged }
+  const outcome = await runFailover(env, now)
+  const log = { at: new Date(now).toISOString(), started, judged: outcome.judged }
   await save(db, 'last', log)
   return log
 }

@@ -5,8 +5,8 @@ import { UNAUTHORIZED, api, linkAfter, signedIn } from './kv'
 import { kstMinute } from './logic'
 import { RELAY_AI_IDS, RELAY_BODY_MAX, RELAY_TOPIC_MAX, isRelayMessage, relayAiName, type RelayId, type RelayMessage } from './relayBridge'
 
-/** 칸의 순서: 모두가 보는 전체 공지 먼저, 그다음 서열 순 */
-const TABS: RelayId[] = ['all', ...RELAY_AI_IDS]
+/** 칸의 순서: 모두가 보는 전체 공지 먼저, 그다음 서열 순. 무인 폴백 쪽지는 전체 공지 칸에 보인다. */
+const TABS: (LeadId | 'all')[] = ['all', ...RELAY_AI_IDS]
 const STATUS = { unread: '안 읽음', read: '읽음', done: '완료' } as const
 /** 한 칸에 모으는 쪽지. all은 전체 공지, 나와 같은 AI의 칸은 내가 받은 쪽지 전부, 나머지는 그 AI와 나 사이에 오간 쪽지다. */
 const inThread = (tab: RelayId, me: LeadId) => (m: RelayMessage) =>

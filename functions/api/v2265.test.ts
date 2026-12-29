@@ -150,13 +150,13 @@ describe('v2.26.5 KV 폴링 캐시 — 매 폴링마다 새로 읽지 않는다'
     expect(gets.sort()).toEqual(['hq:autonomy:logs', 'hq:state']) // 60초가 지나면 한 번만 새로 읽는다.
   })
 
-  it('GET /api/handover: 명령 목록과 미읽음 쪽지(hq:relay)만 새로 읽고 STATE·공유 메모·판단 기록은 60초 캐시를 쓴다', async () => {
+  it('GET /api/handover: 명령 목록과 미읽음 쪽지(hq:relay)만 새로 읽고 STATE·공유 메모·판단 기록·무인 폴백 상태는 60초 캐시를 쓴다', async () => {
     store.set(STATE, JSON.stringify({ mode: 'lead' }))
     store.set(PACKET_KEY, JSON.stringify({ note: '메모' }))
     store.set(AUTONOMY_LOGS, JSON.stringify([]))
     gets = []
     expect((await call('handover', { Authorization: `Bearer ${TOKEN}` })).status).toBe(200)
-    expect(gets.sort()).toEqual(['hq:autonomy:logs', 'hq:commands', 'hq:handover', 'hq:relay', 'hq:state'])
+    expect(gets.sort()).toEqual(['hq:autonomy:logs', 'hq:commands', 'hq:failover', 'hq:handover', 'hq:relay', 'hq:state'])
     gets = []
     vi.setSystemTime(NOW + 20_000)
     expect((await call('handover', { Authorization: `Bearer ${TOKEN}` })).status).toBe(200)

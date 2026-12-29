@@ -14,9 +14,15 @@ export const isRelayStatus = (v: unknown): v is RelayStatus => typeof v === 'str
 export const RELAY_AI_IDS = ['pickle', 'claude', 'muse', 'dots'] as const
 /** 쪽지의 from·to 값. AI 넷과 전체 공지(all). 권한대행 서열에는 all이 없으므로 쪽지에서만 쓴다. */
 export const RELAY_IDS = [...RELAY_AI_IDS, 'all'] as const
-export type RelayId = LeadId | 'all'
-export const isRelayId = (v: unknown): v is RelayId => v === 'all' || isLead(v)
-export const relayAiName = (id: RelayId) => (id === 'all' ? '전체 공지' : rankName(id))
+/** 무인 폴백 엔진(서버)이 남기는 쪽지의 발신자. 사람·AI가 주소로 지정할 수는 없고 서버만 쓴다. */
+export const RELAY_SYSTEM_ID = 'system-fallback' as const
+export const RELAY_SYSTEM_NAME = '무인 폴백'
+export type RelayId = LeadId | 'all' | typeof RELAY_SYSTEM_ID
+/** 저장된 쪽지의 from으로 받아 주는 값: AI 넷 + 전체 공지 + 무인 폴백. */
+export const isRelayId = (v: unknown): v is RelayId => v === 'all' || v === RELAY_SYSTEM_ID || isLead(v)
+/** 쪽지를 보내거나 받을 상대로 지정할 수 있는 값: AI 넷 + 전체 공지. 무인 폴백은 지정할 수 없다. */
+export const isRelayPeer = (v: unknown): v is (typeof RELAY_IDS)[number] => v === 'all' || isLead(v)
+export const relayAiName = (id: RelayId) => (id === 'all' ? '전체 공지' : id === RELAY_SYSTEM_ID ? RELAY_SYSTEM_NAME : rankName(id))
 
 export interface RelayMessage {
   id: string
@@ -54,9 +60,9 @@ export function parseRelayDraft(input: unknown, actor?: LeadId | null): RelayDra
   if (!isRecord(input)) return { ok: false, error: 'invalid_json' }
   if (actor && input.from !== undefined && input.from !== actor) return { ok: false, error: 'from_mismatch' }
   const from = actor ?? input.from
-  if (!isRelayId(from)) return { ok: false, error: 'invalid_from' }
+  if (!isRelayPeer(from)) return { ok: false, error: 'invalid_from' }
   const to = input.to
-  if (!isRelayId(to)) return { ok: false, error: 'invalid_to' }
+  if (!isRelayPeer(to)) return { ok: false, error: 'invalid_to' }
   if (typeof input.topic !== 'string' || !input.topic.trim()) return { ok: false, error: 'missing_topic' }
   if (input.topic.length > RELAY_TOPIC_MAX) return { ok: false, error: 'topic_too_long' }
   const topic = cleanText(input.topic, RELAY_TOPIC_MAX)
@@ -79,7 +85,7 @@ export function cleanRelayList(raw: unknown): RelayMessage[] {
   if (!Array.isArray(raw)) return []
   const list: RelayMessage[] = []
   for (const row of raw) {
-    if (!isRecord(row) || !isRelayId(row.from) || !isRelayId(row.to) || !isRelayStatus(row.status)) continue
+    if (!isRecord(row) || !isRelayId(row.from) || !isRelayPeer(row.to) || !isRelayStatus(row.status)) continue
     const id = cleanText(row.id, 80)
     const topic = cleanText(row.topic, RELAY_TOPIC_MAX)
     const body = cleanBody(row.body)
@@ -110,7 +116,7 @@ export const isRelayMessage = (v: unknown): v is RelayMessage =>
   isRecord(v) &&
   typeof v.id === 'string' &&
   isRelayId(v.from) &&
-  isRelayId(v.to) &&
+  isRelayPeer(v.to) &&
   typeof v.topic === 'string' &&
   typeof v.body === 'string' &&
   typeof v.createdAt === 'string' &&

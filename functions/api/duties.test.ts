@@ -167,10 +167,10 @@ describe('되풀이할 일', () => {
 })
 
 describe('알람 Worker', () => {
-  it('매시 5분을 고른다', () => {
+  it('5분마다 다음 5분 경계를 고른다', () => {
     expect(nextWake(at('09:04'))).toBe(at('09:05'))
-    expect(nextWake(at('09:05'))).toBe(at('10:05'))
-    expect(nextWake(at('23:59'))).toBe(at('00:05') + 86_400_000)
+    expect(nextWake(at('09:05'))).toBe(at('09:10'))
+    expect(nextWake(at('23:59'))).toBe(at('00:00') + 86_400_000)
   })
 
   it('처음 부를 때만 알람을 걸고, 일이 실패해도 다음 알람은 남는다', async () => {
@@ -184,7 +184,7 @@ describe('알람 Worker', () => {
     expect(alarm).toBe(at('08:05'))
     vi.setSystemTime(at('08:05'))
     await waker.alarm() // KV와 DB가 없어 실패한다.
-    expect(alarm).toBe(at('09:05'))
+    expect(alarm).toBe(at('08:10'))
     expect(error).toHaveBeenCalledTimes(1)
   })
 })
