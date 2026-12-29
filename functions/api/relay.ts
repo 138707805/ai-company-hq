@@ -14,7 +14,7 @@ import {
   type RelayStatus,
   type RelaySummary,
 } from '../../src/relayBridge'
-import { bearer, forgetShared, identify, json, limited, read, readBody, readShared, rememberShared, type Env, type KV } from './hq'
+import { bearer, identify, json, limited, read, readBody, type Env, type KV } from './hq'
 
 /** /api의 분당 30번 한도와 따로 센다. AI들이 쪽지를 자주 주고받아도 다른 주소가 막히지 않게. */
 export const RELAY_RATE = { name: 'relay', limit: 60, windowMs: 60_000 }
@@ -28,11 +28,10 @@ export async function loadRelay(kv: KV): Promise<RelayMessage[]> {
   return cleanRelayList(await read(kv, RELAY_KEY))
 }
 
-/** 최근 50건만 남겨 저장하고, 같은 인스턴스의 인수인계 요약 캐시도 바로 맞춘다. */
-async function saveRelay(kv: KV, list: RelayMessage[], now: number): Promise<RelayMessage[]> {
+/** 최근 50건만 남겨 저장한다. */
+async function saveRelay(kv: KV, list: RelayMessage[]): Promise<RelayMessage[]> {
   const capped = list.slice(-RELAY_MAX)
   await kv.put(RELAY_KEY, JSON.stringify(capped))
-  rememberShared(kv, RELAY_KEY, capped, now)
   return capped
 }
 
@@ -49,7 +48,7 @@ export async function sendRelay(kv: KV, draft: RelayDraft & { id?: string }, now
     status: 'unread',
     createdAt: new Date(now).toISOString(),
   }
-  await saveRelay(kv, [...list, message], now)
+  await saveRelay(kv, [...list, message])
   return message
 }
 
@@ -72,7 +71,7 @@ export async function ackRelay(kv: KV, id: string, status: 'read' | 'done', by: 
       : { ...current, status: 'read', readAt: current.readAt ?? at, updatedAt: at }
   const updated = list.slice()
   updated[index] = next
-  await saveRelay(kv, updated, now)
+  await saveRelay(kv, updated)
   return { ok: true, message: next }
 }
 
@@ -90,11 +89,12 @@ export async function relayInbox(
   return { messages, unread: relaySummary(list, opts.to) }
 }
 
-/** GET /api/handover에 얹는 미읽음 요약. 자주 읽는 폴링이 아니므로 60초 인스턴스 캐시를 쓴다. */
-export async function relaySummaryOf(kv: KV | undefined | null, to: LeadId | null, now = Date.now()): Promise<RelaySummary> {
+/**
+ * GET /api/handover에 얹는 미읽음 요약. 교대 직전에 보낸 쪽지를 놓치지 않게 60초 캐시를 거치지 않고 매번 KV에서 새로 읽는다.
+ */
+export async function relaySummaryOf(kv: KV | undefined | null, to: LeadId | null): Promise<RelaySummary> {
   if (!kv) return { count: 0, total: 0, latest: [] }
-  const raw = await readShared(kv, RELAY_KEY, now).catch(() => null)
-  return relaySummary(cleanRelayList(raw), to)
+  return relaySummary(cleanRelayList(await read(kv, RELAY_KEY)), to)
 }
 
 /**
@@ -181,6 +181,3 @@ export async function relayAck(request: Request, env: Env): Promise<Response> {
   if (!result.ok) return json({ error: result.error }, result.error === 'not_found' ? 404 : 403)
   return json({ configured: true, ok: true, message: result.message })
 }
-
-/** KV를 직접 쓰는 시험·정리용으로 캐시를 비운다. */
-export const forgetRelay = (kv: KV | undefined | null) => forgetShared(kv, RELAY_KEY)
