@@ -1,4 +1,4 @@
-// 되풀이할 일의 모양. 서버(functions/api/duties.ts)와 화면(Duties.tsx)이 함께 쓴다.
+// 되풀이할 일의 모양. 서버(functions/api/duties.ts)와 화면(DutiesCard.tsx)이 함께 쓴다.
 import type { UnitId } from './data'
 
 /** 등록할 수 있는 일의 수이자 하루에 스스로 시작하는 지시의 상한 */

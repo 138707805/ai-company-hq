@@ -8,7 +8,7 @@ import { kstMinute } from './logic'
 const STATUS: Record<string, string> = { queued: '대기', running: '진행 중', done: '완료', blocked: '보류', cancelled: '취소', rejected: '거절' }
 
 /** 되풀이할 일의 목록, 추가, 전체 스위치. 화면을 열 때는 부르지 않고 버튼을 눌렀을 때만 읽는다. */
-export default function Duties({ kv, setKv, announce }: Pick<ViewProps, 'kv' | 'setKv' | 'announce'>) {
+export default function DutiesCard({ kv, setKv, announce }: Pick<ViewProps, 'kv' | 'setKv' | 'announce'>) {
   const id = useId()
   const [view, setView] = useState<DutyView>()
   const [busy, setBusy] = useState(false)

@@ -3,7 +3,7 @@ import type { ViewProps } from '../App'
 import { signalLeft } from '../acting'
 import { MCP_AIS, MCP_PATH, RANKS, aiName } from '../agents'
 import AutoTriage from '../AutoTriage'
-import Duties from '../Duties'
+import DutiesCard from '../DutiesCard'
 import DayReport from '../DayReport'
 import { ACTING, DIRECTS, MODES, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
@@ -154,7 +154,7 @@ export default function Overview(props: ViewProps) {
               <AutoTriage {...props} />
             </div>
             <div className="card">
-              <Duties {...props} />
+              <DutiesCard {...props} />
             </div>
             <ActingPicker {...props} />
             <div className="card acting-board" role="group" aria-label="권한대행 서열과 자동 복귀">
