@@ -8,6 +8,7 @@ import DayReport from '../DayReport'
 import { ACTING, DIRECTS, MODES, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
 import HandoverPacketCard from '../HandoverPacketCard'
+import RelayInboxCard from '../RelayInboxCard'
 import Icon from '../Icon'
 import KakaoBackupCard from '../KakaoBackupCard'
 import { kstMinute, mergeProjects } from '../logic'
@@ -164,6 +165,7 @@ export default function Overview(props: ViewProps) {
               <PowerTable />
             </div>
             <HandoverPacketCard state={state} now={now} kv={kv} setKv={setKv} />
+            <RelayInboxCard kv={kv} setKv={setKv} />
             <div className="card acting-board" role="group" aria-label="비서 AI 5종 연동 현황">
               <h3>비서 AI 5종 연동 현황</h3>
               <ul className="orders five-ais" aria-label="비서 AI 5종">

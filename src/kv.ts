@@ -55,12 +55,12 @@ export const login = (token: string) => auth('login', { token })
 export const logout = () => auth('logout', {})
 export const session = () => auth('session')
 
-type Path = 'state' | 'osint' | 'command' | 'chat' | 'providers' | 'proposals' | 'handover' | 'repos' | 'repos?refresh=1' | 'kakao/callback' | 'commands?limit=5' | 'commands?pending=1' | 'commands?action=instruct&limit=5' | 'commands?action=instruct&limit=60' | 'commands?action=instruct&limit=100' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | 'autonomy/triage' | 'duties' | 'autonomy/logs?includeTest=1' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
+type Path = 'state' | 'osint' | 'command' | 'chat' | 'providers' | 'proposals' | 'handover' | 'repos' | 'repos?refresh=1' | 'relay?status=unread&limit=50' | `relay/${string}` | 'kakao/callback' | 'commands?limit=5' | 'commands?pending=1' | 'commands?action=instruct&limit=5' | 'commands?action=instruct&limit=60' | 'commands?action=instruct&limit=100' | 'commands?limit=100' | 'ask' | 'agent/auto-triage' | 'autonomy/triage' | 'duties' | 'autonomy/logs?includeTest=1' | `push/${'public-key' | 'status' | 'subscribe' | 'send'}`
 /**
  * 같은 오리진의 /api만 부른다. 버튼을 눌렀을 때와, 로그인한 채로 홈이나 보안실을 열었을 때만 쓴다. body가 있으면 POST(또는 method), 없으면 GET이다. 로그인했으면 token을 비워 쿠키로 부른다.
  * 함수가 없는 정적 호스팅은 404나 index.html을 주므로 JSON이 아니면 미연결로 본다.
  */
-export async function api(path: Path, token?: string, body?: object, method: 'POST' | 'DELETE' = 'POST'): Promise<Reply> {
+export async function api(path: Path, token?: string, body?: object, method: 'POST' | 'DELETE' | 'PATCH' = 'POST'): Promise<Reply> {
   try {
     const response = await fetch(`/api/${path}`, {
       signal: AbortSignal.timeout(path === 'agent/auto-triage' ? 20_000 : path === 'autonomy/triage' ? 25_000 : path === 'chat' ? 20_000 : 10_000), // 자동 대행은 무료 AI 둘을 8초씩, 자율 판단·채팅·긴급 1차 분류는 무료 AI 체인을 기다릴 수 있다.
