@@ -22,6 +22,8 @@ export interface Duty {
   mode?: ModeId
   now: number
   ttl?: number
+  /** 지금(전환 전) 총괄을 맡고 있는 AI. 아무도 신호가 없을 때 다음 순위로 내려가는 기준이다(v2.26.5). 없으면 운영 모드의 AI를 기준으로 본다. */
+  prev?: LeadId | null
 }
 /** failback은 상위 AI의 복귀, timeout은 하던 AI의 신호 끊김, manual_override는 CEO의 고정이다. */
 export const REASONS = { failback: '자동 복귀', timeout: '신호 끊김', manual_override: '수동 고정' } as const
@@ -50,9 +52,29 @@ export const rankOf = (id: LeadId) => RANKS.find((a) => a.id === id)!.rank
 /** 신호가 끊긴 것으로 보기까지 남은 시간(ms). 다녀간 적이 없으면 null, 끊겼으면 음수다. */
 export const signalLeft = (seen: string | null | undefined, now: number, ttl = HEARTBEAT_TTL_MS) => (seen ? Date.parse(seen) + ttl - now : null)
 const isAlive = (id: LeadId, { agents, now, ttl }: Duty) => (signalLeft(agents.find((a) => a.id === id)?.seen, now, ttl) ?? -1) >= 0
+/** 한 번이라도 다녀간 적이 있는지. 한 번도 연결하지 않은 AI는 끊긴 것이 아니다. */
+const hasSeen = (id: LeadId, { agents }: Duty) => Boolean(agents.find((a) => a.id === id)?.seen)
+/** 서열에서 바로 다음 순위. 마지막 순위(GPT 닷츠)면 없다. */
+export const nextRankOf = (id: LeadId): LeadId | undefined => RANKS.find((a) => a.rank === rankOf(id) + 1)?.id
 
-/** 지금 총괄: 고정한 AI, 없으면 신호가 살아 있는 가장 높은 순위, 아무도 없으면 운영 모드의 AI. */
-export const actingOf = (duty: Duty): LeadId => duty.manual ?? RANKS.find((a) => isAlive(a.id, duty))?.id ?? headOf(duty.mode)
+/**
+ * 지금 총괄: 고정한 AI → 신호가 살아 있는 가장 높은 순위 → 운영 모드의 AI.
+ * v2.26.5: 지금 맡은 AI(duty.prev)가 있고 아무도 신호가 없으면, 1순위로 되돌아가지 않고 서열 순서(피클→듀엣→뮤즈→닷츠)로
+ * 다음 순위로 내려간다(마지막 순위 닷츠는 그대로 머문다). 예전에는 듀엣이 끊기면 신호 없는 피클로 돌아가 피클↔듀엣을 오갔다.
+ * prev가 없거나 운영 모드의 AI가 한 번도 연결된 적 없으면 예전처럼 운영 모드의 AI를 따른다.
+ */
+export const actingOf = (duty: Duty): LeadId => {
+  if (duty.manual) return duty.manual
+  const alive = RANKS.find((a) => isAlive(a.id, duty))?.id
+  if (alive) return alive
+  const head = headOf(duty.mode)
+  const prev = duty.prev ?? null
+  if (!prev) return head
+  // 운영 모드의 AI를 한 번도 연결한 적이 없으면(초기 상태) 운영 모드를 따른다.
+  if (prev === head && !hasSeen(prev, duty)) return head
+  // 여기까지 왔으면 신호가 살아 있는 AI가 없다. 지금 맡은 AI가 끊겼거나 이미 다음 순위로 내려와 있으므로 한 칸 내려간다(마지막 순위는 그대로).
+  return nextRankOf(prev) ?? prev
+}
 
 /** 총괄이 from에서 바뀐 까닭. */
 export const reasonOf = (from: LeadId, to: LeadId, duty: Duty): Reason => (duty.manual === to ? 'manual_override' : rankOf(to) < rankOf(from) && isAlive(to, duty) ? 'failback' : 'timeout')
@@ -62,10 +84,11 @@ const TAKEOVER: Record<LeadId, ModeId> = { pickle: 'lead', claude: 'duet', muse:
  * AI를 정하지 않은 지시를 나눌 때 따를 운영 모드. CEO가 고른 모드의 AI가 먼저이고, 고정했거나 그 AI의 신호가 끊겼을 때만 지금 총괄에 넘긴다.
  * 한 번도 연결하지 않은 AI는 끊긴 것이 아니다. 대표가 대화로 직접 일을 맡기는 중일 수 있어, 그 몫을 다른 AI에 말없이 넘기지 않는다.
  */
-export function queueMode(duty: Duty): ModeId | undefined {
+export function queueMode(duty: Duty, settled?: LeadId): ModeId | undefined {
   const head = headOf(duty.mode)
   const lost = duty.agents.some((a) => a.id === head && a.seen) && !isAlive(head, duty)
-  const to = duty.manual ?? (lost ? actingOf(duty) : head)
+  // settled는 방금 settle()가 정한 지금 총괄이다. 넘기면 한 번 더 내려가지 않고 그 AI를 따른다.
+  const to = duty.manual ?? (lost ? (settled ?? actingOf(duty)) : head)
   return to === head ? duty.mode : TAKEOVER[to]
 }
 

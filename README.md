@@ -2,7 +2,16 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.26.4`
+- 버전: `2.26.5`
+
+## 2.26.5에서 바뀐 것
+
+- **총괄 자동 승격이 1순위로 되돌아가던 역행 수리**: 15분 신호가 끊긴 지금 총괄이 있고 아무도 신호가 살아 있지 않으면, 예전에는 운영 모드의 1순위(피클)로 되돌아가 피클↔듀엣을 오갔습니다. 이제 서열 순서 그대로 다음 순위로 한 칸씩 내려가고(피클 → 듀엣 → 뮤즈 → 닷츠), 마지막 순위 닷츠는 그대로 머뭅니다. 살아 있는 AI가 있으면 그 AI가 맡고, 상위 AI의 신호가 돌아오면 5분 쿨다운 뒤 한 번만 자동 복귀합니다. `GET /api/handover`·MCP `hq_get_status`도 마지막 전환의 도착지를 기준으로 같은 계산을 씁니다.
+- **`POST /api/agent/acting`의 `auto: true` 명시 처리**: `{ "ai": "pickle", "auto": true }`처럼 auto를 명시하면 고정을 풀어 자동 교대로 돌아갑니다(예전에는 `auto: false`로 남았습니다). 기존 `{ "ai": null }`(해제)·`{ "ai": "muse" }`(고정)·`{ "ai": "muse", "auto": false }`(고정)는 그대로이고, 잘못된 auto나 `{ "ai": null, "auto": false }`는 400으로 거절합니다.
+- **인수인계 패킷 한눈 요약 `briefing` + 최근 GitHub `github`**: `GET /api/handover`와 MCP `hq_get_handover` 패킷에 `briefing`(지금 총괄·진행 중·최근 완료·보류·주의·금지·최근 GitHub 머지/PR/배포를 한눈에)과 최근 GitHub 머지·PR·테스트·배포 5건(D1 `events`)을 더했습니다. 이제 외부 AI는 패킷 한 번만 읽어도 지금 끝난 일과 진행 중인 일, 주의 사항을 착각하지 않습니다.
+- **`GET /api/handover`가 AI 연결 코드를 받습니다**: 피클·클로드 듀엣·뮤즈의 연결 코드로 `GET /api/handover`를 부르면 200과 최신 패킷을 주고, `/api/agent/*`처럼 다녀간 시각(`seen`)을 남깁니다(예전에는 401). CEO 토큰·30일 로그인 쿠키도 그대로입니다.
+- **KV 폴링 읽기 절감**: 30초~1분 폴링(`POST /api/live`, `GET /api/handover`, MCP `hq_get_status`)이 `hq:state`·`hq:autonomy:logs`·`hq:handover`를 매번 새로 읽지 않고 인스턴스(아이솔레이트) 메모리에 60초까지 재사용합니다. 상태를 쓰는 경로는 캐시를 바로 비웁니다. `/api/live` 두 번 호출 기준 KV 읽기 4→2회, `/api/handover` 두 번 호출 기준 8→5회(명령 목록은 항상 새로 읽음)로 줄었습니다.
+- 버전 `2.26.5` 범프(package.json·sw.js·헤더·MCP·README).
 
 ## 2.26.4에서 바뀐 것
 
@@ -938,7 +947,7 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | `POST /api/agent/report` | 맡은 지시의 시작과 결과를 적습니다 | 같은 연결 코드가 필요합니다. 자기 지시에만, 보고만 쓸 수 있습니다 |
 | `POST /api/agent/heartbeat` | 살아 있다는 신호를 남기고 지금 총괄을 돌려줍니다 | 같은 연결 코드가 필요합니다. 다른 `agent` 주소를 불러도 신호로 칩니다 |
 | `POST /api/agent/note` | 다음 AI에게 남길 인수인계 메모(`text`, 2,000자까지)를 적습니다 | 같은 연결 코드가 필요합니다. 마지막 메모 한 건만 남습니다 |
-| `POST /api/agent/acting` | 총괄을 한 AI로 고정하거나(`ai`) 풉니다(`ai: null`) | CEO 로그인이 필요합니다. 연결 코드로는 고정할 수 없습니다 |
+| `POST /api/agent/acting` | 총괄을 한 AI로 고정하거나(`ai`, `auto: false`) 자동 교대로 풀어 줍니다(`ai: null` 또는 `auto: true`) | CEO 로그인이 필요합니다. 연결 코드로는 고정할 수 없습니다 |
 | `POST /api/agent/auto-triage` | 피클의 신호가 15분 넘게 끊겼거나 본문이 `{ "force": true }`일 때만 KV의 대기 지시를 다섯 건까지 훑습니다. 위험한 낱말은 `blocked`, 안전한 조회·정리·초안·요약은 무료 AI의 초안 메모와 함께 `done`으로 바꿉니다. 응답은 `{ configured, ok, pickle, forced, pending, triaged, counts }`이고, 건너뛰거나 대기가 없으면 `forced` 대신 `skipped`가 있습니다 | CEO 로그인이 필요합니다. 제한은 `/api/command`와 같습니다. 무료 Workers AI를 먼저 쓰고 실패하면 Gemini 무료 티어에 한 번만 묻습니다. D1은 읽기만 합니다 |
 | `POST /api/review` | 지시 하나의 보고를 GPT가 검수하고 의견을 저장합니다 | CEO 로그인이 필요합니다 |
 | `POST /api/research` | 확인한 글 하나를 Gemini에 보냅니다 | CEO 로그인이 필요합니다. 끝나기 전에는 같은 지시를 두 번 보내지 않습니다 |

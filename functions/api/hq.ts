@@ -1,6 +1,6 @@
 // Cloudflare Pages Functions. 바인딩 HQ_KV, HQ_DB, AI는 wrangler.toml에, 비밀값 CEO_TOKEN은 Pages secret에만 둔다.
 import { HEARTBEAT_TTL_MS, actingOf } from '../../src/acting'
-import { AIS, MCP_AIS, aiName, isAis, isAssistant, isLead, isTaskAi, type AssistantId, type LeadId, type TaskAi } from '../../src/agents'
+import { AIS, MCP_AIS, aiName, headOf, isAi, isAis, isAssistant, isLead, isTaskAi, type AssistantId, type LeadId, type TaskAi } from '../../src/agents'
 import { cleanArtifacts, MAX_ARTIFACTS, type Artifact } from '../../src/artifact'
 import { syncBoard, type DB } from '../../src/boardSync'
 import { APPROVAL_NOTICE, HELD_NOTICE, MAX_CHAT, chatMessages, instructAck, isInstruction, riskyIntent, riskyInstruction, type ChatMessage } from '../../src/chat'
@@ -75,7 +75,7 @@ export interface Env {
 
 export const COMMANDS = 'hq:commands'
 export const CHAT = 'hq:chat'
-const STATE = 'hq:state'
+export const STATE = 'hq:state'
 const OSINT = 'hq:osint'
 const MAX_BODY = 32 * 1024
 export const MAX_TEXT = 2000
@@ -141,6 +141,41 @@ export async function synced(kv: KV): Promise<[saved: unknown, updatedAt: string
   const saved = await read(kv, STATE)
   return [saved, isRecord(saved) && typeof saved.updatedAt === 'string' ? saved.updatedAt : null]
 }
+
+/** 폴링이 되풀이 읽는 KV 값의 인스턴스(아이솔레이트) 메모리 캐시 수명(v2.26.5). */
+export const SHARED_TTL_MS = 60_000
+const shared = new WeakMap<KV, Map<string, { at: number; value: unknown }>>()
+/**
+ * v2.26.5 KV 한도 절감: 30초~1분마다 되풀이되는 폴링(GET /api/live·/api/handover, MCP 상태)이 같은 KV 값을 매번 새로 읽지 않게
+ * 이 인스턴스(아이솔레이트) 메모리에 60초까지 재사용한다. 읽기 전용 경로에만 쓰고, 쓰기 경로는 forgetShared·rememberShared로 캐시를 맞춘다.
+ */
+export async function readShared(kv: KV, key: string, now: number, ttl = SHARED_TTL_MS): Promise<unknown> {
+  const hit = shared.get(kv)?.get(key)
+  if (hit && now >= hit.at && now - hit.at < ttl) return hit.value
+  const value = await read(kv, key)
+  rememberShared(kv, key, value, now)
+  return value
+}
+/** 방금 KV에 쓴 값을 같은 아이솔레이트의 캐시에도 바로 반영한다. */
+export function rememberShared(kv: KV | undefined | null, key: string, value: unknown, now: number): void {
+  if (!kv) return
+  let box = shared.get(kv)
+  if (!box) {
+    box = new Map()
+    shared.set(kv, box)
+  }
+  box.set(key, { at: now, value })
+}
+/** KV에 쓴 뒤 캐시를 비운다. 다음 읽기는 KV에서 새로 읽는다. */
+export function forgetShared(kv: KV | undefined | null, key: string): void {
+  if (kv) shared.get(kv)?.delete(key)
+}
+/** 마지막으로 동기화한 시각(updatedAt). /api/live 폴링은 60초 안의 같은 값을 캐시에서 쓴다(v2.26.5). */
+export async function sharedUpdatedAt(kv: KV, now: number): Promise<string | null> {
+  const saved = await readShared(kv, STATE, now)
+  return isRecord(saved) && typeof saved.updatedAt === 'string' ? saved.updatedAt : null
+}
+const sha256Hex = async (text: string) => [...new Uint8Array(await sha256(text))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
 /** 두 해시의 모든 바이트를 견줘, 어디까지 맞았는지가 걸린 시간으로 새지 않게 한다. */
 export async function sameSecret(a: string, b: string) {
@@ -456,6 +491,7 @@ async function command(request: Request, env: Env, later?: Later): Promise<Respo
     const saved = await read(kv, STATE)
     const mode = isRecord(saved) && isMode(saved.mode) ? saved.mode : MODES[0].id // 모드를 고른 적 없는 기기가 다른 기기의 모드를 지우지 않게 한다.
     await kv.put(STATE, JSON.stringify({ updatedAt: at, mode, ...board(body.state) }))
+    forgetShared(kv, STATE) // v2.26.5: /api/live가 캐시한 updatedAt을 바로 비운다.
     return json({ configured: true, ok: true, updatedAt: at })
   }
   if (typeof action !== 'string' || !Object.hasOwn(FIELDS, action)) return json({ error: 'invalid_action' }, 400)
@@ -477,6 +513,7 @@ async function command(request: Request, env: Env, later?: Later): Promise<Respo
   if (action === 'mode') {
     const saved = await read(kv, STATE)
     await kv.put(STATE, JSON.stringify({ ...(isRecord(saved) && saved), mode: body.mode })) // 다른 기기가 GET /api/state로 읽는다.
+    forgetShared(kv, STATE) // v2.26.5: /api/live가 캐시한 updatedAt을 바로 비운다.
   }
   // v2.26.1 긴급 명령: 0원 폴백 체인으로 즉시 1차 접수·분류하고 BY 푸시를 바로 시도한다(빨강은 blocked 보류).
   if (action === 'instruct' && urgent) {
@@ -838,16 +875,30 @@ export function aiStatusLine(agents: { id?: unknown; seen?: unknown }[], now: nu
   return parts.join(' · ')
 }
 
+/** 마지막 전환 기록의 도착지(지금 맡은 AI). 표가 없거나 기록이 없으면 fallback을 준다. */
+async function lastActing(db: DB, fallback: LeadId): Promise<LeadId> {
+  try {
+    const rows = await db.batch([db.prepare('SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1')])
+    const next = rows[0]?.results?.[0]?.next
+    return isLead(next) ? next : fallback
+  } catch {
+    return fallback
+  }
+}
+
 /**
- * 4각 교대근무 자동 인수인계 패킷. KV의 명령 기록과 운영 모드, D1의 지금 총괄·인수인계 메모를 모아 공유 장부 JSON으로 돌려준다.
+ * 4각 교대근무 자동 인수인계 패킷. KV의 명령 기록과 운영 모드, D1의 지금 총괄·인수인계 메모·최근 GitHub 소식을 모아 공유 장부 JSON으로 돌려준다.
  * 개인 현황(personal)과 비밀값은 읽지도 담지도 않는다.
+ * v2.26.5: 폴링·외부 AI가 되풀이 부르는 STATE·공유 메모·판단 기록은 60초 인스턴스 캐시에서 읽어 KV 읽기를 줄이고,
+ *          briefing(한눈 요약)·github(최근 머지/PR/배포)을 함께 싣는다.
  */
 export async function handoverPacketOf(env: Env, now: number): Promise<HandoverPacket> {
   const kv = env.HQ_KV
-  const [log, saved, ledger] = kv ? await Promise.all([read(kv, COMMANDS), read(kv, STATE), read(kv, PACKET_KEY).catch(() => null)]) : [null, null, null]
+  const [log, saved, ledger] = kv ? await Promise.all([read(kv, COMMANDS), readShared(kv, STATE, now).catch(() => null), readShared(kv, PACKET_KEY, now).catch(() => null)]) : [null, null, null]
   const mode = isRecord(saved) && isMode(saved.mode) ? saved.mode : MODES[0].id
   let acting: { ai: LeadId; name: string; auto: boolean } | null = null
   let handoff: { ai: string; at: string; text: string } | null = null
+  let github: unknown[] = []
   const db = env.HQ_DB
   if (db) {
     try {
@@ -863,7 +914,10 @@ export async function handoverPacketOf(env: Env, now: number): Promise<HandoverP
       const pin = pinned.results?.[0]?.ai
       const manual = isLead(pin) ? pin : null
       const d1Mode = savedMode.results?.[0]?.id
-      const ai = actingOf({ agents: alive, manual, mode: isMode(d1Mode) ? d1Mode : mode, now })
+      const actingMode = isMode(d1Mode) ? d1Mode : mode
+      // v2.26.5: 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없을 때 다음 순위로 내려가는 계산이 settle()와 같게 한다.
+      const prev = await lastActing(db, headOf(actingMode))
+      const ai = actingOf({ agents: alive, manual, mode: actingMode, now, prev })
       acting = { ai, name: aiName(ai), auto: !manual }
       const raw = handoffRows.results?.[0]?.value
       if (raw) {
@@ -873,17 +927,47 @@ export async function handoverPacketOf(env: Env, now: number): Promise<HandoverP
     } catch {
       // D1 표가 없거나 읽지 못하면 KV의 운영 모드만으로 만든다.
     }
+    try {
+      const [events] = await db.batch([db.prepare('SELECT at, repo, kind, title, state, url FROM events ORDER BY at DESC LIMIT 5')])
+      github = (events.results ?? []) as unknown[]
+    } catch {
+      github = []
+    }
   }
   const note = isRecord(ledger) && typeof ledger.note === 'string' ? ledger.note : null
-  return buildHandoverPacket({ commands: log, mode, acting, handoff, note, now })
+  return buildHandoverPacket({ commands: log, mode, acting, handoff, note, github, now })
 }
 
-/** GET /api/handover. 인증 필수, 읽기 전용. 공유 장부 패킷을 돌려준다. */
+/**
+ * GET /api/handover 인증. CEO 토큰·30일 로그인 쿠키에 더해, v2.26.5부터 AI 연결 코드(피클·클로드 듀엣·뮤즈)도 받는다.
+ * 연결 코드로 부르면 /api/agent/*처럼 다녀간 시각(seen)을 남긴다. 응답에는 공유 장부(패킷)만 담고 개인 현황은 없다.
+ */
+async function handoverAllowed(request: Request, env: Env, now: number): Promise<Response | { kv: KV }> {
+  const kv = env.HQ_KV
+  if (!kv) return json({ configured: false })
+  const wait = limited(request, now)
+  if (wait) return wait
+  if (!env.CEO_TOKEN) return json({ error: 'unauthorized' }, 401)
+  if (await identify(request, env, now)) return { kv }
+  const db = env.HQ_DB
+  const token = bearer(request)
+  if (db && token) {
+    try {
+      const [{ results }] = await db.batch([db.prepare('UPDATE agents SET seen = ?2 WHERE hash = ?1 RETURNING id').bind(await sha256Hex(token), new Date(now).toISOString())])
+      if (isAi(results?.[0]?.id)) return { kv }
+    } catch {
+      // 표가 없거나 D1을 읽지 못하면 연결 코드를 확인할 수 없다.
+    }
+  }
+  return json({ error: 'unauthorized' }, 401)
+}
+
+/** GET /api/handover. 인증(CEO 토큰·로그인 쿠키·AI 연결 코드) 필수, 읽기 전용. 공유 장부 패킷을 돌려준다. */
 async function handoverGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
-  const allowed = await authorize(request, env, now)
+  const allowed = await handoverAllowed(request, env, now)
   if (allowed instanceof Response) return allowed
-  return json({ configured: true, packet: await handoverPacketOf(env, now), ...(await handoverAutonomyOf(allowed.kv)) })
+  return json({ configured: true, packet: await handoverPacketOf(env, now), ...(await handoverAutonomyOf(allowed.kv, now)) })
 }
 
 const REPOS_KEY = REPOS_CACHE_KEY

@@ -156,7 +156,7 @@ test('정보부는 담당 AI·도구로 Claude를 적고, 헤더의 버전은 �
   await page.goto('/#/intel')
   await expect(page.getByRole('main')).toContainText(`담당 AI·도구 ${INTEL_TOOL}`)
   await expect(page.getByTestId('app-version')).toHaveText(`v${VERSION}`)
-  expect(VERSION).toBe('2.26.4')
+  expect(VERSION).toBe('2.26.5')
   expect(await over(page)).toBeLessThanOrEqual(0)
 })
 
