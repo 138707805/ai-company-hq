@@ -26,7 +26,8 @@ test('v2.26.4 #/wall: 배경 상자가 화면보다 짧게 멈춰도 바탕은 �
 
 test('v2.26.4 #/wall을 나가면 바탕색과 스크롤이 원래대로 돌아온다', async ({ page }) => {
   await page.goto('/#/wall')
-  await page.locator('.wall-exit').click()
+  await expect(page.getByTestId('wall')).toBeVisible()
+  await page.goto('/#/org') // v2.27.1: 벽의 링크는 새 창으로 열려, 주소로 나간다.
   await expect(page.getByTestId('wall')).toHaveCount(0)
   const root = await page.evaluate(() => {
     window.scrollTo(0, 300)

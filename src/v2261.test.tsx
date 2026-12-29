@@ -77,8 +77,8 @@ describe('v2.26.1 #/wall 실시간 블랙 조직도 배경화면 모드', () => 
     const urls = fetched.mock.calls.map(([u]) => String(u))
     expect(urls).not.toContain('/api/commands?pending=1')
     expect(urls).not.toContain('/api/live')
-    // 돌아가기 링크는 조직도로 간다.
-    expect(screen.getByRole('link', { name: '조직도로 돌아가기' })).toHaveAttribute('href', '#/org')
+    // 돌아가기 링크는 조직도로 간다(v2.27.1: 새 창).
+    expect(screen.getByRole('link', { name: '조직도로 돌아가기' })).toHaveAttribute('href', expect.stringMatching(/#\/org\?wall=0$/))
   })
 
   it('로그인: /api/live와 /api/commands?pending=1을 읽어 running 작업이 있는 부 카드만 초록으로 켜고 총괄·권한대행 상태를 적는다', async () => {

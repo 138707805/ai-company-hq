@@ -1651,10 +1651,37 @@ button.c3-go::before { border-color: var(--accent); }
   --ink: #f2f2f4; --muted: #a5a5af; --label: #8b8b95; --accent: #f0866c; --accent-soft: #2b1a16; --hot: #ee6748; --gold: #e5bd5c; --ok: #4fd495; --idle: #5c5c66; }
 .wall * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .wall .relay-panel * { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; } /* 쪽지는 복사하고 입력할 수 있어야 한다. */
-.wall-frame { display: grid; gap: 12px; max-width: 1080px; margin-inline: auto; padding: calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 12px); }
-.wall-head { display: grid; gap: 2px; }
-.wall h1 { display: block; color: #8b8b95; font-size: 0.75rem; font-weight: 500; line-height: 1.3; }
-.wall h2 { color: #f6f6f8; font-size: 1.25rem; }
+.wall-frame { display: grid; gap: 12px; max-width: 1080px; margin-inline: auto; padding: max(22dvh, env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 12px); } /* v2.27.1: 위쪽은 시계·날씨 위젯 자리 */
+.wall-head { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.wall :is(h1, h2) { display: block; color: #8b8b95; font-size: 0.75rem; font-weight: 500; line-height: 1.3; letter-spacing: 0; }
+/* v2.27.1 4AI 점등 바: 켜진 AI만 초록 테두리와 정적 점. 칸이 좁으면 상태가 이름 아래로 내려간다. */
+.wall-ais { display: grid; gap: 8px; }
+.wall-ais ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 479px) { .wall-ais ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wall-ais li { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 9px; min-width: 0; min-height: 68px; padding: 6px 12px; border: 2px solid #1c1c23; border-radius: 14px; background: #0b0b0f; color: #8b8b95; font-size: 0.875rem; white-space: nowrap; }
+.wall-ais li b { color: #a5a5af; font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.04em; }
+.wall-ais li.on { border-color: #4fd495; background: #0c1611; color: #4fd495; font-weight: 700; }
+.wall-ais li.on b { color: #f6f6f8; }
+.wall-lamp { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #5c5c66; }
+.wall-ais .on > .wall-lamp, .wall-now.on > .wall-lamp { background: #4fd495; }
+.wall-now { display: flex; align-items: center; gap: 9px; color: #a5a5af; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.03em; }
+.wall-now.on, .wall-now.manual { color: #f6f6f8; }
+.wall-now.manual > .wall-lamp { background: #f0a13c; }
+/* v2.27.1 길게 눌러 실행: 누르는 0.8초 동안만 막대가 한 번 찬다(HoldButton.tsx의 HOLD_MS와 같다). 승인은 손가락에 가리지 않게 줄을 따라 길게 보인다. */
+.hold { position: relative; }
+.hold-bar { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; border-radius: 2px; background: #4fd495; pointer-events: none; transform: scaleX(0); transform-origin: left; }
+.c3-go > .hold-bar { left: auto; right: 0; width: min(68vw, 240px); transform-origin: right; } /* 손가락에 가리지 않게 작은 버튼 밖까지 뻗는다. */
+.holding > .hold-bar { transform: none; transition: transform 0.8s linear; }
+/* v2.27.1 벽 위의 AI 쪽지함: 화면 아래 절반. 벽은 그 위쪽 절반에서 계속 넘길 수 있어 4AI 바와 3칸이 가려지지 않는다. */
+.wall:has(.wall-mail) { bottom: 50dvh; }
+.wall:has(.wall-mail) + .notice p { bottom: calc(50dvh + 8px); }
+.wall-mail { position: fixed; z-index: 1; inset: auto 0 0; max-width: 560px; max-height: 50dvh; margin-inline: auto; padding: 0 14px calc(env(safe-area-inset-bottom) + 12px); border: 1px solid #2a2a33; border-bottom: 0; border-radius: 16px 16px 0 0; background: #0b0b0f; overflow-y: auto; overscroll-behavior: contain; }
+.wall-mail:focus { outline: none; }
+.wall-mail-head { position: sticky; z-index: 1; top: 0; margin-right: -12px; display: flex; align-items: center; justify-content: space-between; background: #0b0b0f; }
+.wall .wall-mail-head h2 { color: #f6f6f8; font-size: 1rem; font-weight: 700; }
+.wall-mail-head button { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
+.wall-mail .relay-panel { margin: 0; padding: 0; border: 0; background: none; }
+.wall-mail .relay-thread { max-height: none; } /* 쪽지함 전체가 함께 넘어간다. */
 .wall .control3 { margin-bottom: 0; }
 .wall + .notice p { z-index: 101; bottom: calc(16px + env(safe-area-inset-bottom)); box-shadow: none; }
 .wall-org { border-top: 1px solid #1f1f26; }
@@ -1680,6 +1707,11 @@ button.c3-go::before { border-color: var(--accent); }
 .wall-legend .tier-dot.green { background: #4fd495; }
 .wall-legend .tier-dot.yellow { background: #e5bd5c; }
 .wall-legend .tier-dot.red { background: #ee6748; }
+/* v2.27.1 벽 모드에서 다른 화면으로 벗어났을 때 헤더 바로 아래에 뜨는 복귀 버튼 */
+.to-wall { position: fixed; z-index: 15; top: calc(env(safe-area-inset-top) + 62px); left: 50%; translate: -50%; border: 1px solid #4fd495; border-radius: 22px; background: #060608; color: #f6f6f8; white-space: nowrap; }
+.to-wall:hover:not(:disabled) { background: #060608; }
+@media (min-width: 768px) { .to-wall { top: 112px; } }
+@media (min-width: 1200px) { .to-wall { top: 12px; } }
 .wall-links { display: flex; justify-content: center; gap: 8px; }
 .wall-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; color: #8b8b95; font-size: 0.75rem; text-decoration: none; }
 

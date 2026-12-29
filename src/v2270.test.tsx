@@ -302,10 +302,10 @@ describe('#/wall 관제 화면', () => {
     for (const name of [/^내 결재 대기/, '진행 중', '오늘 실적']) expect(board().getByRole('region', { name })).toBeVisible()
     expect(box('진행 중').getByText('로그인 필요')).toBeVisible()
     expect(within(wall).getByRole('link', { name: '조직도로 돌아가기' })).toHaveTextContent('조직도')
-    expect(within(wall).getByRole('link', { name: '상황판' })).toHaveAttribute('href', '#/overview')
+    expect(within(wall).getByRole('link', { name: '상황판' })).toHaveAttribute('href', expect.stringMatching(/#\/overview\?wall=0$/)) // v2.27.1: 새 창
     expect(wall.querySelector('.wall-org')).not.toHaveAttribute('open')
     fireEvent.click(mailButton())
-    expect(panel().getByRole('link', { name: /^로그인하면/ })).toHaveAttribute('href', '#/security')
+    expect(panel().getByRole('link', { name: /^로그인하면/ })).toHaveAttribute('href', expect.stringMatching(/#\/security\?wall=0$/))
     expect(fetched).not.toHaveBeenCalled()
   })
 
@@ -315,8 +315,8 @@ describe('#/wall 관제 화면', () => {
     await open('#/wall')
     expect(await box('진행 중').findByText('작업 1')).toBeVisible()
     await waitFor(() => expect(mailButton()).toHaveTextContent('안 읽음 1'))
-    fireEvent.click(box(/^내 결재 대기/).getByRole('button', { name: 'Cell-Scientist 승인' }))
-    expect(await screen.findByText(/‘Cell-Scientist’ 승인 → /)).toBeVisible()
+    fireEvent.pointerDown(box(/^내 결재 대기/).getByRole('button', { name: 'Cell-Scientist 승인' })) // v2.27.1: 0.8초 길게 누르기
+    expect(await screen.findByText(/‘Cell-Scientist’ 승인 → /, undefined, { timeout: 3000 })).toBeVisible()
     expect(document.querySelector('header.top')).toBeNull()
     // 쪽지함 안에서는 길게 눌러 붙여넣을 수 있고, 나머지는 메뉴를 막는다.
     fireEvent.click(mailButton())

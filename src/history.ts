@@ -13,6 +13,8 @@ export interface Route extends Filter {
   tab: TabId
   /** v2.26.1 `#/wall`: 크롬(헤더·탭바·푸터)을 모두 숨긴 AMOLED 검정 조직도 배경화면 모드. 탭은 기본 채팅으로 둔다. */
   wall?: boolean
+  /** v2.27.1 주소에 `?wall=0`이 붙어 있다. `#/wall`에서 연 새 창이라 벽 모드로 돌려보내지 않는다. */
+  wallOff?: boolean
 }
 /** 배경화면 모드의 주소. 탭 17개(TAB_IDS)에는 넣지 않는다. */
 export const WALL_HASH = '#/wall'
@@ -34,6 +36,11 @@ export function hashOf(tab: TabId, filter: Filter & { wall?: boolean } = {}) {
   if (filter.wall) return WALL_HASH
   const query = new URLSearchParams(FILTER_KEYS.flatMap((key) => (filter[key] ? [[key, filter[key]]] : []))).toString()
   return `#/${tab}${query && `?${query}`}`
+}
+/** `#/wall`에서 새 창으로 여는 주소. 그 창이 벽 모드에 끌려가지 않게 해제 표시를 붙인다. */
+export function outsideHash(to: Route) {
+  const hash = hashOf(to.tab, to)
+  return `${hash}${hash.includes('?') ? '&' : '?'}wall=0`
 }
 export const sameRoute = (a: Route, b: Route) => hashOf(a.tab, a) === hashOf(b.tab, b)
 
@@ -65,11 +72,23 @@ function movedTab(hash: string) {
   return parseHash(hash) === 'projects' && MOVED.includes(division) ? OWN_TAB[division as UnitId] : undefined
 }
 
-export function readEntry(hash: string, state: Partial<Pick<Entry, 'layer' | 'base'>> | null): Entry {
+/** 벽 모드 표시(`?wall=1` 켜기 · `?wall=0` 끄기)를 화면을 정하는 나머지 주소에서 떼어 낸다. */
+function takeWall(hash: string): { hash: string; mark?: string } {
+  const [path, query] = hash.split('?')
+  const params = new URLSearchParams(query)
+  const mark = params.get('wall')
+  if (mark !== '0' && mark !== '1') return { hash }
+  params.delete('wall')
+  return { hash: params.size ? `${path}?${params}` : path, mark }
+}
+
+export function readEntry(full: string, state: Partial<Pick<Entry, 'layer' | 'base'>> | null): Entry {
   const { layer = 0, base = [] } = state ?? {}
+  const { hash, mark } = takeWall(full)
   if (hash === WALL_HASH) return { tab: 'chat', wall: true, layer, base }
+  const at = { layer, base, ...(mark === '0' && { wallOff: true }) }
   const moved = movedTab(hash)
-  return moved ? { tab: moved, layer, base } : { tab: parseHash(hash) ?? 'chat', layer, base, ...parseFilter(hash) }
+  return moved ? { tab: moved, ...at } : { tab: parseHash(hash) ?? 'chat', ...at, ...parseFilter(hash) }
 }
 
 /** 옮겨 갈 화면 아래에 남길 루트들. 채팅(첫 화면) → 상황판 → 조직도 순서로만 겹쳐 쌓인다. */
