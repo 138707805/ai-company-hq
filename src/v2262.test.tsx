@@ -145,7 +145,7 @@ describe('v2.26.2 #/wall 초경량 · 터치 선택 방지', () => {
   })
 })
 
-// v2.27.1: 벽에서는 두 번 탭 대신 0.8초 길게 누르기로 전환한다. 두 번 탭은 상황판에만 남는다(v2270).
+// v2.27.1: 벽에서는 두 번 탭 대신 0.8초 길게 누르기로 전환했다가, v2.27.3부터 1.2초 안 두 번 탭(더블탭)으로 바꿨다. 상황판은 전처럼 두 번 탭(2.5초)이다.
 describe('v2.26.2 #/wall 권한대행 ON/OFF 스위치', () => {
   it('비로그인: 탭해도 상태가 바뀌지 않고 아무 요청도 보내지 않는다', () => {
     const fetched = mockServer()
@@ -158,7 +158,7 @@ describe('v2.26.2 #/wall 권한대행 ON/OFF 스위치', () => {
     expect(fetched.mock.calls.some(([u]) => String(u).includes('/api/agent/acting'))).toBe(false)
   })
 
-  it('로그인: 탭은 안내만, 길게 누르면 POST /api/agent/acting(auto 유지·총괄 유지) → /api/handover 반영, 다시 길게 누르면 대행 ON', async () => {
+  it('로그인: 첫 탭은 안내만, 1.2초 안 두 번째 탭에 POST /api/agent/acting(auto 유지·총괄 유지) → /api/handover 반영, 다시 두 번 탭하면 대행 ON', async () => {
     let manual = false
     const posts: unknown[] = []
     const handovers: number[] = []
@@ -181,26 +181,26 @@ describe('v2.26.2 #/wall 권한대행 ON/OFF 스위치', () => {
     await waitFor(() => expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 ON · 피클'))
     const sw = () => document.querySelector<HTMLButtonElement>('.wall-switch')!
     expect(sw()).toHaveAttribute('aria-disabled', 'false')
-    // 탭: 상태 변화 없음, 안내만
-    fireEvent.pointerDown(sw())
-    fireEvent.pointerUp(sw())
+    // 탭: 상태 변화 없음, 무장과 안내만
     fireEvent.click(sw())
+    expect(sw()).toHaveClass('armed')
+    expect(sw()).toHaveTextContent('한 번 더')
     expect(posts).toHaveLength(0)
     expect(handovers).toHaveLength(0)
-    expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 ON · 피클')
-    expect(screen.getByText('0.8초 길게 누르면 실행됩니다')).toBeVisible()
-    // 길게 누르기: auto OFF — 지금 총괄(피클)을 그대로 수동 고정
-    fireEvent.pointerDown(sw())
+    expect(document.querySelector('.wall-now')).toHaveTextContent('대행 ON · 피클')
+    expect(screen.getByText('한 번 더 누르면 실행됩니다')).toBeVisible()
+    // 두 번째 탭: auto OFF — 지금 총괄(피클)을 그대로 수동 고정
+    fireEvent.click(sw())
     await waitFor(() => expect(posts).toHaveLength(1), { timeout: 3000 })
     expect(posts[0]).toEqual({ ai: 'pickle' })
     await waitFor(() => expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 OFF · 피클'))
     expect(document.querySelector('.wall-acting')).toHaveClass('tone-off')
     await waitFor(() => expect(document.querySelector('.wall-switch-msg')).toHaveTextContent('대행 OFF · 총괄 피클'))
     expect(handovers).toHaveLength(1)
-    // 다시 길게 누르기: auto ON — 고정 해제(ai: null)
-    fireEvent.pointerUp(sw())
+    // 다시 두 번 탭: auto ON — 고정 해제(ai: null)
+    fireEvent.click(sw())
     expect(posts).toHaveLength(1)
-    fireEvent.pointerDown(sw())
+    fireEvent.click(sw())
     await waitFor(() => expect(posts).toHaveLength(2), { timeout: 3000 })
     expect(posts[1]).toEqual({ ai: null })
     await waitFor(() => expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 ON · 피클'))
@@ -217,7 +217,8 @@ describe('v2.26.2 #/wall 권한대행 ON/OFF 스위치', () => {
     })
     await openSigned('#/wall')
     await waitFor(() => expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 ON · 피클'))
-    fireEvent.pointerDown(document.querySelector('.wall-switch')!)
+    fireEvent.click(document.querySelector('.wall-switch')!)
+    fireEvent.click(document.querySelector('.wall-switch')!)
     await waitFor(() => expect(document.querySelector('.wall-switch-msg')).toHaveTextContent(/전환하지 못했습니다/), { timeout: 3000 })
     expect(document.querySelector('.wall-switch-msg')).toHaveClass('error')
     expect(document.querySelector('.wall-acting')).toHaveTextContent('대행 ON · 피클')

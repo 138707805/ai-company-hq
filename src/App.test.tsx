@@ -29,9 +29,9 @@ describe('헤더와 개요', () => {
     const chips = within(screen.getByRole('group', { name: '상황판 숫자 칩' })).getAllByRole('link')
     expect(chips.map((a) => a.textContent)).toEqual(['결재3', 'D-72', '가동3']) // D-7 2건: 견본 여행, Cell-Scientist
     expect(chips.map((a) => a.getAttribute('href'))).toEqual(['#/qa', '#/schedule', '#/projects?status=active'])
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.27.2')
-    expect(screen.getByRole('img', { name: '앱 버전 v2.27.2' })).toBeVisible()
-    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.27.2')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.27.3')
+    expect(screen.getByRole('img', { name: '앱 버전 v2.27.3' })).toBeVisible()
+    expect(document.querySelector('footer summary')).toHaveTextContent('저장 안내·설정 v2.27.3')
     expect(screen.getByRole('heading', { level: 2, name: '상황판' })).toBeVisible()
   })
 
