@@ -8,7 +8,7 @@ import { MAX_ARTIFACTS, cleanArtifacts, type Artifact } from '../src/artifact'
 import type { DB } from '../src/boardSync'
 import { isMode, modeOf, type ModeId } from '../src/data'
 import { cleanNote, cleanText, isRecord } from '../src/logic'
-import { COMMANDS, applyCommandStatus, bearer, handoverPacketOf, json, limited, lines, read, readBody as readJsonBody, sameSecret, synced, type Env, type Later } from './api/hq'
+import { COMMANDS, STATE, applyCommandStatus, bearer, handoverPacketOf, json, limited, lines, read, readBody as readJsonBody, readShared, sameSecret, type Env, type Later } from './api/hq'
 import { handoverAutonomyOf } from './api/autonomy/engine'
 import { saveHandoff } from './api/live'
 import { verifyAccessToken } from './oauth/[[route]]'
@@ -189,7 +189,8 @@ async function listCommands(args: Record<string, unknown>, env: Env) {
 /** 범용 비서실의 상태 요약. D1(신호·고정)이 있으면 지금 총괄을 신호까지 보고 계산하고, 없으면 운영 모드로만 답한다. */
 async function getStatus(env: Env, now: number) {
   const kv = env.HQ_KV!
-  const [saved] = await synced(kv).catch(() => [null, null] as [unknown, string | null])
+  // v2.26.5: 30초 폴링마다 KV STATE를 새로 읽지 않고 60초 인스턴스 캐시를 쓴다.
+  const saved = await readShared(kv, STATE, now).catch(() => null)
   const kvState = isRecord(saved) ? saved : {}
   const kvMode = isMode(kvState.mode) ? kvState.mode : undefined
   let acting: LeadId = modeOf(kvMode).head as LeadId
@@ -210,7 +211,16 @@ async function getStatus(env: Env, now: number) {
       const manual = isLead(pin) ? pin : null
       const d1Mode = savedMode.results?.[0]?.id
       mode = isMode(d1Mode) ? d1Mode : kvMode
-      acting = actingOf({ agents: alive, manual, mode, now })
+      // v2.26.5: 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없을 때 다음 순위로 내려가는 계산이 settle()와 같게 한다.
+      let prev: LeadId | undefined
+      try {
+        const [last] = await db.batch([db.prepare('SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1')])
+        const next = last?.results?.[0]?.next
+        if (isLead(next)) prev = next
+      } catch {
+        // 표가 없으면 운영 모드의 AI를 기준으로 본다.
+      }
+      acting = actingOf({ agents: alive, manual, mode, now, prev })
       auto = !manual
     } catch {
       // D1 표가 아직 없거나 읽지 못하면 KV의 운영 모드만으로 답한다. 쓰지는 않는다.

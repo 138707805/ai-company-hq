@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HEARTBEAT_TTL_MS, actingOf, isTransition, queueMode, reasonOf, signalLeft, type Duty } from './acting'
+import { HEARTBEAT_TTL_MS, actingOf, isTransition, nextRankOf, queueMode, reasonOf, signalLeft, type Duty } from './acting'
 import { AIS, BRIDGE, CEO_ONLY, MUSE_LIMIT, ORDER, RANKS, RANKED, SEALED, SEALED_LABEL, guide, isHandoff, opinionOf, type AiId, type LeadId } from './agents'
 
 const now = Date.parse('2026-12-25T07:42:00+09:00')
@@ -65,6 +65,27 @@ describe('지금 총괄', () => {
     const ago = { pickle: 1, muse: 60 }
     expect(actingOf(duty(ago, { manual: 'muse' }))).toBe('muse')
     expect(actingOf(duty(ago, { manual: null }))).toBe('pickle')
+  })
+
+  it('아무도 신호가 없어도 지금 맡은 AI(prev)의 다음 순위로 한 칸씩 내려가고, 1순위로 되돌아가지 않는다(v2.26.5)', () => {
+    expect(nextRankOf('pickle')).toBe('claude')
+    expect(nextRankOf('claude')).toBe('muse')
+    expect(nextRankOf('muse')).toBe('dots')
+    expect(nextRankOf('dots')).toBeUndefined()
+    const down = (ago: Parameters<typeof duty>[0], prev: LeadId) => actingOf(duty(ago, { prev }))
+    // 피클이 끊기고 아무도 살아 있지 않다 → 듀엣
+    expect(down({ pickle: 16, claude: 20, muse: 20, dots: 20 }, 'pickle')).toBe('claude')
+    // 피클·듀엣이 끊겼다 → 뮤즈 (신호가 없는 피클로 돌아가지 않는다)
+    expect(down({ pickle: 40, claude: 16, muse: 20, dots: 20 }, 'claude')).toBe('muse')
+    // 피클·듀엣·뮤즈가 끊겼다 → 닷츠
+    expect(down({ pickle: 40, claude: 30, muse: 16, dots: 20 }, 'muse')).toBe('dots')
+    // 닷츠까지 끊겼으면 마지막 순위인 닷츠가 그대로 머문다.
+    expect(down({ pickle: 40, claude: 30, muse: 20, dots: 16 }, 'dots')).toBe('dots')
+    // 한 번도 연결한 적이 없는 AI만 남았을 때도 다음 순위로 내려간다(듀엣이 막 연결을 끊은 상황).
+    expect(down({ pickle: 40, claude: 16 }, 'claude')).toBe('muse')
+    // 운영 모드의 AI를 한 번도 연결한 적이 없으면(초기 상태) 운영 모드를 따른다.
+    expect(down({}, 'pickle')).toBe('pickle')
+    expect(actingOf(duty({ pickle: 1, claude: 16 }, { prev: 'claude' }))).toBe('pickle') // 살아 있는 상위 AI가 있으면 바로 복귀 후보
   })
 })
 
