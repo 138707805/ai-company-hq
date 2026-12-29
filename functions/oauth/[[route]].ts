@@ -1,6 +1,6 @@
 // 0원 OAuth 2.1 + PKCE(S256) 인증 서버. ChatGPT 닷츠 같은 MCP 클라이언트가 /mcp에 공식 OAuth 흐름으로 붙는다.
 // 메타데이터(/.well-known/*, functions/.well-known/*.ts) · 동적 클라이언트 등록(/oauth/register) · 승인(/oauth/authorize) · 토큰(/oauth/token).
-// 승인은 대표(CEO_TOKEN 또는 30일 로그인 세션 쿠키)만 할 수 있고, 내주는 권한은 /mcp의 읽기·보고 기록뿐이다(결제·전화·발송·삭제 없음).
+// 승인은 대표(CEO_TOKEN 또는 30일 로그인 세션 쿠키)만 할 수 있고, 내주는 권한은 /mcp의 읽기·보고·인수인계 메모 기록뿐이다(결제·전화·발송·삭제 없음).
 // 평문 토큰은 발급 응답에서 한 번만 보여 주고 KV에는 해시만 저장한다. 유료 서비스·결제 수단·새 의존성은 쓰지 않는다.
 import { cleanText, isRecord } from '../../src/logic'
 import { LOGIN_RATE, json, limited, readBody, sameSecret, sessionCookie, verifySession, type Env } from '../api/hq'
@@ -11,7 +11,7 @@ export type OAuthScope = (typeof SCOPES)[number]
 export const OAUTH_SCOPE = SCOPES.join(' ')
 export const SCOPE_LABEL: Record<OAuthScope, string> = {
   'hq.read': '지시 목록·상태 요약 읽기',
-  'hq.report': '지시에 진행·완료·보류 보고 기록',
+  'hq.report': '지시에 진행·완료·보류 보고와 인수인계 메모 기록',
 }
 
 const CLIENT_PREFIX = 'oauth:client:'

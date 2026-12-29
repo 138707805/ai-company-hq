@@ -110,9 +110,9 @@ describe('JSON-RPC와 MCP 방식', () => {
     expect([bad.status, (await bad.json()).error.code]).toEqual([400, -32600])
   })
 
-  it('tools/list는 안전한 도구 4개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
+  it('tools/list는 안전한 도구 5개만, 읽기 힌트와 스키마와 함께 보여 준다', async () => {
     const { result } = await (await post(rpc('tools/list'))).json()
-    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report'])
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report', 'hq_write_handoff'])
     const by = Object.fromEntries(result.tools.map((t: { name: string }) => [t.name, t]))
     expect(by.hq_list_commands.annotations).toMatchObject({ readOnlyHint: true })
     expect(by.hq_get_status.annotations).toMatchObject({ readOnlyHint: true })
@@ -138,6 +138,10 @@ describe('JSON-RPC와 MCP 방식', () => {
       ['hq_list_commands', { extra: 1 }],
       ['hq_get_status', { anything: true }],
       ['hq_submit_report', { id: 'a', status: 'queued' }],
+      ['hq_write_handoff', {}],
+      ['hq_write_handoff', { text: ' ' }],
+      ['hq_write_handoff', { text: '가'.repeat(2001) }],
+      ['hq_write_handoff', { text: '메모', ai: 'pickle' }],
       ['hq_submit_report', { id: 'a', status: 'cancelled' }],
       ['hq_submit_report', { id: 'a' }],
       ['hq_submit_report', { id: 'a', status: 'done', note: 5 }],
@@ -339,6 +343,29 @@ describe('도구: 보고 기록(hq_submit_report)', () => {
     expect(sqlite.prepare('SELECT hash FROM agents WHERE id = ?').all('aside')[0].hash).toBe(await sha256(aside))
     const res = await readTool(await callTool('hq_submit_report', { id: 'i1', status: 'done', note: '어사이드가 끝냄' }, aside))
     expect(res.payload.command.note).toBe('[어사이드] 어사이드가 끝냄')
+  })
+})
+
+describe('도구: 인수인계 메모(hq_write_handoff)', () => {
+  it('연결 키의 AI 이름으로 남기고, 덮어쓴 앞 메모를 돌려주며, hq_get_handover에서 읽힌다', async () => {
+    env = { ...env, HQ_DB: fakeD1().db }
+    const [claude, dots] = [await keyFor('claude'), await keyFor('dots')]
+    expect((await readTool(await callTool('hq_write_handoff', { text: '하던 일: 제안서\n남은 일: 표 확인' }, claude))).payload).toEqual({ ok: true, writtenBy: '클로드 듀엣', previous: null })
+    expect((await readTool(await callTool('hq_get_handover', {}, dots))).payload.handoff).toMatchObject({ ai: 'claude', text: expect.stringContaining('남은 일: 표 확인') })
+    const next = await readTool(await callTool('hq_write_handoff', { text: '표 확인함' }, dots))
+    expect(next.payload).toMatchObject({ ok: true, writtenBy: 'GPT 닷츠', previous: { ai: 'claude', text: '하던 일: 제안서\n남은 일: 표 확인' } })
+    // 다른 AI의 통로(/api/agent/work)도 닷츠가 남긴 메모를 그대로 읽는다.
+    const work = await agent({ request: new Request(`${ORIGIN}/api/agent/work`, { headers: { Authorization: `Bearer ${claude}`, 'CF-Connecting-IP': '203.0.113.231' } }), env })
+    expect((await work.json()).handoff).toMatchObject({ ai: 'dots', text: '표 확인함' })
+  })
+
+  it('AI를 알 수 없는 CEO 토큰과 본문에 든 연결 키는 거절하고 앞 메모를 지킨다', async () => {
+    env = { ...env, HQ_DB: fakeD1().db }
+    const claude = await keyFor('claude')
+    await callTool('hq_write_handoff', { text: '첫 메모' }, claude)
+    expect((await readTool(await callTool('hq_write_handoff', { text: '덮기' }))).payload).toMatchObject({ ok: false, error: 'unknown_writer' })
+    expect((await callTool('hq_write_handoff', { text: `키 ${claude}` }, claude)).status).toBe(400)
+    expect((await readTool(await callTool('hq_get_handover', {}, claude))).payload.handoff.text).toBe('첫 메모')
   })
 })
 

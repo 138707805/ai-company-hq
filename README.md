@@ -988,15 +988,17 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | `POST /oauth/register` | 동적 클라이언트 등록. `redirect_uris`는 `https://`만(localhost·127.0.0.1의 `http://`는 로컬 개발용), 30일 보관·최대 200개, 분당 10번 |
 | `GET·POST /oauth/authorize` | 대표 승인 화면. PKCE `S256` 필수, `CEO_TOKEN` 또는 30일 세션 쿠키로만 승인, 1회용 코드 5분 |
 | `POST /oauth/token` | `authorization_code` + `code_verifier`(PKCE) → `Bearer` 액세스 토큰 24시간, 분당 30번 |
-- 서열·하트비트: 어사이드·GPT 닷츠는 권한대행 서열(1~3순위) 밖입니다. `/mcp`의 읽기·보고 도구만 쓰고, 15분 하트비트로 총괄을 대신하지 않습니다. `권한대행 설정`의 `비서 AI 5종 연동 현황`에도 그렇게 적습니다.
+- 서열·하트비트: 어사이드·GPT 닷츠는 권한대행 서열(1~3순위) 밖입니다. `/mcp`의 읽기·보고·인수인계 메모 도구만 쓰고, 15분 하트비트로 총괄을 대신하지 않습니다. `권한대행 설정`의 `비서 AI 5종 연동 현황`에도 그렇게 적습니다.
 
-**도구 3개**
+**도구 5개**
 
 | 도구 | 읽기 전용 | 하는 일 |
 | --- | --- | --- |
 | `hq_list_commands` | 예 | 업무 지시(`action=instruct`)를 최신순으로. `limit` 1~20(기본 10), `status`, `pending` |
 | `hq_get_status` | 예 | 앱 버전, 지금 총괄(활성 대행자), 상태별 건수, 최근 보고 최대 5건 |
+| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령, 최근 완료·보류, 절대 금지선, 인수인계 메모 |
 | `hq_submit_report` | 아니오(삭제·결제·발송 없음) | 지시 id에 `running`·`done`·`blocked` 보고, `note`, `artifacts`(최대 8개, https 또는 같은 사이트 `/` 경로) |
+| `hq_write_handoff` | 아니오(앞 메모를 바꿈) | 다음 AI에게 남기는 메모 `text`(2,000자까지). `POST /api/agent/note`와 같은 자리에 한 건만 남고, 바뀐 앞 메모는 `previous`로 돌려줍니다. 쓴 AI는 연결 키나 OAuth 앱 이름(ChatGPT·어사이드·클로드)으로 정하며, 알 수 없으면 거절합니다 |
 
 삭제·결제·외부 발송·전화·설정 변경 도구는 없습니다. 보고는 기존 `POST /api/command/status`와 같은 `applyCommandStatus`로 KV에 쓰고, AI 업무 게시판(D1)과 BY 알림까지 함께 맞춥니다. AI 키로 온 보고는 `[어사이드]`처럼 그 AI 이름이 메모 앞에 붙습니다.
 

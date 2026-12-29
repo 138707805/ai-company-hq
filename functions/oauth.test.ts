@@ -301,7 +301,7 @@ describe('승인 화면 (GET /oauth/authorize)', () => {
     expect(html).toContain('chatgpt.com')
     expect(html).toContain(REDIRECT.replaceAll('&', '&amp;'))
     expect(html).toContain('지시 목록·상태 요약 읽기')
-    expect(html).toContain('지시에 진행·완료·보류 보고 기록')
+    expect(html).toContain('지시에 진행·완료·보류 보고와 인수인계 메모 기록')
     expect(html).toContain('결제·전화·외부 발송·삭제 권한은 없습니다.')
     expect(html).toContain('OAuth 2.1 + PKCE')
     expect(html).toContain('type="password" name="token"')
@@ -560,7 +560,7 @@ describe('/mcp OAuth 통합', () => {
     const initBody = await init.json()
     expect(initBody.result.serverInfo).toMatchObject({ name: 'ai-company-hq', version: '2.26.4' })
     const list = await mcpCall(rpc('tools/list'), token)
-    expect((await list.json()).result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report'])
+    expect((await list.json()).result.tools.map((t: { name: string }) => t.name)).toEqual(['hq_list_commands', 'hq_get_status', 'hq_get_handover', 'hq_submit_report', 'hq_write_handoff'])
     const status = await mcpCall(rpc('tools/call', { name: 'hq_get_status', arguments: {} }), token)
     const statusBody = await status.json()
     expect(statusBody.result.structuredContent.version).toBe('2.26.4')
@@ -600,6 +600,22 @@ describe('/mcp OAuth 통합', () => {
     expect(body.result.structuredContent).toMatchObject({ ok: false, error: 'insufficient_scope' })
     expect(body.result.isError).toBe(true)
     expect(store.get('hq:commands')).toBe(before)
+    const memo = await (await mcpCall(rpc('tools/call', { name: 'hq_write_handoff', arguments: { text: '메모' } }), token)).json()
+    expect(memo.result.structuredContent).toMatchObject({ ok: false, error: 'insufficient_scope' })
+  })
+
+  it('OAuth로 연결한 클로드의 인수인계 메모는 클로드 듀엣 이름으로 남고 총괄 신호(seen)는 바꾸지 않는다. 모르는 앱은 남기지 못한다', async () => {
+    const { db, sqlite } = fakeD1()
+    sqlite.exec('CREATE TABLE agents (id TEXT PRIMARY KEY, hash TEXT NOT NULL, seen TEXT) WITHOUT ROWID')
+    env = { ...env, HQ_DB: db }
+    const write = async (client_name: string) => {
+      const client = await registerClient({ client_name, redirect_uris: [REDIRECT] })
+      const res = await mcpCall(rpc('tools/call', { name: 'hq_write_handoff', arguments: { text: '남은 일: 표 확인' } }), await accessToken(client.client_id))
+      return (await res.json()).result.structuredContent
+    }
+    expect(await write('Unknown App')).toMatchObject({ ok: false, error: 'unknown_writer' })
+    expect(await write('Claude')).toEqual({ ok: true, writtenBy: '클로드 듀엣', previous: null }) // 모르는 앱은 아무것도 적지 않았다.
+    expect(sqlite.prepare('SELECT * FROM agents').all()).toEqual([])
   })
 
   it('OAuth 클라이언트 이름이 ChatGPT·닷츠면 /mcp를 부를 때 GPT 닷츠의 seen을 남기고, 모르는 앱은 아무 AI도 바꾸지 않는다', async () => {
