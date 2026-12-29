@@ -1,6 +1,7 @@
 // 순수 고정 벽 public/wall.html — React 앱과 완전히 분리된 단일 HTML. 어떤 터치·새로고침·캐시에서도 흰 탭으로 넘어가지 않는다.
 import { describe, expect, it } from 'vitest'
 import headers from '../public/_headers?raw'
+import redirects from '../public/_redirects?raw'
 import swCode from '../public/sw.js?raw'
 import html from '../public/wall.html?raw'
 
@@ -99,6 +100,11 @@ describe('순수 고정 벽 /wall.html', () => {
     // 헤더 규칙은 경로마다 한 블록이어야 한다.
     const keys = headers.trim().split(/\n\n/).map((block) => block.split('\n')[0])
     expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('_redirects: /wall.html을 /wall로 308 대신 200으로 그 자리에서 내준다', () => {
+    const rules = redirects.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'))
+    expect(rules).toContain('/wall.html /wall 200')
   })
 
   it('서비스 워커는 /wall.html을 가로채지 않는다', () => {
