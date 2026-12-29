@@ -84,7 +84,7 @@ export async function settle(db: DB, now: number, opts: { force?: boolean; sourc
   const duty: Duty = { agents: agents as unknown as Heartbeat[], manual: (pinned?.ai as LeadId) ?? null, mode: (mode?.id as ModeId) ?? undefined, now }
   const last = (lastRows?.[0] as unknown as LastTransition | undefined) ?? null
   const prev = last?.to ?? headOf(duty.mode)
-  // v2.26.5: 아무도 신호가 없을 때 지금 맡은 AI(prev)의 다음 순위로 내려가게 prev를 넘긴다(1순위로 되돌아가던 핑퐁 수리).
+  // 아무도 신호가 없으면 지금 맡은 AI(prev)가 그대로 맡게 prev를 넘긴다.
   const candidate = actingOf({ ...duty, prev })
   const verdict = nextTransition({ prev, candidate, last, duty, now, force: opts.force })
   const acting = verdict.acting

@@ -79,7 +79,7 @@ export const ActingRules = () => (
       </li>
     ))}
     <li>
-      <b>자동 승격</b> 연결한 상위 AI의 신호가 {TTL_MINUTES}분 넘게 끊기면 신호가 있는 다음 순위가 총괄을 맡습니다. 아무도 신호가 없으면 지금 맡은 AI의 다음 순위(피클 → 듀엣 → 뮤즈 → 닷츠)로 내려가고, 마지막 순위는 그대로 머뭅니다.
+      <b>자동 승격</b> 연결한 상위 AI의 신호가 {TTL_MINUTES}분 넘게 끊기면 신호가 있는 다음 순위가 총괄을 맡습니다. 아무도 신호가 없으면 지금 맡은 AI가 그대로 맡습니다.
     </li>
     <li>
       <b>자동 복귀</b> 상위 AI가 신호를 한 번만 보내면 대행을 바로 풀고 총괄을 돌려줍니다. 뮤즈 → 듀엣 → 피클 순서로 올라갑니다. 잦은 핑퐁은 5분 쿨다운으로 막습니다.
@@ -140,7 +140,7 @@ export function ActingPicker(props: ViewProps) {
         총괄 AI 직접 선택 <small>자동 교대 {auto ? 'ON' : 'OFF'}</small>
       </h3>
       <p className="note">
-        누르면 채팅 없이 바로 <code>POST /api/agent/acting</code>으로 총괄을 고정합니다. ‘자동 교대 ON’은 고정을 풀어 신호가 살아 있는 가장 높은 순위가 총괄을 맡게 합니다(아무도 신호가 없으면 지금 총괄의 다음 순위). 바뀐 총괄은 헤더 배지·조직도·인수인계 패킷(<code>/api/handover</code>)에 바로 반영됩니다.
+        누르면 채팅 없이 바로 <code>POST /api/agent/acting</code>으로 총괄을 고정합니다. ‘자동 교대 ON’은 고정을 풀어 신호가 살아 있는 가장 높은 순위가 총괄을 맡게 합니다(아무도 신호가 없으면 지금 총괄 그대로). 바뀐 총괄은 헤더 배지·조직도·인수인계 패킷(<code>/api/handover</code>)에 바로 반영됩니다.
       </p>
       <div className="form-actions acting-pick" role="group" aria-label="총괄 AI 고정 버튼">
         {RANKS.map((a) => {

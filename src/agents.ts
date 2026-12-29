@@ -55,9 +55,9 @@ export interface Handoff {
 export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAssistant(v.ai) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) && typeof v.text === 'string'
 /** AI끼리 일을 나누는 규칙(2026-12-29 CEO 확정). 인수인계 패킷의 intentPrinciples와 /api/agent/work의 brief에 함께 실린다. 안내문일 뿐 서버가 강제하지 않는다. */
 export const WORK_RULES = [
-  '개발 위임: 총괄은 큰 일을 나누고 확인만 하며, 큰 코드·앱 작업은 클로드 코드에 맡긴다',
+  '개발 위임: 총괄, 특히 피클은 일을 나누고 확인·보고만 하며, 실제 작업은 다른 AI에게, 큰 코드·앱 작업은 클로드 코드에 맡긴다',
   '막히면 넘기기: 맡길 창을 못 쓰면 직접 하지 말고 다음 순위 AI에게 넘긴다',
-  '토큰 아끼기: 토큰이 바닥나기 전에 인수인계 메모를 남기고 교대한다',
+  '토큰 아끼기: 총괄, 특히 피클은 토큰을 최소한만 써서 끝까지 남고, 바닥나기 전에 인수인계 메모를 남기고 교대한다',
 ] as const
 export const ORDER = RANKS.map((a) => a.name).join(' → ')
 export const RANKED = RANKS.map((a) => `${a.rank}순위 ${a.name}`).join(' → ')

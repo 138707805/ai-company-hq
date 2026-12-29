@@ -211,7 +211,7 @@ async function getStatus(env: Env, now: number) {
       const manual = isLead(pin) ? pin : null
       const d1Mode = savedMode.results?.[0]?.id
       mode = isMode(d1Mode) ? d1Mode : kvMode
-      // v2.26.5: 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없을 때 다음 순위로 내려가는 계산이 settle()와 같게 한다.
+      // 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없으면 지금 총괄이 그대로 맡는 계산이 settle()와 같게 한다.
       let prev: LeadId | undefined
       try {
         const [last] = await db.batch([db.prepare('SELECT next FROM acting_transitions ORDER BY id DESC LIMIT 1')])

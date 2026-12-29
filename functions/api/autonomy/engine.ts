@@ -112,7 +112,7 @@ export async function delegationOf(env: Env, now: number): Promise<DelegationSta
     const toggleOff = toggleRaw === 0 || toggleRaw === '0' || toggleRaw === false || toggleRaw === 'false' || toggleRaw === 'off'
     const auto = !manual
     const modeId = isMode(d1Mode) ? d1Mode : undefined
-    // v2.26.5: 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없을 때 다음 순위로 내려가는 계산이 화면·인수인계와 같게 한다.
+    // 마지막 전환의 도착지(prev)를 넘겨, 아무도 신호가 없으면 지금 총괄이 그대로 맡는 계산이 화면·인수인계와 같게 한다.
     const prev = await lastActingOf(db, headOf(modeId))
     const acting = actingOf({ agents: list, manual, mode: modeId, now, prev })
     const pickleSeen = list.find((a) => a.id === 'pickle')?.seen
