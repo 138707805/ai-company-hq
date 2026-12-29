@@ -24,8 +24,8 @@ const LEGEND: { id: AutonomyTier; label: string }[] = [
 /** 총괄 비서실 4각 서열: 피클 → 듀엣 → 뮤즈 → GPT 닷츠 */
 const RANK_NAMES = RANKS.map((a) => (a.id === 'dots' ? a.name : a.short))
 
-/** 벽 창이 흰 화면으로 바뀌지 않게, `#/wall` 안에서 앱의 다른 화면으로 가는 링크는 모두 새 창으로 연다. */
-const outside: ViewProps['link'] = (to) => ({ href: new URL(outsideHash(to), location.href).href, target: '_blank', rel: 'noopener noreferrer', onClick: () => {} })
+/** 벽 창이 흰 화면으로 바뀌지 않게, `#/wall` 안에서 앱의 다른 화면으로 가는 링크는 모두 새 창으로 연다. v2.27.2: `/wall` 경로에서 연 새 창도 뿌리(`/`)의 주소로 열어 벽에 끌려가지 않게 한다. */
+const outside: ViewProps['link'] = (to) => ({ href: new URL(outsideHash(to), `${location.origin}/`).href, target: '_blank', rel: 'noopener noreferrer', onClick: () => {} })
 
 /**
  * v2.27.1 4AI 실시간 점등 바: 지금 총괄과 진행 중(running)인 지시를 맡은 AI만 초록이다.

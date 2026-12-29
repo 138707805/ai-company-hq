@@ -2,7 +2,12 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.27.1`
+- 버전: `2.27.2`
+
+## 2.27.2에서 바뀐 것
+
+- **`#` 없는 전용 배경화면 주소 `/wall`**: `https://ai-company-hq-3y8.pages.dev/wall`(또는 `/wall/`)을 열면 해시가 없어도 저장된 탭·기본 라우트와 상관없이 곧바로 검은 벽 화면(`#/wall`)을 열고 `hq:wall=1`을 켭니다. Android `Lively Wallpapers` WebView가 주소의 `#/wall` 해시를 지워 흰 `검수` 탭이 뜨던 문제를 경로로 해결합니다. Cloudflare Pages가 `/wall`을 `index.html`로 `200` 서빙(리다이렉트 없음)하고 `_headers`에 `no-cache, no-store`를 더했습니다. 새 창 안전장치(`?wall=0`, `#/chat?wall=0`, `sessionStorage hq:wall=0`), 0.8초 길게 누르기, 30초 워치독은 그대로이고, 벽에서 연 새 창 링크는 `/wall` 경로에서도 뿌리 `/`의 `#/…?wall=0`으로 엽니다. 루트 `/`의 일반 앱 화면은 바뀌지 않습니다.
+- 버전 `2.27.2` 범프(package.json·sw.js·헤더·MCP·README).
 
 ## 2.27.1에서 바뀐 것
 
@@ -1316,7 +1321,7 @@ npm run test:e2e
 
 ## 저장 데이터
 
-`localStorage`에 `ai-company-hq:v1:` 접두사를 붙여 저장합니다. 업무 지시(`ceo-hq.commands.v1`), 닫은 배너(`ceo-hq.urgent.dismissed`), 벽 모드(`hq:wall`)만 다른 이름을 씁니다. 벽 모드는 `#/wall`을 열면 `1`로 남고, `?wall=0`으로 연 창은 그 창의 `sessionStorage`에 `0`을 적어 그 창에서만 끕니다. 브라우저 전체에서 끄는 버튼은 아직 없습니다. 사이트 데이터를 지우면 꺼지지만 아래의 현황도 함께 지워집니다. 기본 샘플은 `src/data.ts`에 있고, 저장소에는 바뀐 값만 들어갑니다.
+`localStorage`에 `ai-company-hq:v1:` 접두사를 붙여 저장합니다. 업무 지시(`ceo-hq.commands.v1`), 닫은 배너(`ceo-hq.urgent.dismissed`), 벽 모드(`hq:wall`)만 다른 이름을 씁니다. 벽 모드는 `#/wall` 또는 `/wall` 주소를 열면 `1`로 남고, `?wall=0`으로 연 창은 그 창의 `sessionStorage`에 `0`을 적어 그 창에서만 끕니다(`/wall` 경로로 열려도 벽에 끌려가지 않습니다). 브라우저 전체에서 끄는 버튼은 아직 없습니다. 사이트 데이터를 지우면 꺼지지만 아래의 현황도 함께 지워집니다. 기본 샘플은 `src/data.ts`에 있고, 저장소에는 바뀐 값만 들어갑니다.
 
 | 키 | 형식 |
 | --- | --- |
