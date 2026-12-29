@@ -1,12 +1,20 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { hashOf, nextStep, readEntry, sameRoute, type Route } from './history'
+import { hashOf, nextStep, readEntry, sameRoute, type Entry, type Route } from './history'
+import { rememberWall, wallPath, wallReleased } from './wallMode'
 
 // 브라우저 히스토리는 창마다 하나이므로 여기 상태도 모듈에 하나만 둔다.
 let target: Route = { tab: 'overview' }
 let traversing = false // 우리가 부른 history.go()의 popstate를 기다리는 중
 const layers: (() => void)[] = [] // 열려 있는 편집기·모달의 닫기 함수. 마지막이 맨 위다.
 
-const current = () => readEntry(location.hash, history.state)
+const current = (): Entry => {
+  const entry = readEntry(location.hash, history.state)
+  // v2.27.2 `/wall` 전용 주소: 해시(#/wall)를 지우는 WebView에서도 경로만으로 벽을 연다.
+  // 저장된 탭·기본 라우트와 상관없이 무조건 벽이고, `?wall=0`으로 연 새 창(hash 또는 주소 쿼리)과 벽을 꺼 둔 창만 예외다.
+  const off = entry.wallOff || wallReleased() || new URLSearchParams(location.search).get('wall') === '0'
+  if (wallPath(location.pathname) && !off) return { tab: 'chat', wall: true, layer: entry.layer, base: entry.base }
+  return entry
+}
 
 function closeDownTo(layer: number) {
   for (const close of layers.splice(layer).reverse()) close()
@@ -82,6 +90,8 @@ export function useRoute(): [Route, (to: Route) => void] {
       e.preventDefault() // 막지 않으면 브라우저가 그 아래 dialog까지 이어서 닫는다.
       layers.at(-1)!()
     }
+    // v2.27.2: 처음부터 `?wall=0` 주소로 열린 창은 해시를 정리하기 전에 해제를 남긴다(`/wall` 경로로 열린 새 창이 벽에 끌려가지 않게).
+    if (current().wallOff) rememberWall(false)
     sync()
     addEventListener('popstate', onPop)
     addEventListener('hashchange', onHash)

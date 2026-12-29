@@ -204,12 +204,12 @@ describe('버전 배지와 새 버전 알림', () => {
   it('헤더와 명령창, 저장 안내에 같은 버전을 적는다', () => {
     mockServer()
     open('overview')
-    expect(version).toBe('2.27.1')
-    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.27.1')
+    expect(version).toBe('2.27.2')
+    expect(screen.getByTestId('app-version')).toHaveTextContent('v2.27.2')
     expect(screen.getByTestId('app-version').closest('header .brand')).not.toBeNull()
     openPanel()
-    expect(dialog().getByRole('img', { name: '앱 버전 v2.27.1' })).toHaveTextContent('v2.27.1')
-    expect(document.querySelector('footer summary')).toHaveTextContent('v2.27.1')
+    expect(dialog().getByRole('img', { name: '앱 버전 v2.27.2' })).toHaveTextContent('v2.27.2')
+    expect(document.querySelector('footer summary')).toHaveTextContent('v2.27.2')
   })
 
   it('서버의 버전이 다르면 알리고, 새로고침은 버튼을 눌러야 한다', async () => {
