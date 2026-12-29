@@ -12,7 +12,7 @@ describe('듀엣 인수인계문', () => {
   it('정한 제목으로 시작하고 필수 섹션을 모두 담는다', () => {
     const doc = text()
     expect(doc.startsWith('# [피클 권한대행 인수인계]\n')).toBe(true)
-    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 6건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 8부 현황', '## 5대 절대 헌법', '## 대행 경계'])
+    expect(doc.match(/^## .+$/gm)).toEqual(['## 진행 중 프로젝트 6건', '## 업무 지시 대기열(미완료) 0건', '## 공모전 마감 임박순 2건', '## 8부 현황', '## 5대 절대 헌법', '## 협업 규칙', '## 대행 경계'])
     expect(doc).toContain('- 작성: 2027-01-12 09:00 KST')
     expect(doc).toContain('- 운영 모드: 피클 총괄 모드')
     expect(doc).toContain('- 권한대행 모드: OFF')

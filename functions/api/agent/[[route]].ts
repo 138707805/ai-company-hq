@@ -9,7 +9,7 @@ import { agenda, upcoming } from '../../../src/ops'
 import { QA_GATES, gateCount, isOpen, qaItems } from '../../../src/qa'
 import { DEFAULTS, type State } from '../../../src/storage'
 import { accept, bearer, json, limited, lines, mirrorReport, readBody, serveLater, type Later } from '../hq'
-import { run, settle, type DB, type LiveEnv } from '../live'
+import { run, saveHandoff, settle, type DB, type LiveEnv } from '../live'
 import { review } from '../review'
 import { autoTriage } from '../triage'
 
@@ -82,10 +82,7 @@ async function note(request: Request, env: LiveEnv): Promise<Response> {
   if (body instanceof Response) return body
   const text = typeof body.text === 'string' ? lines(body.text) : ''
   if (!text) return json({ error: 'invalid_note' }, 400)
-  await run(db, [
-    "INSERT INTO items (key, value, rev) SELECT 'handoff:now', ?1, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev",
-    stable({ ai: me, at: new Date().toISOString(), text }),
-  ])
+  await saveHandoff(db, me, text)
   return json({ ok: true })
 }
 

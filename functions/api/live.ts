@@ -1,10 +1,10 @@
 // 지시·승인·검수·일정을 D1에 두고, 받은 GitHub 소식과 앱 접속 상태를 함께 준다. 읽을 때도 CEO_TOKEN이 있어야 한다.
 import { actingOf, coalesceTransitions, nextTransition, transitionDetail, type Duty, type Heartbeat, type LastTransition, type Transition, type TransitionSource } from '../../src/acting'
-import { headOf, type LeadId } from '../../src/agents'
+import { headOf, type AssistantId, type Handoff, type LeadId } from '../../src/agents'
 import type { DB } from '../../src/boardSync'
 import type { ModeId } from '../../src/data'
 import { unitFreshness } from '../../src/freshness'
-import { WATCHED, isChanges, type Change, type LiveActing, type LiveCheck } from '../../src/live'
+import { WATCHED, isChanges, stable, type Change, type LiveActing, type LiveCheck } from '../../src/live'
 import { accept, json, serveLater, sharedUpdatedAt, type Env, type Later } from './hq'
 import { collect, type Run } from './research'
 import { liveAutonomyOf } from './autonomy/engine'
@@ -56,6 +56,15 @@ const SAVE = `INSERT INTO items (key, value, rev)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev WHERE items.rev <= ?2`
 
 const TRANSITION_COLUMNS = `prev AS "from", next AS "to", at, reason, COALESCE(source, 'real') AS source, detail`
+
+/** 인수인계 메모는 한 건만 남는다. 덮어쓴 앞 메모를 같은 트랜잭션에서 읽어 돌려준다(없으면 null). */
+export async function saveHandoff(db: DB, ai: AssistantId, text: string): Promise<Handoff | null> {
+  const [[old]] = await run(db, ["SELECT value FROM items WHERE key = 'handoff:now' AND value IS NOT NULL"], [
+    "INSERT INTO items (key, value, rev) SELECT 'handoff:now', ?1, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev",
+    stable({ ai, at: new Date().toISOString(), text }),
+  ])
+  return old ? (JSON.parse(String(old.value)) as Handoff) : null
+}
 
 /**
  * 지금 총괄을 다시 정하고, 바뀌었으면 까닭과 함께 한 번만 남긴다. 화면이 받는 번호(rev)는 올리지 않는다.

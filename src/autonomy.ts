@@ -1,5 +1,6 @@
 // 3색 자율 판단 정책. 규칙이 먼저다: 빨강(무조건 보류)은 AI가 낮출 수 없고, 빨강 → 노랑(준비 후 1탭 대기) → 초록(자동 실행) 순으로 본다.
 // 서버(functions/api/autonomy/*), 화면(src/views/Acting.tsx), 테스트가 함께 쓴다. 개인정보·위험 낌새가 나오면 규칙에서 먼저 걸러 낸다.
+import { WORK_RULES } from './agents'
 import { isRecord } from './logic'
 
 export type AutonomyTier = 'green' | 'yellow' | 'red'
@@ -66,7 +67,7 @@ export const INTENT_PRINCIPLES: readonly string[] = [
   '0원 고수: 유료 도구·크레딧·업그레이드를 추천하지 않는다',
   '솔직·냉정: 낙관이나 가짜 진척보다 위험과 확률부터 말한다',
   '짧고 순차적: 결론부터 한 번에 하나씩, 쓸데없는 말을 줄인다',
-  '개발 위임: 큰 코드·앱 작업은 코딩 에이전트에 맡길 단위로 나눈다',
+  ...WORK_RULES,
   '소극적 정비: 분명한 버그·안정성만 고치고 동작하는 구조는 요청 없이 바꾸지 않는다',
 ]
 

@@ -2,7 +2,13 @@
 
 조직도, 프로젝트, 공모전, 일정과 교대근무, 비용, 공개 소식, 영상, 커리어, 보안 점검, 독립 검수, 법무 점검, 운영 원칙을 한곳에서 보는 경영 대시보드입니다. 브라우저만으로 동작하고, 원하면 [Cloudflare KV와 Workers AI](#kv와-workers-ai-연결선택)에 현황과 지시를 남기고 브리핑을 받을 수 있습니다.
 
-- 버전: `2.26.5`
+- 버전: `2.26.6`
+
+## 2.26.6에서 바뀐 것
+
+- **MCP 도구 `hq_write_handoff`**: MCP로 연결한 AI도 교대하거나 일을 멈출 때 다음 AI에게 인수인계 메모를 남깁니다. `POST /api/agent/note`와 같은 자리에 한 건만 남고, 바뀐 앞 메모는 `previous`로 돌려줍니다. 새 메모는 60초 캐시를 거치지 않고 `hq_get_handover`에서 바로 읽힙니다.
+- **OAuth로 연결한 클로드의 메모는 `클로드 듀엣` 이름으로 남습니다**: 접속 신호(`seen`)는 남기지 않아, 다른 클로드 대화가 읽기만 해도 총괄이 바뀌지 않습니다.
+- **AI 협업 규칙 3줄(`WORK_RULES`)**: 큰 개발은 클로드 코드에 맡기고 총괄은 나누고 확인만 하기, 맡길 창이 막히면 다음 순위 AI에게 넘기기, 토큰이 바닥나기 전에 메모를 남기고 교대하기. `GET /api/handover`·MCP `hq_get_handover`의 `intentPrinciples`와 `GET /api/agent/work`의 `brief`에 실립니다. 안내문이며 서버가 강제하지는 않습니다.
 
 ## 2.26.5에서 바뀐 것
 
@@ -46,7 +52,7 @@
 - **서버 무인 판단 엔진(`POST /api/autonomy/triage`)**: CEO Bearer·로그인 쿠키·AI 연결 키로만 부릅니다. **권한대행 ON(auto=true, 앱 스위치 꺼짐 아님)일 때만** 실제로 판단하고, 꺼져 있으면 `{ skipped: true, reason: "delegation_off" }`로 멈춥니다. `{ commandId }`·`{ text }`·지정 없음(대기 지시 최대 5건)을 받고 `dryRun: true`는 아무것도 쓰지 않는 미리보기입니다. 초록·노랑만 0원 독립 폴백 체인(Workers AI → Groq → OpenRouter :free → Gemini)으로 1~3줄 초안을 만들고, 모두 실패하면 규칙 초안(`provider: "rule"`)으로 내려갑니다. 빨강은 AI를 부르지 않습니다. 전화·결제·발송·삭제·머지는 절대 하지 않습니다.
 - **무인 진입 훅**: `POST /api/command`·`POST /api/chat`으로 새 지시가 들어올 때 권한대행 ON이고 피클이 15분 넘게 끊겼거나 자동 대행 중이면, 응답 뒤(`waitUntil`)로 그 지시 1건만 안전하게 분류·초안하고 지시 메모(`[자율판단] …`)·보고·BY 알림으로 남깁니다.
 - **판단 감사 기록(`HQ_KV` `hq:autonomy:logs` 50건 링버퍼)**: 모든 실제 판단은 `{ id, at, actor, commandId, commandPreview, tier, why, inferredIntent?, decision, actionTaken, result, recommendedNext?, remainingRisk, provider, source }`를 빠짐없이 남기고, 지시 원문을 지키며 메모·`autonomy` 메타를 붙여 홈 `최근 보고`와 게시판(D1)에 보입니다. 실제 판단만 BY 알림을 한 번 시도합니다. `source: "test"`는 테스트 기록으로만 남겨 기본 목록에서 숨기고(`GET /api/autonomy/logs?includeTest=1`로 확인), 알림·지시·보고를 바꾸지 않습니다. `dryRun: true`는 아무 기록도 남기지 않습니다.
-- **의도 유추 원칙(추상·비식별)**: 애매하고 짧은 초록·노랑 요청은 `INTENT_PRINCIPLES`(실용·0원 고수·솔직/냉정·짧고 순차적·개발 위임·소극적 정비)으로 의도를 유추해 `inferredIntent`와 메모(`의도 유추: …`)에 명시합니다. 빨강에는 쓰지 않습니다. `GET /api/handover`와 MCP `hq_get_handover`가 `autonomyPolicy`·`intentPrinciples`·`recentDecisions`(실제만 최신 10건)·`unattendedSummary`(등급별 건수·마지막 시각·테스트 수)를 함께 돌려줍니다.
+- **의도 유추 원칙(추상·비식별)**: 애매하고 짧은 초록·노랑 요청은 `INTENT_PRINCIPLES`(실용·0원 고수·솔직/냉정·짧고 순차적·개발 위임·막히면 넘기기·토큰 아끼기·소극적 정비)으로 의도를 유추해 `inferredIntent`와 메모(`의도 유추: …`)에 명시합니다. 빨강에는 쓰지 않습니다. `GET /api/handover`와 MCP `hq_get_handover`가 `autonomyPolicy`·`intentPrinciples`·`recentDecisions`(실제만 최신 10건)·`unattendedSummary`(등급별 건수·마지막 시각·테스트 수)를 함께 돌려줍니다.
 - **핑퐁 방지 5분 쿨다운 + 테스트 전환 분리**: 자동 복귀(failback)가 직전 전환 뒤 5분 안에 되돌아오면 참고(지금 맡은 AI의 신호가 정말 끊겼으면 즉시 넘김), CEO의 수동 고정·해제는 즉시 반영합니다. 같은 전환은 60초 안에 하나로 합치고, `POST /api/agent/acting`에 `source: "test"`(또는 `X-HQ-Test: 1`)를 주면 점검 전환이 `source: "test"`로 남아 `권한대행 현황`의 `테스트 이력 보기` 뒤에만 보입니다. 전환마다 맥락 한 줄(신호 경과/복귀·인계 업무 수)이 붙습니다.
 - **권한대행 현황 컴팩트 UI**: 3색 판단 기준표(색 점 + 3줄), 최근 자율 판단 로그(누가·등급·왜·결정·실행·남은 위험), `테스트 이력 보기` 토글, `지금 분류 테스트`(테스트 기록으로만) 추가. 390px 가로 넘침 0.
 - 버전 `2.26.0` 범프(package.json·sw.js·헤더·MCP·README).
@@ -997,15 +1003,17 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | `POST /oauth/register` | 동적 클라이언트 등록. `redirect_uris`는 `https://`만(localhost·127.0.0.1의 `http://`는 로컬 개발용), 30일 보관·최대 200개, 분당 10번 |
 | `GET·POST /oauth/authorize` | 대표 승인 화면. PKCE `S256` 필수, `CEO_TOKEN` 또는 30일 세션 쿠키로만 승인, 1회용 코드 5분 |
 | `POST /oauth/token` | `authorization_code` + `code_verifier`(PKCE) → `Bearer` 액세스 토큰 24시간, 분당 30번 |
-- 서열·하트비트: 어사이드·GPT 닷츠는 권한대행 서열(1~3순위) 밖입니다. `/mcp`의 읽기·보고 도구만 쓰고, 15분 하트비트로 총괄을 대신하지 않습니다. `권한대행 설정`의 `비서 AI 5종 연동 현황`에도 그렇게 적습니다.
+- 서열·하트비트: 어사이드·GPT 닷츠는 권한대행 서열(1~3순위) 밖입니다. `/mcp`의 읽기·보고·인수인계 메모 도구만 쓰고, 15분 하트비트로 총괄을 대신하지 않습니다. `권한대행 설정`의 `비서 AI 5종 연동 현황`에도 그렇게 적습니다.
 
-**도구 3개**
+**도구 5개**
 
 | 도구 | 읽기 전용 | 하는 일 |
 | --- | --- | --- |
 | `hq_list_commands` | 예 | 업무 지시(`action=instruct`)를 최신순으로. `limit` 1~20(기본 10), `status`, `pending` |
 | `hq_get_status` | 예 | 앱 버전, 지금 총괄(활성 대행자), 상태별 건수, 최근 보고 최대 5건 |
+| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령, 최근 완료·보류, 절대 금지선, 인수인계 메모 |
 | `hq_submit_report` | 아니오(삭제·결제·발송 없음) | 지시 id에 `running`·`done`·`blocked` 보고, `note`, `artifacts`(최대 8개, https 또는 같은 사이트 `/` 경로) |
+| `hq_write_handoff` | 아니오(앞 메모를 바꿈) | 다음 AI에게 남기는 메모 `text`(2,000자까지). `POST /api/agent/note`와 같은 자리에 한 건만 남고, 바뀐 앞 메모는 `previous`로 돌려줍니다. 쓴 AI는 연결 키나 OAuth 앱 이름(ChatGPT·어사이드·클로드)으로 정하며, 알 수 없으면 거절합니다 |
 
 삭제·결제·외부 발송·전화·설정 변경 도구는 없습니다. 보고는 기존 `POST /api/command/status`와 같은 `applyCommandStatus`로 KV에 쓰고, AI 업무 게시판(D1)과 BY 알림까지 함께 맞춥니다. AI 키로 온 보고는 `[어사이드]`처럼 그 AI 이름이 메모 앞에 붙습니다.
 

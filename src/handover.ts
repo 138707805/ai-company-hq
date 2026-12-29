@@ -1,4 +1,4 @@
-import { ORDER, aiName, type LeadId } from './agents'
+import { ORDER, WORK_RULES, aiName, type LeadId } from './agents'
 import { commandLines } from './commands'
 import { ACTING, DIVISIONS, LAWS, STATUS_LABEL, modeOf } from './data'
 import { cleanText, contestDone, dday, formatDeadline, kstMinute, mergeContests, mergeProjects, sortContests } from './logic'
@@ -47,6 +47,7 @@ export function handover(state: State, now: number, to: LeadId = 'claude', actin
       }),
     ),
     ...section('5대 절대 헌법', LAWS.map((l, i) => `${i + 1}. ${l.title}: ${l.body}${l.exception ? ` 예외: ${l.exception}` : ''}`)),
+    ...section('협업 규칙', WORK_RULES.map((r) => `- ${r}`)),
     ...section('대행 경계', ACTING.map((a) => `- ${a.title}(${a.note}): ${a.items.join(', ')}`)),
   ].join('\n')
 }

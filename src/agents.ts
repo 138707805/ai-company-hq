@@ -48,11 +48,17 @@ export const MUSE_LIMIT = '금융·결제·외부 최종 제출·소속기관 �
 export const CEO_ONLY = '돈·전화·소속기관 승인·삭제는 CEO 최종 승인 필수'
 /** 앞의 AI가 다음 AI에게 남기는 메모(D1의 handoff:now). 한 건만 두고 새로 쓰면 바꾼다. */
 export interface Handoff {
-  ai: AiId
+  ai: AssistantId
   at: string
   text: string
 }
-export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAi(v.ai) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) && typeof v.text === 'string'
+export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAssistant(v.ai) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) && typeof v.text === 'string'
+/** AI끼리 일을 나누는 규칙(2026-12-29 CEO 확정). 인수인계 패킷의 intentPrinciples와 /api/agent/work의 brief에 함께 실린다. 안내문일 뿐 서버가 강제하지 않는다. */
+export const WORK_RULES = [
+  '개발 위임: 총괄은 큰 일을 나누고 확인만 하며, 큰 코드·앱 작업은 클로드 코드에 맡긴다',
+  '막히면 넘기기: 맡길 창을 못 쓰면 직접 하지 말고 다음 순위 AI에게 넘긴다',
+  '토큰 아끼기: 토큰이 바닥나기 전에 인수인계 메모를 남기고 교대한다',
+] as const
 export const ORDER = RANKS.map((a) => a.name).join(' → ')
 export const RANKED = RANKS.map((a) => `${a.rank}순위 ${a.name}`).join(' → ')
 export const isAi = (v: unknown): v is AiId => AIS.some((a) => a.id === v)
@@ -131,7 +137,7 @@ export const mcpGuide = (origin: string, id: McpAiId) =>
     `- 서버 주소: ${origin}${MCP_PATH} (Streamable HTTP, JSON-RPC 2.0)`,
     '- 인증: 모든 요청에 HTTP 헤더 `Authorization: Bearer <MCP 키>`를 붙여. MCP 키는 대화에 적지 말고 보안 저장소나 비밀값 칸에만 입력해.',
     '- 모든 요청에 `User-Agent: ceo-hq-agent/1.0`도 붙여. 없으면 Cloudflare가 막을 수 있어.',
-    '- 도구는 4개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_get_handover(4각 교대근무 인수인계 패킷: 서열·진행 중 명령·최근 완료/보류·절대 금지선, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부).',
+    '- 도구는 5개뿐이야: hq_list_commands(지시 목록, 읽기 전용, 최대 20건), hq_get_status(버전·지금 총괄·상태별 건수·최근 보고 5건, 읽기 전용), hq_get_handover(4각 교대근무 인수인계 패킷: 서열·진행 중 명령·최근 완료/보류·절대 금지선, 읽기 전용), hq_submit_report(지시 id에 진행·완료·보류 보고 기록, 결과물 artifacts 최대 8개 선택 첨부), hq_write_handoff(교대하거나 일을 멈출 때 다음 AI에게 남기는 인수인계 메모 한 건, 2,000자 이내).',
     '- 삭제·결제·외부 발송·전화·설정 변경 도구는 없어. 하지 못한 일과 확인하지 못한 것은 보고에 그대로 적어.',
     `- 이 연결의 이름: ${aiName(id)} (${MCP_AIS.find((a) => a.id === id)!.title})`,
   ].join('\n')
