@@ -1669,7 +1669,7 @@ button.c3-go::before { border-color: var(--accent); }
 .wall-now.manual > .wall-lamp { background: #f0a13c; }
 /* v2.27.3 두 번 탭(더블탭) 실행: 첫 탭에 armed로 테두리·배경을 밝히고 ‘한 번 더’를 보여 준다(1.2초, TapTwiceButton.tsx의 TAP_WINDOW_MS). 길게 누르기·진행 막대는 쓰지 않는다. */
 .tap-twice { position: relative; }
-.tap-again { white-space: nowrap; }
+.tap-again { position: relative; z-index: 1; white-space: nowrap; } /* 무장 배경(::before)이 글자 위를 덮지 않게 글자를 위에 둔다. */
 button.c3-go.tap-twice.armed::before { border-color: #4fd495; background: #0c1611; }
 button.c3-go.tap-twice.armed { color: #4fd495; font-weight: 700; }
 .c3-go .tap-again { font-size: 0.75rem; letter-spacing: -0.03em; }
