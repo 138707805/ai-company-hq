@@ -13,50 +13,80 @@
 html{height:100%;background:#060608}
 body{min-height:100%;background:#060608;color:#e8e8ee;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:15px;line-height:1.35;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow-x:hidden}
 button{font:inherit;color:inherit}
+i{font-style:normal}
 [hidden]{display:none!important}
-.wall{min-height:100dvh;display:flex;flex-direction:column;padding:0 14px calc(max(env(safe-area-inset-bottom), 68px) + 16px)}
+.wall{min-height:100dvh;display:flex;flex-direction:column;padding:0 14px calc(max(env(safe-area-inset-bottom), 68px) + 8px)}
 .top-space{height:22dvh;flex:none}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .tap{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid #1c1c23;background:#101015;color:#e8e8ee;font-weight:600;cursor:pointer}
 .tap .again{display:none}
 .tap.armed{border-color:#4fd495;background:#0c1611;color:#4fd495}
 .tap.armed .lbl{display:none}
+.tap.armed .hint{display:none}
 .tap.armed .again{display:inline}
-.badge{font-size:15px}
-.badge .lbl{display:inline-flex;align-items:center;gap:8px}
-.lamp{width:12px;height:12px;border-radius:50%;background:#3c3c46;display:inline-block;flex:none}
-.tone-on .lamp{background:#4fd495}
-.tone-manual .lamp{background:#f0a44a}
-.tone-unknown .lamp{background:#3c3c46}
-.refresh{font-size:13px;color:#9a9aa6;padding:0 12px}
-.ais{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.ai{display:flex;align-items:center;gap:8px;min-height:72px;padding:10px 12px;border-radius:16px;border:1px solid #1c1c23;background:#0c0c10}
-.ai .lamp{width:14px;height:14px}
-.ai b{font-size:22px;font-weight:700;letter-spacing:-0.01em}
-.ai .st{margin-left:auto;font-size:13px;color:#8f8f9c;white-space:nowrap}
-.ai.on{border-color:#4fd495;background:#0b1410}
+/* 조직도 트리: CEO · 범용 → 총괄 → 4AI, 순수 CSS 연결선 */
+.org{display:flex;flex-direction:column;align-items:center;margin-bottom:6px}
+.node{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;border:1px solid #2a2a36;background:#0c0c11;border-radius:12px;font-weight:700}
+.ceo{min-height:26px;padding:0 13px;font-size:12.5px;letter-spacing:.02em;color:#d6d6e0}
+.lead{min-height:30px;padding:0 13px;font-size:13px;color:#e8e8ee}
+.lead b{font-size:16px;font-weight:800}
+.lead .mode{font-size:11px;font-weight:700;color:#8f8f9c}
+.lead .lamp{width:10px;height:10px;border-radius:50%;background:#3c3c46;display:inline-block;flex:none}
+.lead.tone-on{border-color:#2e7a5b;background:#0b1410}
+.lead.tone-on .lamp{background:#4fd495}
+.lead.tone-on .mode{color:#4fd495}
+.lead.tone-manual{border-color:#5a4526;background:#141007}
+.lead.tone-manual .lamp{background:#f0a44a}
+.lead.tone-manual .mode{color:#f0a44a}
+.line{display:block;width:2px;height:8px;background:#3a3a48;flex:none}
+.ais{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin-top:10px}
+.ais::before{content:'';position:absolute;top:-10px;left:calc((100% - 18px) / 8);right:calc((100% - 18px) / 8);height:2px;background:#3a3a48}
+.ai{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:6px 2px 5px;border-radius:14px;border:1px solid #1c1c23;background:#0c0c10}
+.ai::before{content:'';position:absolute;top:-10px;left:50%;margin-left:-1px;width:2px;height:10px;background:#3a3a48}
+.ai .top{display:inline-flex;align-items:center;gap:5px}
+.ai .lamp{width:9px;height:9px;border-radius:50%;background:#3c3c46;display:inline-block;flex:none}
+.ai b{font-size:15.5px;font-weight:800;letter-spacing:-0.01em;line-height:1.15}
+.ai .st{font-size:11.5px;color:#8f8f9c;white-space:nowrap;line-height:1.2}
+.ai.on{border-color:#2e7a5b;background:#0b1410}
 .ai.on .lamp{background:#4fd495}
 .ai.on .st{color:#4fd495}
-.cards{display:flex;flex-direction:column;gap:12px}
-.card{border:1px solid #1c1c23;border-radius:16px;background:#0b0b0f;padding:12px 14px}
-.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;color:#a3a3b0;margin-bottom:8px}
-.card h2 b{font-size:15px;color:#e8e8ee}
-.card ul{list-style:none;display:flex;flex-direction:column;gap:8px}
-.card li{display:flex;align-items:center;gap:8px;min-height:30px}
-.tag{flex:none;font-size:12px;font-weight:700;padding:2px 7px;border-radius:8px;border:1px solid #26262f;color:#a3a3b0}
+.ai.lead-active{border-color:#4fd495;background:#0c1a13}
+.ai.lead-active .lamp{background:#4fd495}
+.ai.lead-active .st{color:#4fd495;font-weight:700}
+.units{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin-top:6px}
+.unit{display:flex;align-items:center;justify-content:center;gap:4px;min-height:22px;padding:1px 3px;border-radius:9px;border:1px solid #1c1c23;background:#0b0b0f;font-size:11.5px;font-weight:700;color:#6f6f7b;white-space:nowrap}
+.unit b{font-size:12.5px;font-weight:800}
+.unit.hot{border-color:#22493a;background:#0b1410;color:#4fd495}
+/* 권한대행 전용 큰 버튼 */
+.acting{width:100%;min-height:50px;margin-bottom:10px;padding:0 15px;border-radius:17px;justify-content:space-between;gap:10px;font-size:16.5px;font-weight:800}
+.acting .lbl{display:inline-flex;align-items:center;gap:6px}
+.acting .hint{flex:none;font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:10px;border:1px solid currentColor}
+.acting.tone-on{border-color:#4fd495;background:#0b1410;color:#4fd495}
+.acting.tone-manual{border-color:#f0a44a;background:#151007;color:#f0a44a}
+.acting.tone-unknown{border-color:#2c2c36;background:#101015;color:#8f8f9c}
+.acting.tone-unknown .hint{display:none}
+.acting.armed{justify-content:center}
+.cards{display:flex;flex-direction:column;gap:6px}
+.card{border:1px solid #1c1c23;border-radius:14px;background:#0b0b0f;padding:8px 10px}
+.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#a3a3b0;margin-bottom:5px}
+.card h2 b{font-size:14px;color:#e8e8ee}
+.card ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.card li{display:flex;align-items:center;gap:7px;min-height:25px}
+.tag{flex:none;font-size:11px;font-weight:700;padding:1px 6px;border-radius:7px;border:1px solid #26262f;color:#a3a3b0}
 .tag.blocked{color:#f0a44a;border-color:#4a3a22}
 .tag.running{color:#4fd495;border-color:#22493a}
 .tag.queued{color:#c9c9d4;border-color:#2c2c36}
-.name{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.empty{color:#6f6f7b;font-size:14px}
-small.time{flex:none;font-size:12px;color:#77778a}
-.done{display:flex;align-items:baseline;gap:6px;margin:2px 0 10px}
-.done b{font-size:30px;font-weight:800}
-.done span{font-size:14px;color:#a3a3b0}
-.mail{width:100%;justify-content:space-between;font-size:15px}
+.name{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:#6f6f7b;font-size:13px}
+small.time{flex:none;font-size:11px;color:#77778a}
+.done{display:flex;align-items:baseline;gap:5px;margin:0 0 6px}
+.done b{font-size:26px;font-weight:800;line-height:1.1}
+.done span{font-size:13px;color:#a3a3b0}
+.mail{width:100%;min-height:40px;justify-content:space-between;font-size:13.5px;border-radius:12px}
 .mail .lbl{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
-.mail b{color:#4fd495;font-size:14px;font-weight:700}
-.foot{margin-top:12px;font-size:12px;color:#6f6f7b;line-height:1.5}
+.mail b{color:#4fd495;font-size:12.5px;font-weight:700}
+.foot{margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#6f6f7b;line-height:1.4}
+.foot p{flex:1;min-width:0}
+.refresh{flex:none;min-height:30px;padding:0 10px;border-radius:10px;font-size:11.5px;color:#9a9aa6}
 .gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 .gate p{font-size:16px;color:#c9c9d4}
 .gate .tap{font-size:16px;min-height:52px;padding:0 22px}
@@ -67,16 +97,25 @@ small.time{flex:none;font-size:12px;color:#77778a}
 <body>
 <div class="wall" id="app">
   <div class="top-space" aria-hidden="true"></div>
-  <header class="bar">
-    <button class="tap badge tone-unknown" id="acting-btn" type="button" data-key="총괄 미확인" aria-label="권한대행 ON과 OFF 바꾸기 (두 번 탭)"><span class="lbl"><i class="lamp" aria-hidden="true"></i><span id="acting-text">총괄 미확인</span></span><span class="again" aria-hidden="true">한 번 더</span></button>
-    <button class="tap refresh" id="refresh-btn" type="button" data-key="새로고침" aria-label="지금 새로고침 (두 번 탭)"><span class="lbl">새로고침</span><span class="again" aria-hidden="true">한 번 더</span></button>
-  </header>
-  <section class="ais" aria-label="4AI 실시간 상태">
-    <div class="ai" data-ai="pickle"><i class="lamp" aria-hidden="true"></i><b>피클</b><span class="st">확인 중</span></div>
-    <div class="ai" data-ai="claude"><i class="lamp" aria-hidden="true"></i><b>듀엣</b><span class="st">확인 중</span></div>
-    <div class="ai" data-ai="muse"><i class="lamp" aria-hidden="true"></i><b>뮤즈</b><span class="st">확인 중</span></div>
-    <div class="ai" data-ai="dots"><i class="lamp" aria-hidden="true"></i><b>닷츠</b><span class="st">확인 중</span></div>
+  <section class="org" aria-label="조직도">
+    <div class="node ceo">CEO · 범용</div>
+    <i class="line" aria-hidden="true"></i>
+    <div class="node lead tone-unknown" id="lead-node"><i class="lamp" aria-hidden="true"></i><span>총괄 · <b id="lead-name">확인 중</b></span><span class="mode" id="lead-mode"></span></div>
+    <i class="line" aria-hidden="true"></i>
+    <div class="ais" aria-label="4AI 실시간 상태">
+      <div class="ai" data-ai="pickle"><span class="top"><i class="lamp" aria-hidden="true"></i><b>피클</b></span><span class="st">확인 중</span></div>
+      <div class="ai" data-ai="claude"><span class="top"><i class="lamp" aria-hidden="true"></i><b>듀엣</b></span><span class="st">확인 중</span></div>
+      <div class="ai" data-ai="muse"><span class="top"><i class="lamp" aria-hidden="true"></i><b>뮤즈</b></span><span class="st">확인 중</span></div>
+      <div class="ai" data-ai="dots"><span class="top"><i class="lamp" aria-hidden="true"></i><b>닷츠</b></span><span class="st">확인 중</span></div>
+    </div>
+    <div class="units" aria-label="부서 진행 카운트">
+      <span class="unit" data-unit="dev">개발 <b id="unit-dev">—</b></span>
+      <span class="unit" data-unit="contest">공모전 <b id="unit-contest">—</b></span>
+      <span class="unit" data-unit="benefits">실익 <b id="unit-benefits">—</b></span>
+      <span class="unit" data-unit="security">보안 <b id="unit-security">—</b></span>
+    </div>
   </section>
+  <button class="tap acting tone-unknown" id="acting-btn" type="button" data-key="○ 권한대행 확인 중" aria-label="권한대행 ON과 OFF 바꾸기 (두 번 탭)"><span class="lbl"><span id="acting-text">○ 권한대행 확인 중</span></span><span class="hint" id="acting-hint" aria-hidden="true"></span><span class="again" aria-hidden="true">한 번 더</span></button>
   <section class="cards" aria-label="3칸 관제판">
     <article class="card">
       <h2><span>내 결재 대기</span><b id="wait-count">—</b></h2>
@@ -92,7 +131,7 @@ small.time{flex:none;font-size:12px;color:#77778a}
       <button class="tap mail" id="mail-btn" type="button" data-key="AI 쪽지함" aria-label="AI 쪽지함 새 창으로 열기 (두 번 탭)"><span class="lbl">AI 쪽지함 <b>안 읽음 <span id="mail-count">—</span></b></span><span class="again" aria-hidden="true">한 번 더</span></button>
     </article>
   </section>
-  <footer class="foot"><p id="status" role="status">불러오는 중 · 30초마다 자동 갱신</p></footer>
+  <footer class="foot"><p id="status" role="status">불러오는 중 · 30초마다 자동 갱신</p><button class="tap refresh" id="refresh-btn" type="button" data-key="새로고침" aria-label="지금 새로고침 (두 번 탭)"><span class="lbl">새로고침</span><span class="again" aria-hidden="true">한 번 더</span></button></footer>
 </div>
 <section class="gate" id="gate" hidden aria-label="로그인 필요">
   <p>로그인이 필요합니다</p>
@@ -105,9 +144,11 @@ small.time{flex:none;font-size:12px;color:#77778a}
   'use strict';
   var TAP_MS = 1200;
   var HINT = '한 번 더 누르면 실행됩니다';
+  var ACTING_HINT = '한 번 더 누르면 권한대행을 전환합니다';
   var EVERY = 30000;
   var NAMES = { pickle: '피클', claude: '듀엣', muse: '뮤즈', dots: '닷츠' };
   var ORDER = ['pickle', 'claude', 'muse', 'dots'];
+  var UNITS = ['dev', 'contest', 'benefits', 'security'];
   var state = {
     loaded: false,
     acting: null,
@@ -118,6 +159,7 @@ small.time{flex:none;font-size:12px;color:#77778a}
     doneToday: 0,
     unread: null,
     handoverUnread: null,
+    unitCounts: { dev: 0, contest: 0, benefits: 0, security: 0 },
     signedOut: false,
     error: '',
     at: 0
@@ -149,14 +191,15 @@ small.time{flex:none;font-size:12px;color:#77778a}
   function hideToast() { clearTimeout(toastTimer); el('toast').hidden = true; }
 
   /** 모든 실행·토글 버튼: 1.2초 안에 두 번 탭해야 한 번 실행한다. 첫 탭은 초록 `한 번 더` 무장과 하단 안내만. */
-  function tapTwice(btn, run) {
+  function tapTwice(btn, run, hintText) {
+    var hint = hintText || HINT;
     var timer = 0;
     function disarm() {
       clearTimeout(timer);
       timer = 0;
       btn.classList.remove('armed');
       delete btn.dataset.armed;
-      if (el('toast').textContent === HINT) hideToast();
+      if (el('toast').textContent === hint) hideToast();
     }
     btn.addEventListener('click', function () {
       if (btn.disabled) return;
@@ -165,7 +208,7 @@ small.time{flex:none;font-size:12px;color:#77778a}
       disarm();
       btn.classList.add('armed');
       btn.dataset.armed = key;
-      showToast(HINT, TAP_MS);
+      showToast(hint, TAP_MS);
       timer = setTimeout(disarm, TAP_MS);
     });
     return { sync: function () { if (btn.dataset.armed !== undefined && btn.dataset.armed !== (btn.dataset.key || '')) disarm(); }, disarm: disarm };
@@ -230,6 +273,13 @@ small.time{flex:none;font-size:12px;color:#77778a}
     state.inProgress = Object.keys(map)
       .map(function (key) { return map[key]; })
       .sort(function (a, b) { return stamp(b) - stamp(a); });
+
+    var counts = { dev: 0, contest: 0, benefits: 0, security: 0 };
+    for (var u = 0; u < state.inProgress.length; u++) {
+      var dv = state.inProgress[u].division;
+      if (dv && Object.prototype.hasOwnProperty.call(counts, dv)) counts[dv]++;
+    }
+    state.unitCounts = counts;
 
     var today = kstParts(new Date().toISOString()).day;
     var doneMap = {};
@@ -297,14 +347,26 @@ small.time{flex:none;font-size:12px;color:#77778a}
   }
 
   function render() {
+    var actingAi = state.acting && NAMES[state.acting.ai] ? state.acting.ai : '';
+    var known = !!actingAi;
+    var auto = !!(known && state.acting.auto);
+
+    var lead = el('lead-node');
+    el('lead-name').textContent = known ? NAMES[actingAi] : '확인 중';
+    el('lead-mode').textContent = known ? (auto ? '대행' : '수동') : '';
+    lead.classList.remove('tone-on', 'tone-manual', 'tone-unknown');
+    lead.classList.add('tone-' + (known ? (auto ? 'on' : 'manual') : 'unknown'));
+
     var ab = el('acting-btn');
-    var label = '총괄 미확인';
+    var label = '○ 권한대행 확인 중';
     var tone = 'unknown';
-    if (state.acting && NAMES[state.acting.ai]) {
-      if (state.acting.auto) { label = '대행 ON · ' + NAMES[state.acting.ai]; tone = 'on'; }
-      else { label = '수동 · ' + NAMES[state.acting.ai]; tone = 'manual'; }
+    var hint = '';
+    if (known) {
+      if (auto) { label = '● 권한대행 ON · ' + NAMES[actingAi]; tone = 'on'; hint = '끄기'; }
+      else { label = '○ 권한대행 OFF (수동)'; tone = 'manual'; hint = '켜기'; }
     }
     el('acting-text').textContent = label;
+    el('acting-hint').textContent = hint;
     ab.dataset.key = label;
     ab.classList.remove('tone-on', 'tone-manual', 'tone-unknown');
     ab.classList.add('tone-' + tone);
@@ -320,13 +382,23 @@ small.time{flex:none;font-size:12px;color:#77778a}
     for (var k = 0; k < ORDER.length; k++) {
       var id = ORDER[k];
       var chip = document.querySelector('.ai[data-ai="' + id + '"]');
-      var on = false;
+      var isLead = known && actingAi === id;
+      var isWork = !isLead && !!working[id];
       var st = '확인 중';
-      if (state.acting && state.acting.ai === id) { st = '총괄'; on = true; }
-      else if (working[id]) { st = '작업 중'; on = true; }
-      else if (state.loaded) { st = '대기'; }
-      chip.classList.toggle('on', on);
+      if (isLead) st = '총괄';
+      else if (isWork) st = '작업 중';
+      else if (state.loaded) st = '대기';
+      chip.classList.toggle('lead-active', isLead);
+      chip.classList.toggle('on', isLead || isWork);
       chip.querySelector('.st').textContent = st;
+    }
+
+    for (var u = 0; u < UNITS.length; u++) {
+      var key = UNITS[u];
+      var ub = el('unit-' + key);
+      var n = state.unitCounts[key] || 0;
+      ub.textContent = state.loaded ? String(n) : '—';
+      ub.parentNode.classList.toggle('hot', state.loaded && n > 0);
     }
 
     if (!state.loaded) {
@@ -343,7 +415,7 @@ small.time{flex:none;font-size:12px;color:#77778a}
       el('going-count').textContent = state.inProgress.length + '건';
       el('done-count').textContent = String(state.doneToday);
       el('mail-count').textContent = state.unread === null ? '—' : String(state.unread);
-      fillList(el('wait-list'), state.blocked.slice(0, 4), 'blocked');
+      fillList(el('wait-list'), state.blocked.slice(0, 3), 'blocked');
       fillList(el('going-list'), state.inProgress.slice(0, 3), 'going');
     }
 
@@ -405,14 +477,14 @@ small.time{flex:none;font-size:12px;color:#77778a}
       if (res.status === 401) { setSignedOut(true); return; }
       if (!res.ok || res.data.error) { showToast('전환하지 못했습니다 · ' + (res.data.error || res.status), 2600); return; }
       var who = NAMES[res.data.acting] || '';
-      showToast((res.data.auto ? '대행 ON · ' : '대행 OFF · ') + who, 2200);
+      showToast((res.data.auto ? '권한대행 ON · ' : '권한대행 OFF (수동) · ') + who, 2200);
       load();
     }).catch(function () { showToast('서버에 연결하지 못했습니다', 2200); });
   }
 
   function tick() { if (!document.hidden) load(); }
 
-  taps.acting = tapTwice(el('acting-btn'), toggleActing);
+  taps.acting = tapTwice(el('acting-btn'), toggleActing, ACTING_HINT);
   taps.refresh = tapTwice(el('refresh-btn'), function () {
     load().then(function (okLoad) { if (okLoad) showToast('새로고침됨 · ' + kstNow(), 1800); });
   });
