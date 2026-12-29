@@ -73,6 +73,7 @@ describe('/api/agent', () => {
     expect(data).toMatchObject({ ai: 'muse', acting: false, work: [{ id: 'both', text: 'both 해 줘', division: 'dev', state: 'waiting' }] })
     expect(data.brief).toMatch(/^# \[업무 지시\]/)
     expect(data.brief).toContain('## 5대 절대 헌법')
+    expect(data.brief).toContain('막히면 넘기기: 맡길 창을 못 쓰면 직접 하지 말고 다음 순위 AI에게 넘긴다')
     expect(JSON.stringify(data)).not.toMatch(/claude-only|open 해|finished/)
     const { rev } = await sync(0, [['mode:now', '{"id":"muse"}']])
     expect(await ids(muse)).toEqual(['both', 'open'])

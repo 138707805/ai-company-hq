@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeD1 } from '../../src/test-d1'
+import { WORK_RULES } from '../../src/agents'
 import { toBase64Url } from '../../src/webpush'
 import { COMMANDS, onRequest as hq } from './hq'
 import { onRequest as mcp } from '../mcp'
@@ -295,7 +296,7 @@ describe('무인 진입(auto) 훅과 인수인계 노출', () => {
     expect(data.packet.kind).toBe('handover-packet')
     expect(data.autonomyPolicy.tiers.map((t: { id: string }) => t.id)).toEqual(['green', 'yellow', 'red'])
     expect(data.autonomyPolicy.gate).toContain('권한대행 ON')
-    expect(data.intentPrinciples).toHaveLength(6)
+    expect(data.intentPrinciples).toHaveLength(8)
     expect(data.recentDecisions).toHaveLength(2)
     expect(data.recentDecisions[0]).toMatchObject({ tier: 'green', actionTaken: expect.any(String), result: expect.any(String) })
     expect(data.recentDecisions.some((d: { source: string }) => d.source === 'test')).toBe(false)
@@ -314,7 +315,7 @@ describe('무인 진입(auto) 훅과 인수인계 노출', () => {
     const payload = data.result.structuredContent
     expect(payload).toMatchObject({ kind: 'handover-packet' })
     expect(payload.autonomyPolicy.tiers).toHaveLength(3)
-    expect(payload.intentPrinciples).toHaveLength(6)
+    expect(payload.intentPrinciples).toEqual(expect.arrayContaining([...WORK_RULES]))
     expect(payload.recentDecisions).toHaveLength(1)
     expect(payload.recentDecisions[0]).toMatchObject({ tier: 'red', actionTaken: '보류로 표시 · 자동 실행 없음', result: '대표 승인 대기' })
     expect(payload.unattendedSummary).toMatchObject({ red: 1, total: 1 })
