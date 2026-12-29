@@ -1,8 +1,9 @@
 // POST /api/autonomy/triage — v2.26.0 무인 자율 판단.
 // 권한대행 ON(auto=true)일 때만 실제 판단하고, 꺼져 있으면 { skipped:true, reason:'delegation_off' }로 멈춘다.
 // dryRun:true는 아무것도 쓰지 않는 미리보기(test로 표시), source:'test'는 테스트 기록만 남기고 지시·보고·알림을 건드리지 않는다.
-import { cleanText } from '../../../src/logic'
-import { MAX_TEXT, json, read, COMMANDS, type Env } from '../hq'
+import type { AutonomySource } from '../../../src/autonomy'
+import { cleanText, isRecord } from '../../../src/logic'
+import { MAX_TEXT, json, read, COMMANDS, type Env, type KV } from '../hq'
 import { autonomyAuth, commitDecisions, decisionView, delegationOf, judge, readAutonomyBody, type Judged } from './engine'
 
 const MAX_BATCH = 5
@@ -12,6 +13,23 @@ async function findCommand(env: Env, commandId: string): Promise<Record<string, 
   const log = await read(env.HQ_KV!, COMMANDS)
   const entry = (Array.isArray(log) ? log : []).find((c) => typeof c === 'object' && c !== null && (c as Record<string, unknown>).action === 'instruct' && (c as Record<string, unknown>).id === commandId)
   return (entry as Record<string, unknown> | undefined) ?? null
+}
+
+/** 아직 자율 판단하지 않은 대기 지시를 오래된 순으로 최대 5건 판단해 남긴다. 예약 실행(../duties.ts)도 쓴다. 되풀이할 일로 만든 지시(duty)는 등록할 때 이미 걸렀으므로 뺀다. */
+export async function triageWaiting(env: Env, kv: KV, actor: string, source: AutonomySource, now: number): Promise<{ commandId: string; judged: Judged }[]> {
+  const raw = await read(kv, COMMANDS)
+  const waiting = (Array.isArray(raw) ? raw : [])
+    .filter((c): c is Record<string, unknown> => isRecord(c) && c.action === 'instruct' && c.id !== undefined && (c.status === undefined || c.status === 'queued') && !c.autonomy && !c.duty)
+    .slice(0, MAX_BATCH)
+  if (!waiting.length) return []
+  const judgedList = await Promise.all(
+    waiting.map(async (entry) => {
+      const commandId = cleanText(entry.id, 200)
+      return { commandId, judged: await judge(env, { text: cleanText(entry.text, MAX_TEXT), commandId, actor, source, dryRun: false }, now) }
+    }),
+  )
+  await commitDecisions(env, kv, judgedList, now)
+  return judgedList
 }
 
 export async function onRequest({ request, env }: { request: Request; env: Env }): Promise<Response> {
@@ -85,21 +103,8 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
   }
 
   // ④ 지정 없음: 아직 자율 판단하지 않은 대기 지시를 오래된 순으로 최대 5건.
-  const raw = await read(kv, COMMANDS)
-  const list: unknown[] = Array.isArray(raw) ? raw : []
-  const waiting = list
-    .filter((c): c is Record<string, unknown> => typeof c === 'object' && c !== null && (c as Record<string, unknown>).action === 'instruct' && (c as Record<string, unknown>).id !== undefined && ((c as Record<string, unknown>).status === undefined || (c as Record<string, unknown>).status === 'queued') && !(c as Record<string, unknown>).autonomy)
-    .slice(0, MAX_BATCH)
-  if (!waiting.length) return json({ configured: true, ok: true, skipped: false, dryRun: false, delegated: delegation.on, pending: 0, triaged: [], counts: { green: 0, yellow: 0, red: 0 } })
-
-  const judgedList: { commandId: string; judged: Judged }[] = await Promise.all(
-    waiting.map(async (entry) => {
-      const id = cleanText(entry.id, 200)
-      const judged = await judge(env, { text: cleanText(entry.text, MAX_TEXT), commandId: id, actor: auth.actor, source, dryRun: false }, now)
-      return { commandId: id, judged }
-    }),
-  )
-  await commitDecisions(env, kv, judgedList, now)
+  const judgedList = await triageWaiting(env, kv, auth.actor, source, now)
+  if (!judgedList.length) return json({ configured: true, ok: true, skipped: false, dryRun: false, delegated: delegation.on, pending: 0, triaged: [], counts: { green: 0, yellow: 0, red: 0 } })
   const count = (tier: string) => judgedList.filter((j) => j.judged.log.tier === tier).length
   return json({
     configured: true,
@@ -107,7 +112,7 @@ export async function onRequest({ request, env }: { request: Request; env: Env }
     skipped: false,
     dryRun: false,
     delegated: delegation.on,
-    pending: waiting.length,
+    pending: judgedList.length,
     applied: judgedList.filter((j) => j.judged.real).length,
     triaged: judgedList.map((j) => decisionView(j.judged)),
     counts: { green: count('green'), yellow: count('yellow'), red: count('red') },
