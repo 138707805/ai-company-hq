@@ -107,8 +107,8 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(rules).toContain('/wall.html /wall 200')
   })
 
-  it('서비스 워커는 /wall.html을 가로채지 않는다', () => {
-    const bypass = swCode.indexOf("pathname === '/wall.html'")
+  it('서비스 워커는 /wall · /wall/ · /wall.html을 가로채지 않는다', () => {
+    const bypass = swCode.indexOf("pathname === '/wall' || pathname === '/wall/' || pathname === '/wall.html'")
     expect(bypass).toBeGreaterThan(-1)
     expect(bypass).toBeLessThan(swCode.indexOf("request.mode === 'navigate'"))
   })
