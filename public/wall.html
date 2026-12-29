@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#060608">
+<meta name="robots" content="noindex">
+<title>범용 비서실 · 벽</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{height:100%;background:#060608}
+body{min-height:100%;background:#060608;color:#e8e8ee;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:15px;line-height:1.35;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow-x:hidden}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.wall{min-height:100dvh;display:flex;flex-direction:column;padding:0 14px calc(max(env(safe-area-inset-bottom), 68px) + 16px)}
+.top-space{height:22dvh;flex:none}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.tap{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid #1c1c23;background:#101015;color:#e8e8ee;font-weight:600;cursor:pointer}
+.tap .again{display:none}
+.tap.armed{border-color:#4fd495;background:#0c1611;color:#4fd495}
+.tap.armed .lbl{display:none}
+.tap.armed .again{display:inline}
+.badge{font-size:15px}
+.badge .lbl{display:inline-flex;align-items:center;gap:8px}
+.lamp{width:12px;height:12px;border-radius:50%;background:#3c3c46;display:inline-block;flex:none}
+.tone-on .lamp{background:#4fd495}
+.tone-manual .lamp{background:#f0a44a}
+.tone-unknown .lamp{background:#3c3c46}
+.refresh{font-size:13px;color:#9a9aa6;padding:0 12px}
+.ais{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.ai{display:flex;align-items:center;gap:8px;min-height:72px;padding:10px 12px;border-radius:16px;border:1px solid #1c1c23;background:#0c0c10}
+.ai .lamp{width:14px;height:14px}
+.ai b{font-size:22px;font-weight:700;letter-spacing:-0.01em}
+.ai .st{margin-left:auto;font-size:13px;color:#8f8f9c;white-space:nowrap}
+.ai.on{border-color:#4fd495;background:#0b1410}
+.ai.on .lamp{background:#4fd495}
+.ai.on .st{color:#4fd495}
+.cards{display:flex;flex-direction:column;gap:12px}
+.card{border:1px solid #1c1c23;border-radius:16px;background:#0b0b0f;padding:12px 14px}
+.card h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;color:#a3a3b0;margin-bottom:8px}
+.card h2 b{font-size:15px;color:#e8e8ee}
+.card ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.card li{display:flex;align-items:center;gap:8px;min-height:30px}
+.tag{flex:none;font-size:12px;font-weight:700;padding:2px 7px;border-radius:8px;border:1px solid #26262f;color:#a3a3b0}
+.tag.blocked{color:#f0a44a;border-color:#4a3a22}
+.tag.running{color:#4fd495;border-color:#22493a}
+.tag.queued{color:#c9c9d4;border-color:#2c2c36}
+.name{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:#6f6f7b;font-size:14px}
+small.time{flex:none;font-size:12px;color:#77778a}
+.done{display:flex;align-items:baseline;gap:6px;margin:2px 0 10px}
+.done b{font-size:30px;font-weight:800}
+.done span{font-size:14px;color:#a3a3b0}
+.mail{width:100%;justify-content:space-between;font-size:15px}
+.mail .lbl{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.mail b{color:#4fd495;font-size:14px;font-weight:700}
+.foot{margin-top:12px;font-size:12px;color:#6f6f7b;line-height:1.5}
+.gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.gate p{font-size:16px;color:#c9c9d4}
+.gate .tap{font-size:16px;min-height:52px;padding:0 22px}
+.gate .note{font-size:13px;color:#77778a}
+.toast{position:fixed;left:14px;right:14px;bottom:calc(max(env(safe-area-inset-bottom), 68px) + 8px);z-index:9;pointer-events:none;padding:11px 14px;border-radius:14px;border:1px solid #2c2c36;background:#15151c;color:#e8e8ee;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wall" id="app">
+  <div class="top-space" aria-hidden="true"></div>
+  <header class="bar">
+    <button class="tap badge tone-unknown" id="acting-btn" type="button" data-key="총괄 미확인" aria-label="권한대행 ON과 OFF 바꾸기 (두 번 탭)"><span class="lbl"><i class="lamp" aria-hidden="true"></i><span id="acting-text">총괄 미확인</span></span><span class="again" aria-hidden="true">한 번 더</span></button>
+    <button class="tap refresh" id="refresh-btn" type="button" data-key="새로고침" aria-label="지금 새로고침 (두 번 탭)"><span class="lbl">새로고침</span><span class="again" aria-hidden="true">한 번 더</span></button>
+  </header>
+  <section class="ais" aria-label="4AI 실시간 상태">
+    <div class="ai" data-ai="pickle"><i class="lamp" aria-hidden="true"></i><b>피클</b><span class="st">확인 중</span></div>
+    <div class="ai" data-ai="claude"><i class="lamp" aria-hidden="true"></i><b>듀엣</b><span class="st">확인 중</span></div>
+    <div class="ai" data-ai="muse"><i class="lamp" aria-hidden="true"></i><b>뮤즈</b><span class="st">확인 중</span></div>
+    <div class="ai" data-ai="dots"><i class="lamp" aria-hidden="true"></i><b>닷츠</b><span class="st">확인 중</span></div>
+  </section>
+  <section class="cards" aria-label="3칸 관제판">
+    <article class="card">
+      <h2><span>내 결재 대기</span><b id="wait-count">—</b></h2>
+      <ul id="wait-list" aria-label="내 결재 대기 목록"><li class="empty">불러오는 중</li></ul>
+    </article>
+    <article class="card">
+      <h2><span>진행 중</span><b id="going-count">—</b></h2>
+      <ul id="going-list" aria-label="진행 중 목록"><li class="empty">불러오는 중</li></ul>
+    </article>
+    <article class="card">
+      <h2><span>오늘 실적 · AI 쪽지함</span></h2>
+      <p class="done"><b id="done-count">—</b><span>건 완료</span></p>
+      <button class="tap mail" id="mail-btn" type="button" data-key="AI 쪽지함" aria-label="AI 쪽지함 새 창으로 열기 (두 번 탭)"><span class="lbl">AI 쪽지함 <b>안 읽음 <span id="mail-count">—</span></b></span><span class="again" aria-hidden="true">한 번 더</span></button>
+    </article>
+  </section>
+  <footer class="foot"><p id="status" role="status">불러오는 중 · 30초마다 자동 갱신</p></footer>
+</div>
+<section class="gate" id="gate" hidden aria-label="로그인 필요">
+  <p>로그인이 필요합니다</p>
+  <button class="tap" id="login-btn" type="button" data-key="새 창에서 로그인하기" aria-label="새 창에서 로그인하기 (두 번 탭)"><span class="lbl">새 창에서 로그인하기</span><span class="again" aria-hidden="true">한 번 더</span></button>
+  <p class="note">새 창에서 로그인하면 이 화면이 저절로 켜집니다</p>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(function () {
+  'use strict';
+  var TAP_MS = 1200;
+  var HINT = '한 번 더 누르면 실행됩니다';
+  var EVERY = 30000;
+  var NAMES = { pickle: '피클', claude: '듀엣', muse: '뮤즈', dots: '닷츠' };
+  var ORDER = ['pickle', 'claude', 'muse', 'dots'];
+  var state = {
+    loaded: false,
+    acting: null,
+    packetProgress: [],
+    inProgress: [],
+    blocked: [],
+    recentDone: [],
+    doneToday: 0,
+    unread: null,
+    handoverUnread: null,
+    signedOut: false,
+    error: '',
+    at: 0
+  };
+  var loading = false;
+  var toastTimer = 0;
+  var taps = {};
+
+  function el(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function kstParts(iso) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return null;
+    var d = new Date(t + 9 * 3600 * 1000);
+    return { day: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()), time: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) };
+  }
+  function kstNow() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+  }
+  function stamp(c) { return Date.parse(c.updatedAt || c.at || '') || 0; }
+  function showToast(text, ms) {
+    var t = el('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, ms || 2400);
+  }
+  function hideToast() { clearTimeout(toastTimer); el('toast').hidden = true; }
+
+  /** 모든 실행·토글 버튼: 1.2초 안에 두 번 탭해야 한 번 실행한다. 첫 탭은 초록 `한 번 더` 무장과 하단 안내만. */
+  function tapTwice(btn, run) {
+    var timer = 0;
+    function disarm() {
+      clearTimeout(timer);
+      timer = 0;
+      btn.classList.remove('armed');
+      delete btn.dataset.armed;
+      if (el('toast').textContent === HINT) hideToast();
+    }
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      var key = btn.dataset.key || '';
+      if (btn.dataset.armed === key) { disarm(); run(); return; }
+      disarm();
+      btn.classList.add('armed');
+      btn.dataset.armed = key;
+      showToast(HINT, TAP_MS);
+      timer = setTimeout(disarm, TAP_MS);
+    });
+    return { sync: function () { if (btn.dataset.armed !== undefined && btn.dataset.armed !== (btn.dataset.key || '')) disarm(); }, disarm: disarm };
+  }
+
+  /** 새 창으로만 연다. 이 화면의 주소는 절대 바꾸지 않는다. */
+  function openNew(path) { window.open(path, '_blank', 'noopener,noreferrer'); }
+
+  function fetchJson(url) {
+    return fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = null;
+          try { d = JSON.parse(t); } catch (e) { d = null; }
+          return { ok: r.ok, status: r.status, data: d };
+        });
+      })
+      .catch(function () { return { ok: false, status: 0, data: null }; });
+  }
+
+  function setSignedOut(flag) {
+    state.signedOut = flag;
+    el('app').hidden = flag;
+    el('gate').hidden = !flag;
+    if (flag) hideToast();
+  }
+
+  function apply(h, c, r) {
+    var packet = h.ok && h.data && h.data.packet ? h.data.packet : null;
+    if (packet) {
+      state.acting = packet.acting || null;
+      state.packetProgress = Array.isArray(packet.inProgress) ? packet.inProgress : [];
+      state.blocked = Array.isArray(packet.recentBlocked) ? packet.recentBlocked : [];
+      state.recentDone = Array.isArray(packet.recentDone) ? packet.recentDone : [];
+      state.handoverUnread = h.data.unreadRelay && typeof h.data.unreadRelay.count === 'number' ? h.data.unreadRelay.count : null;
+    } else {
+      state.acting = null;
+      state.packetProgress = [];
+      state.blocked = [];
+      state.recentDone = [];
+      state.handoverUnread = null;
+    }
+
+    var cmds = c.ok && c.data && Array.isArray(c.data.commands) ? c.data.commands : [];
+    var pending = [];
+    var done = [];
+    for (var i = 0; i < cmds.length; i++) {
+      var x = cmds[i];
+      if (!x || x.action !== 'instruct') continue;
+      if (x.status === 'queued' || x.status === 'running') pending.push(x);
+      else if (x.status === 'done') done.push(x);
+    }
+
+    var map = {};
+    function put(item) {
+      if (!item || !item.id) return;
+      var prev = map[item.id];
+      if (!prev || stamp(item) > stamp(prev)) map[item.id] = item;
+    }
+    for (var j = 0; j < state.packetProgress.length; j++) put(state.packetProgress[j]);
+    for (var k = 0; k < pending.length; k++) put(pending[k]);
+    state.inProgress = Object.keys(map)
+      .map(function (key) { return map[key]; })
+      .sort(function (a, b) { return stamp(b) - stamp(a); });
+
+    var today = kstParts(new Date().toISOString()).day;
+    var doneMap = {};
+    function countDone(item) {
+      if (!item || !item.id || item.status !== 'done') return;
+      var p = kstParts(item.updatedAt || item.at || '');
+      if (p && p.day === today) doneMap[item.id] = true;
+    }
+    for (var m = 0; m < done.length; m++) countDone(done[m]);
+    for (var n = 0; n < state.recentDone.length; n++) countDone(state.recentDone[n]);
+    state.doneToday = Object.keys(doneMap).length;
+
+    var bmap = {};
+    for (var q = 0; q < state.blocked.length; q++) {
+      var b = state.blocked[q];
+      if (b && b.id) bmap[b.id] = b;
+    }
+    state.blocked = Object.keys(bmap)
+      .map(function (key) { return bmap[key]; })
+      .sort(function (a, b) { return stamp(b) - stamp(a); });
+
+    var unread = null;
+    if (r.ok && r.data) {
+      if (r.data.unread && typeof r.data.unread.count === 'number') unread = r.data.unread.count;
+      else if (typeof r.data.count === 'number') unread = r.data.count;
+    }
+    state.unread = unread !== null ? unread : state.handoverUnread;
+  }
+
+  function fillList(ul, items, kind) {
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    if (!items.length) {
+      var none = document.createElement('li');
+      none.className = 'empty';
+      none.textContent = kind === 'blocked' ? '대기 없음' : '진행 중인 작업 없음';
+      ul.appendChild(none);
+      return;
+    }
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var row = document.createElement('li');
+      var tag = document.createElement('span');
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = String(it.text || '');
+      if (kind === 'blocked') {
+        tag.className = 'tag blocked';
+        tag.textContent = '승인 대기';
+        row.appendChild(tag);
+        row.appendChild(name);
+      } else {
+        var st = it.status === 'running' ? 'running' : 'queued';
+        tag.className = 'tag ' + st;
+        tag.textContent = st === 'running' ? '진행 중' : '대기';
+        var tm = document.createElement('small');
+        tm.className = 'time';
+        var p = kstParts(it.updatedAt || it.at || '');
+        tm.textContent = p ? p.time : '';
+        row.appendChild(tag);
+        row.appendChild(name);
+        row.appendChild(tm);
+      }
+      ul.appendChild(row);
+    }
+  }
+
+  function render() {
+    var ab = el('acting-btn');
+    var label = '총괄 미확인';
+    var tone = 'unknown';
+    if (state.acting && NAMES[state.acting.ai]) {
+      if (state.acting.auto) { label = '대행 ON · ' + NAMES[state.acting.ai]; tone = 'on'; }
+      else { label = '수동 · ' + NAMES[state.acting.ai]; tone = 'manual'; }
+    }
+    el('acting-text').textContent = label;
+    ab.dataset.key = label;
+    ab.classList.remove('tone-on', 'tone-manual', 'tone-unknown');
+    ab.classList.add('tone-' + tone);
+    if (taps.acting) taps.acting.sync();
+
+    var working = {};
+    for (var i = 0; i < state.inProgress.length; i++) {
+      var c = state.inProgress[i];
+      if (c.status === 'running' && Array.isArray(c.ai)) {
+        for (var j = 0; j < c.ai.length; j++) working[c.ai[j]] = true;
+      }
+    }
+    for (var k = 0; k < ORDER.length; k++) {
+      var id = ORDER[k];
+      var chip = document.querySelector('.ai[data-ai="' + id + '"]');
+      var on = false;
+      var st = '확인 중';
+      if (state.acting && state.acting.ai === id) { st = '총괄'; on = true; }
+      else if (working[id]) { st = '작업 중'; on = true; }
+      else if (state.loaded) { st = '대기'; }
+      chip.classList.toggle('on', on);
+      chip.querySelector('.st').textContent = st;
+    }
+
+    if (!state.loaded) {
+      el('wait-count').textContent = '—';
+      el('going-count').textContent = '—';
+      el('done-count').textContent = '—';
+      el('mail-count').textContent = '—';
+      fillList(el('wait-list'), [], 'blocked');
+      el('wait-list').firstChild.textContent = '불러오는 중';
+      fillList(el('going-list'), [], 'going');
+      el('going-list').firstChild.textContent = '불러오는 중';
+    } else {
+      el('wait-count').textContent = state.blocked.length + '건';
+      el('going-count').textContent = state.inProgress.length + '건';
+      el('done-count').textContent = String(state.doneToday);
+      el('mail-count').textContent = state.unread === null ? '—' : String(state.unread);
+      fillList(el('wait-list'), state.blocked.slice(0, 4), 'blocked');
+      fillList(el('going-list'), state.inProgress.slice(0, 3), 'going');
+    }
+
+    if (state.error) el('status').textContent = state.error + ' · 잠시 뒤 다시 시도합니다';
+    else if (state.loaded) el('status').textContent = '마지막 갱신 ' + kstParts(new Date(state.at).toISOString()).time + ' KST · 30초마다 자동 갱신';
+  }
+
+  function load() {
+    if (loading) return Promise.resolve(false);
+    loading = true;
+    return Promise.all([
+      fetchJson('/api/handover'),
+      fetchJson('/api/commands?limit=15'),
+      fetchJson('/api/relay?status=unread')
+    ]).then(function (res) {
+      loading = false;
+      var h = res[0];
+      var c = res[1];
+      var r = res[2];
+      if (h.status === 401 || c.status === 401 || r.status === 401) {
+        setSignedOut(true);
+        render();
+        return false;
+      }
+      if (h.status === 0 && c.status === 0 && r.status === 0) {
+        state.error = '서버에 연결하지 못했습니다';
+        render();
+        return false;
+      }
+      state.error = '';
+      if (state.signedOut) setSignedOut(false);
+      apply(h, c, r);
+      state.loaded = !!((h.ok && h.data && h.data.packet) || state.loaded);
+      state.at = Date.now();
+      if (!state.loaded) state.error = '현황을 읽지 못했습니다';
+      render();
+      return true;
+    }, function () {
+      loading = false;
+      state.error = '서버에 연결하지 못했습니다';
+      render();
+      return false;
+    });
+  }
+
+  function toggleActing() {
+    if (!state.acting) { showToast('지금 총괄을 확인하지 못해 바꾸지 않았습니다', 2200); return; }
+    var turningOn = !state.acting.auto;
+    var body = turningOn ? { ai: null } : { ai: state.acting.ai };
+    showToast(turningOn ? '권한대행 ON 전환 중…' : '권한대행 OFF 전환 중…', 2000);
+    fetch('/api/agent/acting', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d || {} }; });
+    }).then(function (res) {
+      if (res.status === 401) { setSignedOut(true); return; }
+      if (!res.ok || res.data.error) { showToast('전환하지 못했습니다 · ' + (res.data.error || res.status), 2600); return; }
+      var who = NAMES[res.data.acting] || '';
+      showToast((res.data.auto ? '대행 ON · ' : '대행 OFF · ') + who, 2200);
+      load();
+    }).catch(function () { showToast('서버에 연결하지 못했습니다', 2200); });
+  }
+
+  function tick() { if (!document.hidden) load(); }
+
+  taps.acting = tapTwice(el('acting-btn'), toggleActing);
+  taps.refresh = tapTwice(el('refresh-btn'), function () {
+    load().then(function (okLoad) { if (okLoad) showToast('새로고침됨 · ' + kstNow(), 1800); });
+  });
+  taps.mail = tapTwice(el('mail-btn'), function () { openNew('/#/overview?wall=0'); });
+  taps.login = tapTwice(el('login-btn'), function () { openNew('/#/security?wall=0'); });
+
+  load();
+  setInterval(tick, EVERY);
+  document.addEventListener('visibilitychange', tick);
+})();
+</script>
+</body>
+</html>
