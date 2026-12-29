@@ -51,8 +51,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const { origin, pathname } = new URL(request.url)
   if (request.method !== 'GET' || origin !== self.location.origin || pathname.startsWith('/api/')) return
-  // 순수 고정 벽(wall.html)은 서비스 워커가 가로채지 않는다. 가로채면 /index.html 캐시에 벽 HTML이 덮어씌워진다.
-  if (pathname === '/wall.html') return
+  // 순수 고정 벽(/wall · /wall/ · /wall.html)은 서비스 워커가 가로채지 않는다. 가로채면 /index.html 캐시에 벽 HTML이 덮어씌워진다.
+  if (pathname === '/wall' || pathname === '/wall/' || pathname === '/wall.html') return
   if (request.mode === 'navigate') event.respondWith(networkFirst(event, '/index.html', { cache: 'no-store' }))
   else if (pathname.startsWith('/assets/')) event.respondWith(cacheFirst(event))
   else if (pathname === '/manifest.webmanifest' || pathname === '/favicon.svg' || pathname.startsWith('/icons/')) event.respondWith(networkFirst(event, request))
