@@ -200,7 +200,7 @@ describe('POST /api/command/mirror — KV·최근 보고·AI 업무 게시판·�
     // 3) /api/handover inProgress에 그 건이 들어간다
     const packet = await handoverPacketOf(env, Date.now())
     expect(packet.inProgress).toHaveLength(1)
-    expect(packet.inProgress[0]).toMatchObject({ id: 'ext:ironfront-v0.8.0', status: 'running', text: base.text, division: 'dev', tool: base.tool })
+    expect(packet.inProgress[0]).toMatchObject({ id: 'ext:ironfront-v0.8.0', status: 'running', by: 'pickle', text: base.text, division: 'dev', tool: base.tool })
     expect(packet.recentDone).toEqual([])
 
     // 4) 홈 ‘최근 보고’가 읽는 GET /api/commands에도 한 건

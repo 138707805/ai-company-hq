@@ -1070,8 +1070,8 @@ KV에 연결하면, 명령창을 열 때와 창 안에서 연결했을 때, 지�
 | --- | --- | --- |
 | `hq_list_commands` | 예 | 업무 지시(`action=instruct`)를 최신순으로. `limit` 1~20(기본 10), `status`, `pending` |
 | `hq_get_status` | 예 | 앱 버전, 지금 총괄(활성 대행자), 상태별 건수, 최근 보고 최대 5건 |
-| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령, 최근 완료·보류, 절대 금지선, 인수인계 메모, 미읽음 AI 간 쪽지 요약(`unreadRelay`) |
-| `hq_submit_report` | 아니오(삭제·결제·발송 없음) | 지시 id에 `running`·`done`·`blocked` 보고, `note`, `artifacts`(최대 8개, https 또는 같은 사이트 `/` 경로) |
+| `hq_get_handover` | 예 | 인수인계 패킷: 서열, 진행 중 명령(잡고 있는 AI `by`), 놓치기 쉬운 일(`attention`: 마감 3일 전후, 지시 기록 없이 바뀐 저장소, 3시간 넘게 그대로인 일, 완료로 적혔지만 제출이 남은 일, 3시간 넘게 답 없는 쪽지), 최근 완료·보류, 절대 금지선, 인수인계 메모, 미읽음 AI 간 쪽지 요약(`unreadRelay`) |
+| `hq_submit_report` | 아니오(삭제·결제·발송 없음) | 지시 id에 `running`·`done`·`blocked` 보고. 지시 id가 없는 새 일은 `ext:이름`과 `text`로 시작부터 기록합니다. 다른 AI가 3시간 안에 고친 진행 중인 일이면 `already_taken`으로 거절하고, 교대로 넘겨받을 때만 `takeover: true`. `note`, `artifacts`(최대 8개, https 또는 같은 사이트 `/` 경로) |
 | `hq_write_handoff` | 아니오(앞 메모를 바꿈) | 다음 AI에게 남기는 메모 `text`(2,000자까지). `POST /api/agent/note`와 같은 자리에 한 건만 남고, 바뀐 앞 메모는 `previous`로 돌려줍니다. 쓴 AI는 연결 키나 OAuth 앱 이름(ChatGPT·어사이드·클로드)으로 정하며, 알 수 없으면 거절합니다 |
 | `hq_relay_send` | 아니오(비서실 KV에만 저장) | 다른 AI나 모두에게 쪽지 한 건. `to`(pickle·claude·muse·dots·all, all은 전체 공지), `topic`(120자), `body`(2,000자), `needsReply`(기본 false). 보낸 AI는 연결로 정해지고 CEO 토큰이면 피클입니다 |
 | `hq_relay_inbox` | 예 | 내 앞으로 온 쪽지 최신순. `includeAll: true`면 전체 공지도 함께, `to: "all"`이면 전체 공지만. `status`(unread·read·done·all, 기본 unread), `limit` 1~20(기본 10). 다른 AI의 쪽지함은 CEO 토큰만 `to`로 고릅니다(기본 pickle) |

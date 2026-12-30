@@ -5,6 +5,7 @@ import { cleanRelayList, relaySummary, type RelayMessage } from '../../src/relay
 import { fakeD1 } from '../../src/test-d1'
 import { onRequest as hq, type Env } from './hq'
 import { run } from './live'
+import { sendRelay } from './relay'
 import { onRequest as mcp } from '../mcp'
 
 const ORIGIN = 'https://hq.example'
@@ -69,6 +70,16 @@ const callTool = async (name: string, args: Record<string, unknown> = {}, token:
   const data = await res.json()
   return { status: res.status, code: data.error?.code as number | undefined, isError: data.result?.isError as boolean | undefined, payload: data.result?.structuredContent, result: data.result }
 }
+
+it('50건을 넘으면 끝난 쪽지부터 빼고, 안 읽었거나 답을 기다리는 쪽지는 남긴다', async () => {
+  const note = (n: number, more: Partial<RelayMessage>): RelayMessage => ({ id: `n${n}`, from: 'pickle', to: 'claude', topic: `쪽지 ${n}`, body: '본문', needsReply: false, status: 'read', createdAt: new Date(NOW - (100 - n) * 60_000).toISOString(), ...more })
+  const list = Array.from({ length: 50 }, (_, n) => note(n, n === 0 ? { status: 'unread' } : n === 1 ? { needsReply: true } : {}))
+  store.set('hq:relay', JSON.stringify(list))
+  await sendRelay(env.HQ_KV!, { from: 'claude', to: 'pickle', topic: '새 쪽지', body: '본문', needsReply: false }, NOW)
+  const ids = JSON.parse(store.get('hq:relay')!).map((m: RelayMessage) => m.id)
+  expect(ids).toHaveLength(50)
+  expect(ids.slice(0, 3)).toEqual(['n0', 'n1', 'n3'])
+})
 
 describe('POST·GET·PATCH /api/relay — 쪽지 보내기·읽기·읽음/완료', () => {
   it('CEO 토큰으로 보내면 KV(hq:relay)에 unread로 저장되고, 받는 AI·상태로 거르고, PATCH로 read→done이 된다', async () => {

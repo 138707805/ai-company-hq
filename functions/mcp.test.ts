@@ -322,6 +322,43 @@ describe('도구: 보고 기록(hq_submit_report)', () => {
     expect(long.payload.command.status).toBe('done')
   })
 
+  it('지시 id가 없는 새 일은 text와 함께 시작부터 기록하고, 교대 패킷의 진행 중에 누가 잡고 있는지까지 실린다', async () => {
+    const { db, sqlite } = fakeD1()
+    sqlite.exec('CREATE TABLE items (key TEXT PRIMARY KEY, value TEXT, rev INTEGER NOT NULL)')
+    env = { ...env, HQ_DB: db }
+    const claude = await keyFor('claude')
+    const start = { id: 'ext:champ-training-v2', text: '챔피언 훈련 앱 고도화', status: 'running', note: '지금: 화면 고치기 / 다음: 시험' }
+    const res = await readTool(await callTool('hq_submit_report', start, claude))
+    expect(res.payload).toMatchObject({ ok: true, reportedBy: '클로드 듀엣', command: { id: start.id, status: 'running', by: 'claude', ai: ['claude'] } })
+    expect(sqlite.prepare("SELECT key FROM items WHERE key = 'command:ext:champ-training-v2'").all()).toHaveLength(1)
+    const packet = (await readTool(await callTool('hq_get_handover'))).payload
+    expect(packet.inProgress).toMatchObject([{ id: start.id, by: 'claude', text: start.text, note: expect.stringContaining('다음: 시험') }])
+    expect(packet.unreadRelay).toMatchObject({ count: 0 })
+    // 같은 id로 다시 불러도 한 건이고, 대표가 시킨 글은 바뀌지 않는다.
+    await callTool('hq_submit_report', { ...start, text: '다른 글', status: 'done' }, claude)
+    expect(log()).toMatchObject([{ id: start.id, text: start.text, status: 'done' }])
+    // ext: 모양이 아니거나 text가 없으면 만들지 않는다.
+    for (const bad of [{ id: 'champ', text: 'x', status: 'running' }, { id: 'ext:new', status: 'running' }, { id: 'ext:나쁜 이름', text: 'x', status: 'running' }]) expect((await readTool(await callTool('hq_submit_report', bad, claude))).payload.error).toBe('not_found')
+    expect(log()).toHaveLength(1)
+  })
+
+  it('다른 AI가 하고 있는 일은 겹쳐 시작하지 못하고, 교대로 넘겨받거나 3시간 넘게 멈췄으면 이어받는다', async () => {
+    env = { ...env, HQ_DB: fakeD1().db }
+    const [claude, dots] = [await keyFor('claude'), await keyFor('dots')]
+    const run = (more: object = {}, key = dots) => callTool('hq_submit_report', { id: 'i1', status: 'running', ...more }, key).then(readTool)
+    store.set('hq:commands', JSON.stringify([instruct('i1', '일')]))
+    expect((await run({ note: '1단계' }, claude)).payload.ok).toBe(true)
+    expect((await run({ note: '2단계' }, claude)).payload.ok).toBe(true) // 하던 AI는 계속 고친다.
+    const before = store.get('hq:commands')
+    const taken = await run()
+    expect(taken).toMatchObject({ isError: true, payload: { error: 'already_taken', by: 'claude' } })
+    expect(store.get('hq:commands')).toBe(before)
+    expect((await run({ takeover: true })).payload.command.by).toBe('dots')
+    expect((await run({}, claude)).payload.error).toBe('already_taken')
+    store.set('hq:commands', JSON.stringify([{ ...log()[0], updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString() }]))
+    expect((await run({}, claude)).payload.command.by).toBe('claude')
+  })
+
   it('AI 키(Bearer)로 부르면 그 AI가 보고한 것으로 남고 다녀간 시각(seen)이 찍힌다. CEO 토큰은 AI 키의 통로(/api/agent)에서 401이다', async () => {
     const { db, sqlite } = fakeD1()
     env = { ...env, HQ_DB: db }

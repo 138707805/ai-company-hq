@@ -1,8 +1,9 @@
 // 4각 교대근무 자동 인수인계 패킷. 피클 → 클로드 듀엣 → 뮤즈 → GPT 닷츠가 교대할 때 같은 공유 장부를 본다.
 // 서버(GET /api/handover, MCP hq_get_handover)와 앱의 ‘인수인계 패킷’ 미리보기가 이 함수 하나를 함께 쓴다.
 // 개인 현황(personal)과 비밀값은 만들지 않는다. 넘기는 기록은 명령·운영 모드·인수인계 메모뿐이다.
-import { RANKS, type LeadId } from './agents'
+import { RANKS, isTaskAi, type LeadId } from './agents'
 import { MODES, isMode, modeOf, type ModeId } from './data'
+import { attentionOf } from './attention'
 import { cleanNote, cleanText, isRecord, kstMinute } from './logic'
 
 /** 절대 금지선. 4순위까지 모든 교대 AI가 지키는 공통 경계다. */
@@ -26,6 +27,8 @@ export interface PacketCommand {
   at: string
   text: string
   status: 'queued' | 'running' | 'done' | 'blocked' | 'cancelled' | 'rejected'
+  /** 지금 이 일을 잡고 있는 AI(진행 중으로 적은 쪽) */
+  by?: string
   division?: string
   tool?: string
   ai?: string[]
@@ -57,6 +60,8 @@ export interface HandoverPacket {
   note: string | null
   /** 교대 시 먼저 볼 일 한 줄 */
   firstStep: string
+  /** 교대 때 놓치기 쉬운 일(마감·기록 없는 작업·멈춘 일·답 없는 쪽지). 없으면 빈 배열. */
+  attention: string[]
   /** v2.26.5: 최근 GitHub 머지·PR·테스트·배포(최신 5건, D1 events). 없으면 빈 배열. */
   github: PacketEvent[]
   /** v2.26.5: 패킷 한 번만 읽어도 ‘지금 끝난 일 / 진행 중 / 주의·금지’를 착각하지 않게 정리한 한눈 요약 */
@@ -111,6 +116,7 @@ export function packetCommand(raw: unknown): PacketCommand | null {
     at,
     text,
     status,
+    ...(status === 'running' && isTaskAi(raw.by) && { by: raw.by }),
     ...(division && { division }),
     ...(tool && { tool }),
     ...(ai.length && { ai }),
@@ -141,6 +147,8 @@ export function buildHandoverPacket({
   handoff,
   note,
   github,
+  relay,
+  repos,
   now,
   version = PACKET_VERSION,
 }: {
@@ -151,6 +159,8 @@ export function buildHandoverPacket({
   note?: string | null
   /** v2.26.5: D1 events에서 읽은 최근 GitHub 소식(최신순) */
   github?: unknown
+  relay?: Parameters<typeof attentionOf>[0]['relay']
+  repos?: Parameters<typeof attentionOf>[0]['repos']
   now: number
   version?: number
 }): HandoverPacket {
@@ -199,6 +209,7 @@ export function buildHandoverPacket({
     handoff: cleanHandoff,
     note: cleanNote || null,
     firstStep,
+    attention: attentionOf({ commands, relay, repos, now }),
     github: events,
     briefing,
   }

@@ -66,6 +66,17 @@ export default function HandoverPacketCard({ state, now, kv, setKv }: Pick<ViewP
       <ul className="orders" aria-label="진행 중 명령">
         {packet.inProgress.length ? packet.inProgress.slice(0, 3).map(line) : <li><div><small>진행 중 명령 없음</small></div></li>}
       </ul>
+      {!!packet.attention?.length && (
+        <ul className="orders" aria-label="놓치기 쉬운 일">
+          {packet.attention.map((a) => (
+            <li key={a}>
+              <div>
+                <small>{a}</small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="note">
         최근 완료 {packet.recentDone.length}건 · 최근 보류 {packet.recentBlocked.length}건
         {packet.handoff && ` · 인수인계 메모: ${packet.handoff.text}`}
