@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+
+// 기본 1초는 시험 여러 개가 함께 돌아 컴퓨터가 바쁠 때 첫 로그인 화면을 그리는 시간(최대 2.6초)보다 짧다. 늦게 와도 맞는지만 보고, 끝내 안 오면 그대로 실패한다.
+configure({ asyncUtilTimeout: 4000 })
 
 // jsdom에는 모달 dialog 동작이 없어 열림 상태만 흉내 낸다. 초점 이동은 E2E에서 확인한다.
 if (typeof document !== 'undefined') {
