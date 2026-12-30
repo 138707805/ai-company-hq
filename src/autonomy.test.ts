@@ -81,7 +81,7 @@ describe('3색 자율 판단 규칙', () => {
     expect(policy.tiers.map((t) => t.id)).toEqual(['green', 'yellow', 'red'])
     expect(policy.gate).toContain('권한대행 ON')
     expect(policy.intentPrinciples).toEqual([...INTENT_PRINCIPLES])
-    expect(policy.intentPrinciples.length).toBe(8)
+    expect(policy.intentPrinciples.length).toBe(9)
   })
 })
 

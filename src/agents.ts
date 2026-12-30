@@ -57,6 +57,7 @@ export const isHandoff = (v: unknown): v is Handoff => isRecord(v) && isAssistan
 export const WORK_RULES = [
   '개발 위임: 총괄, 특히 피클은 일을 나누고 확인·보고만 하며, 실제 작업은 다른 AI에게, 큰 코드·앱 작업은 클로드 코드에 맡긴다',
   '막히면 넘기기: 맡길 창을 못 쓰면 직접 하지 말고 다음 순위 AI에게 넘긴다',
+  '시작할 때 기록: 새 일이나 방향 변경을 받으면 손대기 전에 진행 중(running)으로 대표가 시킨 것·지금 단계·다음 단계를 남기고, 단계가 바뀔 때마다 고친다. 끝났다는 기록에는 확인한 근거를, 제출·승인이 남은 일은 완료가 아니라 보류로 적는다',
   '토큰 아끼기: 총괄, 특히 피클은 토큰을 최소한만 써서 끝까지 남고, 바닥나기 전에 인수인계 메모를 남기고 교대한다',
 ] as const
 export const ORDER = RANKS.map((a) => a.name).join(' → ')

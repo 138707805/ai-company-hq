@@ -296,7 +296,7 @@ describe('무인 진입(auto) 훅과 인수인계 노출', () => {
     expect(data.packet.kind).toBe('handover-packet')
     expect(data.autonomyPolicy.tiers.map((t: { id: string }) => t.id)).toEqual(['green', 'yellow', 'red'])
     expect(data.autonomyPolicy.gate).toContain('권한대행 ON')
-    expect(data.intentPrinciples).toHaveLength(8)
+    expect(data.intentPrinciples).toHaveLength(9)
     expect(data.recentDecisions).toHaveLength(2)
     expect(data.recentDecisions[0]).toMatchObject({ tier: 'green', actionTaken: expect.any(String), result: expect.any(String) })
     expect(data.recentDecisions.some((d: { source: string }) => d.source === 'test')).toBe(false)
