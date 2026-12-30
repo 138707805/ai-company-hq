@@ -32,6 +32,7 @@ describe('허용 목록(src/media.ts)', () => {
 
 describe('GET /api/artifact/media — 같은 사이트 영상 스트림', () => {
   it('로그인(CEO 토큰·30일 쿠키) 없이는 401, 모르는 파일은 404, 다른 메서드는 405', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(8), { status: 200, headers: { 'Content-Type': 'video/mp4' } })))
     expect((await call()).status).toBe(401)
     expect((await call({ headers: { Authorization: 'Bearer wrong' } })).status).toBe(401)
     expect((await call({ headers: { Authorization: `Bearer ${SECRET}` } })).status).toBe(200)

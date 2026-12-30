@@ -73,7 +73,7 @@ const handover = async () => {
 }
 
 describe('무인 폴백 게이트 — 피클이 살아 있으면 가만히 있는다', () => {
-  it('신호가 25분 안이면 아무것도 하지 않고 AI도 부르지 않는다(확인 시각만 남긴다)', async () => {
+  it('신호가 20분 안이면 아무것도 하지 않고 AI도 부르지 않는다(확인 시각만 남긴다)', async () => {
     touch('pickle', 1 * MIN)
     touch('claude', 30 * MIN)
     seedRelay([msg('m1', 'pickle', 'claude')])
@@ -111,7 +111,7 @@ describe('무인 폴백 게이트 — 피클이 살아 있으면 가만히 있�
 
 describe('피클 부재 — 실제로 0원 AI로 일하고 KV · /api/relay에 남긴다', () => {
   it('인수인계 경보 → 미읽음 쪽지 요약·분류 → 대기 지시 초안 → 마감 경보를 한 바퀴에 처리한다', async () => {
-    touch('pickle', 30 * MIN) // 30분째 신호 없음 (기준 25분)
+    touch('pickle', 30 * MIN) // 30분째 신호 없음 (기준 20분)
     touch('claude', 2 * MIN) // 듀엣이 2분 전 다녀감 → 지금 총괄
     seedRelay([
       msg('m1', 'pickle', 'claude'),
@@ -241,8 +241,8 @@ describe('피클 부재 — 실제로 0원 AI로 일하고 KV · /api/relay에 �
     expect(stateOf().episode?.radarAt).toBe(iso(NOW + FAILOVER_RADAR_EVERY_MS))
   })
 
-  it('피클 침묵이 25분 전이라도 총괄이 이미 듀엣으로 넘어갔으면(15분 기준) 그때부터 깨어난다', async () => {
-    touch('pickle', 20 * MIN) // 15분 기준으로는 끊김, 25분 기준으로는 아직
+  it('피클 침묵이 20분 전이라도 총괄이 이미 듀엣으로 넘어갔으면(15분 기준) 그때부터 깨어난다', async () => {
+    touch('pickle', 17 * MIN) // 15분 기준으로는 끊김, 20분 기준으로는 아직
     touch('claude', 2 * MIN) // 듀엣이 살아 있어 지금 총괄이 듀엣으로 넘어간 상태
     seedRelay([msg('m1', 'pickle', 'claude')])
     const out = await runFailover(env, NOW)
@@ -250,7 +250,7 @@ describe('피클 부재 — 실제로 0원 AI로 일하고 KV · /api/relay에 �
     expect(out.run).toMatchObject({ trigger: 'auto', acting: 'claude', ok: true, processed: { relay: 1, commands: 0, radar: 0, alert: 1 } })
     const alert = relaySaved().find((m) => m.from === RELAY_SYSTEM_ID)
     expect(alert?.topic).toContain('피클 신호 끊김')
-    expect(alert?.body).toContain('20분째')
+    expect(alert?.body).toContain('17분째')
   })
 
   it('현황(hq:state)이 없으면 마감 경보를 지어내지 않는다', async () => {
@@ -307,11 +307,11 @@ describe('강제 시험(force)과 피클 복귀', () => {
 })
 
 describe('상태 API · 알람 Worker /run-now', () => {
-  it('GET /api/handover에 failover 상태(기준 25분 · 5분 점검 · 마지막 실행 · 처리 건수)가 실리고 비밀값은 없다', async () => {
+  it('GET /api/handover에 failover 상태(기준 20분 · 5분 점검 · 마지막 실행 · 처리 건수)가 실리고 비밀값은 없다', async () => {
     touch('pickle', 1 * MIN)
     const before = await handover()
     expect(before.status).toBe(200)
-    expect(before.data.failover).toMatchObject({ engine: 'unattended-failover', thresholdMinutes: 25, checkEveryMinutes: 5, active: false, last: null, checkedAt: null })
+    expect(before.data.failover).toMatchObject({ engine: 'unattended-failover', thresholdMinutes: 20, checkEveryMinutes: 5, active: false, last: null, checkedAt: null })
     expect(JSON.stringify(before.data)).not.toContain(TOKEN)
 
     touch('pickle', 30 * MIN)

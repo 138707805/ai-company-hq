@@ -6,8 +6,8 @@ import { isRecord } from './logic'
 
 /** KV 한 칸에 마지막 점검·부재 구간·지난 실행·처리한 id를 둔다. */
 export const FAILOVER_KEY = 'hq:failover'
-/** 피클의 마지막 신호로부터 이만큼 지나면 무인 폴백이 깨어난다. */
-export const FAILOVER_AFTER_MS = 25 * 60_000
+/** 피클의 마지막 신호로부터 이만큼 지나면 무인 폴백이 깨어난다. 5분 알람을 더해도 25분 안이라, 한 번 거절돼도 30분 안에 듀엣을 깨운다. */
+export const FAILOVER_AFTER_MS = 20 * 60_000
 /** 알람 Worker가 깨어나는 주기(분). worker/index.ts의 nextWake와 같은 폭이다. */
 export const FAILOVER_EVERY_MINUTES = 5
 /** 확인 시각(checkedAt)을 KV에 다시 적는 최소 간격. 아무 일이 없을 때 KV 쓰기를 아낀다. */
@@ -37,6 +37,8 @@ export interface FailoverProcessed {
   radar: number
   /** 인수인계 경보를 남긴 횟수 */
   alert: number
+  /** 클로드 듀엣의 예약을 실행시킨 횟수 */
+  wake: number
 }
 
 export interface FailoverRun {
@@ -84,7 +86,7 @@ const stampOrNull = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date
 function cleanCounts(v: unknown): FailoverProcessed {
   const r = isRecord(v) ? v : {}
   const n = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 100 ? x : 0)
-  return { relay: n(r.relay), commands: n(r.commands), radar: n(r.radar), alert: n(r.alert) }
+  return { relay: n(r.relay), commands: n(r.commands), radar: n(r.radar), alert: n(r.alert), wake: n(r.wake) }
 }
 
 /** KV에서 읽은 실행 기록 한 건을 믿을 수 있는 모양만 남긴다. 깨진 값이면 null. */

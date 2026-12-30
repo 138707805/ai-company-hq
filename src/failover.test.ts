@@ -22,7 +22,7 @@ const run = (more: Partial<FailoverRun> = {}): FailoverRun => ({
   by: 'workers-ai',
   acting: 'claude',
   ms: 120,
-  processed: { relay: 3, commands: 1, radar: 1, alert: 1 },
+  processed: { relay: 3, commands: 1, radar: 1, alert: 1, wake: 0 },
   ...more,
 })
 const hhmm = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(11, 16)
@@ -37,8 +37,8 @@ describe('무인 폴백 상태 정리·보기', () => {
     expect(cleanFailoverRun({ ...run(), at: 'not-a-date' })).toBeNull()
     expect(cleanFailoverRun({ ...run(), by: 'openai-paid' })).toMatchObject({ by: 'none' })
     expect(cleanFailoverRun({ ...run(), trigger: 'hack' })).toMatchObject({ trigger: 'auto' })
-    expect(cleanFailoverRun({ ...run(), processed: { relay: -1, commands: 999, radar: 'x', alert: 2 } })).toMatchObject({
-      processed: { relay: 0, commands: 0, radar: 0, alert: 2 },
+    expect(cleanFailoverRun({ ...run(), processed: { relay: -1, commands: 999, radar: 'x', alert: 2, wake: 1 } })).toMatchObject({
+      processed: { relay: 0, commands: 0, radar: 0, alert: 2, wake: 1 },
     })
     expect(cleanFailoverRun({ ...run(), ok: 'yes' })).toMatchObject({ ok: false })
     expect(cleanFailoverRun({ ...run(), messageIds: ['a', 3, 'b'] })).toMatchObject({ messageIds: ['a', 'b'] })
@@ -59,7 +59,7 @@ describe('무인 폴백 상태 정리·보기', () => {
     expect(state.handledCommands).toEqual([])
   })
 
-  it('상태 보기: 기준 25분 · 5분 점검 · 강제 시험 구간은 active로 세지 않는다', () => {
+  it('상태 보기: 기준 20분 · 5분 점검 · 강제 시험 구간은 active로 세지 않는다', () => {
     expect(failoverStatusOf(emptyFailoverState())).toMatchObject({
       engine: 'unattended-failover',
       thresholdMinutes: FAILOVER_AFTER_MS / 60_000,
@@ -68,7 +68,7 @@ describe('무인 폴백 상태 정리·보기', () => {
       last: null,
       checkedAt: null,
     })
-    expect(FAILOVER_AFTER_MS).toBe(25 * 60_000)
+    expect(FAILOVER_AFTER_MS).toBe(20 * 60_000)
     expect(FAILOVER_KEY).toBe('hq:failover')
     const real = failoverStatusOf(cleanFailoverState({ episode: { startedAt: AT, alertedAt: AT, radarAt: null }, last: run() }))
     expect(real).toMatchObject({ active: true, handoffAlertAt: AT, last: { ok: true, processed: { relay: 3, commands: 1, radar: 1, alert: 1 } } })

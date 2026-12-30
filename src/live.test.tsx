@@ -366,7 +366,8 @@ describe('실시간 연결', () => {
     await wait(30_000)
     // v2.26.0: 자동 복귀는 5분 쿨다운으로 바로 되돌리지 않는다(핑퐁 방지).
     expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('클로드 듀엣 (2순위) · 자동 복귀 ON')
-    await wait(5 * 60_000)
+    // 답을 받기 전에 온 차례는 화면이 건너뛰므로, 5분을 한 번에 돌리지 않고 30초마다 답을 받는다.
+    for (let i = 0; i < 10; i++) await wait(30_000)
     await waitFor(() => expect(now().getByText(/^지금 총괄:/)).toHaveTextContent('피클 (1순위) · 자동 복귀 ON'))
     expect(log()[0]).toMatch(/^듀엣 → 피클 · 자동 복귀 · 15:0\d KST/)
 
