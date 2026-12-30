@@ -69,7 +69,7 @@ async function start(kv: KV, db: DB, duties: Duty[], now: number): Promise<numbe
 
 /**
  * 한 번 깨어나서 하는 일: 시각이 된 일을 지시로 만들고, 24시간 무인 폴백 엔진을 돌린다(대기 지시 자율 판단 포함).
- * 피클이 25분 넘게 끊겼거나 지금 총괄이 피클이 아니면 0원 AI로 쪽지 요약·대기 지시 초안·마감 경보를 처리한다. 밖으로 보내거나 지우지 않는다.
+ * 피클이 20분 넘게 끊겼거나 지금 총괄이 피클이 아니면 0원 AI로 쪽지 요약·대기 지시 초안·마감 경보를 처리한다. 밖으로 보내거나 지우지 않는다.
  */
 export async function wake(env: Env, now: number): Promise<WakeLog | null> {
   const { HQ_KV: kv, HQ_DB: db } = env

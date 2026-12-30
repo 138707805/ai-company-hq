@@ -73,6 +73,9 @@ export interface Env {
   GROQ_API_KEY?: string
   OPENROUTER_API_KEY?: string
   GAMMA_API_KEY?: string
+  /** 피클이 끊겼을 때 클로드 듀엣의 예약을 바로 실행시키는 주소와 토큰. 알람 Worker(worker/)에만 넣는 선택 비밀값이고, 하나라도 없으면 부르지 않는다. */
+  DUET_WAKE_URL?: string
+  DUET_WAKE_TOKEN?: string
 }
 
 export const COMMANDS = 'hq:commands'

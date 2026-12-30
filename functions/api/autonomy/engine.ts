@@ -83,7 +83,7 @@ export interface DelegationState {
   auto: boolean
   acting: LeadId
   pickleAlive: boolean
-  /** 피클이 마지막으로 다녀간 시각(ISO). 없으면 null. 무인 폴백의 25분 기준이 이 값이다. */
+  /** 피클이 마지막으로 다녀간 시각(ISO). 없으면 null. 무인 폴백의 20분 기준이 이 값이다. */
   pickleSeen: string | null
   failover: boolean
   reason?: 'delegation_off'
