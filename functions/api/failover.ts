@@ -127,6 +127,7 @@ function handoffBody(packet: Awaited<ReturnType<typeof handoverPacketOf>>, opts:
   if (packet.inProgress.length) lines.push(`진행 중 ${packet.inProgress.length}건: ${packet.inProgress.slice(0, 4).map(cmd).join(' | ')}`)
   else lines.push('진행 중인 지시 0건')
   if (packet.recentBlocked.length) lines.push(`보류 ${packet.recentBlocked.length}건(대표 승인 대기): ${packet.recentBlocked.slice(0, 3).map(cmd).join(' | ')}`)
+  if (packet.attention.length) lines.push(`놓치기 쉬운 일: ${packet.attention.slice(0, 5).join(' | ')}`)
   if (packet.handoff) lines.push(`인수인계 메모(${packet.handoff.ai} · ${packet.handoff.at}): ${cleanText(packet.handoff.text.replace(/\n+/g, ' / '), 400)}`)
   if (packet.note) lines.push(`공유 메모: ${cleanText(packet.note.replace(/\n+/g, ' / '), 200)}`)
   lines.push('이어받기(인수인계 패킷): GET /api/handover 또는 MCP hq_get_handover → packet.briefing, hq_list_commands로 맡은 지시 확인. 외부 발송·결제·전화·삭제·최종 제출은 대표 승인 전 금지.')

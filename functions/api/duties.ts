@@ -9,7 +9,7 @@ import { stable } from '../../src/live'
 import { cleanText, isRecord, kstDate } from '../../src/logic'
 import { withSenderPrefix } from '../../src/sender'
 import { runFailover } from './failover'
-import { COMMANDS, MAX_COMMANDS, accept, authorize, json, read, serve, type Env, type KV } from './hq'
+import { COMMANDS, MAX_COMMANDS, accept, authorize, json, read, refreshRepos, serve, type Env, type KV } from './hq'
 
 /** 만든 지시를 맡을 AI. 웹을 깊이 찾는 일은 앱이 못 하므로 MCP hq_list_commands로 지시를 받아 가는 클로드 듀엣에게 맡긴다. */
 const WORKER_AI: TaskAi = 'claude'
@@ -77,6 +77,7 @@ export async function wake(env: Env, now: number): Promise<WakeLog | null> {
   const { on, duties } = await load(db)
   if (!on) return null
   const started = await start(kv, db, duties, now)
+  await refreshRepos(env, kv, now).catch(() => undefined) // 못 받아도 앞의 스냅샷으로 이어 간다.
   const outcome = await runFailover(env, now)
   const log = { at: new Date(now).toISOString(), started, judged: outcome.judged }
   await save(db, 'last', log)

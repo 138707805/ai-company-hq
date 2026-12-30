@@ -5,7 +5,7 @@ import { DUTY_MAX, type DutyView } from '../../src/duties'
 import { Waker, nextWake } from '../../worker/index'
 import { onRequest as mcp } from '../mcp'
 import { onRequest, wake } from './duties'
-import { COMMANDS } from './hq'
+import { COMMANDS, handoverPacketOf } from './hq'
 import { run, type LiveEnv } from './live'
 
 const TOKEN = 'test-only-value'
@@ -43,11 +43,13 @@ beforeEach(async () => {
   sqlite = d1.sqlite
   await run(d1.db)
   aiRun = vi.fn(async () => ({ response: '초안입니다.' }))
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(String(url).includes('/users/') ? [{ name: 'champ-training', html_url: 'https://github.com/138707805/champ-training', pushed_at: '2026-12-29T23:30:00Z' }] : { items: [] })))
   env = { CEO_TOKEN: TOKEN, HQ_DB: d1.db, HQ_KV: { get: async (k) => store.get(k) ?? null, put: async (k, v) => void (puts++, store.set(k, v)) }, AI: { run: aiRun as never } }
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('되풀이할 일', () => {
@@ -66,6 +68,15 @@ describe('되풀이할 일', () => {
     expect(saved()).toHaveLength(1)
     await wake(env, at('09:05') + 86_400_000)
     expect(saved()).toHaveLength(2)
+  })
+
+  it('화면을 열지 않아도 한 시간에 한 번 저장소를 새로 보고, 기록 없는 작업을 교대 패킷에 싣는다', async () => {
+    await add('공개 소식 찾아 정리하기', 23)
+    for (const time of ['08:30', '08:35', '09:25']) await wake(env, at(time))
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('api.github.com/users/'))).toHaveLength(1)
+    expect((await handoverPacketOf(env, at('09:25'))).attention).toEqual(['기록 없는 작업: champ-training 저장소가 2026-12-30 08:30 KST에 바뀌었는데 지시 기록이 없음'])
+    await wake(env, at('09:30'))
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('api.github.com/users/'))).toHaveLength(2)
   })
 
   it('두 번이 한꺼번에 깨어나도 하나만 만든다', async () => {

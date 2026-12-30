@@ -31,7 +31,8 @@ import { memoOf, senderOf, withSenderPrefix } from '../../src/sender'
 import { GEMINI_CHAT_MODEL, GROQ_MODELS, OPENROUTER_FREE_MODELS, isFreeOpenRouterModel, type ChatProvider, type ProviderStatus } from '../../src/providers'
 import { pushAll, APP, noticeTitle } from './notify'
 import { decisionView, handoverAutonomyOf, notifyUrgent, scheduleAutonomyArrival, urgentIntake } from './autonomy/engine'
-import { relayAck, relayGet, relayPost, relaySummaryOf } from './relay'
+import { relaySummary, type RelayMessage } from '../../src/relayBridge'
+import { loadRelay, relayAck, relayGet, relayPost } from './relay'
 import { failoverStatusView } from './failover'
 
 export interface KV {
@@ -636,7 +637,7 @@ const UPSERT_ITEM = `INSERT INTO items (key, value, rev) SELECT ?1, ?2, (SELECT 
   ON CONFLICT (key) DO UPDATE SET value = excluded.value, rev = excluded.rev`
 
 /** 게시판이 읽는 모양(Command)으로 command:<id> 항목을 맞춘다. done은 status로 정해진다. */
-async function boardCommand(db: DB, entry: Record<string, unknown>, status: string): Promise<void> {
+export async function boardCommand(db: DB, entry: Record<string, unknown>, status: string): Promise<void> {
   const id = cleanText(entry.id, 80)
   if (!id) return
   const ai = (Array.isArray(entry.ai) ? entry.ai.find(isTaskAi) : undefined) ?? 'pickle'
@@ -737,6 +738,7 @@ export async function mirrorCommand(request: Request, env: Env, later?: Later): 
     }
     list.push(entry)
   }
+  if (status === 'running') entry.by = 'pickle' // CEO 토큰으로 부르는 것은 피클이다.
   const finalStatus = status ?? (typeof entry.status === 'string' && STATUSES.includes(entry.status) ? entry.status : 'queued')
   // 게시판 항목을 먼저 맞춰 둬야 syncBoard가 KV 지시를 찾아 relay·report를 함께 고친다.
   if (env.HQ_DB) await boardCommand(env.HQ_DB, entry, finalStatus).catch(() => {})
@@ -897,9 +899,17 @@ async function lastActing(db: DB, fallback: LeadId): Promise<LeadId> {
  * v2.26.5: 폴링·외부 AI가 되풀이 부르는 STATE·공유 메모·판단 기록은 60초 인스턴스 캐시에서 읽어 KV 읽기를 줄이고,
  *          briefing(한눈 요약)·github(최근 머지/PR/배포)을 함께 싣는다.
  */
-export async function handoverPacketOf(env: Env, now: number): Promise<HandoverPacket> {
+export async function handoverPacketOf(env: Env, now: number, relay?: RelayMessage[]): Promise<HandoverPacket> {
   const kv = env.HQ_KV
-  const [log, saved, ledger] = kv ? await Promise.all([read(kv, COMMANDS), readShared(kv, STATE, now).catch(() => null), readShared(kv, PACKET_KEY, now).catch(() => null)]) : [null, null, null]
+  const [log, saved, ledger, notes, repos] = kv
+    ? await Promise.all([
+        read(kv, COMMANDS),
+        readShared(kv, STATE, now).catch(() => null),
+        readShared(kv, PACKET_KEY, now).catch(() => null),
+        relay ?? loadRelay(kv).catch(() => []),
+        readShared(kv, REPOS_KEY, now).then(repoCacheOf, () => null),
+      ])
+    : [null, null, null, [], null]
   const mode = isRecord(saved) && isMode(saved.mode) ? saved.mode : MODES[0].id
   let acting: { ai: LeadId; name: string; auto: boolean } | null = null
   let handoff: { ai: string; at: string; text: string } | null = null
@@ -940,7 +950,7 @@ export async function handoverPacketOf(env: Env, now: number): Promise<HandoverP
     }
   }
   const note = isRecord(ledger) && typeof ledger.note === 'string' ? ledger.note : null
-  return buildHandoverPacket({ commands: log, mode, acting, handoff, note, github, now })
+  return buildHandoverPacket({ commands: log, mode, acting, handoff, note, github, relay: notes, repos, now })
 }
 
 /**
@@ -976,11 +986,12 @@ async function handoverGet(request: Request, env: Env): Promise<Response> {
   const now = Date.now()
   const allowed = await handoverAllowed(request, env, now)
   if (allowed instanceof Response) return allowed
+  const relay = await loadRelay(allowed.kv).catch(() => [])
   return json({
     configured: true,
-    packet: await handoverPacketOf(env, now),
+    packet: await handoverPacketOf(env, now, relay),
     ...(await handoverAutonomyOf(allowed.kv, now)),
-    unreadRelay: await relaySummaryOf(allowed.kv, allowed.caller),
+    unreadRelay: relaySummary(relay, allowed.caller),
     failover: await failoverStatusView(allowed.kv, now),
   })
 }
@@ -1010,20 +1021,8 @@ function repoFromCache(cache: RepoCache, stale: boolean, extra: Record<string, u
   return { configured: true, ...board, cached: true, stale, updatedAt: new Date(fetchedAt).toISOString(), ...extra }
 }
 
-/**
- * GET /api/repos. 인증 필수, 읽기 전용. @138707805 전체 공개 저장소(활성/휴면/보관·최근 push·열린 PR)를 0원 GitHub REST API로 조회한다.
- * 마지막 성공 응답을 KV(hq:repos:cache)에 남겨 60분 안에는 GitHub를 다시 부르지 않고, ?refresh=1이면 강제로 다시 부른다.
- * GitHub가 403/429·오류·연결 실패로 답해도 이전 성공 스냅샷이 있으면 HTTP 200과 stale: true, rateLimited, retryAt, updatedAt으로 정직하게 보여 준다.
- * 성공 스냅샷조차 없을 때만 실패 사유를 그대로 적는다. 비밀값은 응답·캐시에 담지 않는다.
- */
-async function reposGet(request: Request, env: Env): Promise<Response> {
-  const now = Date.now()
-  const allowed = await authorize(request, env, now)
-  if (allowed instanceof Response) return allowed
-  const { kv } = allowed
-  const refresh = new URL(request.url).searchParams.get('refresh') === '1'
-  const cached = repoCacheOf(await read(kv, REPOS_KEY).catch(() => null))
-  if (cached && !refresh && now - cached.fetchedAt < REPO_CACHE_MINUTES * 60_000) return json(repoFromCache(cached, false))
+/** GitHub에서 저장소 현황을 새로 받아 KV에 남긴다. 실패하면 앞의 스냅샷은 그대로 두고 까닭만 돌려준다. */
+async function fetchRepos(env: Env, kv: KV, now: number): Promise<{ board: RepoBoard | null; failure: RepoFailure | null }> {
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'beomyong-hq-repos/1.0', 'X-GitHub-Api-Version': '2022-11-28' }
   if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`
   let board: RepoBoard | null = null
@@ -1046,10 +1045,34 @@ async function reposGet(request: Request, env: Env): Promise<Response> {
       }
       board = { ok: true, at: new Date(now).toISOString(), owner: GITHUB_OWNER, cached: false, ...summarizeRepos(rawRepos, rawPrs, now), ...(prNote && { prNote }) }
       await kv.put(REPOS_KEY, JSON.stringify({ fetchedAt: now, ...board }), { expirationTtl: REPOS_CACHE_TTL_SECONDS }).catch(() => {})
+      rememberShared(kv, REPOS_KEY, { fetchedAt: now, ...board }, now)
     }
   } catch {
     failure = { ok: false, error: 'network', message: 'GitHub에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }
   }
+  return { board, failure }
+}
+/** 5분 알람이 부른다. 스냅샷이 60분을 넘겼을 때만 새로 받아, 화면을 열지 않아도 교대 패킷이 최근 push를 알게 한다. */
+export async function refreshRepos(env: Env, kv: KV, now: number): Promise<void> {
+  const cached = repoCacheOf(await read(kv, REPOS_KEY).catch(() => null))
+  if (!cached || now - cached.fetchedAt >= REPO_CACHE_MINUTES * 60_000) await fetchRepos(env, kv, now)
+}
+
+/**
+ * GET /api/repos. 인증 필수, 읽기 전용. @138707805 전체 공개 저장소(활성/휴면/보관·최근 push·열린 PR)를 0원 GitHub REST API로 조회한다.
+ * 마지막 성공 응답을 KV(hq:repos:cache)에 남겨 60분 안에는 GitHub를 다시 부르지 않고, ?refresh=1이면 강제로 다시 부른다.
+ * GitHub가 403/429·오류·연결 실패로 답해도 이전 성공 스냅샷이 있으면 HTTP 200과 stale: true, rateLimited, retryAt, updatedAt으로 정직하게 보여 준다.
+ * 성공 스냅샷조차 없을 때만 실패 사유를 그대로 적는다. 비밀값은 응답·캐시에 담지 않는다.
+ */
+async function reposGet(request: Request, env: Env): Promise<Response> {
+  const now = Date.now()
+  const allowed = await authorize(request, env, now)
+  if (allowed instanceof Response) return allowed
+  const { kv } = allowed
+  const refresh = new URL(request.url).searchParams.get('refresh') === '1'
+  const cached = repoCacheOf(await read(kv, REPOS_KEY).catch(() => null))
+  if (cached && !refresh && now - cached.fetchedAt < REPO_CACHE_MINUTES * 60_000) return json(repoFromCache(cached, false))
+  const { board, failure } = await fetchRepos(env, kv, now)
   if (board) return json({ configured: true, ...board, stale: false, updatedAt: board.at })
   // 이전 성공 스냅샷이 있으면 403·한도 화면 대신 정직한 stale 캐시를 보여 준다.
   if (cached && failure) {

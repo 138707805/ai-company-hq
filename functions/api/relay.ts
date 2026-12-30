@@ -32,9 +32,10 @@ export async function loadRelay(kv: KV): Promise<RelayMessage[]> {
   return cleanRelayList(await read(kv, RELAY_KEY))
 }
 
-/** 최근 50건만 남겨 저장한다. */
+/** 최근 50건만 남겨 저장한다. 넘치면 이미 읽고 끝난 쪽지부터 빼, 안 읽었거나 답을 기다리는 쪽지가 먼저 사라지지 않게 한다. */
 async function saveRelay(kv: KV, list: RelayMessage[]): Promise<RelayMessage[]> {
-  const capped = list.slice(-RELAY_MAX)
+  let over = list.length - RELAY_MAX
+  const capped = list.filter((m) => m.status === 'unread' || (m.needsReply && m.status !== 'done') || over-- <= 0).slice(-RELAY_MAX)
   await kv.put(RELAY_KEY, JSON.stringify(capped))
   return capped
 }
@@ -95,14 +96,6 @@ export async function relayInbox(
     .filter((m) => (!opts.from || m.from === opts.from) && (!opts.status || opts.status === 'all' || m.status === opts.status))
     .slice(0, limit)
   return { messages, unread: relaySummary(list, opts.to, opts.includeAll) }
-}
-
-/**
- * GET /api/handover에 얹는 미읽음 요약. 교대 직전에 보낸 쪽지를 놓치지 않게 60초 캐시를 거치지 않고 매번 KV에서 새로 읽는다.
- */
-export async function relaySummaryOf(kv: KV | undefined | null, to: LeadId | null): Promise<RelaySummary> {
-  if (!kv) return { count: 0, total: 0, latest: [] }
-  return relaySummary(cleanRelayList(await read(kv, RELAY_KEY)), to)
 }
 
 /**

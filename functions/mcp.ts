@@ -5,14 +5,15 @@ import pkg from '../package.json'
 import { actingOf, type Heartbeat } from '../src/acting'
 import { MCP_AIS, aiName, isAssistant, isLead, isTaskAi, type AssistantId, type LeadId, type TaskAi } from '../src/agents'
 import { MAX_ARTIFACTS, cleanArtifacts, type Artifact } from '../src/artifact'
+import { STALL_MS } from '../src/attention'
 import type { DB } from '../src/boardSync'
 import { isMode, modeOf, type ModeId } from '../src/data'
-import { cleanNote, cleanText, isRecord } from '../src/logic'
-import { COMMANDS, STATE, applyCommandStatus, bearer, handoverPacketOf, json, limited, lines, read, readBody as readJsonBody, readShared, sameSecret, type Env, type Later } from './api/hq'
-import { ackRelay, relayInbox, relayScope, sendRelay } from './api/relay'
+import { cleanNote, cleanText, isRecord, kstMinute } from '../src/logic'
+import { COMMANDS, EXTERNAL_ID, MAX_TEXT, STATE, applyCommandStatus, bearer, boardCommand, handoverPacketOf, json, limited, lines, read, readBody as readJsonBody, readShared, sameSecret, type Env, type Later } from './api/hq'
+import { ackRelay, loadRelay, relayInbox, relayScope, sendRelay } from './api/relay'
 import { handoverAutonomyOf } from './api/autonomy/engine'
 import { saveHandoff } from './api/live'
-import { RELAY_BODY_MAX, RELAY_IDS, RELAY_TOPIC_MAX, isRelayId, isRelayStatus, parseRelayDraft, relayAiName, type RelayMessage } from '../src/relayBridge'
+import { RELAY_BODY_MAX, RELAY_IDS, RELAY_TOPIC_MAX, isRelayId, isRelayStatus, parseRelayDraft, relayAiName, relaySummary, type RelayMessage } from '../src/relayBridge'
 import { verifyAccessToken } from './oauth/[[route]]'
 
 const VERSION = pkg.version
@@ -76,7 +77,7 @@ const mcpTool = {
     name: 'hq_get_handover',
     title: '범용 비서실 인수인계 패킷',
     description:
-      '4각 교대근무 자동 인수인계 패킷을 읽습니다: 권한대행 서열(1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠), 지금 운영 모드·총괄, 진행 중 명령, 최근 완료·보류 명령, 절대 금지선(0원·전화·외부 최종 발송·소속기관 승인·삭제), 인수인계 메모. 3색 자율 판단 정책(autonomyPolicy·intentPrinciples)과 무인 판단 요약(unattendedSummary·recentDecisions: 초록·노랑·빨강 최근 10건의 실행·결과)을 함께 줍니다. 개인 현황 비밀값은 들어 있지 않습니다. 읽기 전용입니다.',
+      '4각 교대근무 자동 인수인계 패킷을 읽습니다: 권한대행 서열(1순위 피클 → 2순위 클로드 듀엣 → 3순위 뮤즈 → 4순위 GPT 닷츠), 지금 운영 모드·총괄, 진행 중 명령, 놓치기 쉬운 일(attention: 마감 임박·기록 없는 작업·멈춘 일·답 없는 쪽지), 미읽음 쪽지 수(unreadRelay), 최근 완료·보류 명령, 절대 금지선(0원·전화·외부 최종 발송·소속기관 승인·삭제), 인수인계 메모. 3색 자율 판단 정책(autonomyPolicy·intentPrinciples)과 무인 판단 요약(unattendedSummary·recentDecisions: 초록·노랑·빨강 최근 10건의 실행·결과)을 함께 줍니다. 개인 현황 비밀값은 들어 있지 않습니다. 읽기 전용입니다.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: '인수인계 패킷 읽기', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -84,11 +85,13 @@ const mcpTool = {
     name: 'hq_submit_report',
     title: '지시 보고 기록',
     description:
-      '지시 하나에 진행(running)·완료(done)·보류(blocked) 보고를 기록합니다. 결과 보고 note(2000자 이내)와 결과물 artifacts(최대 8개, https:// 또는 같은 사이트의 / 경로만)를 선택으로 붙입니다. 삭제·결제·외부 발송·전화·설정 변경은 하지 않습니다.',
+      '지시 하나에 진행(running)·완료(done)·보류(blocked) 보고를 기록합니다. 채팅에서 새 일이나 방향 변경을 받아 지시 id가 없으면, 시작하기 전에 id를 `ext:짧은-영문-이름`으로 정하고 text에 대표가 시킨 것, note에 지금 단계·다음 단계를 적어 running으로 새 기록을 만드세요(비밀번호·키·개인정보는 적지 마세요). 다른 AI가 하고 있는 일이면 already_taken으로 거절합니다. 결과 보고 note(2000자 이내)와 결과물 artifacts(최대 8개, https:// 또는 같은 사이트의 / 경로만)를 선택으로 붙입니다. 삭제·결제·외부 발송·전화·설정 변경은 하지 않습니다.',
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', minLength: 1, maxLength: 200, description: 'hq_list_commands가 돌려준 지시 id' },
+        id: { type: 'string', minLength: 1, maxLength: 200, description: 'hq_list_commands가 돌려준 지시 id. 새 기록이면 ext:로 시작하는 새 id' },
+        text: { type: 'string', minLength: 1, maxLength: MAX_TEXT, description: '새 기록을 만들 때만: 대표가 시킨 것. 이미 있는 지시의 글은 바꾸지 않습니다.' },
+        takeover: { type: 'boolean', description: '교대로 다른 AI가 하던 일을 넘겨받을 때만 true' },
         status: { type: 'string', enum: REPORT_STATUSES, description: 'running(진행) · done(완료) · blocked(보류)' },
         note: { type: 'string', maxLength: MAX_NOTE, description: '보고 전문. 줄바꿈까지 그대로 저장하고 앞에 [AI 이름]이 붙습니다.' },
         artifacts: {
@@ -209,6 +212,7 @@ function viewCommand(raw: Record<string, unknown>) {
     at: cleanText(raw.at, 40),
     text: cleanText(raw.text, 2000),
     status,
+    ...(status === 'running' && isTaskAi(raw.by) && { by: raw.by }),
     ...(cleanText(raw.division, 40) && { division: cleanText(raw.division, 40) }),
     ...(cleanText(raw.tool, 200) && { tool: cleanText(raw.tool, 200) }),
     ...(cleanText(raw.projectId, 200) && { projectId: cleanText(raw.projectId, 200) }),
@@ -320,12 +324,14 @@ async function getStatus(env: Env, now: number) {
  * 지시 하나에 보고를 기록한다. 상태·메모·결과물은 /api/command/status와 같은 applyCommandStatus가 KV에 쓰고
  * AI 업무 게시판(D1)과 BY 알림까지 이어서 맞춘다. 테이블·발신자 접두 규칙([어사이드] …)도 같은 것을 쓴다.
  */
-async function submitReport(args: Record<string, unknown>, env: Env, caller: { ai: AssistantId | null }, now: number, later?: Later) {
-  only(args, ['id', 'status', 'note', 'artifacts'])
+async function submitReport(args: Record<string, unknown>, env: Env, caller: Caller, now: number, later?: Later) {
+  only(args, ['id', 'status', 'note', 'artifacts', 'text', 'takeover'])
   const id = typeof args.id === 'string' ? cleanText(args.id, 200) : ''
   if (!id) throw new InvalidParams('id is required')
   if (typeof args.status !== 'string' || !(REPORT_STATUSES as readonly string[]).includes(args.status)) throw new InvalidParams(`status must be one of ${REPORT_STATUSES.join(', ')}`)
   if (args.note !== undefined && (typeof args.note !== 'string' || args.note.length > MAX_NOTE)) throw new InvalidParams(`note must be a string up to ${MAX_NOTE} characters`)
+  if (args.text !== undefined && (typeof args.text !== 'string' || !cleanText(args.text, MAX_TEXT))) throw new InvalidParams('text must be a non-empty string')
+  if (args.takeover !== undefined && typeof args.takeover !== 'boolean') throw new InvalidParams('takeover must be a boolean')
   let artifacts: Artifact[] | undefined
   if (args.artifacts !== undefined) {
     if (!Array.isArray(args.artifacts) || args.artifacts.length > MAX_ARTIFACTS) throw new InvalidParams('invalid_artifacts')
@@ -336,8 +342,23 @@ async function submitReport(args: Record<string, unknown>, env: Env, caller: { a
   const kv = env.HQ_KV!
   const log = await read(kv, COMMANDS)
   const list: unknown[] = Array.isArray(log) ? log : []
-  const entry = list.find((c): c is Record<string, unknown> => isRecord(c) && c.id === id)
+  let entry = list.find((c): c is Record<string, unknown> => isRecord(c) && c.id === id)
+  const who = relayIdentity(caller) // 피클·듀엣·뮤즈·닷츠. CEO 토큰은 null(피클), 이름 모를 앱은 undefined.
+  if (!entry && args.text !== undefined && id.startsWith('ext:') && EXTERNAL_ID.test(id.slice(4))) {
+    if (who === undefined) return toolResult({ ok: false, error: 'unknown_writer', message: '어느 AI의 연결인지 알 수 없어 새 기록을 만들지 않았습니다.' }, true)
+    entry = { id, externalId: id.slice(4), at: new Date(now).toISOString(), action: 'instruct', text: cleanText(args.text, MAX_TEXT), ai: [who ?? 'pickle'] }
+    list.push(entry)
+    if (env.HQ_DB) await boardCommand(env.HQ_DB, entry, args.status).catch(() => {}) // 기준은 KV다.
+  }
   if (!entry || entry.action !== 'instruct') return toolResult({ ok: false, error: 'not_found', message: '그 id의 지시가 없습니다. hq_list_commands로 지시 id를 확인하세요.' }, true)
+  // 다른 AI가 하고 있는 일을 겹쳐 시작하지 않게 한다. 3시간 넘게 그대로면 멈춘 일이라 바로 이어받는다.
+  const running = args.status === 'running'
+  const [me, holder] = [who ?? 'pickle', isTaskAi(entry.by) ? entry.by : null]
+  const seen = Date.parse(String(entry.updatedAt)) || 0
+  if (running && who !== undefined && entry.status === 'running' && holder && holder !== me && now - seen < STALL_MS && args.takeover !== true) {
+    return toolResult({ ok: false, error: 'already_taken', by: holder, message: `${aiName(holder)}이(가) ${kstMinute(seen)} KST까지 하던 일입니다. hq_get_status로 지금 총괄을 확인하고, 교대로 넘겨받는 것이면 takeover: true로 다시 부르세요.`, command: viewCommand(entry) }, true)
+  }
+  if (running && who !== undefined) entry.by = me
   // 누가 보고했는지: AI 키로 온 요청은 그 AI, CEO 토큰이면 지시에 맡긴 AI(없으면 피클)로 적는다.
   const assigned = Array.isArray(entry.ai) ? entry.ai.find(isTaskAi) : undefined
   const reporter: TaskAi = caller.ai ?? assigned ?? 'pickle'
@@ -521,8 +542,9 @@ async function rpc(body: Record<string, unknown>, env: Env, caller: Caller, now:
       }
       if (params.name === 'hq_get_handover') {
         only(args, [])
-        const [packet, autonomy] = await Promise.all([handoverPacketOf(env, now), handoverAutonomyOf(env.HQ_KV)])
-        return reply(id, toolResult({ ...packet, ...autonomy }))
+        const relay = await loadRelay(env.HQ_KV!)
+        const [packet, autonomy] = await Promise.all([handoverPacketOf(env, now, relay), handoverAutonomyOf(env.HQ_KV)])
+        return reply(id, toolResult({ ...packet, ...autonomy, unreadRelay: relaySummary(relay, relayIdentity(caller) ?? null) }))
       }
       if (params.name === 'hq_submit_report') return reply(id, await submitReport(args, env, caller, now, later))
       if (params.name === 'hq_write_handoff') return reply(id, await writeHandoff(args, env, caller.writer))
