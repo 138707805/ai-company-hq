@@ -1,6 +1,7 @@
 // 순수 고정 벽 public/wall.html — React 앱과 완전히 분리된 단일 HTML. 어떤 터치·새로고침·캐시에서도 흰 탭으로 넘어가지 않는다.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import headers from '../public/_headers?raw'
+import manifest from '../public/manifest.webmanifest?raw'
 import redirects from '../public/_redirects?raw'
 import swCode from '../public/sw.js?raw'
 import html from '../public/wall.html?raw'
@@ -39,8 +40,8 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(styles.match(/background:#060608/g)?.length).toBeGreaterThanOrEqual(2) // html · body
   })
 
-  it('위 22dvh 비움 · 아래 max(env(safe-area-inset-bottom), 68px) 여백', () => {
-    expect(styles).toContain('height:22dvh')
+  it('위 27dvh 비움 · 아래 max(env(safe-area-inset-bottom), 68px) 여백', () => {
+    expect(styles).toContain('height:27dvh')
     expect(styles).toContain('max(env(safe-area-inset-bottom), 68px)')
   })
 
@@ -59,13 +60,13 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(html).toContain('새 창에서 로그인하기')
   })
 
-  it('모든 버튼은 1.2초 안 두 번 탭(더블탭)만 실행한다', () => {
-    expect(script).toContain('var TAP_MS = 1200')
+  it('모든 버튼은 0.5~2.5초 사이의 두 번째 탭에만 실행한다', () => {
+    expect(script).toContain('var TAP_MS = 2500')
+    expect(script).toContain('var GAP_MS = 500')
     expect(script).toContain("var HINT = '한 번 더 누르면 실행됩니다'")
-    expect(script).toContain("var ACTING_HINT = '한 번 더 누르면 권한대행을 전환합니다'")
     expect(script).toContain("btn.classList.add('armed')")
     expect(styles).toContain('.tap.armed .again{display:inline}')
-    expect(buttons.length).toBe(4)
+    expect(buttons.length).toBe(6)
     for (const b of buttons) {
       const open = /<button\b[^>]*>/.exec(b)?.[0] ?? ''
       expect(open).toContain('class="tap')
@@ -74,10 +75,9 @@ describe('순수 고정 벽 /wall.html', () => {
       expect(b).toContain('<span class="again"')
       expect(b).toContain('한 번 더')
     }
-    // 모든 버튼이 tapTwice에 연결된다.
-    expect(script.match(/tapTwice\(el\(/g)?.length).toBe(4)
-    // 권한대행 버튼만 전용 안내 문구로 무장한다.
-    expect(script).toContain("tapTwice(el('acting-btn'), toggleActing, ACTING_HINT)")
+    // 모든 버튼이 tapTwice에 연결된다(전환 버튼 셋은 PICKS로 한 번에).
+    expect(script.match(/tapTwice\(el\(/g)?.length).toBe(3)
+    expect(script).toContain('PICKS.forEach(function (btn) { tapTwice(btn, ')
   })
 
   it('조직도 트리: CEO · 범용 → 총괄 → 4AI 노드와 CSS 연결선', () => {
@@ -110,21 +110,10 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(styles).toContain('.unit.hot{border-color:#22493a')
   })
 
-  it('권한대행 전용 큰 버튼: ON/OFF 라벨·끄기/켜기 힌트·실제 전환 호출', () => {
-    const acting = buttons.find((b) => b.includes('id="acting-btn"')) ?? ''
-    expect(acting).toContain('class="tap acting')
-    expect(acting).toContain('id="acting-text"')
-    expect(acting).toContain('id="acting-hint"')
-    // ON: ● 권한대행 ON · 피클 (끄기 힌트, 초록) / OFF: ○ 권한대행 OFF (수동) (켜기 힌트, 노랑)
-    expect(script).toContain("'● 권한대행 ON · '")
-    expect(script).toContain("'○ 권한대행 OFF (수동)'")
-    expect(script).toContain("hint = '끄기'")
-    expect(script).toContain("hint = '켜기'")
-    expect(styles).toContain('.acting.tone-on{border-color:#4fd495')
-    expect(styles).toContain('.acting.tone-manual{border-color:#f0a44a')
-    expect(script).toContain("fetch('/api/agent/acting'")
-    expect(script).toContain('method: \'POST\'')
-    expect(script).toContain("var body = turningOn ? { ai: null } : { ai: state.acting.ai }")
+  it('권한대행 전환: 위젯에 가리지 않는 자리에 붙고, 홈 화면 앱 아이콘의 바로가기로도 열린다', () => {
+    expect(styles).toContain('.switch{position:sticky;top:27dvh;z-index:5;width:70vw')
+    expect(html.indexOf('id="switch"')).toBeLessThan(html.indexOf('class="org"'))
+    expect(JSON.parse(manifest).shortcuts).toMatchObject([{ name: '권한대행 전환', url: '/wall' }])
   })
 
   it('3칸 카드(내 결재 대기 · 진행 중 · 오늘 실적 · AI 쪽지함)가 그대로 있다', () => {
@@ -169,5 +158,106 @@ describe('순수 고정 벽 /wall.html', () => {
     const bypass = swCode.indexOf("pathname === '/wall' || pathname === '/wall/' || pathname === '/wall.html'")
     expect(bypass).toBeGreaterThan(-1)
     expect(bypass).toBeLessThan(swCode.indexOf("request.mode === 'navigate'"))
+  })
+})
+
+describe('권한대행 전환 동작', () => {
+  type Duty = { ai: string; auto: boolean }
+  const T0 = Date.parse('2027-01-01T00:10:00+09:00')
+  const flush = async () => {
+    for (let i = 0; i < 30; i++) await Promise.resolve()
+  }
+  const text = () => document.getElementById('acting-text')?.textContent
+  const pressed = () => [...document.querySelectorAll<HTMLElement>('[data-pick][aria-pressed="true"]')].map((b) => b.dataset.pick)
+  const tap = (pick: string) => document.querySelector<HTMLElement>(`[data-pick="${pick}"]`)!.click()
+
+  /** 서버의 지금 총괄(duty)을 흉내 내고 벽을 연다. */
+  async function open(duty: Duty, pin: (ai: string | null) => Response | Promise<Response> = (ai) => {
+    Object.assign(duty, ai ? { ai, auto: false } : { auto: true })
+    return Response.json({ ok: true, acting: duty.ai, auto: duty.auto })
+  }) {
+    vi.useFakeTimers({ now: T0 })
+    const sent: unknown[] = []
+    const fetched = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/agent/acting') {
+        const body = JSON.parse(String(init?.body)) as { ai: string | null }
+        sent.push(body)
+        return pin(body.ai)
+      }
+      return Response.json(url === '/api/handover' ? { packet: { acting: { ...duty } } } : { commands: [] })
+    })
+    vi.stubGlobal('fetch', fetched)
+    const listen = vi.spyOn(document, 'addEventListener').mockImplementation(() => {}) // 앞 시험의 벽이 함께 깨지 않게 한다.
+    document.body.innerHTML = /<body>([\s\S]*?)<script>/.exec(html)![1]
+    new Function(script)()
+    await flush()
+    return { sent, fetched, wake: () => (listen.mock.calls.at(-1)![1] as () => void)() }
+  }
+  async function pickTwice(pick: string) {
+    tap(pick)
+    vi.setSystemTime(Date.now() + 800)
+    tap(pick)
+    await flush()
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('지금 상태를 보여 주고, 듀엣 고정 → 대행 ON 순서로 바꾸면 바뀐 상태가 버튼 위에 뜬다', async () => {
+    const { sent } = await open({ ai: 'pickle', auto: false })
+    expect(text()).toBe('○ 권한대행 OFF · 피클 고정')
+    expect(pressed()).toEqual(['pickle'])
+    await pickTwice('claude')
+    expect(sent).toEqual([{ ai: 'claude' }])
+    expect(text()).toBe('✓ 바꿨습니다 · 듀엣 고정')
+    expect(pressed()).toEqual(['claude'])
+    await pickTwice('auto')
+    expect(sent).toEqual([{ ai: 'claude' }, { ai: null }])
+    expect(text()).toBe('✓ 바꿨습니다 · 권한대행 ON · 듀엣')
+    expect(pressed()).toEqual(['auto'])
+  })
+
+  it('한 번 탭이나 화면 끄기용 빠른 두 번 탭으로는 바뀌지 않는다', async () => {
+    const { sent } = await open({ ai: 'pickle', auto: false })
+    tap('claude')
+    vi.setSystemTime(Date.now() + 200)
+    tap('claude')
+    await flush()
+    expect(sent).toEqual([])
+    expect(document.querySelector('[data-pick="claude"]')?.classList.contains('armed')).toBe(true)
+  })
+
+  it('서버가 거절하면 바뀐 것처럼 보이지 않고, 401이면 로그인 화면을 연다', async () => {
+    await open({ ai: 'pickle', auto: false }, () => Response.json({ error: 'db_missing' }, { status: 501 }))
+    await pickTwice('claude')
+    expect(text()).toBe('못 바꿨습니다 · db_missing')
+    expect(pressed()).toEqual(['pickle'])
+    vi.useRealTimers()
+    await open({ ai: 'pickle', auto: false }, () => Response.json({ error: 'unauthorized' }, { status: 401 }))
+    await pickTwice('claude')
+    expect(document.getElementById('gate')?.hidden).toBe(false)
+    expect(document.getElementById('app')?.hidden).toBe(true)
+  })
+
+  it('바꾸기 전에 떠난 읽기가 늦게 와도 옛 총괄로 되돌아가 보이지 않는다', async () => {
+    const duty = { ai: 'pickle', auto: false }
+    const { fetched, wake } = await open(duty)
+    const real = fetched.getMockImplementation()!
+    const held: (() => void)[] = []
+    fetched.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url !== '/api/handover' || held.length) return real(url, init)
+      const old = Response.json({ packet: { acting: { ...duty } } })
+      return new Promise<Response>((done) => held.push(() => done(old)))
+    })
+    wake() // 읽기 시작
+    await flush()
+    await pickTwice('claude')
+    held[0]()
+    await flush()
+    expect(pressed()).toEqual(['claude'])
   })
 })
