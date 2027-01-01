@@ -22,16 +22,34 @@ interface Saved {
   duties: Duty[]
   last: WakeLog | null
 }
-async function load(db: DB): Promise<Saved> {
+export async function load(db: DB): Promise<Saved> {
   const [, { results }] = await db.batch([db.prepare(TABLE), db.prepare('SELECT id, value FROM wake')])
   const of = Object.fromEntries(results.map((r) => [String(r.id), JSON.parse(String(r.value))]))
   return { on: of.on ?? true, duties: of.duties ?? [], last: of.last ?? null }
 }
 const save = (db: DB, id: keyof Saved, value: Saved[keyof Saved]) => db.batch([db.prepare(PUT).bind(id, JSON.stringify(value))])
 
-const commandsOf = async (kv: KV): Promise<unknown[]> => {
+export const commandsOf = async (kv: KV): Promise<unknown[]> => {
   const log = await read(kv, COMMANDS)
   return Array.isArray(log) ? log : []
+}
+
+/** 게시판 항목을 먼저 넣은 쪽만 지시를 만든다. KV에는 원자적 추가가 없어, 두 번 깨어나도 D1이 하나만 받는다. */
+export async function claim(db: DB, command: { id: string } & Record<string, unknown>): Promise<boolean> {
+  const [{ results }] = await db.batch([
+    db.prepare('INSERT INTO items (key, value, rev) SELECT ?1, ?2, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true ON CONFLICT (key) DO NOTHING RETURNING key').bind(`command:${command.id}`, stable({ ...command, done: false })),
+  ])
+  return results.length > 0
+}
+/** 명령 기록(KV) 끝에 붙인다. 실패하면 게시판 항목을 되돌려 다음 시각에 다시 만들 수 있게 한다. */
+export async function append(kv: KV, db: DB, made: Record<string, unknown>[]): Promise<void> {
+  try {
+    // shortcut: hq.ts의 command()처럼 원자적이지 않아 같은 순간에 온 지시를 덮어쓸 수 있다. 자주 겹치면 지시를 D1으로 옮긴다.
+    await kv.put(COMMANDS, JSON.stringify([...(await commandsOf(kv)), ...made].slice(-MAX_COMMANDS)))
+  } catch (error) {
+    await db.batch(made.map((c) => db.prepare('DELETE FROM items WHERE key = ?1').bind(`command:${c.id}`)))
+    throw error
+  }
 }
 
 /** 시각이 된 일을 지시로 만든다. 같은 일은 하루 한 번, 앞 지시가 끝난 뒤에만 만든다. */
@@ -48,22 +66,11 @@ async function start(kv: KV, db: DB, duties: Duty[], now: number): Promise<numbe
     const id = `duty:${duty.id}:${today}`
     const at = new Date(now).toISOString()
     const base = { id, at, text: duty.text, division: duty.division, ai: [WORKER_AI] }
-    // 게시판 항목을 먼저 넣은 쪽만 지시를 만든다. KV에는 원자적 추가가 없어, 두 번 깨어나도 D1이 하나만 받는다.
-    const [{ results }] = await db.batch([
-      db.prepare('INSERT INTO items (key, value, rev) SELECT ?1, ?2, (SELECT COALESCE(MAX(rev), 0) + 1 FROM items) WHERE true ON CONFLICT (key) DO NOTHING RETURNING key').bind(`command:${id}`, stable({ ...base, done: false })),
-    ])
-    if (!results.length) continue
+    if (!(await claim(db, base))) continue
     made.push({ ...base, action: 'instruct', status: 'queued', duty: duty.id, division: duty.division ?? '', note: withSenderPrefix('정한 시각이 되어 스스로 시작했습니다. 클로드 듀엣의 보고를 기다립니다.', duty.division), updatedAt: at })
     left--
   }
-  if (!made.length) return 0
-  try {
-    // shortcut: hq.ts의 command()처럼 원자적이지 않아 같은 순간에 온 지시를 덮어쓸 수 있다. 자주 겹치면 지시를 D1으로 옮긴다.
-    await kv.put(COMMANDS, JSON.stringify([...(await commandsOf(kv)), ...made].slice(-MAX_COMMANDS)))
-  } catch (error) {
-    await db.batch(made.map((c) => db.prepare('DELETE FROM items WHERE key = ?1').bind(`command:${c.id}`))) // 다음 시각에 다시 만들 수 있게 되돌린다.
-    throw error
-  }
+  if (made.length) await append(kv, db, made)
   return made.length
 }
 

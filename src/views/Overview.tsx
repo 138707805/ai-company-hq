@@ -7,6 +7,7 @@ import DutiesCard from '../DutiesCard'
 import DayReport from '../DayReport'
 import { ACTING, DIRECTS, MODES, UNITS, isUrgent, modeOf } from '../data'
 import { DEPUTIES, copyPlain, handover } from '../handover'
+import FlowsCard from '../FlowsCard'
 import HandoverPacketCard from '../HandoverPacketCard'
 import RelayInboxCard from '../RelayInboxCard'
 import Icon from '../Icon'
@@ -158,6 +159,9 @@ export default function Overview(props: ViewProps) {
             </div>
             <div className="card plate">
               <AutoTriage {...props} />
+            </div>
+            <div className="card">
+              <FlowsCard {...props} />
             </div>
             <div className="card">
               <DutiesCard {...props} />
