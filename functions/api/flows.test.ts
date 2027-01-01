@@ -94,6 +94,23 @@ describe('업무 흐름', () => {
     expect(saved()).toHaveLength(4)
   })
 
+  it('코드를 고치지 않고 등록만 해도 다른 일의 흐름이 나란히 돈다', async () => {
+    const others = {
+      봉사: [step('claude', '주말에 갈 수 있는 봉사활동을 찾아 날짜와 장소를 정리하세요'), step('app', '나에게 맞는 순서로 세 개를 추천하세요')],
+      자격증: [step('claude', '올해 자격증 시험 일정을 공식 페이지에서 확인해 정리하세요'), step('app', '마감이 가까운 순서로 한 장에 요약하세요')],
+    }
+    for (const [name, steps] of Object.entries(others)) {
+      expect(steps.map(needsApproval)).toEqual([false, false])
+      expect((await call({ save: { name, hour: 5, steps } })).data.refused).toBeUndefined()
+    }
+    await wakeFlows(env, at('05:05'))
+    expect(saved().map((c) => c.text)).toEqual(Object.values(others).map((steps) => steps[0].text))
+    await report({ id: saved()[1].id, status: 'done', note: '시험 일정' }) // 뒤에 넣은 흐름이 먼저 끝나도 서로 섞이지 않는다.
+    await wakeFlows(env, at('05:25'))
+    expect(aiRun.mock.calls[0][1].messages[1].content).toContain('시험 일정')
+    expect((await call()).data.flows.map((f) => [f.name, f.run!.state]).sort()).toEqual([['봉사', 'running'], ['자격증', 'done']])
+  })
+
   it('빨강 단계와 빈 단계, 상한을 넘는 흐름은 등록하지 않는다', async () => {
     expect((await call({ save: { name: '시험', hour: null, steps: [step('app', '요금 결제하기')] } })).data.refused).toContain('돈·결제')
     for (const steps of [[], [step('app', ' ')], [{ who: 'gemini', division: null, text: '정리하기' }], [{ who: 'app', division: 'none', text: '정리하기' }]]) expect((await call({ save: { name: '시험', hour: null, steps } })).data.refused).toBeTruthy()
