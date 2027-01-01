@@ -1731,3 +1731,10 @@ button.c3-go.tap-twice.armed { color: #4fd495; font-weight: 700; }
 .duty-picks button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: none; color: var(--muted); font-size: 0.875rem; }
 .duty-picks button[aria-pressed='true'] { background: var(--surface); box-shadow: var(--lift); color: var(--ink); font-weight: 700; }
 .duty-switch p { min-width: 0; font-size: 0.8125rem; line-height: 1.35; word-break: keep-all; }
+
+/* 업무 흐름: 단계마다 누가 어디까지 했는지 보여 준다. */
+.flows .app-links { gap: 8px; }
+.flow { display: grid; gap: 8px; padding: 14px; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--line); }
+.flow-steps li + li { border-top: 1px solid var(--line); }
+.flow-steps li > p { padding-top: 10px; }
+.flows fieldset { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-s); }
