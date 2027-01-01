@@ -77,6 +77,8 @@ export interface Env {
   /** 피클이 끊겼을 때 클로드 듀엣의 예약을 바로 실행시키는 주소와 토큰. 알람 Worker(worker/)에만 넣는 선택 비밀값이고, 하나라도 없으면 부르지 않는다. */
   DUET_WAKE_URL?: string
   DUET_WAKE_TOKEN?: string
+  /** 이번 주 자원봉사(api/volunteer)가 읽는 공공데이터포털의 무료 인증키. 알람 Worker(worker/)에만 넣는 선택 비밀값이다. */
+  DATA_GO_KR_KEY?: string
 }
 
 export const COMMANDS = 'hq:commands'

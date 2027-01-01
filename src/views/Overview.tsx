@@ -17,6 +17,7 @@ import { COST, LIMITS, MEASURED } from '../ops'
 import { usePush } from '../push'
 import PushCard from '../PushCard'
 import { urgentOf } from '../urgent'
+import VolunteerCard from '../VolunteerCard'
 import Control3 from './Control3'
 import { ActingNow, ActingPicker, ActingRules, DutySwitch, PowerTable, dutyOf, headLabel } from './Acting'
 import { NoteText } from './Agents'
@@ -168,6 +169,9 @@ export default function Overview(props: ViewProps) {
               <p><ActingNow state={state} live={live} now={now} /></p>
               <ActingRules />
               <PowerTable />
+            </div>
+            <div className="card">
+              <VolunteerCard {...props} />
             </div>
             <HandoverPacketCard state={state} now={now} kv={kv} setKv={setKv} />
             <RelayInboxCard kv={kv} setKv={setKv} />
