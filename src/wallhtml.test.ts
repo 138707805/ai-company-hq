@@ -111,11 +111,32 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(html.match(/class="line"/g)?.length).toBe(2)
     // 현재 총괄은 초록 테두리(lead-active), 상태 라벨
     expect(styles).toContain('.ai.lead-active{border-color:#4fd495')
-    // 클로드 코드 실행 중은 주황: 램프와 글자. 4열 칩 안에서 줄바꿈 없이 보인다.
-    expect(styles).toContain('.ai.code .lamp{background:#f0a44a}')
-    expect(styles).toContain('.ai .st .run{color:#f0a44a')
+    // 클로드 코드는 칩이 아니라 실무 바의 일이다. 칩에는 주황 상태가 없다.
+    expect(styles).not.toMatch(/\.ai\.code|\.st \.run/)
     expect(styles).toMatch(/\.ai \.st\{[^}]*white-space:nowrap/)
     for (const label of ['총괄', '작업 중', '대기', '확인 중']) expect(script).toContain(`'${label}'`)
+  })
+
+  it('실무 바는 4AI 줄과 부서 카운트 사이에 있고, 지휘 체계에서 내려오는 세로 연결선으로 이어진다', () => {
+    const body = new DOMParser().parseFromString(html, 'text/html')
+    const exec = body.getElementById('exec-code')!
+    expect(exec.previousElementSibling?.className).toBe('ais')
+    expect(exec.nextElementSibling?.className).toBe('units')
+    // 분기선(top:-10px)에서 나와 칩 줄을 지나 실무 바 윗변(바깥 여백 8px)까지 닿는다.
+    expect(styles).toContain(".ais::after{content:'';position:absolute;top:-10px;bottom:-8px;left:50%;margin-left:-1px;width:2px;background:#3a3a48}")
+    expect(styles).toMatch(/\.exec\{[^}]*min-height:24px;margin-top:8px/)
+    // 로딩 전 문구는 칩과 같다.
+    expect(exec.textContent).toBe('실무 · 클로드 코드 · 확인 중')
+    expect(exec.getAttribute('role')).toBe('status')
+    expect(exec.getAttribute('aria-label')).toBe('실무 클로드 코드')
+  })
+
+  it('실무 바는 버튼도 탭 대상도 아니다', () => {
+    const exec = new DOMParser().parseFromString(html, 'text/html').getElementById('exec-code')!
+    expect(exec.tagName).toBe('DIV')
+    expect(exec.closest('button, .tap')).toBeNull()
+    expect(exec.querySelector('button, a, .tap, .again, [tabindex]')).toBeNull()
+    for (const name of ['tabindex', 'data-ai', 'data-pick', 'data-key']) expect(exec.hasAttribute(name)).toBe(false)
   })
 
   it('부서 진행 칩: 개발 · 공모전 · 실익 · 보안을 commands에서 실시간 반영(0건 어둡게, 활성 밝게)', () => {
@@ -376,6 +397,20 @@ describe('권한대행 전환 동작', () => {
   })
 
   const chipSt = (ai: string) => chipEl(ai).querySelector('.st')?.textContent
+  const execEl = () => document.getElementById('exec-code')!
+  const execText = () => execEl().textContent
+  /** 실제 스타일을 입혔을 때의 램프 색. */
+  const lampOf = (box: Element) => {
+    const sheet = document.createElement('style')
+    sheet.textContent = styles
+    document.head.append(sheet)
+    const color = getComputedStyle(box.querySelector('.lamp')!).backgroundColor
+    sheet.remove()
+    return color
+  }
+  const ORANGE = 'rgb(240, 164, 74)' // #f0a44a
+  const GRAY = 'rgb(60, 60, 70)' // #3c3c46
+  const GREEN = 'rgb(79, 212, 149)' // #4fd495
   const leadText = () => document.getElementById('lead-node')!.textContent
   const packetOf = (acting: unknown, inProgress: unknown[] = []) => ({ acting, inProgress, recentBlocked: [], recentDone: [] })
   const ON = { ai: 'pickle', auto: true }
@@ -394,7 +429,8 @@ describe('권한대행 전환 동작', () => {
   ])('클로드 코드 신호는 ai:[claude]보다 먼저다 — %s', async (_name, job) => {
     await openWall(packetOf(ON, [{ id: 's1', status: 'running', text: '일', at: '2027-01-02T05:00:00.000Z', ...job }]), [])
     expect(goingRows()).toEqual([{ tag: '진행 중', name: '일', who: '클로드 코드', cls: 'who code', label: '담당 클로드 코드' }])
-    expect(chipSt('claude')).toBe('클로드 코드 1건 실행')
+    expect(chipSt('claude')).toBe('대기')
+    expect(execText()).toBe('실무 · 클로드 코드 · 1건 실행 중')
   })
 
   it.each([
@@ -404,31 +440,39 @@ describe('권한대행 전환 동작', () => {
     await openWall(packetOf(ON, [{ id: 's1', status: 'running', text: '일', at: '2027-01-02T05:00:00.000Z', ...job }]), [])
     expect(goingRows()).toEqual([{ tag: '진행 중', name: '일', who: '듀엣', cls: 'who claude', label: '담당 듀엣' }])
     expect(chipSt('claude')).toBe('작업 중')
-    expect(chipEl('claude').classList.contains('code')).toBe(false)
+    expect(execText()).toBe('실무 · 클로드 코드 · 대기')
   })
 
-  it('듀엣 칩은 실행 중인 클로드 코드만 세어 주황으로 보여 주고, 0건이면 기존 문구로 돌아간다', async () => {
+  it('클로드 코드가 2건 돌아도 듀엣 칩은 회색 대기이고, 실무 바가 주황으로 2건을 보여 준다', async () => {
     await openWall(packetOf(ON, [codeJob('a')]), [codeJob('b'), codeJob('q', 'queued')])
     expect(document.getElementById('going-count')?.textContent).toBe('3건')
-    expect(chipSt('claude')).toBe('클로드 코드 2건 실행')
-    expect(chipEl('claude').querySelector('.st .run')?.textContent).toBe('클로드 코드 2건 실행')
-    expect(chipEl('claude').classList.contains('code')).toBe(true)
-    expect(chipEl('claude').classList.contains('on')).toBe(false)
-    for (const ai of ['pickle', 'muse', 'dots']) expect(chipEl(ai).querySelector('.run')).toBeNull()
-
-    await openWall(packetOf(ON), [codeJob('q', 'queued')])
     expect(chipSt('claude')).toBe('대기')
-    expect(chipEl('claude').classList.contains('code')).toBe(false)
+    expect(chipEl('claude').textContent).not.toContain('클로드 코드')
+    expect(chipEl('claude').className).toBe('tap ai')
+    expect(lampOf(chipEl('claude'))).toBe(GRAY)
+    expect(execText()).toBe('실무 · 클로드 코드 · 2건 실행 중')
+    expect(execEl().querySelector('.exec-st')?.textContent).toBe('2건 실행 중')
+    expect(lampOf(execEl())).toBe(ORANGE)
   })
 
-  it('듀엣 작업이나 총괄과 겹치면 둘 다 읽힌다', async () => {
+  it('실행 중인 클로드 코드가 없으면(대기뿐이면) 실무 바는 회색 대기다', async () => {
+    await openWall(packetOf(ON), [codeJob('q', 'queued')])
+    expect(chipSt('claude')).toBe('대기')
+    expect(execText()).toBe('실무 · 클로드 코드 · 대기')
+    expect(execEl().className).toBe('exec')
+    expect(lampOf(execEl())).toBe(GRAY)
+  })
+
+  it('듀엣의 일은 듀엣 칩에, 클로드 코드의 일은 실무 바에 따로 센다', async () => {
     await openWall(packetOf(ON, [codeJob('a'), duetJob('d')]), [])
-    expect(chipSt('claude')).toBe('작업 중 · 클로드 코드 1건')
-    expect(chipEl('claude').querySelector('.run')?.textContent).toBe('클로드 코드 1건')
+    expect(chipSt('claude')).toBe('작업 중')
+    expect(lampOf(chipEl('claude'))).toBe(GREEN)
+    expect(execText()).toBe('실무 · 클로드 코드 · 1건 실행 중')
 
     await openWall(packetOf({ ai: 'claude', auto: false }, [codeJob('a')]), [])
-    expect(chipSt('claude')).toBe('총괄 · 클로드 코드 1건')
+    expect(chipSt('claude')).toBe('총괄')
     expect(chipEl('claude').classList.contains('lead-active')).toBe(true)
+    expect(execText()).toBe('실무 · 클로드 코드 · 1건 실행 중')
   })
 
   it('피클과 총괄은 4AI 칩 줄에서 한 번만 보인다', async () => {
