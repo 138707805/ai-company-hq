@@ -45,6 +45,8 @@ i{font-style:normal}
 .ai .lamp{width:9px;height:9px;border-radius:50%;background:#3c3c46;display:inline-block;flex:none}
 .ai b{font-size:15.5px;font-weight:800;letter-spacing:-0.01em;line-height:1.15}
 .ai .st{font-size:11.5px;color:#8f8f9c;white-space:nowrap;line-height:1.2}
+.ai.armed .top,.ai.armed .st{display:none}
+.ai.armed .again{font-size:12.5px;font-weight:800;white-space:nowrap}
 .ai.on{border-color:#2e7a5b;background:#0b1410}
 .ai.on .lamp{background:#4fd495}
 .ai.on .st{color:#4fd495}
@@ -106,10 +108,10 @@ small.time{flex:none;font-size:11px;color:#77778a}
     <div class="node lead tone-unknown" id="lead-node"><i class="lamp" aria-hidden="true"></i><span>총괄 · <b id="lead-name">확인 중</b></span><span class="mode" id="lead-mode"></span></div>
     <i class="line" aria-hidden="true"></i>
     <div class="ais" aria-label="4AI 실시간 상태">
-      <div class="ai" data-ai="pickle"><span class="top"><i class="lamp" aria-hidden="true"></i><b>피클</b></span><span class="st">확인 중</span></div>
-      <div class="ai" data-ai="claude"><span class="top"><i class="lamp" aria-hidden="true"></i><b>듀엣</b></span><span class="st">확인 중</span></div>
-      <div class="ai" data-ai="muse"><span class="top"><i class="lamp" aria-hidden="true"></i><b>뮤즈</b></span><span class="st">확인 중</span></div>
-      <div class="ai" data-ai="dots"><span class="top"><i class="lamp" aria-hidden="true"></i><b>닷츠</b></span><span class="st">확인 중</span></div>
+      <button type="button" class="tap ai" data-ai="pickle" data-key="피클" aria-pressed="false" aria-label="피클을 총괄로 고정 (두 번 탭)"><span class="top"><i class="lamp" aria-hidden="true"></i><b>피클</b></span><span class="st">확인 중</span><span class="again" aria-hidden="true">한 번 더</span></button>
+      <button type="button" class="tap ai" data-ai="claude" data-key="듀엣" aria-pressed="false" aria-label="듀엣을 총괄로 고정 (두 번 탭)"><span class="top"><i class="lamp" aria-hidden="true"></i><b>듀엣</b></span><span class="st">확인 중</span><span class="again" aria-hidden="true">한 번 더</span></button>
+      <button type="button" class="tap ai" data-ai="muse" data-key="뮤즈" aria-pressed="false" aria-label="뮤즈를 총괄로 고정 (두 번 탭)"><span class="top"><i class="lamp" aria-hidden="true"></i><b>뮤즈</b></span><span class="st">확인 중</span><span class="again" aria-hidden="true">한 번 더</span></button>
+      <button type="button" class="tap ai" data-ai="dots" data-key="닷츠" aria-pressed="false" aria-label="닷츠를 총괄로 고정 (두 번 탭)"><span class="top"><i class="lamp" aria-hidden="true"></i><b>닷츠</b></span><span class="st">확인 중</span><span class="again" aria-hidden="true">한 번 더</span></button>
     </div>
     <div class="units" aria-label="부서 진행 카운트">
       <span class="unit" data-unit="dev">개발 <b id="unit-dev">—</b></span>
@@ -175,6 +177,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
   var noteTimer = 0;
 
   var PICKS = Array.prototype.slice.call(document.querySelectorAll('[data-pick]'));
+  var CHIPS = Array.prototype.slice.call(document.querySelectorAll('.ais .ai[data-ai]'));
 
   function el(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -389,6 +392,10 @@ small.time{flex:none;font-size:11px;color:#77778a}
     for (var p = 0; p < PICKS.length; p++) {
       PICKS[p].setAttribute('aria-pressed', String(known && PICKS[p].dataset.pick === (auto ? 'auto' : actingAi)));
     }
+    // 조직도 칩의 aria-pressed는 고정(pin) 상태와 맞춘다: 권한대행 ON이면 어느 칩도 눌린 상태가 아니다.
+    for (var t = 0; t < CHIPS.length; t++) {
+      CHIPS[t].setAttribute('aria-pressed', String(known && !auto && CHIPS[t].dataset.ai === actingAi));
+    }
 
     var working = {};
     for (var i = 0; i < state.inProgress.length; i++) {
@@ -492,6 +499,10 @@ small.time{flex:none;font-size:11px;color:#77778a}
   /** 피클·듀엣은 그 AI로 고정(권한대행 OFF), auto는 고정을 풀어 권한대행 ON. 서버가 확인해 준 총괄만 표시한다. */
   function pickActing(id) {
     if (switching) return;
+    if (id !== 'auto' && state.acting && !state.acting.auto && state.acting.ai === id) {
+      say('이미 ' + NAMES[id] + ' 고정', 2400);
+      return;
+    }
     switching = true;
     say('바꾸는 중…', 15000);
     fetch('/api/agent/acting', {
@@ -515,6 +526,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
   function tick() { if (!document.hidden) load(); }
 
   PICKS.forEach(function (btn) { tapTwice(btn, function () { pickActing(btn.dataset.pick); }); });
+  CHIPS.forEach(function (btn) { tapTwice(btn, function () { pickActing(btn.dataset.ai); }); });
   tapTwice(el('refresh-btn'), function () {
     load().then(function (okLoad) { if (okLoad) showToast('새로고침됨 · ' + kstNow(), 1800); });
   });

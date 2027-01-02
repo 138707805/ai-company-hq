@@ -66,7 +66,7 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(script).toContain("var HINT = '한 번 더 누르면 실행됩니다'")
     expect(script).toContain("btn.classList.add('armed')")
     expect(styles).toContain('.tap.armed .again{display:inline}')
-    expect(buttons.length).toBe(6)
+    expect(buttons.length).toBe(10)
     for (const b of buttons) {
       const open = /<button\b[^>]*>/.exec(b)?.[0] ?? ''
       expect(open).toContain('class="tap')
@@ -75,9 +75,12 @@ describe('순수 고정 벽 /wall.html', () => {
       expect(b).toContain('<span class="again"')
       expect(b).toContain('한 번 더')
     }
-    // 모든 버튼이 tapTwice에 연결된다(전환 버튼 셋은 PICKS로 한 번에).
+    // 모든 버튼이 tapTwice에 연결된다(전환 버튼 셋과 조직도 칩 넷은 PICKS·CHIPS로 한 번에).
     expect(script.match(/tapTwice\(el\(/g)?.length).toBe(3)
     expect(script).toContain('PICKS.forEach(function (btn) { tapTwice(btn, ')
+    expect(script).toContain('CHIPS.forEach(function (btn) { tapTwice(btn, ')
+    // 정의 1 + el() 3 + PICKS·CHIPS 2
+    expect(script.match(/tapTwice\(/g)?.length).toBe(6)
   })
 
   it('조직도 트리: CEO · 범용 → 총괄 → 4AI 노드와 CSS 연결선', () => {
@@ -90,6 +93,14 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(styles).toContain('grid-template-columns:repeat(4,1fr)')
     for (const id of ['pickle', 'claude', 'muse', 'dots']) expect(html).toContain(`data-ai="${id}"`)
     for (const name of ['피클', '듀엣', '뮤즈', '닷츠']) expect(html).toContain(`<b>${name}</b>`)
+    // 4AI 칩은 누를 수 있는 버튼이다(두 번 탭 → 그 AI로 총괄 고정). 연결선 CSS는 그대로다.
+    expect(html).not.toMatch(/<div class="ai"/)
+    for (const [id, name] of [['pickle', '피클'], ['claude', '듀엣'], ['muse', '뮤즈'], ['dots', '닷츠']] as const) {
+      const chip = new RegExp(`<button type="button" class="tap ai" data-ai="${id}"[^>]*>`).exec(html)?.[0] ?? ''
+      expect(chip).toContain(`data-key="${name}"`)
+      expect(chip).toContain('aria-pressed="false"')
+      expect(chip).toContain(`aria-label="${name}${id === 'pickle' || id === 'claude' ? '을' : '를'} 총괄로 고정 (두 번 탭)"`)
+    }
     // 연결선: 세로 줄(.line) + 가로 분기선(.ais::before) + 각 노드 세로선(.ai::before)
     expect(styles).toContain('.line{display:block;width:2px;')
     expect(styles).toContain('.ais::before{content:\'\';position:absolute;')
@@ -170,6 +181,15 @@ describe('권한대행 전환 동작', () => {
   const text = () => document.getElementById('acting-text')?.textContent
   const pressed = () => [...document.querySelectorAll<HTMLElement>('[data-pick][aria-pressed="true"]')].map((b) => b.dataset.pick)
   const tap = (pick: string) => document.querySelector<HTMLElement>(`[data-pick="${pick}"]`)!.click()
+  const chipEl = (ai: string) => document.querySelector<HTMLElement>(`.ais .ai[data-ai="${ai}"]`)!
+  const tapChip = (ai: string) => chipEl(ai).click()
+  const pressedChips = () => [...document.querySelectorAll<HTMLElement>('.ais .ai[aria-pressed="true"]')].map((b) => b.dataset.ai)
+  async function chipTwice(ai: string) {
+    tapChip(ai)
+    vi.setSystemTime(Date.now() + 800)
+    tapChip(ai)
+    await flush()
+  }
 
   /** 서버의 지금 총괄(duty)을 흉내 내고 벽을 연다. */
   async function open(duty: Duty, pin: (ai: string | null) => Response | Promise<Response> = (ai) => {
@@ -219,6 +239,53 @@ describe('권한대행 전환 동작', () => {
     expect(sent).toEqual([{ ai: 'claude' }, { ai: null }])
     expect(text()).toBe('✓ 바꿨습니다 · 권한대행 ON · 듀엣')
     expect(pressed()).toEqual(['auto'])
+  })
+
+  it('조직도 4AI 칩을 두 번 탭하면 그 AI로 고정되고, 칩과 상단 버튼의 aria-pressed가 함께 맞는다', async () => {
+    const { sent } = await open({ ai: 'pickle', auto: false })
+    expect(pressedChips()).toEqual(['pickle'])
+    await chipTwice('muse')
+    expect(sent).toEqual([{ ai: 'muse' }])
+    expect(text()).toBe('✓ 바꿨습니다 · 뮤즈 고정')
+    expect(pressedChips()).toEqual(['muse'])
+    expect(pressed()).toEqual([])
+    expect(chipEl('muse').classList.contains('lead-active')).toBe(true)
+    expect(chipEl('muse').querySelector('.st')?.textContent).toBe('총괄')
+    await chipTwice('dots')
+    expect(sent).toEqual([{ ai: 'muse' }, { ai: 'dots' }])
+    expect(text()).toBe('✓ 바꿨습니다 · 닷츠 고정')
+    expect(pressedChips()).toEqual(['dots'])
+    await pickTwice('claude')
+    expect(sent).toEqual([{ ai: 'muse' }, { ai: 'dots' }, { ai: 'claude' }])
+    expect(pressedChips()).toEqual(['claude'])
+    expect(pressed()).toEqual(['claude'])
+    await pickTwice('auto')
+    expect(pressed()).toEqual(['auto'])
+    expect(pressedChips()).toEqual([])
+  })
+
+  it('칩도 첫 탭은 무장만 하고, 빠른 두 번째 탭이나 시간이 지난 탭으로는 바뀌지 않는다', async () => {
+    const { sent } = await open({ ai: 'pickle', auto: false })
+    tapChip('dots')
+    expect(sent).toEqual([])
+    expect(chipEl('dots').classList.contains('armed')).toBe(true)
+    expect(chipEl('dots').dataset.armed).toBe('닷츠')
+    expect(chipEl('dots').querySelector('.again')?.textContent).toBe('한 번 더')
+    expect(document.getElementById('toast')?.textContent).toBe('한 번 더 누르면 실행됩니다')
+    vi.setSystemTime(Date.now() + 200)
+    tapChip('dots')
+    await flush()
+    expect(sent).toEqual([])
+    expect(chipEl('dots').classList.contains('armed')).toBe(true)
+  })
+
+  it('이미 그 AI로 고정돼 있으면 서버를 다시 부르지 않고 이미 고정됐다고 알려 준다', async () => {
+    const { sent } = await open({ ai: 'muse', auto: false })
+    expect(pressedChips()).toEqual(['muse'])
+    await chipTwice('muse')
+    expect(sent).toEqual([])
+    expect(text()).toBe('이미 뮤즈 고정')
+    expect(pressedChips()).toEqual(['muse'])
   })
 
   it('한 번 탭이나 화면 끄기용 빠른 두 번 탭으로는 바뀌지 않는다', async () => {
