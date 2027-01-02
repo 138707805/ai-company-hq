@@ -75,6 +75,15 @@ i{font-style:normal}
 .tag.blocked{color:#f0a44a;border-color:#4a3a22}
 .tag.running{color:#4fd495;border-color:#22493a}
 .tag.queued{color:#c9c9d4;border-color:#2c2c36}
+/* 진행 중 담당 AI 배지: 누구에게 시킨 일인지 색으로 구분한다. */
+.who{flex:none;font-size:11px;font-weight:800;padding:1px 6px;border-radius:7px;border:1px solid #26262f;background:#101015;color:#a3a3b0;white-space:nowrap}
+.who.pickle{color:#4fd495;border-color:#22493a;background:#0b1410}
+.who.claude{color:#7aa7ff;border-color:#263a66;background:#0a101e}
+.who.muse{color:#d58bff;border-color:#453066;background:#120b1a}
+.who.dots{color:#5fd3e0;border-color:#1f4a52;background:#081416}
+.who.code{color:#f0a44a;border-color:#4a3a22;background:#141007}
+.who.aside,.who.gemini{color:#b9b9c9;border-color:#2c2c36;background:#101015}
+.who.none{color:#77778a;border-color:#26262f;background:#0b0b0f}
 .name{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:#6f6f7b;font-size:13px}
 small.time{flex:none;font-size:11px;color:#77778a}
@@ -151,6 +160,7 @@ small.time{flex:none;font-size:11px;color:#77778a}
   var HINT = '한 번 더 누르면 실행됩니다';
   var EVERY = 30000;
   var NAMES = { pickle: '피클', claude: '듀엣', muse: '뮤즈', dots: '닷츠' };
+  var WORK_NAMES = { aside: '어사이드', gemini: 'Gemini' };
   var ORDER = ['pickle', 'claude', 'muse', 'dots'];
   var UNITS = ['dev', 'contest', 'benefits', 'security'];
   var state = {
@@ -200,6 +210,28 @@ small.time{flex:none;font-size:11px;color:#77778a}
     var tm = p ? p.time : '';
     if (!f.last.ok) return '무인엔진 오류 · ' + tm;
     return '무인엔진 ' + (f.last.trigger === 'force-test' ? '시험 OK' : 'OK') + ' · ' + tm;
+  }
+  /** 그 일을 맡은 AI. 맡긴 AI(ai) → 도구·부가 개발이면 클로드 코드 → 잡고 있는 AI(by) → 지금 총괄 → 미지정. 앱 3칸 관제판(workerOf)과 같은 규칙이다. */
+  function ownerOf(c) {
+    var list = c && Array.isArray(c.ai) ? c.ai : [];
+    var names = [];
+    var tone = '';
+    for (var i = 0; i < list.length; i++) {
+      var id = String(list[i] || '');
+      var nm = NAMES[id] || WORK_NAMES[id] || '';
+      if (!nm) continue;
+      if (!tone) tone = id;
+      names.push(nm);
+    }
+    if (names.length) return { name: names.join('·'), tone: tone };
+    var tool = String((c && c.tool) || '');
+    var division = String((c && c.division) || '');
+    if (/claude code|클로드 코드/i.test(tool) || division === 'dev' || division === 'contest' || division === 'media') return { name: '클로드 코드', tone: 'code' };
+    var by = String((c && c.by) || '');
+    if (NAMES[by] || WORK_NAMES[by]) return { name: NAMES[by] || WORK_NAMES[by], tone: by };
+    var head = state.acting && state.acting.ai ? String(state.acting.ai) : '';
+    if (NAMES[head]) return { name: NAMES[head], tone: head };
+    return { name: '미지정', tone: 'none' };
   }
   function showToast(text, ms) {
     var t = el('toast');
@@ -360,11 +392,17 @@ small.time{flex:none;font-size:11px;color:#77778a}
         var st = it.status === 'running' ? 'running' : 'queued';
         tag.className = 'tag ' + st;
         tag.textContent = st === 'running' ? '진행 중' : '대기';
+        var owner = ownerOf(it);
+        var who = document.createElement('span');
+        who.className = 'who ' + owner.tone;
+        who.textContent = owner.name;
+        who.setAttribute('aria-label', '담당 ' + owner.name);
         var tm = document.createElement('small');
         tm.className = 'time';
         var p = kstParts(it.updatedAt || it.at || '');
         tm.textContent = p ? p.time : '';
         row.appendChild(tag);
+        row.appendChild(who);
         row.appendChild(name);
         row.appendChild(tm);
       }

@@ -121,6 +121,19 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(styles).toContain('.unit.hot{border-color:#22493a')
   })
 
+  it('진행 중 담당 AI 배지: 누구에게 시킨 일인지 색상 배지로 보여 준다', () => {
+    expect(script).toContain('function ownerOf(c)')
+    expect(script).toContain("who.className = 'who ' + owner.tone")
+    expect(script).toContain("who.setAttribute('aria-label', '담당 ' + owner.name)")
+    expect(script).toContain("return { name: '클로드 코드', tone: 'code' }")
+    expect(script).toContain("return { name: '미지정', tone: 'none' }")
+    for (const tone of ['pickle', 'claude', 'muse', 'dots', 'code', 'none']) expect(styles).toContain(`.who.${tone}{`)
+    // 진행 중 목록 줄: 상태 태그 뒤에 담당 배지를, 이름 앞에 넣는다.
+    expect(script).toContain('row.appendChild(tag);\n        row.appendChild(who);\n        row.appendChild(name);\n        row.appendChild(tm);')
+    // 대기 목록에는 담당 배지를 달지 않는다.
+    expect(script.match(/row\.appendChild\(who\)/g)?.length).toBe(1)
+  })
+
   it('권한대행 전환: 위젯에 가리지 않는 자리에 붙고, 홈 화면 앱 아이콘의 바로가기로도 열린다', () => {
     expect(styles).toContain('.switch{position:sticky;top:27dvh;z-index:5;width:70vw')
     expect(html.indexOf('id="switch"')).toBeLessThan(html.indexOf('class="org"'))
@@ -308,6 +321,70 @@ describe('권한대행 전환 동작', () => {
     await pickTwice('claude')
     expect(document.getElementById('gate')?.hidden).toBe(false)
     expect(document.getElementById('app')?.hidden).toBe(true)
+  })
+
+  /** 인수인계 패킷과 명령 목록을 정해 연다. */
+  async function openWall(packet: Record<string, unknown>, commands: unknown[]) {
+    vi.useFakeTimers({ now: T0 })
+    const fetched = vi.fn(async (url: string) => {
+      if (url === '/api/handover') return Response.json({ packet })
+      if (url.startsWith('/api/commands')) return Response.json({ commands })
+      return Response.json({ unread: { count: 0 } })
+    })
+    vi.stubGlobal('fetch', fetched)
+    vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
+    document.body.innerHTML = /<body>([\s\S]*?)<script>/.exec(html)![1]
+    new Function(script)()
+    await flush()
+    return fetched
+  }
+  const goingRows = () =>
+    [...document.querySelectorAll('#going-list li')].map((li) => ({
+      name: li.querySelector('.name')?.textContent,
+      who: li.querySelector('.who')?.textContent,
+      cls: li.querySelector('.who')?.className,
+      label: li.querySelector('.who')?.getAttribute('aria-label'),
+      tag: li.querySelector('.tag')?.textContent,
+    }))
+
+  it('진행 중 항목마다 맡긴 AI의 색상 배지를 보여 준다(인수인계 패킷·명령 목록 모두)', async () => {
+    const packet = {
+      acting: { ai: 'pickle', auto: true },
+      inProgress: [{ id: 'p1', status: 'running', text: '인수인계 패킷 작업', ai: ['pickle'], tool: '피클 직접 수정', division: 'dev', at: '2027-01-02T05:00:00.000Z', updatedAt: '2027-01-02T05:04:00.000Z' }],
+      recentBlocked: [],
+      recentDone: [],
+    }
+    const commands = [
+      { id: 'c1', action: 'instruct', status: 'running', text: '공모전 초안 다듬기', ai: ['claude'], updatedAt: '2027-01-02T05:03:00.000Z' },
+      { id: 'c2', action: 'instruct', status: 'queued', text: '두 AI 합동 점검', ai: ['muse', 'dots'], at: '2027-01-02T05:02:00.000Z' },
+    ]
+    await openWall(packet, commands)
+    // 진행 중 칸은 최신 3건까지 보여 준다.
+    expect(goingRows()).toEqual([
+      { tag: '진행 중', name: '인수인계 패킷 작업', who: '피클', cls: 'who pickle', label: '담당 피클' },
+      { tag: '진행 중', name: '공모전 초안 다듬기', who: '듀엣', cls: 'who claude', label: '담당 듀엣' },
+      { tag: '대기', name: '두 AI 합동 점검', who: '뮤즈·닷츠', cls: 'who muse', label: '담당 뮤즈·닷츠' },
+    ])
+  })
+
+  it('맡긴 AI가 없으면 도구·부(클로드 코드) → by → 지금 총괄 순서로 담당을 정한다', async () => {
+    await openWall({ acting: { ai: 'pickle', auto: true }, inProgress: [], recentBlocked: [], recentDone: [] }, [
+      { id: 'c3', action: 'instruct', status: 'queued', text: '웹 빌드 고치기', tool: 'claude.ai/code Opus 5.6 엑스트라', division: 'dev', updatedAt: '2027-01-02T05:03:00.000Z' },
+      { id: 'c4', action: 'instruct', status: 'running', text: '동향 조사', division: 'intel', by: 'dots', updatedAt: '2027-01-02T05:02:00.000Z' },
+      { id: 'c5', action: 'instruct', status: 'queued', text: '분류 전 메모', division: 'intel', updatedAt: '2027-01-02T05:01:00.000Z' },
+    ])
+    expect(goingRows()).toEqual([
+      { tag: '대기', name: '웹 빌드 고치기', who: '클로드 코드', cls: 'who code', label: '담당 클로드 코드' },
+      { tag: '진행 중', name: '동향 조사', who: '닷츠', cls: 'who dots', label: '담당 닷츠' },
+      { tag: '대기', name: '분류 전 메모', who: '피클', cls: 'who pickle', label: '담당 피클' },
+    ])
+  })
+
+  it('AI도 도구도 총괄도 알 수 없으면 담당 배지에 미지정으로 적는다', async () => {
+    await openWall({ acting: null, inProgress: [], recentBlocked: [], recentDone: [] }, [
+      { id: 'u1', action: 'instruct', status: 'queued', text: '누가 맡았지', division: 'intel', at: '2027-01-02T05:00:00.000Z' },
+    ])
+    expect(goingRows()).toEqual([{ tag: '대기', name: '누가 맡았지', who: '미지정', cls: 'who none', label: '담당 미지정' }])
   })
 
   it('바꾸기 전에 떠난 읽기가 늦게 와도 옛 총괄로 되돌아가 보이지 않는다', async () => {
