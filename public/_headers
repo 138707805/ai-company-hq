@@ -1,6 +1,6 @@
 /*
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-3KRvtocQVYTvECR/RCPLADdVMY9Id72xr6h+z8L0p1k=' 'sha256-dEDk3zpzMoAVoIajQQNKf67rweXE3fhkkE/Tu5VSrTI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: https:; frame-src 'self' https://drive.google.com https://docs.google.com https://drive.usercontent.google.com; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-3KRvtocQVYTvECR/RCPLADdVMY9Id72xr6h+z8L0p1k=' 'sha256-ImgHHYk+HuddXzReOj+5SinoHoNtQEuYFJf+aoZdafY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: https:; frame-src 'self' https://drive.google.com https://docs.google.com https://drive.usercontent.google.com; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

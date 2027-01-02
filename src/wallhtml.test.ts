@@ -83,12 +83,15 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(script.match(/tapTwice\(/g)?.length).toBe(6)
   })
 
-  it('조직도 트리: CEO · 범용 → 총괄 → 4AI 노드와 CSS 연결선', () => {
+  it('조직도 트리: CEO · 범용 → 지휘 체계 → 4AI 노드와 CSS 연결선', () => {
     expect(html).toContain('CEO · 범용')
     expect(html).toContain('id="lead-node"')
     expect(html).toContain('id="lead-name"')
     expect(html).toContain('id="lead-mode"')
-    expect(html).toContain('총괄 · ')
+    // 헤더 노드는 지휘 체계 상태만 말한다. 총괄 AI의 이름은 4AI 칩에서만 보인다.
+    const leadNode = /<div class="node lead[\s\S]*?<\/div>/.exec(html)?.[0] ?? ''
+    expect(leadNode).toContain('지휘 체계')
+    expect(leadNode).not.toMatch(/총괄|피클|듀엣|뮤즈|닷츠/)
     // 4AI는 한 줄 4열 노드
     expect(styles).toContain('grid-template-columns:repeat(4,1fr)')
     for (const id of ['pickle', 'claude', 'muse', 'dots']) expect(html).toContain(`data-ai="${id}"`)
@@ -108,6 +111,10 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(html.match(/class="line"/g)?.length).toBe(2)
     // 현재 총괄은 초록 테두리(lead-active), 상태 라벨
     expect(styles).toContain('.ai.lead-active{border-color:#4fd495')
+    // 클로드 코드 실행 중은 주황: 램프와 글자. 4열 칩 안에서 줄바꿈 없이 보인다.
+    expect(styles).toContain('.ai.code .lamp{background:#f0a44a}')
+    expect(styles).toContain('.ai .st .run{color:#f0a44a')
+    expect(styles).toMatch(/\.ai \.st\{[^}]*white-space:nowrap/)
     for (const label of ['총괄', '작업 중', '대기', '확인 중']) expect(script).toContain(`'${label}'`)
   })
 
@@ -126,6 +133,7 @@ describe('순수 고정 벽 /wall.html', () => {
     expect(script).toContain("who.className = 'who ' + owner.tone")
     expect(script).toContain("who.setAttribute('aria-label', '담당 ' + owner.name)")
     expect(script).toContain("return { name: '클로드 코드', tone: 'code' }")
+    expect(styles).toContain('.who.code{color:#f0a44a')
     expect(script).toContain("return { name: '미지정', tone: 'none' }")
     for (const tone of ['pickle', 'claude', 'muse', 'dots', 'code', 'none']) expect(styles).toContain(`.who.${tone}{`)
     // 진행 중 목록 줄: 상태 태그 뒤에 담당 배지를, 이름 앞에 넣는다.
@@ -242,7 +250,7 @@ describe('권한대행 전환 동작', () => {
 
   it('지금 상태를 보여 주고, 듀엣 고정 → 대행 ON 순서로 바꾸면 바뀐 상태가 버튼 위에 뜬다', async () => {
     const { sent } = await open({ ai: 'pickle', auto: false })
-    expect(text()).toBe('○ 권한대행 OFF · 피클 고정')
+    expect(text()).toBe('○ 권한대행 OFF · 수동 고정')
     expect(pressed()).toEqual(['pickle'])
     await pickTwice('claude')
     expect(sent).toEqual([{ ai: 'claude' }])
@@ -365,6 +373,83 @@ describe('권한대행 전환 동작', () => {
       { tag: '진행 중', name: '공모전 초안 다듬기', who: '듀엣', cls: 'who claude', label: '담당 듀엣' },
       { tag: '대기', name: '두 AI 합동 점검', who: '뮤즈·닷츠', cls: 'who muse', label: '담당 뮤즈·닷츠' },
     ])
+  })
+
+  const chipSt = (ai: string) => chipEl(ai).querySelector('.st')?.textContent
+  const leadText = () => document.getElementById('lead-node')!.textContent
+  const packetOf = (acting: unknown, inProgress: unknown[] = []) => ({ acting, inProgress, recentBlocked: [], recentDone: [] })
+  const ON = { ai: 'pickle', auto: true }
+  /** 운영 API에 실제로 있는 모양: 맡긴 AI는 claude지만 도구가 클로드 코드다. */
+  const codeJob = (id: string, status = 'running') => ({ id, action: 'instruct', status, text: id, ai: ['claude'], tool: 'Claude Code Opus 5.6 엑스트라', division: 'dev', by: 'pickle', at: '2027-01-02T05:00:00.000Z' })
+  const duetJob = (id: string) => ({ id, action: 'instruct', status: 'running', text: id, ai: ['claude'], division: 'intel', at: '2027-01-02T05:00:00.000Z' })
+
+  it.each([
+    ['도구 Claude Code', { ai: ['claude'], tool: 'Claude Code Opus 5.6 엑스트라', division: 'dev', by: 'pickle' }],
+    ['도구 소문자', { ai: ['claude'], tool: 'claude code' }],
+    ['도구 한글', { ai: ['claude'], tool: '클로드 코드' }],
+    ['도구 OPUS', { ai: ['claude'], tool: 'OPUS 5.6' }],
+    ['메모 세션 주소', { ai: ['claude'], note: '세션 https://Claude.ai/code/session_1' }],
+    ['메모 한글', { ai: ['claude'], tool: '', note: '클로드 코드에서 진행' }],
+    ['ai 배열', { ai: ['claude', 'Claude Code'] }],
+  ])('클로드 코드 신호는 ai:[claude]보다 먼저다 — %s', async (_name, job) => {
+    await openWall(packetOf(ON, [{ id: 's1', status: 'running', text: '일', at: '2027-01-02T05:00:00.000Z', ...job }]), [])
+    expect(goingRows()).toEqual([{ tag: '진행 중', name: '일', who: '클로드 코드', cls: 'who code', label: '담당 클로드 코드' }])
+    expect(chipSt('claude')).toBe('클로드 코드 1건 실행')
+  })
+
+  it.each([
+    ['개발부', { ai: ['claude'], division: 'dev' }],
+    ['다른 도구·메모', { ai: ['claude'], tool: '클로드 듀엣 채팅', note: 'octopus 자료 조사' }],
+  ])('신호가 없는 ai:[claude]는 듀엣 그대로다 — %s', async (_name, job) => {
+    await openWall(packetOf(ON, [{ id: 's1', status: 'running', text: '일', at: '2027-01-02T05:00:00.000Z', ...job }]), [])
+    expect(goingRows()).toEqual([{ tag: '진행 중', name: '일', who: '듀엣', cls: 'who claude', label: '담당 듀엣' }])
+    expect(chipSt('claude')).toBe('작업 중')
+    expect(chipEl('claude').classList.contains('code')).toBe(false)
+  })
+
+  it('듀엣 칩은 실행 중인 클로드 코드만 세어 주황으로 보여 주고, 0건이면 기존 문구로 돌아간다', async () => {
+    await openWall(packetOf(ON, [codeJob('a')]), [codeJob('b'), codeJob('q', 'queued')])
+    expect(document.getElementById('going-count')?.textContent).toBe('3건')
+    expect(chipSt('claude')).toBe('클로드 코드 2건 실행')
+    expect(chipEl('claude').querySelector('.st .run')?.textContent).toBe('클로드 코드 2건 실행')
+    expect(chipEl('claude').classList.contains('code')).toBe(true)
+    expect(chipEl('claude').classList.contains('on')).toBe(false)
+    for (const ai of ['pickle', 'muse', 'dots']) expect(chipEl(ai).querySelector('.run')).toBeNull()
+
+    await openWall(packetOf(ON), [codeJob('q', 'queued')])
+    expect(chipSt('claude')).toBe('대기')
+    expect(chipEl('claude').classList.contains('code')).toBe(false)
+  })
+
+  it('듀엣 작업이나 총괄과 겹치면 둘 다 읽힌다', async () => {
+    await openWall(packetOf(ON, [codeJob('a'), duetJob('d')]), [])
+    expect(chipSt('claude')).toBe('작업 중 · 클로드 코드 1건')
+    expect(chipEl('claude').querySelector('.run')?.textContent).toBe('클로드 코드 1건')
+
+    await openWall(packetOf({ ai: 'claude', auto: false }, [codeJob('a')]), [])
+    expect(chipSt('claude')).toBe('총괄 · 클로드 코드 1건')
+    expect(chipEl('claude').classList.contains('lead-active')).toBe(true)
+  })
+
+  it('피클과 총괄은 4AI 칩 줄에서 한 번만 보인다', async () => {
+    await openWall(packetOf(ON, [codeJob('a')]), [])
+    expect(text()).toBe('● 권한대행 ON')
+    expect(leadText()).toBe('지휘 체계 · 권한대행 ON')
+    expect(document.getElementById('lead-node')?.classList.contains('tone-on')).toBe(true)
+    expect(document.querySelector('.org')!.textContent!.match(/피클/g)).toHaveLength(1)
+    expect(document.querySelector('.org')!.textContent!.match(/총괄/g)).toHaveLength(1)
+    expect(chipEl('pickle').querySelector('b')?.textContent).toBe('피클')
+    expect(chipSt('pickle')).toBe('총괄')
+    expect(chipEl('pickle').classList.contains('lead-active')).toBe(true)
+
+    await openWall(packetOf({ ai: 'pickle', auto: false }), [])
+    expect(text()).toBe('○ 권한대행 OFF · 수동 고정')
+    expect(leadText()).toBe('지휘 체계 · 직접 고정')
+    expect(document.getElementById('lead-node')?.classList.contains('tone-manual')).toBe(true)
+
+    await openWall(packetOf(null), [])
+    expect(text()).toBe('○ 권한대행 확인 중')
+    expect(leadText()).toBe('지휘 체계 · 확인 중')
   })
 
   it('맡긴 AI가 없으면 도구·부(클로드 코드) → by → 지금 총괄 순서로 담당을 정한다', async () => {
